@@ -845,7 +845,7 @@ The stock page also shows codes found in the browser, with no request to the plu
 
 | Code | When |
 | --- | --- |
-| `SCRIPT_LOAD_FAILED` | The provider's script did not load: blocked by the network or an extension, or refused by the provider. Google refuses it for a `score` page whose site key is a `checkbox` key. |
+| `SCRIPT_LOAD_FAILED` | The provider's script did not load: blocked by the network or an extension, or refused by the provider. Google refuses it for a `score` page whose site key is a `checkbox` key, so on a `score` page the stock message also suggests a key made for another type of check. |
 | `EXECUTE_FAILED` | `score` only. Google would not run the check: the site key does not exist, or it does not allow this domain. |
 | `EXECUTE_TIMEOUT` | `score` only. The check did not finish within 15 seconds. |
 | `WIDGET_ERROR` | The checkbox widget reported an error, for example a `score` key used as `checkbox`, or a domain the key does not allow. The provider's own error code, when it gives one, is shown next to it. |

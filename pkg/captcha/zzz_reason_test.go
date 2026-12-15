@@ -224,4 +224,11 @@ func Test_stockTemplate_statusState(t *testing.T) {
 	if !strings.Contains(got, `onerror="crowdsecCaptchaStatus('error', 'SCRIPT_LOAD_FAILED')"`) {
 		t.Fatal("the provider script must report a refused load")
 	}
+	const keyTypeHint = "a key made for a different type of check"
+	if strings.Contains(got, keyTypeHint) {
+		t.Fatal("a checkbox page must not suggest a key type mismatch: a wrong key does not stop its script")
+	}
+	if got := render(map[string]string{"BootScript": "boot()"}); !strings.Contains(got, keyTypeHint) {
+		t.Fatal("a score page must suggest a key type mismatch when its script does not load")
+	}
 }

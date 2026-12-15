@@ -25,7 +25,7 @@
         VERIFIER_CONFIG: "The verification provider refused this site's request. Please let the site owner know.",
         VERIFIER_UNAVAILABLE: "The verification provider is not responding. Please try again in a moment.",
         REJECTED: "The verification was not accepted. Please try again.",
-        SCRIPT_LOAD_FAILED: "The verification could not be loaded. Check your connection and allow scripts from the verification provider. If it keeps failing, this site's verification may be set up incorrectly.",
+        SCRIPT_LOAD_FAILED: "The verification could not be loaded. Check your connection and allow scripts from the verification provider. If it keeps failing, this site's verification may be set up incorrectly{{ if .BootScript }}, for example with a key made for a different type of check than this automatic one{{ end }}.",
         WIDGET_ERROR: "The verification reported an error; the box below may say why. Please try again. If it keeps happening, please let the site owner know.",
         EXECUTE_FAILED: "The automatic check could not start. This usually means this site's verification is set up incorrectly, for example its key does not allow this address. Please let the site owner know.",
         EXECUTE_TIMEOUT: "The automatic check took too long. Please try again.",
