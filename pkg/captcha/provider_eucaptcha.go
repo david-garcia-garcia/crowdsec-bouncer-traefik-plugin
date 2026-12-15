@@ -65,9 +65,9 @@ type eucaptchaVerifyResponse struct {
 
 // Pass POSTs token to EU CAPTCHA verify and classifies success and train.
 // Empty remoteIP is Pass-false with no vendor POST. Empty userAgent is still sent.
-func (v *eucaptchaVerifier) Pass(token, remoteIP, userAgent string) (bool, error) {
+func (v *eucaptchaVerifier) Pass(token, remoteIP, userAgent string) (Verdict, error) {
 	if remoteIP == "" {
-		return false, nil
+		return rejectVerdict(ReasonRejected, "detail", "no client address"), nil
 	}
 	payload, err := json.Marshal(eucaptchaVerifyRequest{
 		SiteKey:         v.siteKey,
@@ -77,42 +77,45 @@ func (v *eucaptchaVerifier) Pass(token, remoteIP, userAgent string) (bool, error
 		ClientUserAgent: userAgent,
 	})
 	if err != nil {
-		return false, err
+		return failVerdict(ReasonVerifierUnavailable), err
 	}
 	req, err := http.NewRequest(http.MethodPost, eucaptchaVerifyURL, bytes.NewReader(payload))
 	if err != nil {
-		return false, err
+		return failVerdict(ReasonVerifierUnavailable), err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	res, err := v.httpClient.Do(req)
 	if err != nil {
-		return false, err
+		return failVerdict(ReasonVerifierUnavailable), err
 	}
 	defer func() {
 		_ = res.Body.Close()
 	}()
+	if res.StatusCode >= 400 && res.StatusCode <= 499 {
+		return failVerdict(ReasonVerifierConfig), fmt.Errorf("eucaptcha: status %d", res.StatusCode)
+	}
 	if res.StatusCode < 200 || res.StatusCode > 299 {
-		return false, fmt.Errorf("eucaptcha: status %d", res.StatusCode)
+		return failVerdict(ReasonVerifierUnavailable), fmt.Errorf("eucaptcha: status %d", res.StatusCode)
 	}
 	body, err := io.ReadAll(io.LimitReader(res.Body, eucaptchaResponseBodyLimit+1))
 	if err != nil {
-		return false, err
+		return failVerdict(ReasonVerifierUnavailable), err
 	}
 	if len(body) > eucaptchaResponseBodyLimit {
-		return false, errors.New("eucaptcha: response body too large")
+		return failVerdict(ReasonVerifierUnavailable), errors.New("eucaptcha: response body too large")
 	}
 	if len(bytes.TrimSpace(body)) == 0 {
-		return false, errors.New("eucaptcha: empty body")
+		return failVerdict(ReasonVerifierUnavailable), errors.New("eucaptcha: empty body")
 	}
 	var verify eucaptchaVerifyResponse
 	if err := json.Unmarshal(body, &verify); err != nil {
-		return false, err
+		return failVerdict(ReasonVerifierUnavailable), err
 	}
 	if !verify.Success {
-		return false, nil
+		return rejectVerdict(ReasonRejected), nil
 	}
 	if verify.Train != nil && *verify.Train {
-		return false, nil
+		return rejectVerdict(ReasonRejected, "detail", "train"), nil
 	}
-	return true, nil
+	return passVerdict(), nil
 }

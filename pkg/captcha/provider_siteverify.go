@@ -95,9 +95,57 @@ func newSiteverifyVerifier(httpClient *http.Client, secretKey, validateURL, vali
 	}
 }
 
-// responseProvider is the siteverify JSON success bit.
+// responseProvider is the siteverify JSON success bit and the provider's error codes.
 type responseProvider struct {
-	Success bool `json:"success"`
+	Success    bool     `json:"success"`
+	ErrorCodes []string `json:"error-codes"` //nolint:tagliatelle // field name set by the providers
+}
+
+// siteverifyErrorReasons maps siteverify error-codes (hCaptcha, Turnstile, classic reCAPTCHA) to the page reason.
+//
+//nolint:gochecknoglobals
+var siteverifyErrorReasons = map[string]string{
+	"missing-input-secret":     ReasonSecretInvalid,
+	"invalid-input-secret":     ReasonSecretInvalid,
+	"sitekey-secret-mismatch":  ReasonKeyMismatch,
+	"not-using-dummy-passcode": ReasonKeyMismatch,
+	"missing-input-response":   ReasonInvalidToken,
+	"invalid-input-response":   ReasonInvalidToken,
+	"expired-input-response":   ReasonExpired,
+	"timeout-or-duplicate":     ReasonExpired,
+	"already-seen-response":    ReasonDupe,
+	"bad-request":              ReasonVerifierConfig,
+	"missing-remoteip":         ReasonVerifierConfig,
+	"invalid-remoteip":         ReasonVerifierConfig,
+	"internal-error":           ReasonVerifierUnavailable,
+}
+
+// siteverifyRejectReason is the reason of the first error code the table knows, else REJECTED.
+// Codes are matched exactly; an unknown code never reaches the page.
+func siteverifyRejectReason(errorCodes []string) string {
+	for _, code := range errorCodes {
+		if reason, known := siteverifyErrorReasons[code]; known {
+			return reason
+		}
+	}
+	return ReasonRejected
+}
+
+// siteverifyLogCodes is the provider's error codes for the reject log line, capped so a hostile
+// custom endpoint cannot flood the log.
+func siteverifyLogCodes(errorCodes []string) []string {
+	const maxCodes, maxCodeLength = 5, 64
+	if len(errorCodes) > maxCodes {
+		errorCodes = errorCodes[:maxCodes]
+	}
+	codes := make([]string, 0, len(errorCodes))
+	for _, code := range errorCodes {
+		if len(code) > maxCodeLength {
+			code = code[:maxCodeLength]
+		}
+		codes = append(codes, code)
+	}
+	return codes
 }
 
 // siteverifyRequest is the JSON body custom+json POSTs to the provider validate URL.
@@ -133,16 +181,17 @@ func (v *siteverifyVerifier) postSiteverify(response, remoteIP string) (*http.Re
 	return v.httpClient.PostForm(v.validateURL, body)
 }
 
-// Pass posts the token to siteverify and returns the decoded success bit.
+// Pass posts the token to siteverify and returns the decoded success bit with a reason.
 // userAgent is unused; siteverify does not send it.
 // A 4xx JSON answer is a reject with no error: a custom provider may answer a wrong solve that way.
-// Transport, a non-JSON answer, a status outside 2xx and 4xx, and JSON decode are the error return.
-// The error names the status and Content-Type only, never the secret, token, or body.
-func (v *siteverifyVerifier) Pass(token, remoteIP, userAgent string) (bool, error) {
+// Transport, a non-JSON answer, a status outside 2xx and 4xx, and JSON decode are the error return,
+// with VERIFIER_UNAVAILABLE. The error names the status and Content-Type only, never the secret,
+// token, or body.
+func (v *siteverifyVerifier) Pass(token, remoteIP, userAgent string) (Verdict, error) {
 	_ = userAgent
 	res, err := v.postSiteverify(token, remoteIP)
 	if err != nil {
-		return false, err
+		return failVerdict(ReasonVerifierUnavailable), err
 	}
 	defer func() {
 		_ = res.Body.Close()
@@ -154,17 +203,20 @@ func (v *siteverifyVerifier) Pass(token, remoteIP, userAgent string) (bool, erro
 	isSuccess := res.StatusCode >= 200 && res.StatusCode <= 299
 	isClientError := res.StatusCode >= 400 && res.StatusCode <= 499
 	if !isJSON || (!isSuccess && !isClientError) {
-		return false, fmt.Errorf("siteverify: status %d, content type %q", res.StatusCode, contentType)
+		return failVerdict(ReasonVerifierUnavailable), fmt.Errorf("siteverify: status %d, content type %q", res.StatusCode, contentType)
 	}
 	var captchaResponse responseProvider
 	err = json.NewDecoder(res.Body).Decode(&captchaResponse)
 	if err != nil {
-		return false, fmt.Errorf("siteverify: decode response: %w", err)
+		return failVerdict(ReasonVerifierUnavailable), fmt.Errorf("siteverify: decode response: %w", err)
 	}
 	if isClientError {
 		logger.Trace(v.log, "captcha:Validate", "statusCode", res.StatusCode, "success", false)
-		return false, nil
+		return rejectVerdict(siteverifyRejectReason(captchaResponse.ErrorCodes), "statusCode", res.StatusCode, "errorCodes", siteverifyLogCodes(captchaResponse.ErrorCodes)), nil
 	}
 	logger.Trace(v.log, "captcha:Validate", "success", captchaResponse.Success)
-	return captchaResponse.Success, nil
+	if captchaResponse.Success {
+		return passVerdict(), nil
+	}
+	return rejectVerdict(siteverifyRejectReason(captchaResponse.ErrorCodes), "errorCodes", siteverifyLogCodes(captchaResponse.ErrorCodes)), nil
 }

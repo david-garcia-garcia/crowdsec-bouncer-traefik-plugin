@@ -824,6 +824,34 @@ A custom template must put this hidden field inside its challenge form:
 
 The plugin uses it to recognise a leftover challenge form. Example: the visitor has the captcha open in two tabs, solves it in one, then submits the other. With the field, that second POST is redirected and never reaches your application. Without it, the captcha still works, but the second POST is forwarded to the backend (a route that only accepts GET answers 405). The provider's response field (`g-recaptcha-response`, `h-captcha-response`, ...) is not used for this, because your application's own forms may embed the same widget. When the loaded template does not contain the field, the plugin logs `crowdsec captcha template missing challenge marker` at startup.
 
+When the provider refuses a token or cannot check it, the page is served again with `{{ .Status }}` set to one of the codes below, and the stock page shows the matching message, the code, and a **Try again** button. The same refusal is logged once per 5 seconds per code, as `captcha:ServeHTTP:rejected:<code>`: at WARN for the codes marked *site*, which the site owner has to fix, at INFO otherwise. A provider error is logged as `captcha:ServeHTTP:validate`. After a refusal or an error, a `score` page does not run the check again on its own.
+
+| Code | When | Providers |
+| --- | --- | --- |
+| `LOW_SCORE` | The score is under `captchaEnterpriseMinScore`. | reCAPTCHA Enterprise |
+| `ACTION_MISMATCH` (*site*) | The token was issued for another action than `captchaEnterpriseAction`. | reCAPTCHA Enterprise |
+| `EXPIRED` | The token is too old, or the provider says it expired or was already used. | all |
+| `DUPE` | The token was already verified. | reCAPTCHA Enterprise, hCaptcha |
+| `INVALID_TOKEN` | The token is malformed, missing, or invalid. | all |
+| `BROWSER_ERROR` | Google says the browser failed to run the check. | reCAPTCHA Enterprise |
+| `KEY_MISMATCH` (*site*) | The token was issued for another site key, or the site key does not match the secret. | reCAPTCHA Enterprise, hCaptcha |
+| `DOMAIN_MISMATCH` (*site*) | The site key does not allow this domain. | reCAPTCHA Enterprise |
+| `SECRET_INVALID` (*site*) | The provider does not accept `captchaSecretKey`. | siteverify providers |
+| `VERIFIER_CONFIG` (*site*) | The provider refused the plugin's own request: wrong API key or project, missing permission, bad parameters. | all |
+| `VERIFIER_UNAVAILABLE` | The provider could not be reached, failed, or answered something unreadable. | all |
+| `REJECTED` | Refused with no more specific reason. | all |
+
+The stock page also shows codes found in the browser, with no request to the plugin:
+
+| Code | When |
+| --- | --- |
+| `SCRIPT_LOAD_FAILED` | The provider's script did not load: blocked by the network or an extension, or refused by the provider. Google refuses it for a `score` page whose site key is a `checkbox` key. |
+| `EXECUTE_FAILED` | `score` only. Google would not run the check: the site key does not exist, or it does not allow this domain. |
+| `EXECUTE_TIMEOUT` | `score` only. The check did not finish within 15 seconds. |
+| `WIDGET_ERROR` | The checkbox widget reported an error, for example a `score` key used as `checkbox`, or a domain the key does not allow. The provider's own error code, when it gives one, is shown next to it. |
+
+A custom template can show these too: print `{{ .Status }}`, and define `window.crowdsecCaptchaStatus(state, code, detail)` before the provider's script to receive the browser codes (`state` is `busy` or `error`). The stock page's messages are in one `messages` object at the top of `captcha.html`; copy it to translate them.
+
 #### `captchaSiteverifyHttpTimeoutSeconds`
 
 `int64` · default `10`
@@ -897,7 +925,7 @@ captchaEnabled: true
 
 `string` · no default
 
-`recaptcha-enterprise` only. `checkbox` or `score`. Required.
+`recaptcha-enterprise` only. `checkbox` or `score`. Required. It must match the type the site key was created with in Google Cloud: a key is either a checkbox key or a score key, and changing this setting without changing `captchaSiteKey` breaks the page (`SCRIPT_LOAD_FAILED` on a `score` page, `WIDGET_ERROR` on a `checkbox` page).
 
 #### `captchaEnterpriseAction`
 
@@ -909,7 +937,13 @@ captchaEnabled: true
 
 `string` · default `""`
 
-`recaptcha-enterprise` only. Minimum score to pass, greater than `0` and up to `1` (e.g. `"0.5"`). Required for `score` keys, ignored for `checkbox` keys.
+`recaptcha-enterprise` only. Minimum score to pass, greater than `0` and up to `1` (e.g. `"0.5"`). Required for `score` keys. Optional for `checkbox` keys: when set, it is checked the same way.
+
+#### `captchaEnterpriseScoreDelayMilliseconds`
+
+`int64` · default `1000`
+
+`recaptcha-enterprise` `score` keys only. How long the page waits, once Google's script has loaded, before it runs the check. The page shows a spinner meanwhile. From `0` to `10000`. Google's check itself adds about a second.
 
 ### Logging
 
