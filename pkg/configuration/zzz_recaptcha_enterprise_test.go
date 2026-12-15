@@ -286,3 +286,71 @@ func TestValidateParams_RecaptchaEnterprise(t *testing.T) {
 		})
 	}
 }
+
+// TestValidateParams_RecaptchaEnterpriseScoreDelay covers captchaEnterpriseScoreDelayMilliseconds.
+func TestValidateParams_RecaptchaEnterpriseScoreDelay(t *testing.T) {
+	log := logger.New("INFO")
+	tests := []struct {
+		name            string
+		config          *Config
+		wantErr         bool
+		wantErrContains string
+	}{
+		{
+			name: "Score delay 0 is accepted",
+			config: func() *Config {
+				cfg := newEnterpriseCaptchaConfig(t, CaptchaEnterpriseKeyTypeScore)
+				cfg.CaptchaEnterpriseScoreDelayMilliseconds = 0
+				return cfg
+			}(),
+			wantErr: false,
+		},
+		{
+			name: "Score delay at the cap is accepted",
+			config: func() *Config {
+				cfg := newEnterpriseCaptchaConfig(t, CaptchaEnterpriseKeyTypeScore)
+				cfg.CaptchaEnterpriseScoreDelayMilliseconds = MaxCaptchaEnterpriseScoreDelayMilliseconds
+				return cfg
+			}(),
+			wantErr: false,
+		},
+		{
+			name: "Negative score delay fails",
+			config: func() *Config {
+				cfg := newEnterpriseCaptchaConfig(t, CaptchaEnterpriseKeyTypeScore)
+				cfg.CaptchaEnterpriseScoreDelayMilliseconds = -1
+				return cfg
+			}(),
+			wantErr:         true,
+			wantErrContains: "CaptchaEnterpriseScoreDelayMilliseconds",
+		},
+		{
+			name: "Score delay over the cap fails",
+			config: func() *Config {
+				cfg := newEnterpriseCaptchaConfig(t, CaptchaEnterpriseKeyTypeScore)
+				cfg.CaptchaEnterpriseScoreDelayMilliseconds = MaxCaptchaEnterpriseScoreDelayMilliseconds + 1
+				return cfg
+			}(),
+			wantErr:         true,
+			wantErrContains: "CaptchaEnterpriseScoreDelayMilliseconds",
+		},
+		{
+			name: "Checkbox ignores the score delay",
+			config: func() *Config {
+				cfg := newEnterpriseCaptchaConfig(t, CaptchaEnterpriseKeyTypeCheckbox)
+				cfg.CaptchaEnterpriseScoreDelayMilliseconds = -1
+				return cfg
+			}(),
+			wantErr: false,
+		},
+	}
+	for _, tc := range tests {
+		err := ValidateParams(tc.config, log)
+		if tc.wantErr != (err != nil) {
+			t.Fatalf("%s: wantErr=%v, got %v", tc.name, tc.wantErr, err)
+		}
+		if err != nil && !strings.Contains(err.Error(), tc.wantErrContains) {
+			t.Fatalf("%s: error %q does not mention %q", tc.name, err, tc.wantErrContains)
+		}
+	}
+}

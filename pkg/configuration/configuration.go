@@ -73,6 +73,13 @@ const (
 	RateLimitStoreRedis = "redis"
 )
 
+const (
+	// DefaultCaptchaEnterpriseScoreDelayMilliseconds is the score page's wait before execute.
+	DefaultCaptchaEnterpriseScoreDelayMilliseconds = 1000
+	// MaxCaptchaEnterpriseScoreDelayMilliseconds caps that wait so a typo cannot stall every visitor.
+	MaxCaptchaEnterpriseScoreDelayMilliseconds = 10000
+)
+
 // Config the plugin configuration. Fields are alphabetical by json tag so
 // appsec / bouncer / captcha / lapi / log / reclaim form one visible block each.
 type Config struct {
@@ -192,6 +199,9 @@ type Config struct {
 	RateLimitStore                      string                       `json:"rateLimitStore,omitempty"`
 	RateLimitSyncRate                   string                       `json:"rateLimitSyncRate,omitempty"`
 	ReclaimGraceSeconds                 int64                        `json:"reclaimGraceSeconds,omitempty"`
+
+	// CaptchaEnterpriseScoreDelayMilliseconds is the score page's wait, once Google's script is ready, before execute.
+	CaptchaEnterpriseScoreDelayMilliseconds int64 `json:"captchaEnterpriseScoreDelayMilliseconds,omitempty"`
 }
 
 func contains(source []string, target string) bool {
@@ -365,6 +375,9 @@ func New() *Config {
 		CaptchaEnterpriseKeyType:            "",
 		CaptchaEnterpriseMinScore:           "",
 		CaptchaEnterpriseProjectID:          "",
+
+		CaptchaEnterpriseScoreDelayMilliseconds: DefaultCaptchaEnterpriseScoreDelayMilliseconds,
+
 		CaptchaFilePath:                     "/captcha.html",
 		CaptchaGateBindIP:                   true,
 		CaptchaGracePeriodSeconds:           86400,
@@ -960,6 +973,12 @@ func validateEnterpriseCaptcha(config *Config) error {
 	minScore := strings.TrimSpace(config.CaptchaEnterpriseMinScore)
 	if keyType == CaptchaEnterpriseKeyTypeScore && action == "" {
 		return errors.New("CaptchaEnterpriseAction: cannot be empty")
+	}
+	if keyType == CaptchaEnterpriseKeyTypeScore {
+		delay := config.CaptchaEnterpriseScoreDelayMilliseconds
+		if delay < 0 || delay > MaxCaptchaEnterpriseScoreDelayMilliseconds {
+			return fmt.Errorf("CaptchaEnterpriseScoreDelayMilliseconds: must be between 0 and %d", MaxCaptchaEnterpriseScoreDelayMilliseconds)
+		}
 	}
 	if minScore == "" {
 		if keyType == CaptchaEnterpriseKeyTypeScore {

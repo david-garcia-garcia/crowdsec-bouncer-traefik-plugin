@@ -100,6 +100,17 @@ func TestOwnershipKey_EnterpriseKnobChangeReclaims(t *testing.T) {
 	}
 }
 
+// TestOwnershipKey_ScoreDelayChangeReclaims proves the score delay is part of the ownership key.
+func TestOwnershipKey_ScoreDelayChangeReclaims(t *testing.T) {
+	left := testOwnerConfig(t, 10)
+	left.CaptchaEnterpriseScoreDelayMilliseconds = 1000
+	right := *left
+	right.CaptchaEnterpriseScoreDelayMilliseconds = 0
+	if OwnershipKey(left, "mw") == OwnershipKey(&right, "mw") {
+		t.Fatal("score delay change must change the ownership key")
+	}
+}
+
 // TestOwnershipKey_LogConfigChangeReclaims proves OwnershipKey forks when logLevel or logFormat changes.
 func TestOwnershipKey_LogConfigChangeReclaims(t *testing.T) {
 	left := testOwnerConfig(t, 10)

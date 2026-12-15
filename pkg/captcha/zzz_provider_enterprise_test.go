@@ -15,7 +15,7 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 )
 
-const enterpriseChallengePage = "BOOT={{ .BootScript }} JS={{ .FrontendJS }} CLASS={{ .FrontendKey }} DRAW={{ .DrawCheckbox }} ACTION={{ .Action }}"
+const enterpriseChallengePage = "BOOT={{ .BootScript }} JS={{ .FrontendJS }} CLASS={{ .FrontendKey }} DRAW={{ .DrawCheckbox }} ACTION={{ .Action }} STATUS={{ .Status }}"
 
 // enterpriseTrip records the reCAPTCHA Enterprise assessments request and returns a canned body.
 type enterpriseTrip struct {
@@ -108,8 +108,12 @@ func Test_New_enterpriseCheckboxAndScoreWidgets(t *testing.T) {
 	if score.widget.RetryAfterReject {
 		t.Fatal("score must not retry after reject")
 	}
-	if !strings.Contains(score.widget.BootScript, "window.grecaptcha") || !strings.Contains(score.widget.BootScript, "grecaptcha.enterprise.ready") || !strings.Contains(score.widget.BootScript, "execute") || !strings.Contains(score.widget.BootScript, ",2000)") {
+	if !strings.Contains(score.widget.BootScript, "window.grecaptcha") || !strings.Contains(score.widget.BootScript, "grecaptcha.enterprise.ready") || !strings.Contains(score.widget.BootScript, "execute") || !strings.Contains(score.widget.BootScript, "delay = 0;") {
 		t.Fatalf("score boot %q", score.widget.BootScript)
+	}
+	delayed := newTestEnterpriseClient(t, configuration.CaptchaEnterpriseKeyTypeScore, Enterprise{Action: "login", MinScore: "0.5", ScoreDelayMilliseconds: 1500}, nil)
+	if !strings.Contains(delayed.widget.BootScript, "delay = 1500;") {
+		t.Fatalf("score boot must carry the configured delay: %q", delayed.widget.BootScript)
 	}
 }
 
@@ -342,19 +346,33 @@ func Test_ServeHTTP_checkboxRejectKeepsBoot(t *testing.T) {
 	}
 }
 
-func Test_ServeHTTP_enterpriseErrorRendersWithBoot(t *testing.T) {
-	trip := &enterpriseTrip{status: http.StatusInternalServerError, body: `{"error":{"message":"denied"}}`}
-	client := newTestEnterpriseClient(t, configuration.CaptchaEnterpriseKeyTypeScore, Enterprise{Action: "login", MinScore: "0.5"}, &http.Client{Transport: trip})
-	rw := httptest.NewRecorder()
-	client.ServeHTTP(rw, testCaptchaRequest(enterpriseSolverPOST(), "192.0.2.10"), "", "")
-	if rw.Code != http.StatusOK {
-		t.Fatalf("error want 200, got %d", rw.Code)
+// Test_ServeHTTP_enterpriseErrorShowsReasonWithoutBoot proves a provider error renders the score page
+// with its reason and without the boot script, so a failing Google cannot loop the browser:
+// a 4xx is the bouncer's own request refused, anything else is the provider unavailable.
+func Test_ServeHTTP_enterpriseErrorShowsReasonWithoutBoot(t *testing.T) {
+	cases := map[int]string{
+		http.StatusInternalServerError: ReasonVerifierUnavailable,
+		http.StatusForbidden:           ReasonVerifierConfig,
+		http.StatusBadRequest:          ReasonVerifierConfig,
 	}
-	if !strings.Contains(rw.Body.String(), "grecaptcha.enterprise.ready") {
-		t.Fatalf("error must render with boot: %s", rw.Body.String())
-	}
-	if strings.Contains(rw.Result().Header.Get("Set-Cookie"), gateCookieName+"=") {
-		t.Fatal("error must not mint the gate")
+	for status, want := range cases {
+		trip := &enterpriseTrip{status: status, body: `{"error":{"message":"denied"}}`}
+		client := newTestEnterpriseClient(t, configuration.CaptchaEnterpriseKeyTypeScore, Enterprise{Action: "login", MinScore: "0.5"}, &http.Client{Transport: trip})
+		rw := httptest.NewRecorder()
+		client.ServeHTTP(rw, testCaptchaRequest(enterpriseSolverPOST(), "192.0.2.10"), "", "")
+		if rw.Code != http.StatusOK {
+			t.Fatalf("status %d: want 200, got %d", status, rw.Code)
+		}
+		body := rw.Body.String()
+		if strings.Contains(body, "grecaptcha.enterprise.ready") {
+			t.Fatalf("status %d: error must not render the boot: %s", status, body)
+		}
+		if !strings.Contains(body, "STATUS="+want) {
+			t.Fatalf("status %d: want STATUS=%s: %s", status, want, body)
+		}
+		if strings.Contains(rw.Result().Header.Get("Set-Cookie"), gateCookieName+"=") {
+			t.Fatalf("status %d: error must not mint the gate", status)
+		}
 	}
 }
 
