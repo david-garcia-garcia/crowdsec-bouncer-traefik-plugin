@@ -14,17 +14,17 @@ Not yet.
 **End users.** None.
 
 ## Merge readiness
-In progress. 1 items remain.
+Ready for review. 1 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: b956f935
+Reviewed head: 6cb6438e
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
-| Overall readiness | 1/6 | Not ready |
-| CI proof | 1/6 | not seen |
+| Overall readiness | 6/6 | Ready |
+| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/50690990046 |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -34,8 +34,8 @@ Owner decision: Required. See Explore Decisions.
 | Branch | 2026-12-20-appsec-uri-origin-form pushed | `git` |
 | OpenSpec | send-appsec-uri-in-origin-form | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/249 | pr-host |
-| CI | not seen | caller omitted CI snapshot |
-| Local tests | none | handoff.yaml localTests |
+| CI | build 50690990046 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/50690990046 | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/50690990046 |
+| Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
 ## Specs
@@ -57,7 +57,7 @@ None.
 
 
 ## How this fits together
-Ticket 2026-12-20-appsec-uri-origin-form on branch 2026-12-20-appsec-uri-origin-form targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/249; CI not seen.
+Ticket 2026-12-20-appsec-uri-origin-form on branch 2026-12-20-appsec-uri-origin-form targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/249; CI build 50690990046 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/50690990046.
 
 ## Explore Decisions
 | Question | Rank | Decision | By |
@@ -78,7 +78,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 5 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | b956f935450926d639bc14873e38105dd843f6c9 | Card must match the branch you measured |
+| Reviewed head | 6cb6438e95fa619b66ac38c334f9d95fb4e1ccc6 | Card must match the branch you measured |
 
 ### Stored data model
 None.

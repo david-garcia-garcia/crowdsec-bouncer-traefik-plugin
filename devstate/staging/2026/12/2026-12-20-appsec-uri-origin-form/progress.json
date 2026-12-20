@@ -20,8 +20,8 @@
     },
     "implement": {
       "work": true,
-      "card": false,
-      "at": null
+      "card": true,
+      "at": "2026-12-20T23:02:51.928Z"
     },
     "codereview": {
       "work": false,
