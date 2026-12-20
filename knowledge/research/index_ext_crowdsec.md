@@ -64,3 +64,8 @@ description: What CrowdSec returns on watchers/login and how official apiclient 
 priority: normal
 local: ext_crowdsec_capi_watchers-login/
 description: What CrowdSec CAPI accepts on POST /watchers/login and which fields the official client sends.
+
+## AppSec request URI
+priority: normal
+local: ext_crowdsec_appsec_request-uri/
+description: How CrowdSec v1.8.3 AppSec parses X-Crowdsec-Appsec-Uri, drops a URI with a scheme, and decides the challenge cookie Secure flag.
