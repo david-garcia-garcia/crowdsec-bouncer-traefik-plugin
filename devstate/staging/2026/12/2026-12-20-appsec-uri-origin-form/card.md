@@ -17,7 +17,7 @@ Not yet.
 In progress. 1 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: 02ded359
+Reviewed head: b956f935
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -32,14 +32,22 @@ Owner decision: Required. See Explore Decisions.
 | Check | Result | Evidence |
 | --- | --- | --- |
 | Branch | 2026-12-20-appsec-uri-origin-form pushed | `git` |
-| OpenSpec | none | `openspec/` |
+| OpenSpec | send-appsec-uri-in-origin-form | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/249 | pr-host |
 | CI | not seen | caller omitted CI snapshot |
 | Local tests | none | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
 ## Specs
-None.
+Worktree:
+- [build_e2e_pester_crowdsec-stack](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-20-appsec-uri-origin-form/openspec/changes/send-appsec-uri-in-origin-form/proposal.md) — modified
+- [core_plugin_appsec_bot-detection](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-20-appsec-uri-origin-form/openspec/changes/send-appsec-uri-in-origin-form/proposal.md) — modified
+- [core_plugin_appsec_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-20-appsec-uri-origin-form/openspec/changes/send-appsec-uri-in-origin-form/proposal.md) — modified
+- [core_plugin_clientrequest_inbound-request](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-20-appsec-uri-origin-form/openspec/changes/send-appsec-uri-in-origin-form/proposal.md) — modified
+
+Completed:
+- [core_plugin_clientrequest_inbound-request](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-20-appsec-uri-origin-form/openspec/specs/core_plugin_clientrequest_inbound-request/spec.md) — modified
+
 
 ## Deviations from the ask
 None.
@@ -68,9 +76,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | none | Same list as ## Specs |
+| Specs in this PR | 0 added / 5 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 02ded359d3d6751dd9f20a4a5a0da69a89244aa4 | Card must match the branch you measured |
+| Reviewed head | b956f935450926d639bc14873e38105dd843f6c9 | Card must match the branch you measured |
 
 ### Stored data model
 None.
