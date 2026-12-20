@@ -148,12 +148,12 @@ http:
             - 10.0.10.23/32
             - 10.0.20.0/24
           bouncerLapiFailureAction: ban
+          bouncerLapiRedisFailureAction: ban
           bouncerOriginBasedDecisionRemap:
             CAPI:
               ban: captcha
             lists:firehol_level1:
               ban: captcha
-          bouncerRedisUnreachableBlock: true
           bouncerRemediationHeadersCustomName: cs-remediation
           bouncerRemediationStatusCode: 403
           bouncerTraceHeadersCustomName: X-Request-ID
@@ -204,7 +204,6 @@ http:
           lapiTlsInsecureVerify: false
           lapiUpdateIntervalSeconds: 60
           lapiUpdateMaxFailure: 0
-          logFilePath: ""
           logFormat: common
           logLevel: DEBUG
           rateLimitAlgorithm: slidingWindow
@@ -258,7 +257,7 @@ This middleware connects to LAPI and shares the connection as `lapiInstanceName`
 
 #### `lapiInstanceName`
 
-`string` · default the middleware name
+`string` · default the middleware name with its provider (`<middleware>@<provider>`, see [Middleware architecture](middleware-architecture.md))
 
 Name under which the LAPI connection is shared, or which one to use. See [Middleware architecture](middleware-architecture.md).
 
@@ -270,7 +269,7 @@ This middleware connects to AppSec and shares the connection as `appsecInstanceN
 
 #### `appsecInstanceName`
 
-`string` · default the middleware name
+`string` · default the middleware name with its provider (`<middleware>@<provider>`, see [Middleware architecture](middleware-architecture.md))
 
 Name under which the AppSec connection is shared, or which one to use. See [Middleware architecture](middleware-architecture.md).
 
@@ -282,7 +281,7 @@ This middleware sets up the captcha provider and shares it as `captchaInstanceNa
 
 #### `captchaInstanceName`
 
-`string` · default the middleware name
+`string` · default the middleware name with its provider (`<middleware>@<provider>`, see [Middleware architecture](middleware-architecture.md))
 
 Name under which the captcha provider is shared, or which one to use. See [Middleware architecture](middleware-architecture.md).
 
@@ -294,7 +293,7 @@ This middleware connects to the ModSecurity CRS sidecar and shares the connectio
 
 #### `modsecInstanceName`
 
-`string` · default the middleware name when it connects
+`string` · default the middleware name with its provider (`<middleware>@<provider>`, see [Middleware architecture](middleware-architecture.md)) when it connects
 
 Name under which the sidecar connection is shared, or which one to use. See [Middleware architecture](middleware-architecture.md).
 
@@ -306,7 +305,7 @@ Open the rate-limit Redis connection and share it, with `rateLimitBuckets` and t
 
 #### `rateLimitInstanceName`
 
-`string` · default the middleware name when `rateLimitEnabled`
+`string` · default the middleware name with its provider (`<middleware>@<provider>`, see [Middleware architecture](middleware-architecture.md)) when `rateLimitEnabled`
 
 On the middleware with `rateLimitEnabled`: the name its policy is shared as. On a middleware with `bouncerEnabled`: the policy this router applies, counted under this middleware's name. A middleware with neither `bouncerEnabled` nor `rateLimitEnabled` fails at startup when it sets it. See [Limit how often a client calls a route](rate-limit.md).
 
@@ -326,7 +325,7 @@ What this router does with each request. These settings are per router, even whe
 
 Rules that, for matching requests, skip checks or force a ban or captcha. Each rule has a unique `name` (no `:`), conditions, and an `action` list.
 
-- Conditions (all optional, all must match): `method`, `path`, `host`, `headers`, `cookies`. Values are regular expressions matched anywhere in the value, so anchor them (`^/health$`). `method` accepts a leading `!` to negate (`!POST`). An empty header or cookie pattern means "is present". A rule must have at least one condition.
+- Conditions (all optional, all must match): `method`, `path`, `host`, `headers`, `cookies`. Values are regular expressions matched anywhere in the value, so anchor them (`^/health$`). Matching is case-sensitive: to ignore case, start the pattern with `(?i)` (`(?i)^/admin`, `(?i)bot`). `method` accepts a leading `!` to negate (`!POST`). `host` is matched against the host name in lower case, without the port and without a trailing dot, so `RULES.TEST.:443` reads `rules.test`; write the pattern in lower case or start it with `(?i)`. An empty header or cookie pattern means "is present". A rule must have at least one condition.
 - Actions: `bypass` (skip LAPI, AppSec, and ModSec), `bypassLapi`, `bypassAppsec`, `bypassModsec`, `bypassCaptcha`, `bypassRateLimit` (skip only the [rate limit](rate-limit.md); `bypass` does not skip it), `captcha`, `ban`. `ban` must be the only action of its rule. `captcha` and `bypassCaptcha` cannot share a rule.
 - Every matching rule applies. A `ban` applies immediately. A `captcha` is shown unless CrowdSec bans the client anyway.
 - A `bypass`, `bypassLapi`, `bypassAppsec`, `bypassModsec` or `bypassRateLimit` rule with a `path` only skips checks when the path can be read one way. If the request path has percent-encoding (`%2F`, `%20`...), `;`, `\`, `*`, or `.`, `..` or empty segments, the rule still applies its `captcha` but skips nothing. Some backends read such paths differently: Java servers read `/health/..;/admin` as `/admin`. Anchoring the pattern does not prevent this; this check does.
@@ -422,6 +421,12 @@ What to do when LAPI cannot give an answer: `ban`, `passthrough`, or `captcha`. 
 
 What to do while the ModSec backoff gate skips the sidecar (`modsecUnhealthyBackOffPeriodSecs`): `passthrough`, `ban`, or `captcha`, as for AppSec. The sidecar is not called. Per router. Verdict header `ban:modsec-backoff` or `captcha:modsec-backoff`. See [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff).
 
+#### `bouncerLapiRedisFailureAction`
+
+`string` · default `ban`
+
+What to do when the LAPI Redis cache cannot be read: `ban`, `passthrough`, or `captcha`. Every failure counts: Redis cannot be reached, answers in more than about 1 second, or answers with an error (TLS rejected, wrong or missing password). `passthrough` skips the LAPI check and the request goes on to the next checks. `bouncerLapiFailureAction` does not apply. See [The LAPI Redis cache](failure-modes.md#the-lapi-redis-cache).
+
 #### `bouncerModsecFailureAction`
 
 `string` · default `passthrough`
@@ -433,12 +438,6 @@ What to do when the ModSecurity sidecar gives no verdict (5xx, timeout, unreacha
 `map[string]map[string]string` · default `{}`
 
 Turn bans or captchas from specific origins into a captcha or a pass on this router. See [Show a community ban as a captcha](how-to/community-ban-as-captcha.md).
-
-#### `bouncerRedisUnreachableBlock`
-
-`bool` · default `true`
-
-When the LAPI Redis cache cannot be reached, ban (`true`) or skip the LAPI check (`false`). A Redis that answers too slowly bans either way. `bouncerLapiFailureAction` does not apply. See [The LAPI Redis cache](failure-modes.md#the-lapi-redis-cache).
 
 #### `bouncerRemediationHeadersCustomName`
 
@@ -596,7 +595,7 @@ Redis primary, `host:port`.
 
 `[]string` · default `[]`
 
-Redis replicas for reads, used in turn. Defaults to `lapiRedisHost`. Reads do not fall back to the primary, so an outage of the replicas blocks requests (see `bouncerRedisUnreachableBlock`) even if the primary is up.
+Redis replicas for reads, used in turn. Defaults to `lapiRedisHost`. Reads do not fall back to the primary, so an outage of the replicas blocks requests (see [`bouncerLapiRedisFailureAction`](#bouncerlapiredisfailureaction)) even if the primary is up.
 
 #### `lapiRedisPassword`
 
@@ -843,6 +842,34 @@ A custom template must put this hidden field inside its challenge form:
 
 The plugin uses it to recognise a leftover challenge form. Example: the visitor has the captcha open in two tabs, solves it in one, then submits the other. With the field, that second POST is redirected and never reaches your application. Without it, the captcha still works, but the second POST is forwarded to the backend (a route that only accepts GET answers 405). The provider's response field (`g-recaptcha-response`, `h-captcha-response`, ...) is not used for this, because your application's own forms may embed the same widget. When the loaded template does not contain the field, the plugin logs `crowdsec captcha template missing challenge marker` at startup.
 
+When the provider refuses a token or cannot check it, the page is served again with `{{ .Status }}` set to one of the codes below, and the stock page shows the matching message, the code, and a **Try again** button. The same refusal is logged once per 5 seconds per code, as `captcha:ServeHTTP:rejected:<code>`: at WARN for the codes marked *site*, which the site owner has to fix, at INFO otherwise. A provider error is logged as `captcha:ServeHTTP:validate`. After a refusal or an error, a `score` page does not run the check again on its own.
+
+| Code | When | Providers |
+| --- | --- | --- |
+| `LOW_SCORE` | The score is under `captchaEnterpriseMinScore`. | reCAPTCHA Enterprise |
+| `ACTION_MISMATCH` (*site*) | The token was issued for another action than `captchaEnterpriseAction`. | reCAPTCHA Enterprise |
+| `EXPIRED` | The token is too old, or the provider says it expired or was already used. | all |
+| `DUPE` | The token was already verified. | reCAPTCHA Enterprise, hCaptcha |
+| `INVALID_TOKEN` | The token is malformed, missing, or invalid. | all |
+| `BROWSER_ERROR` | Google says the browser failed to run the check. | reCAPTCHA Enterprise |
+| `KEY_MISMATCH` (*site*) | The token was issued for another site key, or the site key does not match the secret. | reCAPTCHA Enterprise, hCaptcha |
+| `DOMAIN_MISMATCH` (*site*) | The site key does not allow this domain. | reCAPTCHA Enterprise |
+| `SECRET_INVALID` (*site*) | The provider does not accept `captchaSecretKey`. | siteverify providers |
+| `VERIFIER_CONFIG` (*site*) | The provider refused the plugin's own request: wrong API key or project, missing permission, bad parameters. | all |
+| `VERIFIER_UNAVAILABLE` | The provider could not be reached, failed, or answered something unreadable. | all |
+| `REJECTED` | Refused with no more specific reason. | all |
+
+The stock page also shows codes found in the browser, with no request to the plugin:
+
+| Code | When |
+| --- | --- |
+| `SCRIPT_LOAD_FAILED` | The provider's script did not load: blocked by the network or an extension, or refused by the provider. Google refuses it for a `score` page whose site key is a `checkbox` key, so on a `score` page the stock message also suggests a key made for another type of check. |
+| `EXECUTE_FAILED` | `score` only. Google would not run the check: the site key does not exist, or it does not allow this domain. |
+| `EXECUTE_TIMEOUT` | `score` only. The check did not finish within 15 seconds. |
+| `WIDGET_ERROR` | The checkbox widget reported an error, for example a `score` key used as `checkbox`, or a domain the key does not allow. The provider's own error code, when it gives one, is shown next to it. |
+
+A custom template can show these too: print `{{ .Status }}`, and define `window.crowdsecCaptchaStatus(state, code, detail)` before the provider's script to receive the browser codes (`state` is `busy` or `error`). The stock page's messages are in one `messages` object at the top of `captcha.html`; copy it to translate them.
+
 #### `captchaSiteverifyHttpTimeoutSeconds`
 
 `int64` · default `10`
@@ -916,7 +943,7 @@ captchaEnabled: true
 
 `string` · no default
 
-`recaptcha-enterprise` only. `checkbox` or `score`. Required.
+`recaptcha-enterprise` only. `checkbox` or `score`. Required. It must match the type the site key was created with in Google Cloud: a key is either a checkbox key or a score key, and changing this setting without changing `captchaSiteKey` breaks the page (`SCRIPT_LOAD_FAILED` on a `score` page, `WIDGET_ERROR` on a `checkbox` page).
 
 #### `captchaEnterpriseAction`
 
@@ -928,9 +955,17 @@ captchaEnabled: true
 
 `string` · default `""`
 
-`recaptcha-enterprise` only. Minimum score to pass, greater than `0` and up to `1` (e.g. `"0.5"`). Required for `score` keys, ignored for `checkbox` keys.
+`recaptcha-enterprise` only. Minimum score to pass, greater than `0` and up to `1` (e.g. `"0.5"`). Required for `score` keys. Optional for `checkbox` keys: when set, it is checked the same way.
+
+#### `captchaEnterpriseScoreDelayMilliseconds`
+
+`int64` · default `1000`
+
+`recaptcha-enterprise` `score` keys only. How long the page waits, once Google's script has loaded, before it runs the check. The page shows a spinner meanwhile. From `0` to `10000`. Google's check itself adds about a second.
 
 ### Logging
+
+The plugin writes its logs to stdout, next to Traefik's own. Send them to a file, rotate them, or ship them with Traefik's or the container runtime's log handling (for example the Docker logging driver or journald).
 
 #### `logLevel`
 
@@ -943,12 +978,6 @@ captchaEnabled: true
 `string` · default `common`
 
 `common` (text) or `json`.
-
-#### `logFilePath`
-
-`string` · default `""`
-
-Write logs to this file instead of stdout/stderr. Must be writable by Traefik.
 
 ## Read a value from a file
 

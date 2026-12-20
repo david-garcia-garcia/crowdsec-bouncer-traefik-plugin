@@ -78,6 +78,13 @@ const (
 	RateLimitStoreRedis = "redis"
 )
 
+const (
+	// DefaultCaptchaEnterpriseScoreDelayMilliseconds is the score page's wait before execute.
+	DefaultCaptchaEnterpriseScoreDelayMilliseconds = 1000
+	// MaxCaptchaEnterpriseScoreDelayMilliseconds caps that wait so a typo cannot stall every visitor.
+	MaxCaptchaEnterpriseScoreDelayMilliseconds = 10000
+)
+
 // Config the plugin configuration. Fields are alphabetical by json tag so
 // appsec / bouncer / captcha / lapi / log / reclaim form one visible block each.
 type Config struct {
@@ -111,10 +118,10 @@ type Config struct {
 	BouncerForwardedHeadersTrustedIPs   []string                     `json:"bouncerForwardedHeadersTrustedIps,omitempty"`
 	BouncerLapiBackOffAction            string                       `json:"bouncerLapiBackOffAction,omitempty"`
 	BouncerLapiFailureAction            string                       `json:"bouncerLapiFailureAction,omitempty"`
+	BouncerLapiRedisFailureAction       string                       `json:"bouncerLapiRedisFailureAction,omitempty"`
 	BouncerModsecBackOffAction          string                       `json:"bouncerModsecBackOffAction,omitempty"`
 	BouncerModsecFailureAction          string                       `json:"bouncerModsecFailureAction,omitempty"`
 	BouncerOriginBasedDecisionRemap     map[string]map[string]string `json:"bouncerOriginBasedDecisionRemap,omitempty"`
-	BouncerRedisUnreachableBlock        bool                         `json:"bouncerRedisUnreachableBlock,omitempty"`
 	BouncerRemediationHeadersCustomName string                       `json:"bouncerRemediationHeadersCustomName,omitempty"`
 	BouncerRemediationStatusCode        int                          `json:"bouncerRemediationStatusCode,omitempty"`
 	BouncerTraceHeadersCustomName       string                       `json:"bouncerTraceHeadersCustomName,omitempty"`
@@ -176,7 +183,6 @@ type Config struct {
 	LapiUnhealthyBackOffPeriodSecs      int64                        `json:"lapiUnhealthyBackOffPeriodSecs,omitempty"`
 	LapiUpdateIntervalSeconds           int64                        `json:"lapiUpdateIntervalSeconds,omitempty"`
 	LapiUpdateMaxFailure                int64                        `json:"lapiUpdateMaxFailure,omitempty"`
-	LogFilePath                         string                       `json:"logFilePath,omitempty"`
 	LogFormat                           string                       `json:"logFormat,omitempty"`
 	LogLevel                            string                       `json:"logLevel,omitempty"`
 	ModsecBodyLimit                     int64                        `json:"modsecBodyLimit,omitempty"`
@@ -200,6 +206,9 @@ type Config struct {
 	RateLimitStore                      string                       `json:"rateLimitStore,omitempty"`
 	RateLimitSyncRate                   string                       `json:"rateLimitSyncRate,omitempty"`
 	ReclaimGraceSeconds                 int64                        `json:"reclaimGraceSeconds,omitempty"`
+
+	// CaptchaEnterpriseScoreDelayMilliseconds is the score page's wait, once Google's script is ready, before execute.
+	CaptchaEnterpriseScoreDelayMilliseconds int64 `json:"captchaEnterpriseScoreDelayMilliseconds,omitempty"`
 }
 
 func contains(source []string, target string) bool {
@@ -234,6 +243,7 @@ func validateGatedLegActions(config *Config) error {
 	captchaInstanceReady := captchaInstanceNameReadyAfterOwnerFill(config)
 	fieldActions := [][2]string{
 		{"BouncerLapiFailureAction", config.BouncerLapiFailureAction},
+		{"BouncerLapiRedisFailureAction", config.BouncerLapiRedisFailureAction},
 		{"BouncerAppsecFailureAction", config.BouncerAppsecFailureAction},
 		{"BouncerModsecFailureAction", config.BouncerModsecFailureAction},
 		{"BouncerLapiBackOffAction", config.BouncerLapiBackOffAction},
@@ -273,6 +283,15 @@ func EffectiveAppsecBodyLimit(limit int64) int64 {
 		return DefaultAppsecBodyLimit
 	}
 	return limit
+}
+
+// EffectiveLapiRedisFailureAction maps empty config to ban: a LAPI Redis cache that cannot be
+// read never lets a banned IP through unless the operator asks otherwise.
+func EffectiveLapiRedisFailureAction(action string) string {
+	if action == "" {
+		return FailureActionBan
+	}
+	return action
 }
 
 // EffectiveLapiBackOffAction maps empty config to ban: while the LAPI live/none gate
@@ -354,10 +373,10 @@ func New() *Config {
 		BouncerForwardedHeadersTrustedIPs:   []string{},
 		BouncerLapiBackOffAction:            FailureActionBan,
 		BouncerLapiFailureAction:            FailureActionBan,
+		BouncerLapiRedisFailureAction:       FailureActionBan,
 		BouncerModsecBackOffAction:          FailureActionPassthrough,
 		BouncerModsecFailureAction:          FailureActionPassthrough,
 		BouncerOriginBasedDecisionRemap:     map[string]map[string]string{},
-		BouncerRedisUnreachableBlock:        true,
 		BouncerRemediationHeadersCustomName: "",
 		BouncerRemediationStatusCode:        http.StatusForbidden,
 		BouncerTraceHeadersCustomName:       "",
@@ -373,6 +392,9 @@ func New() *Config {
 		CaptchaEnterpriseKeyType:            "",
 		CaptchaEnterpriseMinScore:           "",
 		CaptchaEnterpriseProjectID:          "",
+
+		CaptchaEnterpriseScoreDelayMilliseconds: DefaultCaptchaEnterpriseScoreDelayMilliseconds,
+
 		CaptchaFilePath:                     "/captcha.html",
 		CaptchaGateBindIP:                   true,
 		CaptchaGracePeriodSeconds:           86400,
@@ -399,7 +421,6 @@ func New() *Config {
 		LapiUnhealthyBackOffPeriodSecs:      DefaultLapiUnhealthyBackOffPeriodSecs,
 		LapiUpdateIntervalSeconds:           60,
 		LapiUpdateMaxFailure:                0,
-		LogFilePath:                         "",
 		LogFormat:                           "common",
 		LogLevel:                            LogINFO,
 		ModsecBodyLimit:                     DefaultModsecBodyLimit,
@@ -844,18 +865,10 @@ func rejectMissingEnabledAppsecHost(config *Config, appsecScheme string) error {
 	return nil
 }
 
-// validateLogging rejects an unknown log level and an unwritable LogFilePath.
+// validateLogging rejects an unknown log level.
 func validateLogging(config *Config) error {
 	if !contains([]string{LogTRACE, LogDEBUG, LogINFO, LogWARN, LogERROR}, strings.ToUpper(config.LogLevel)) {
 		return fmt.Errorf("LogLevel should be one of (%s,%s,%s,%s,%s)", LogTRACE, LogDEBUG, LogINFO, LogWARN, LogERROR)
-	}
-	if config.LogFilePath != "" {
-		// Prove the path is writable, then close so ValidateParams does not keep the check descriptor.
-		checkFile, err := os.OpenFile(filepath.Clean(config.LogFilePath), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
-		if err != nil {
-			return fmt.Errorf("LogFilePath is not writable %w", err)
-		}
-		_ = checkFile.Close()
 	}
 	return nil
 }
@@ -978,6 +991,12 @@ func validateEnterpriseCaptcha(config *Config) error {
 	minScore := strings.TrimSpace(config.CaptchaEnterpriseMinScore)
 	if keyType == CaptchaEnterpriseKeyTypeScore && action == "" {
 		return errors.New("CaptchaEnterpriseAction: cannot be empty")
+	}
+	if keyType == CaptchaEnterpriseKeyTypeScore {
+		delay := config.CaptchaEnterpriseScoreDelayMilliseconds
+		if delay < 0 || delay > MaxCaptchaEnterpriseScoreDelayMilliseconds {
+			return fmt.Errorf("CaptchaEnterpriseScoreDelayMilliseconds: must be between 0 and %d", MaxCaptchaEnterpriseScoreDelayMilliseconds)
+		}
 	}
 	if minScore == "" {
 		if keyType == CaptchaEnterpriseKeyTypeScore {

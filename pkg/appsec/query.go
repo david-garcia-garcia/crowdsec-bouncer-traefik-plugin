@@ -243,7 +243,7 @@ func (c *Client) newAppsecForwardRequest(req clientrequest.Request, ctrl *http.R
 	appsecReq.Header.Set(crowdsecAppsecIPHeader, req.IPAddrString())
 	appsecReq.Header.Set(crowdsecAppsecVerbHeader, req.Method)
 	appsecReq.Header.Set(crowdsecAppsecHostHeader, req.Host)
-	appsecReq.Header.Set(crowdsecAppsecURIHeader, req.AbsoluteURL())
+	appsecReq.Header.Set(crowdsecAppsecURIHeader, req.OriginFormURI())
 	appsecReq.Header.Set(crowdsecAppsecUserAgent, req.Header.Get("User-Agent"))
 	appsecReq.Header.Set("User-Agent", "Crowdsec-Bouncer-Traefik-Plugin/"+c.pluginVersion)
 	// Two ASCII digits, major then minor, so AppSec can populate r.Proto. Skip 0 so AppSec keeps the listener proto.

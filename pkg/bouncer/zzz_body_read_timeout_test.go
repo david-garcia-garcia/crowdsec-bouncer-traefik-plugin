@@ -77,7 +77,7 @@ func oneSecondReadTimeoutAppsec(t *testing.T, hits *atomic.Int32) *appsec.Client
 	cfg.AppsecScheme = "http"
 	cfg.AppsecBodyReadTimeoutSeconds = 1
 	cfg.AppsecUnhealthyBackOffPeriodSecs = 0
-	client, err := appsec.New(cfg, logger.New("ERROR", ""), "test", "n", "k")
+	client, err := appsec.New(cfg, logger.New("ERROR"), "test", "n", "k")
 	if err != nil {
 		t.Fatal(err)
 	}

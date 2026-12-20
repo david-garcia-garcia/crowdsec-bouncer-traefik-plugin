@@ -43,7 +43,7 @@ func TestEffectiveAppsecBodyLimit(t *testing.T) {
 
 // TestValidateParams_WafBodyReadTimeouts proves each leg's body read timeout is at least 1.
 func TestValidateParams_WafBodyReadTimeouts(t *testing.T) {
-	log := logger.New("INFO", "")
+	log := logger.New("INFO")
 	if err := ValidateParams(getMinimalConfig(), log); err != nil {
 		t.Fatalf("defaults: %v", err)
 	}
@@ -65,7 +65,7 @@ func TestValidateParams_WafBodyReadTimeouts(t *testing.T) {
 
 // TestValidateParams_AppsecBodyLimitNotRangeChecked proves 0 and -1 are accepted: both mean the default cap.
 func TestValidateParams_AppsecBodyLimitNotRangeChecked(t *testing.T) {
-	log := logger.New("INFO", "")
+	log := logger.New("INFO")
 	for _, limit := range []int64{0, -1} {
 		cfg := getMinimalConfig()
 		cfg.AppsecBodyLimit = limit

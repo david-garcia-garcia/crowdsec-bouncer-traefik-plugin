@@ -40,9 +40,11 @@ type ownership struct {
 	EnterpriseKeyType            string `json:"enterpriseKeyType"`
 	EnterpriseMinScore           string `json:"enterpriseMinScore"`
 	EnterpriseProjectID          string `json:"enterpriseProjectId"`
-	LogFilePath                  string `json:"logFilePath"`
-	LogFormat                    string `json:"logFormat"`
-	LogLevel                     string `json:"logLevel"`
+
+	EnterpriseScoreDelayMilliseconds int64 `json:"enterpriseScoreDelayMilliseconds"`
+
+	LogFormat string `json:"logFormat"`
+	LogLevel  string `json:"logLevel"`
 }
 
 func ownershipFrom(cfg *configuration.Config, middlewareName string) ownership {
@@ -71,9 +73,11 @@ func ownershipFrom(cfg *configuration.Config, middlewareName string) ownership {
 		EnterpriseKeyType:            cfg.CaptchaEnterpriseKeyType,
 		EnterpriseMinScore:           cfg.CaptchaEnterpriseMinScore,
 		EnterpriseProjectID:          cfg.CaptchaEnterpriseProjectID,
-		LogFilePath:                  cfg.LogFilePath,
-		LogFormat:                    cfg.LogFormat,
-		LogLevel:                     cfg.LogLevel,
+
+		EnterpriseScoreDelayMilliseconds: cfg.CaptchaEnterpriseScoreDelayMilliseconds,
+
+		LogFormat: cfg.LogFormat,
+		LogLevel:  cfg.LogLevel,
 	}
 }
 
@@ -163,6 +167,8 @@ func newOwnerClient(cfg *configuration.Config, log *slog.Logger, middlewareName,
 			KeyType:   cfg.CaptchaEnterpriseKeyType,
 			MinScore:  cfg.CaptchaEnterpriseMinScore,
 			ProjectID: cfg.CaptchaEnterpriseProjectID,
+
+			ScoreDelayMilliseconds: cfg.CaptchaEnterpriseScoreDelayMilliseconds,
 		},
 	)
 	if err != nil {

@@ -52,7 +52,7 @@ The repository SHALL keep `tests/e2e/mock/` and `make e2e_mock` as the mock suit
 - **THEN** a benign `/appsec` request is allowed and a SQL-injection query string is forbidden
 
 ### Requirement: CI runs Pester and mock as separate jobs
-GitHub Actions on pull requests SHALL run `make e2e_mock` in one job and `tests/e2e/real/Test-Integration.ps1` as a matrix of Pester domains `lapi`, `appsec`, `lifecycle`, and `modsec`. Traefik and Crowdsec image tags SHALL match this tree's examples (`traefik:v3.7.11`, `crowdsecurity/crowdsec:v1.8.0`). Each Pester job SHALL boot its own stack. `Assert-PesterDomainPartition` SHALL fail the job when a `*.Tests.ps1` is missing from the partition.
+GitHub Actions on pull requests SHALL run `make e2e_mock` in one job and `tests/e2e/real/Test-Integration.ps1` as a matrix of Pester domains `lapi`, `appsec`, `lifecycle`, and `modsec`. Traefik and Crowdsec image tags SHALL match this tree's examples (`traefik:v3.7.11`, `crowdsecurity/crowdsec:v1.8.3`). Each Pester job SHALL boot its own stack. `Assert-PesterDomainPartition` SHALL fail the job when a `*.Tests.ps1` is missing from the partition.
 
 #### Scenario: Pull request runs mock and four Pester domains
 - **WHEN** a pull request is opened against this repository
@@ -89,7 +89,7 @@ The Pester suite SHALL include cases that inject CrowdSec `Range` decisions with
 - **THEN** the real-stack route is forbidden for that public IP, and a private IP (country skipped) is allowed
 
 ### Requirement: Real stack covers AppSec bot-detection challenge
-The Pester suite SHALL boot Crowdsec `v1.8.0` with AppSec bot-detection loaded (`crowdsecurity/appsec-bot-*` or the published 1.8 hub equivalent) in addition to CRS inband. A Traefik route SHALL send `/crowdsec-internal/challenge` through the same AppSec-enabled bouncer middleware, with the service backend on Crowdsec AppSec port 7423 (CRS stays on 7422). Client identity SHALL remain `X-Forwarded-For`. Existing CRS allow/block cases on `/appsec` SHALL remain.
+The Pester suite SHALL boot Crowdsec `v1.8.3` with AppSec bot-detection loaded (`crowdsecurity/appsec-bot-*` or the published 1.8 hub equivalent) in addition to CRS inband. A Traefik route SHALL send `/crowdsec-internal/challenge` through the same AppSec-enabled bouncer middleware, with the service backend on Crowdsec AppSec port 7423 (CRS stays on 7422). Client identity SHALL remain `X-Forwarded-For`. Existing CRS allow/block cases on `/appsec` SHALL remain.
 
 #### Scenario: Challenge is not a silent 403
 - **WHEN** bot-detection is loaded and a client without a solved challenge cookie requests the bot-detection route
@@ -109,6 +109,11 @@ The Pester suite SHALL boot Crowdsec `v1.8.0` with AppSec bot-detection loaded (
 - **AND** a LAPI IP ban exists for the client
 - **THEN** a benign request is allowed
 - **AND** a SQL-injection query string is still forbidden
+
+#### Scenario: Granted challenge cookie follows the client scheme
+- **WHEN** a `pre_eval` hook grants `__crowdsec_challenge` on the origin-scheme route and the trusted `X-Forwarded-Proto` is `https`
+- **THEN** the relayed `__crowdsec_challenge` cookie carries `Secure`
+- **AND** with `X-Forwarded-Proto` `http` it does not
 
 ### Requirement: Real stack covers header-mapped custom scopes
 The Pester suite SHALL include a none-mode route whose `bouncerDecisionScopeHeaders` maps `username`, `AS`, and `Country` to request headers (not geoblock enrich). Username and AS SHALL also be proven on the existing stream scope route.
