@@ -10,8 +10,8 @@
     },
     "explore": {
       "work": true,
-      "card": false,
-      "at": null
+      "card": true,
+      "at": "2026-12-20T22:18:15.596Z"
     },
     "propose": {
       "work": false,
