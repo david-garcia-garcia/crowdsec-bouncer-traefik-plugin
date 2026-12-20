@@ -1,5 +1,5 @@
-# Mint __crowdsec_challenge without a browser solve. CrowdSec sets Secure
-# from the scheme on X-Crowdsec-Appsec-Uri. The path stays off /bot-detection
+# Mint __crowdsec_challenge without a browser solve. The bouncer adds Secure to
+# the relayed cookie when the client scheme is https. The path stays off /bot-detection
 # so the existing challenge-page test still receives the HTML challenge.
 name: e2e/origin-scheme-grant
 inband:
