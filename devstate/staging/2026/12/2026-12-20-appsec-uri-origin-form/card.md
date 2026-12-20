@@ -26,7 +26,7 @@ The real e2e stack runs `crowdsecurity/crowdsec:v1.8.3`; the origin-scheme Peste
 In progress. 1 items remain.
 
 Priority: P1 — on the current CrowdSec release every AppSec-protected request is dropped today, so production routes serve 403 to legitimate traffic.
-Reviewed head: 8b75e988
+Reviewed head: 5b4ea60f
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -95,7 +95,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 5 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 8b75e98870a515917b36570b15957cfd729b4b4e | Card must match the branch you measured |
+| Reviewed head | 5b4ea60f85ca555e8aa02dcb53b123861035e784 | Card must match the branch you measured |
 
 ### Stored data model
 None.
