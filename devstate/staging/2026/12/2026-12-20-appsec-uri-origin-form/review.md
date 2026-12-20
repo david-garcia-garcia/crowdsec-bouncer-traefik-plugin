@@ -34,3 +34,8 @@ head: 5b4ea60f85ca555e8aa02dcb53b123861035e784
 phase: archive
 verdict: in progress
 head: 8ff9c571076171c9ad49020006515016b8f42341
+
+## pullrequest (2026-12-20)
+phase: pullrequest
+verdict: ready for review
+head: 0e390e34b8834337e1d0b1229305433c412c2905

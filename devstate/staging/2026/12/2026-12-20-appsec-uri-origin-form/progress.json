@@ -39,9 +39,9 @@
       "at": "2026-12-20T23:28:41.550Z"
     },
     "pullrequest": {
-      "work": false,
-      "card": false,
-      "at": null
+      "work": true,
+      "card": true,
+      "at": "2026-12-20T23:35:44.225Z"
     }
   }
 }

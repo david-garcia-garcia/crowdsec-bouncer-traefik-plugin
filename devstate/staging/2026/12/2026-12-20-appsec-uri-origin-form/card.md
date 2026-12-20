@@ -23,17 +23,17 @@ The real e2e stack runs `crowdsecurity/crowdsec:v1.8.3`; the origin-scheme Peste
 **End users.** Behind CrowdSec v1.8.3, benign requests and AppSec challenge pages are served instead of a 403, and under https the relayed challenge cookie carries `Secure`.
 
 ## Merge readiness
-In progress. 1 items remain.
+Ready for review. 1 items remain.
 
 Priority: P1 — on the current CrowdSec release every AppSec-protected request is dropped today, so production routes serve 403 to legitimate traffic.
-Reviewed head: 8ff9c571
+Reviewed head: 0e390e34
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
-| Overall readiness | 1/6 | Not ready |
-| CI proof | 1/6 | not seen |
+| Overall readiness | 6/6 | Ready |
+| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/commit/0e390e34b8834337e1d0b1229305433c412c2905/checks |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -43,7 +43,7 @@ Owner decision: Required. See Explore Decisions.
 | Branch | 2026-12-20-appsec-uri-origin-form pushed | `git` |
 | OpenSpec | send-appsec-uri-in-origin-form | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/249 | pr-host |
-| CI | not seen | caller omitted CI snapshot |
+| CI | build 0e390e34 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/commit/0e390e34b8834337e1d0b1229305433c412c2905/checks | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/commit/0e390e34b8834337e1d0b1229305433c412c2905/checks |
 | Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
@@ -69,7 +69,7 @@ None.
 
 
 ## How this fits together
-Ticket 2026-12-20-appsec-uri-origin-form on branch 2026-12-20-appsec-uri-origin-form targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/249; CI not seen.
+Ticket 2026-12-20-appsec-uri-origin-form on branch 2026-12-20-appsec-uri-origin-form targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/249; CI build 0e390e34 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/commit/0e390e34b8834337e1d0b1229305433c412c2905/checks.
 
 ## Explore Decisions
 | Question | Rank | Decision | By |
@@ -98,7 +98,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 8 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 8ff9c571076171c9ad49020006515016b8f42341 | Card must match the branch you measured |
+| Reviewed head | 0e390e34b8834337e1d0b1229305433c412c2905 | Card must match the branch you measured |
 
 ### Stored data model
 None.
