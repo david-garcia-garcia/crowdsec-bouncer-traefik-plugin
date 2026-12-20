@@ -26,7 +26,7 @@ The real e2e stack runs `crowdsecurity/crowdsec:v1.8.3`; the origin-scheme Peste
 In progress. 1 items remain.
 
 Priority: P1 — on the current CrowdSec release every AppSec-protected request is dropped today, so production routes serve 403 to legitimate traffic.
-Reviewed head: 5b4ea60f
+Reviewed head: 8ff9c571
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -49,12 +49,15 @@ Owner decision: Required. See Explore Decisions.
 
 ## Specs
 Worktree:
-- [build_e2e_pester_crowdsec-stack](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-20-appsec-uri-origin-form/openspec/changes/send-appsec-uri-in-origin-form/proposal.md) — modified
-- [core_plugin_appsec_bot-detection](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-20-appsec-uri-origin-form/openspec/changes/send-appsec-uri-in-origin-form/proposal.md) — modified
-- [core_plugin_appsec_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-20-appsec-uri-origin-form/openspec/changes/send-appsec-uri-in-origin-form/proposal.md) — modified
-- [core_plugin_clientrequest_inbound-request](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-20-appsec-uri-origin-form/openspec/changes/send-appsec-uri-in-origin-form/proposal.md) — modified
+- [build_e2e_pester_crowdsec-stack](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-20-appsec-uri-origin-form/openspec/changes/archive/2026-12-21-send-appsec-uri-in-origin-form/proposal.md) — modified
+- [core_plugin_appsec_bot-detection](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-20-appsec-uri-origin-form/openspec/changes/archive/2026-12-21-send-appsec-uri-in-origin-form/proposal.md) — modified
+- [core_plugin_appsec_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-20-appsec-uri-origin-form/openspec/changes/archive/2026-12-21-send-appsec-uri-in-origin-form/proposal.md) — modified
+- [core_plugin_clientrequest_inbound-request](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-20-appsec-uri-origin-form/openspec/changes/archive/2026-12-21-send-appsec-uri-in-origin-form/proposal.md) — modified
 
 Completed:
+- [build_e2e_pester_crowdsec-stack](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-20-appsec-uri-origin-form/openspec/specs/build_e2e_pester_crowdsec-stack/spec.md) — modified
+- [core_plugin_appsec_bot-detection](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-20-appsec-uri-origin-form/openspec/specs/core_plugin_appsec_bot-detection/spec.md) — modified
+- [core_plugin_appsec_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-20-appsec-uri-origin-form/openspec/specs/core_plugin_appsec_client/spec.md) — modified
 - [core_plugin_clientrequest_inbound-request](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-20-appsec-uri-origin-form/openspec/specs/core_plugin_clientrequest_inbound-request/spec.md) — modified
 
 
@@ -93,9 +96,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | 0 added / 5 modified | Same list as ## Specs |
+| Specs in this PR | 0 added / 8 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 5b4ea60f85ca555e8aa02dcb53b123861035e784 | Card must match the branch you measured |
+| Reviewed head | 8ff9c571076171c9ad49020006515016b8f42341 | Card must match the branch you measured |
 
 ### Stored data model
 None.

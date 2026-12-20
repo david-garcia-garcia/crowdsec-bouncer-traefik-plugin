@@ -35,8 +35,8 @@
     },
     "archive": {
       "work": true,
-      "card": false,
-      "at": null
+      "card": true,
+      "at": "2026-12-20T23:28:41.550Z"
     },
     "pullrequest": {
       "work": false,
