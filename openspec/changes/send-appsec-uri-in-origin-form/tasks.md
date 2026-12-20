@@ -19,4 +19,4 @@
 ## 4. Integration checks
 
 - [x] 4.1 `go test ./...` and `go vet ./...` (Go 1.25 local; the touched packages on Go 1.22 if available); `golangci-lint run` if available. Verify: all pass.
-- [ ] 4.2 CI on the PR: mock e2e and the four Pester domains green on v1.8.3.
+- [x] 4.2 CI on the PR: mock e2e and the four Pester domains green on v1.8.3.
