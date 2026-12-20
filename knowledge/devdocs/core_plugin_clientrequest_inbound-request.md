@@ -47,10 +47,11 @@ decision, err := appsecClient.Query(req, pol)
 - `pkg/bouncer/bouncer.go`
 - `pkg/captcha/gate.go`
 - `pkg/appsec/query.go`
+- `pkg/bouncer/bouncer_serve_appsec_verdict.go`
 
 ## Gotchas
 
-- A set proto `http` with TLS set is scheme `http` (cookie not Secure). Dest OR of TLS with proto `https` is gone.
+- A set proto `http` with TLS set is scheme `http` (cookie not Secure): a set proto wins over TLS.
 - `wss`, empty, `https,http`, `Forwarded`, `Front-End-Https`, `X-Forwarded-Protocol`, `X-Scheme`, and `URL.Scheme` are not a set proto. TLS non-nil then `https`, else `http`.
 - An absolute-form request target (`GET http://host/p?q HTTP/1.1`) fills `URL.Scheme` and `URL.Host`. OriginFormURI reads only `Path`, `RawPath`, and `RawQuery`, so it is `/p?q` for every target form.
 - Later edits to `Host`, `URL`, or the passed `net.IP` do not change the snapshots `New` stored. `EstimatedSize` reads the live embed at call time (`RequestURI`, `Host`, `Header`, `ContentLength`).
