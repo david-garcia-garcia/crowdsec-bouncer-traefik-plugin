@@ -1,6 +1,6 @@
 ## Purpose
 
-Holds one inbound HTTP request together with the client address GetRemoteIP already chose and the client-facing scheme token the constructor derived, so captcha gate Secure and AppSec `X-Crowdsec-Appsec-Uri` share that scheme.
+Holds one inbound HTTP request together with the client address GetRemoteIP already chose, the client-facing scheme token the constructor derived (the captcha gate and the AppSec cookie relay read it to set Secure), and the origin-form request URI AppSec forwards as `X-Crowdsec-Appsec-Uri`.
 
 ## Requirements
 
