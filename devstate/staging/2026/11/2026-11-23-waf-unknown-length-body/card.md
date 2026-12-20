@@ -56,17 +56,17 @@ Proof:
 **End users.** A client that sends a body without `Content-Length`, such as `restic init` over HTTP/2, now reaches the application after inspection instead of getting a silent 403 (AppSec `ban`) or skipping inspection (`passthrough`), and a request body that never ends within the timeout gets HTTP 400.
 
 ## Merge readiness
-Ready for review. 1 items remain.
+In progress. 1 items remain.
 
 Priority: P1 — production is unsafe today: with ModSec's default failure action, any HTTP/2 or HTTP/3 client can skip body inspection by leaving out `Content-Length`.
-Reviewed head: 91719a6d
+Reviewed head: c764ca62
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
-| Overall readiness | 6/6 | Ready |
-| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/45267836741 |
+| Overall readiness | 1/6 | Not ready |
+| CI proof | 1/6 | not seen |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -76,7 +76,7 @@ Owner decision: Required. See Explore Decisions.
 | Branch | 2026-11-23-waf-unknown-length-body pushed | `git` |
 | OpenSpec | waf-inspect-unknown-length-body | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/237 | pr-host |
-| CI | build 45267836741 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/45267836741 | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/45267836741 |
+| CI | not seen | caller omitted CI snapshot |
 | Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
@@ -109,7 +109,7 @@ Completed:
 
 
 ## How this fits together
-Ticket 2026-11-23-waf-unknown-length-body on branch 2026-11-23-waf-unknown-length-body targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/237; CI build 45267836741 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/45267836741.
+Ticket 2026-11-23-waf-unknown-length-body on branch 2026-11-23-waf-unknown-length-body targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/237; CI not seen.
 
 ## Explore Decisions
 | Question | Rank | Decision | By |
@@ -138,7 +138,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 14 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 91719a6d3248874da049888415b8eee164a5cb44 | Card must match the branch you measured |
+| Reviewed head | c764ca6228e4c63f0d7fff79062090e586102be6 | Card must match the branch you measured |
 
 ### Stored data model
 None.
