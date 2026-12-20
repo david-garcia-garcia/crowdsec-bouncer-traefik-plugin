@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"testing"
 )
 
@@ -90,38 +91,71 @@ func TestNew_addressIsSnapshot(t *testing.T) {
 	}
 }
 
-func TestAbsoluteURL_originFormUsesRequestHost(t *testing.T) {
+// TestOriginFormURI_originFormTarget keeps path and query and ignores the scheme token and Host.
+func TestOriginFormURI_originFormTarget(t *testing.T) {
 	httpReq := httptest.NewRequest(http.MethodGet, "/foo?q=1", nil)
 	httpReq.Host = "app.example"
 	httpReq.URL.Scheme = ""
 	httpReq.URL.Host = ""
 	httpReq.Header.Set("X-Forwarded-Proto", "https")
-	got := New(httpReq, "192.0.2.1", nil).AbsoluteURL()
-	if got != "https://app.example/foo?q=1" {
-		t.Fatalf("AbsoluteURL=%q", got)
+	if got := New(httpReq, "192.0.2.1", nil).OriginFormURI(); got != "/foo?q=1" {
+		t.Fatalf("OriginFormURI=%q", got)
 	}
 }
 
-func TestAbsoluteURL_frozenAtNew(t *testing.T) {
+// TestOriginFormURI_absoluteFormDropsSchemeAndHosts drops URL.Scheme, URL.Host, and Request.Host.
+func TestOriginFormURI_absoluteFormDropsSchemeAndHosts(t *testing.T) {
+	httpReq := httptest.NewRequest(http.MethodGet, "http://url.example/foo?q=1", nil)
+	httpReq.Host = "req.example"
+	if httpReq.URL.Scheme != "http" || httpReq.URL.Host != "url.example" {
+		t.Fatalf("precondition: URL=%#v", httpReq.URL)
+	}
+	if got := New(httpReq, "192.0.2.1", nil).OriginFormURI(); got != "/foo?q=1" {
+		t.Fatalf("OriginFormURI=%q", got)
+	}
+}
+
+// TestOriginFormURI_targets covers empty path, query, encoded path, a double-slash path, and a nil URL.
+func TestOriginFormURI_targets(t *testing.T) {
+	tests := []struct {
+		name       string
+		requestURL *url.URL
+		want       string
+	}{
+		{name: "empty path is a slash", requestURL: &url.URL{RawQuery: "q=1"}, want: "/?q=1"},
+		{name: "empty path and query", requestURL: &url.URL{}, want: "/"},
+		{name: "query kept raw", requestURL: &url.URL{Path: "/s", RawQuery: "a=1&b=%20x"}, want: "/s?a=1&b=%20x"},
+		{name: "encoded path keeps its spelling", requestURL: &url.URL{Path: "/a/b", RawPath: "/a%2Fb"}, want: "/a%2Fb"},
+		{name: "double slash stays a path", requestURL: &url.URL{Path: "//x/y"}, want: "//x/y"},
+		{name: "nil URL is a slash", requestURL: nil, want: "/"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			httpReq := httptest.NewRequest(http.MethodGet, "/", nil)
+			httpReq.URL = tt.requestURL
+			if got := New(httpReq, "192.0.2.1", nil).OriginFormURI(); got != tt.want {
+				t.Fatalf("OriginFormURI=%q want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestOriginFormURI_parsedEncodedPath keeps %2F as sent on the request line.
+func TestOriginFormURI_parsedEncodedPath(t *testing.T) {
+	httpReq := httptest.NewRequest(http.MethodGet, "/a%2Fb?q=1", nil)
+	if got := New(httpReq, "192.0.2.1", nil).OriginFormURI(); got != "/a%2Fb?q=1" {
+		t.Fatalf("OriginFormURI=%q", got)
+	}
+}
+
+// TestOriginFormURI_frozenAtNew ignores URL edits made after New.
+func TestOriginFormURI_frozenAtNew(t *testing.T) {
 	httpReq := httptest.NewRequest(http.MethodGet, "/foo?q=1", nil)
-	httpReq.Host = "app.example"
-	httpReq.URL.Scheme = ""
-	httpReq.URL.Host = ""
-	httpReq.Header.Set("X-Forwarded-Proto", "https")
 	req := New(httpReq, "192.0.2.1", nil)
-	httpReq.Host = "other.example"
 	httpReq.URL.Path = "/changed"
 	httpReq.URL.RawQuery = "q=2"
-	if got := req.AbsoluteURL(); got != "https://app.example/foo?q=1" {
-		t.Fatalf("AbsoluteURL=%q", got)
-	}
-}
-
-func TestAbsoluteURL_URLHostWins(t *testing.T) {
-	httpReq := httptest.NewRequest(http.MethodGet, "http://url.example/path", nil)
-	httpReq.Host = "req.example"
-	if got := New(httpReq, "192.0.2.1", nil).AbsoluteURL(); got != "http://url.example/path" {
-		t.Fatalf("AbsoluteURL=%q", got)
+	if got := req.OriginFormURI(); got != "/foo?q=1" {
+		t.Fatalf("OriginFormURI=%q", got)
 	}
 }
 

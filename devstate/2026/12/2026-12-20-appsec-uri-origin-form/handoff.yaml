@@ -1,0 +1,16 @@
+issueKey: 2026-12-20-appsec-uri-origin-form
+jobName: 2026-12-20-appsec-uri-origin-form
+issueHost: local
+issueRef: none
+prHost: github
+ciHost: github
+repoSlug: crowdsec-bouncer-traefik-plugin
+destBranch: master
+qualify: qualified-with-gaps
+src: b42eaabfdda99c87
+localTests: passed
+requirement: requirement.md
+comments: none
+explore: explore.md
+change: send-appsec-uri-in-origin-form
+pr: { id: 249, url: https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/249 }

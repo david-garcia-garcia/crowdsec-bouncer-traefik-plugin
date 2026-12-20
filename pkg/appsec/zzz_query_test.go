@@ -572,31 +572,55 @@ func Test_isMethodWithForwardableBody(t *testing.T) {
 	}
 }
 
-func Test_appsecQuery_originFormURIUsesConstructorScheme(t *testing.T) {
-	gotURI := ""
-	gotHost := ""
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
-		gotURI = r.Header.Get(crowdsecAppsecURIHeader)
-		gotHost = r.Header.Get(crowdsecAppsecHostHeader)
-		rw.WriteHeader(http.StatusOK)
-		_, _ = rw.Write([]byte(`{"action":"allow"}`))
-	}))
-	defer appsecServer.Close()
-	appsecURL, _ := url.Parse(appsecServer.URL)
-	httpReq := httptest.NewRequest(http.MethodGet, "/foo?q=1", nil)
-	httpReq.Host = "app.example"
-	httpReq.URL.Scheme = ""
-	httpReq.URL.Host = ""
-	httpReq.Header.Set("X-Forwarded-Proto", "https")
-	_, err := newQueryClient(appsecURL, appsecServer.Client()).Query(clientrequest.New(httpReq, "1.2.3.4", net.ParseIP("1.2.3.4")), Policy{})
-	if err != nil {
-		t.Fatalf("Query() returned error: %v", err)
+// Test_appsecQuery_uriIsOriginForm proves X-Crowdsec-Appsec-Uri carries path and query only
+// (no scheme, no host) for every inbound target form, and the host header stays Request.Host.
+func Test_appsecQuery_uriIsOriginForm(t *testing.T) {
+	tests := []struct {
+		name     string
+		target   string
+		host     string
+		proto    string
+		protoMaj int
+		wantURI  string
+	}{
+		{name: "origin-form under https", target: "/foo?q=1", host: "app.example", proto: "https", protoMaj: 1, wantURI: "/foo?q=1"},
+		{name: "absolute-form", target: "http://app.example/foo?q=1", host: "app.example", protoMaj: 1, wantURI: "/foo?q=1"},
+		{name: "HTTP/2 path", target: "/foo?q=1", host: "app.example", proto: "https", protoMaj: 2, wantURI: "/foo?q=1"},
+		{name: "query string kept raw", target: "/search?a=1&b=%20x", host: "app.example", protoMaj: 1, wantURI: "/search?a=1&b=%20x"},
+		{name: "encoded path", target: "/a%2Fb", host: "app.example", protoMaj: 1, wantURI: "/a%2Fb"},
 	}
-	if gotURI != "https://app.example/foo?q=1" {
-		t.Fatalf("X-Crowdsec-Appsec-Uri %q", gotURI)
-	}
-	if gotHost != "app.example" {
-		t.Fatalf("X-Crowdsec-Appsec-Host %q", gotHost)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			gotURI := ""
+			gotHost := ""
+			appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+				gotURI = r.Header.Get(crowdsecAppsecURIHeader)
+				gotHost = r.Header.Get(crowdsecAppsecHostHeader)
+				rw.WriteHeader(http.StatusOK)
+				_, _ = rw.Write([]byte(`{"action":"allow"}`))
+			}))
+			defer appsecServer.Close()
+			appsecURL, _ := url.Parse(appsecServer.URL)
+			httpReq := httptest.NewRequest(http.MethodGet, tt.target, nil)
+			httpReq.Host = tt.host
+			httpReq.ProtoMajor = tt.protoMaj
+			if tt.proto != "" {
+				httpReq.Header.Set("X-Forwarded-Proto", tt.proto)
+			}
+			_, err := newQueryClient(appsecURL, appsecServer.Client()).Query(clientrequest.New(httpReq, "1.2.3.4", net.ParseIP("1.2.3.4")), Policy{})
+			if err != nil {
+				t.Fatalf("Query() returned error: %v", err)
+			}
+			if gotURI != tt.wantURI {
+				t.Fatalf("X-Crowdsec-Appsec-Uri %q want %q", gotURI, tt.wantURI)
+			}
+			if strings.Contains(gotURI, "://") || strings.Contains(gotURI, tt.host) {
+				t.Fatalf("X-Crowdsec-Appsec-Uri %q carries a scheme or host", gotURI)
+			}
+			if gotHost != tt.host {
+				t.Fatalf("X-Crowdsec-Appsec-Host %q", gotHost)
+			}
+		})
 	}
 }
 

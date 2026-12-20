@@ -38,7 +38,7 @@ Describe "CrowdSec Bouncer Real AppSec Tests" {
         }
     }
 
-    # CrowdSec 1.8.2 crowdsecurity/appsec-bot-challenge on listener 7423 (bouncer-bot, cscli bouncer BOT).
+    # CrowdSec 1.8.3 crowdsecurity/appsec-bot-challenge on listener 7423 (bouncer-bot, cscli bouncer BOT).
     # /crowdsec-internal/challenge has its own router through bouncer-bot whose service is that listener,
     # as the README asks; the listener itself answers a direct request with 401. Only the plugin relay
     # writes X-Remediation captcha:challenge, so that header tells a relay apart from a forward.

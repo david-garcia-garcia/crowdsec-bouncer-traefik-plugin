@@ -71,18 +71,6 @@ When `appsecBodyLimit` is `0`, `Query` SHALL treat the cap as unlimited: it SHAL
 - **THEN** AppSec receives that body as POST
 - **AND** origin can still read the original body
 
-### Requirement: AppSec URI is the inbound-request absolute URL
-`Query` SHALL take the inbound request value instead of a parallel IP string plus a bare `*http.Request`. `Query` SHALL set `X-Crowdsec-Appsec-Uri` to that value's absolute client-facing URL. `Query` MUST NOT set that header from `URL.String()` or `URL.Scheme`. `Query` MUST NOT derive scheme from `X-Forwarded-Proto` or `Request.TLS`. `X-Crowdsec-Appsec-Host` SHALL remain `Request.Host`.
-
-#### Scenario: Absolute URI uses constructor scheme
-- **WHEN** the inbound-request scheme is `https`
-- **AND** `URL.String()` is path-only
-- **THEN** `X-Crowdsec-Appsec-Uri` is an absolute URL whose scheme is `https`
-
-#### Scenario: Host header stays Request.Host
-- **WHEN** `Query` forwards a request
-- **THEN** `X-Crowdsec-Appsec-Host` equals `Request.Host`
-
 ### Requirement: Outbound Content-Length matches forwarded bytes
 After `Query` chooses the bytes sent to AppSec, it SHALL omit the client's `Content-Length` and `Transfer-Encoding` from the copied headers and SHALL set the AppSec request `ContentLength` field and `Content-Length` header from those bytes. It SHALL set that header only on the outbound POST that carries those bytes; a bodyless GET to AppSec SHALL carry no `Content-Length`. `Query` SHALL reuse the inbound request value's remoteIP already chosen by `pkg/ip.GetRemoteIP`; it MUST NOT reconstruct the client address.
 
@@ -232,3 +220,26 @@ The AppSec gate SHALL log one WARN `crowdsec appsec backoff started` (with `retr
 - **WHEN** the AppSec gate trips and several later requests are skipped
 - **THEN** exactly one `crowdsec appsec backoff started` line is logged
 - **AND** after a probe succeeds exactly one `crowdsec appsec backoff ended` line is logged
+
+### Requirement: AppSec URI is the inbound-request origin-form URI
+`Query` SHALL take the inbound request value instead of a parallel IP string plus a bare `*http.Request`. `Query` SHALL set `X-Crowdsec-Appsec-Uri` to that value's origin-form request URI: the escaped path plus `?` and the raw query when a query is present. That header MUST NOT carry a scheme or a host, whatever form the inbound request target had. `Query` MUST NOT set that header from `URL.String()`. `X-Crowdsec-Appsec-Host` SHALL remain `Request.Host`.
+
+#### Scenario: Origin-form request keeps path and query
+- **WHEN** `Query` forwards a request for `/foo?q=1` whose inbound-request scheme is `https`
+- **THEN** `X-Crowdsec-Appsec-Uri` is `/foo?q=1`
+
+#### Scenario: Absolute-form request drops scheme and host
+- **WHEN** `Query` forwards an HTTP/1.1 request whose target was `http://app.example/foo?q=1`
+- **THEN** `X-Crowdsec-Appsec-Uri` is `/foo?q=1`
+
+#### Scenario: HTTP/2 request is origin-form
+- **WHEN** `Query` forwards an HTTP/2 request whose `:path` is `/foo?q=1`
+- **THEN** `X-Crowdsec-Appsec-Uri` is `/foo?q=1`
+
+#### Scenario: Encoded path is kept
+- **WHEN** `Query` forwards a request whose path was sent as `/a%2Fb`
+- **THEN** `X-Crowdsec-Appsec-Uri` is `/a%2Fb`
+
+#### Scenario: Host header stays Request.Host
+- **WHEN** `Query` forwards a request
+- **THEN** `X-Crowdsec-Appsec-Host` equals `Request.Host`

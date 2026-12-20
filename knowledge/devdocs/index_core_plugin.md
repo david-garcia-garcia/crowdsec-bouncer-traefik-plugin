@@ -48,7 +48,7 @@ description: How this plugin stores trusted hop and client CIDRs and answers mem
 ## Inbound request
 priority: normal
 local: core_plugin_clientrequest_inbound-request.md
-description: How this plugin holds one inbound request plus GetRemoteIP address plus constructor scheme.
+description: How this plugin holds one inbound request plus GetRemoteIP address, constructor scheme, host name, and origin-form request URI.
 
 ## HTTP request rules
 priority: normal
