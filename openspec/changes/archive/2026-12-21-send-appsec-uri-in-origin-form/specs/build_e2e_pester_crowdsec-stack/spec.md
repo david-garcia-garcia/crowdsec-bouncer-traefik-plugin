@@ -30,7 +30,6 @@ The Pester suite SHALL boot Crowdsec `v1.8.3` with AppSec bot-detection loaded (
 - **THEN** a benign request is allowed
 - **AND** a SQL-injection query string is still forbidden
 
-
 #### Scenario: Granted challenge cookie follows the client scheme
 - **WHEN** a `pre_eval` hook grants `__crowdsec_challenge` on the origin-scheme route and the trusted `X-Forwarded-Proto` is `https`
 - **THEN** the relayed `__crowdsec_challenge` cookie carries `Secure`
