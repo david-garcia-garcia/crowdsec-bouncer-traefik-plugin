@@ -1,0 +1,59 @@
+name: Docs
+
+# Builds the documentation site from docs/ and README.md (see docs-site/site.py).
+# Pull requests only build it, which fails on broken links and anchors. The
+# site is published to GitHub Pages when a release lands on master, so it
+# describes the latest release, or on demand.
+
+on:
+  pull_request:
+    paths:
+      - "docs/**"
+      - "README.md"
+      - ".assets/**"
+      - "docs-site/**"
+      - ".github/workflows/docs.yml"
+  push:
+    branches: [master]
+    paths: ["version.go"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@v10
+
+      - name: Build and check links
+        run: uv run --no-project --with-requirements docs-site/requirements.txt python docs-site/site.py build
+
+      - name: Upload site
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs-site/.site
+
+  deploy:
+    name: Publish to GitHub Pages
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

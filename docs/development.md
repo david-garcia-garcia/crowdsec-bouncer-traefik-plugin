@@ -60,6 +60,18 @@ Equivalent to
 make run_local
 ```
 
+## Documentation site
+
+The pages under `docs/` and the root `README.md` are also published as a site on GitHub Pages, built with [Zensical](https://zensical.org/). Write them for GitHub as usual: `docs-site/site.py` stages a copy for the site, turns the root README into the home page, rewrites links (anything outside `docs/` points to GitHub), drops the breadcrumb line and turns GitHub alerts into admonitions. A new page also goes in the `nav` of `docs-site/mkdocs.yml`.
+
+Preview it with live reload on <http://localhost:8000> (needs [uv](https://docs.astral.sh/uv/)):
+
+```bash
+uv run --no-project --with-requirements docs-site/requirements.txt python docs-site/site.py serve
+```
+
+`site.py build` builds the site into `docs-site/.site/` and fails on a link to a page or anchor that does not exist; the `Docs` workflow runs it on pull requests and publishes the site when a release lands on master.
+
 ## Design notes
 
 - [LAPI modes in detail](modes.md): sequence diagrams for each `lapiMode`.

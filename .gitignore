@@ -31,3 +31,7 @@ tmp/
 .agents/
 .cursor/
 .pin_diff/
+
+# Documentation site build output
+docs-site/.build/
+docs-site/.site/
