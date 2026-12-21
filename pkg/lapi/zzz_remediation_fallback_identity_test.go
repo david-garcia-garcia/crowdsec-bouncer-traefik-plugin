@@ -67,3 +67,32 @@ func TestSessionHex_RemediationFallbackChangeForksStoreAndClient(t *testing.T) {
 		}
 	}
 }
+
+// TestOwnershipKey_RemediationFallbackJoinsTimeouts proves the fallback is part of the LAPI Open
+// key next to the parsed lapiHttpTimeout / lapiStreamTimeout and the live backoff period: with
+// those set, changing only the fallback opens a new Client, and ban keeps the omitted key.
+func TestOwnershipKey_RemediationFallbackJoinsTimeouts(t *testing.T) {
+	withTimeouts := func(fallback string) *configuration.Config {
+		cfg := testStreamConfig("lapi.example:8080", 1)
+		cfg.LapiMode = configuration.LiveMode
+		cfg.LapiHTTPTimeout = "500ms"
+		cfg.LapiStreamTimeout = "30s"
+		cfg.LapiUnhealthyBackOffPeriodSecs = 5
+		cfg.LapiRemediationFallback = fallback
+		return cfg
+	}
+	omitted := OwnershipKey(withTimeouts(""), "mw")
+	if OwnershipKey(withTimeouts(configuration.LapiRemediationFallbackBan), "mw") != omitted {
+		t.Fatal("ban and omitted lapiRemediationFallback must share the Open key")
+	}
+	for _, fallback := range []string{configuration.LapiRemediationFallbackCaptcha, configuration.LapiRemediationFallbackIgnore} {
+		if OwnershipKey(withTimeouts(fallback), "mw") == omitted {
+			t.Fatalf("lapiRemediationFallback %s must change the Open key", fallback)
+		}
+	}
+	sameTimeoutOtherSpelling := withTimeouts(configuration.LapiRemediationFallbackIgnore)
+	sameTimeoutOtherSpelling.LapiHTTPTimeout = "0.5s"
+	if OwnershipKey(sameTimeoutOtherSpelling, "mw") != OwnershipKey(withTimeouts(configuration.LapiRemediationFallbackIgnore), "mw") {
+		t.Fatal("the fallback must not stop equal parsed timeouts from sharing the Open key")
+	}
+}

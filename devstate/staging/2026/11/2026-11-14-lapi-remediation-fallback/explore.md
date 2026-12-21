@@ -105,8 +105,8 @@ Round 1:
 
 - Q: Does round 1 special-case `allow` anywhere, and what must be removed?
   Rank: additive asked — audit only; requirement Round 2 Desired 3, owner decision 2
-  Decision: resolved — nothing to remove (audit under Concepts › Round 2). Add tests that pin `allow` under `ban`, `captcha` and `ignore` on stream New and Deleted and in the live pick, and spec scenarios for it. Source: owner decision 2 (2026-12-20); measured in tree.
-  By: explore
+  Decision: resolved — nothing to remove (audit under Concepts › Round 2). Add tests that pin `allow` under `ban`, `captcha` and `ignore` on stream New and Deleted and in the live pick, and spec scenarios for it. Source: owner decision 2 (2026-12-20); measured in tree. Implement added `pkg/lapi/zzz_allow_decision_type_test.go` (stream New, stream Deleted, live pick per fallback); an upstream-style `allow` short-circuit in `ingestRemediationKind` / `deletedTypeClearsStore` fails all three plus `TestStreamPutItemUnknownTypeStoresBan`; reverted.
+  By: implement
 
 - Q: Is a new OpenSpec change needed for round 2?
   Rank: additive asked — scenarios added to a spec this ticket created; requirement Round 2 Desired 3 and 4
@@ -115,8 +115,8 @@ Round 1:
 
 - Q: Where does the fallback sit in the LAPI identity after master's timeout split?
   Rank: additive asked — one field kept on a payload master changed; requirement Round 2 Desired 2
-  Decision: resolved — `ownership.RemediationFallback` next to `HTTPTimeout`, `StreamTimeout`, `UnhealthyBackOffPeriodSecs`; `streamSession.RemediationFallback` unchanged; both `omitempty` via `nonDefaultRemediationFallback`, so default `ban` keeps the Open key and `SessionHex`. Implement adds a test that changing only the fallback changes the Open key while the timeouts are set, and mutation-checks it.
-  By: explore
+  Decision: resolved — `ownership.RemediationFallback` next to `HTTPTimeout`, `StreamTimeout`, `UnhealthyBackOffPeriodSecs`; `streamSession.RemediationFallback` unchanged; both `omitempty` via `nonDefaultRemediationFallback`, so default `ban` keeps the Open key and `SessionHex`. Implement added `TestOwnershipKey_RemediationFallbackJoinsTimeouts` (`pkg/lapi/zzz_remediation_fallback_identity_test.go`, live mode with `lapiHttpTimeout: 500ms`, `lapiStreamTimeout: 30s`, backoff 5): only the fallback changes the Open key; `ban` equals omitted; `500ms` and `0.5s` still share it. Mutation (fallback dropped from `ownershipFrom`) fails it and `TestSessionHex_RemediationFallbackChangeForksStoreAndClient`; reverted.
+  By: implement
 
 - Q: Where do README, devdocs and the delivery card state the position on `whitelist` / `allow` decisions, and with which references?
   Rank: additive asked — new documentation text; requirement Desired 5 and "Delivery card (must)"
