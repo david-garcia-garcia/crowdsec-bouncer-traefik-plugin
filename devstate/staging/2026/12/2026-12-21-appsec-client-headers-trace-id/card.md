@@ -17,7 +17,7 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: b86dfada
+Reviewed head: 15a54fff
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -32,14 +32,18 @@ Owner decision: Required. See Explore Decisions.
 | Check | Result | Evidence |
 | --- | --- | --- |
 | Branch | 2026-12-21-appsec-client-headers-trace-id pushed | `git` |
-| OpenSpec | none | `openspec/` |
+| OpenSpec | drop-appsec-client-headers-and-forward-trace-id | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/251 | pr-host |
 | CI | not seen | caller omitted CI snapshot |
 | Local tests | none | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
 ## Specs
-None.
+Worktree:
+- [core_plugin_appsec_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-client-headers-trace-id/openspec/changes/drop-appsec-client-headers-and-forward-trace-id/proposal.md) — modified
+- [core_plugin_middleware_bouncer](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-client-headers-trace-id/openspec/changes/drop-appsec-client-headers-and-forward-trace-id/proposal.md) — modified
+- [core_plugin_middleware_config-validation](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-client-headers-trace-id/openspec/changes/drop-appsec-client-headers-and-forward-trace-id/proposal.md) — modified
+
 
 ## Deviations from the ask
 None.
@@ -53,7 +57,7 @@ Ticket 2026-12-21-appsec-client-headers-trace-id on branch 2026-12-21-appsec-cli
 ## Explore Decisions
 | Question | Rank | Decision | By |
 | --- | --- | --- | --- |
-| Drop the whole `X-Crowdsec-Appsec-` namespace from the client copy, or only the eight names CrowdSec reads? | additive asked — adds a filter step in the outbound copy this change creates; requirement "Owner decision 1" names dropping every client header in the namespace | assumed — drop the whole namespace, as owner decision 1 and upstream #456 do. Trade-off for the owner: CrowdSec v1.8.3 strips only its eight `forwardedHeaders` before Coraza (`knowledge/research/ext_crowdsec_appsec_transaction-id/`), so today a client header such as `X-Crowdsec-Appsec-Foo` is inspected by AppSec; after this change AppSec no longer sees it, while origin still receives it. It is the same kind of gap the wafhop gotcha warns about. The alternative, dropping only the eight exact names, loses no inspection, but a control header added in a later CrowdSec release could be spoofed until the list catches up. | explore |
+| Should the docs warning also mention CRS sampling? | additive asked — one sentence in docs this change writes; requirement "Owner decision 3" names the trusted-proxy warning | assumed — yes, one sentence: when CRS sampling is below 100 %, whoever picks the transaction id also picks whether CRS inspects the request (CRS rule 901410 hashes `UNIQUE_ID`). This is one more reason the header must come from a trusted proxy or CDN. | explore |
 
 
 ## Findings
@@ -67,9 +71,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | none | Same list as ## Specs |
+| Specs in this PR | 0 added / 3 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | b86dfadafb6fc4dbc3c7550bfa4513774428ae79 | Card must match the branch you measured |
+| Reviewed head | 15a54fff1d412d27539b51d37f35be14254911ce | Card must match the branch you measured |
 
 ### Stored data model
 None.
