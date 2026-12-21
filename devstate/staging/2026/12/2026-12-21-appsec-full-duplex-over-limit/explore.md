@@ -82,8 +82,8 @@ Measured differences from the spec table: behind a request clone (as in Traefik)
 
 - Q: How does `pkg/wafhop` expose "replay not complete"?
   Rank: additive asked — new exported function in a package this change extends; owner decision 1 ("expose 'complete' from wafhop as needed")
-  Decision: assumed — an exported predicate taking `*http.Request` that is true only when `req.Body` is a wafhop replay whose rest is the unread client body. `bufferedBody.complete` stays unexported. Propose names it (no vague name).
-  By: explore
+  Decision: assumed — `wafhop.ReplayHasUnreadClientBody(httpReq *http.Request) bool`, true only when `req.Body` is a wafhop replay whose rest is the unread client body. `bufferedBody.complete` stays unexported. The bouncer helper `enableFullDuplexForUnreadClientBody` (`pkg/bouncer/bouncer_serve_waf.go`) calls it right before `next`.
+  By: propose
 
 - Q: Does `EnableFullDuplex` reach the connection through Traefik v3.7.19's ResponseWriter wrappers?
   Rank: additive asked — no structure changes; owner decision 3 names this as unverified
@@ -102,23 +102,23 @@ Measured differences from the spec table: behind a request clone (as in Traefik)
 
 - Q: Which backend does the real e2e use, given that `jmalloc/echo-server` may not answer while it reads?
   Rank: additive asked — new compose service and router, no existing service changes; owner decision 3 ("an echo backend behind Traefik")
-  Decision: assumed — a new Python streaming echo service on `python:3.12-alpine` (already in the stack for `dummy-captcha`), mounted script, Traefik disabled on its labels like the other helpers. Measured: it answers at once and echoes every byte; behind Traefik it shows the loss without the call and none with it. `echo-ws` (jmalloc) reads the whole body first; `traefik/whoami` drops chunked bytes itself.
-  By: explore
+  Decision: resolved — owner accepted: a new Python streaming echo service on `python:3.12-alpine` (already in the stack for `dummy-captcha`), mounted script, Traefik disabled on its labels like the other helpers. Measured: it answers at once and echoes every byte; behind Traefik it shows the loss without the call and none with it. `echo-ws` (jmalloc) reads the whole body first; `traefik/whoami` drops chunked bytes itself.
+  By: propose
 
 - Q: How does the e2e send a body over `appsecBodyLimit` without a 10 MiB upload, and which size proves the fix?
   Rank: additive asked — new router config; owner decision 3 ("a body larger than `appsecBodyLimit`")
-  Decision: assumed — a dedicated router with a small `appsecBodyLimit` (for example 1 MiB) and a body of limit + 100 KiB with `Content-Length`, plus a chunked over-limit body. A `Content-Length` body far over the limit arrives whole without the fix behind Traefik, so it cannot be the proving case.
-  By: explore
+  Decision: resolved — owner accepted: a dedicated router `appsec-full-duplex` with `appsecBodyLimit` 1 MiB and a body of limit + 100 KiB with `Content-Length`, plus the same size chunked, each echoed byte-exact. A `Content-Length` body far over the limit arrives whole without the fix behind Traefik, so it cannot be the proving case.
+  By: propose
 
 - Q: Real Pester stack or the mock (binary Traefik) suite for the e2e case?
   Rank: additive asked — new test case only; owner decision 3 ("Real e2e case")
-  Decision: assumed — the real Pester stack (`tests/e2e/real/`), as the owner wrote. The mock suite also runs a real Traefik v3.7.19 binary but only on Linux/macOS (`ensure_traefik`), and its built-in backend does not echo.
-  By: explore
+  Decision: resolved — owner accepted: the real Pester stack (`tests/e2e/real/`), as the owner wrote. The mock suite also runs a real Traefik v3.7.19 binary but only on Linux/macOS (`ensure_traefik`), and its built-in backend does not echo.
+  By: propose
 
 - Q: What shape keeps the permanent unit test deterministic?
   Rank: additive asked — new test file; owner decision 2
-  Decision: assumed — the echo backend enables full duplex itself (without it, a chunked body loses 256 KiB + 1 at the backend's own Go server, measured with and without the plugin); no no-plugin baseline row; drive it through `New` + `ServeHTTP` so it covers the bouncer call, not only wafhop. limit + 100 KiB fails reliably without the fix (10/10, Content-Length and chunked); 3x limit with `Content-Length` passes without the fix when the request is cloned, so it stays a size in the table, not the red case.
-  By: explore
+  Decision: resolved — owner accepted: the echo backend enables full duplex itself (without it, a chunked body loses 256 KiB + 1 at the backend's own Go server, measured with and without the plugin); no no-plugin baseline row; drive it through `New` + `ServeHTTP` so it covers the bouncer call, not only wafhop. limit + 100 KiB fails reliably without the fix (10/10, Content-Length and chunked); 3x limit with `Content-Length` passes without the fix when the request is cloned, so it stays a size in the table, not the red case. Owner accepted the shape; root file `zzz_servehttp_appsec_full_duplex_test.go`, Yaegi-safe closures, plus an AppSec + ModSec row and a recorder-writer row for the debug log.
+  By: propose
 
 - Q: Does this need to be a PR separate from #237?
   Rank: additive asked — no structure changes; owner decision 4
