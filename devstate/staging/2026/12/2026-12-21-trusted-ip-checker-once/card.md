@@ -26,7 +26,7 @@ Proof: a `pkg/configuration` test counts builds through the package's builder va
 Ready for review. 1 items remain.
 
 Priority: P2 — operators with many routers and long trusted lists wait tens of seconds for each config reload; limited to that setup.
-Reviewed head: da616e2b
+Reviewed head: 826c9d58
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -49,7 +49,10 @@ Owner decision: Required. See Explore Decisions.
 
 ## Specs
 Worktree:
-- [core_plugin_ip_radix-lookup](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-trusted-ip-checker-once/openspec/changes/build-trusted-ip-checkers-once/proposal.md) — modified
+- [core_plugin_ip_radix-lookup](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-trusted-ip-checker-once/openspec/changes/archive/2026-12-21-build-trusted-ip-checkers-once/proposal.md) — modified
+
+Completed:
+- [core_plugin_ip_radix-lookup](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-trusted-ip-checker-once/openspec/specs/core_plugin_ip_radix-lookup/spec.md) — modified
 
 
 ## Deviations from the ask
@@ -87,9 +90,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | 0 added / 1 modified | Same list as ## Specs |
+| Specs in this PR | 0 added / 2 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | da616e2b752699a4ee9b5f007cfa35702cbd1563 | Card must match the branch you measured |
+| Reviewed head | 826c9d58cf35d17fe1bf15c556b8b7e4b4475361 | Card must match the branch you measured |
 
 ### Stored data model
 None.
