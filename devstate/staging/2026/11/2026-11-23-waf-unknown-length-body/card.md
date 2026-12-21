@@ -44,17 +44,17 @@ Proof:
 **End users.** A client that sends a body without `Content-Length`, such as `restic init` over HTTP/2, reaches the application after inspection instead of getting a silent 403 or skipping inspection, and a request body that does not end within the timeout gets HTTP 400.
 
 ## Merge readiness
-In progress. 1 items remain.
+Ready for review. 1 items remain.
 
 Priority: P1 — production is unsafe today: with the default failure actions, any HTTP/2 or HTTP/3 client skips body inspection on AppSec and ModSec by leaving out `Content-Length`.
-Reviewed head: 16c9bdb6
+Reviewed head: acd6f9c4
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
-| Overall readiness | 1/6 | Not ready |
-| CI proof | 1/6 | not seen |
+| Overall readiness | 6/6 | Ready |
+| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/237/checks |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -64,7 +64,7 @@ Owner decision: Required. See Explore Decisions.
 | Branch | 2026-11-23-waf-unknown-length-body pushed | `git` |
 | OpenSpec | waf-body-read-bound-by-default | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/237 | pr-host |
-| CI | not seen | caller omitted CI snapshot |
+| CI | build acd6f9c4 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/237/checks | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/237/checks |
 | Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
@@ -98,7 +98,7 @@ Completed:
 
 
 ## How this fits together
-Ticket 2026-11-23-waf-unknown-length-body on branch 2026-11-23-waf-unknown-length-body targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/237; CI not seen.
+Ticket 2026-11-23-waf-unknown-length-body on branch 2026-11-23-waf-unknown-length-body targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/237; CI build acd6f9c4 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/237/checks.
 
 ## Explore Decisions
 | Question | Rank | Decision | By |
@@ -127,7 +127,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 15 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 16c9bdb69e40c932a8d00d4a07b4039c930f454c | Card must match the branch you measured |
+| Reviewed head | acd6f9c4e328b57a239d2846cccc01d4ad7ae76c | Card must match the branch you measured |
 
 ### Stored data model
 None.
