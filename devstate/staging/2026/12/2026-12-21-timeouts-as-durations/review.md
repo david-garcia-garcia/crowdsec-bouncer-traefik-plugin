@@ -19,3 +19,8 @@ head: 993b132f471bdbcc3f8893e0d2b9a6d51f2f8068
 phase: implement
 verdict: in progress
 head: 6fa4a2328c9472e2c0c553f83fc7647e5a87501b
+
+## codereview (2026-12-21)
+phase: codereview
+verdict: ready for review
+head: 73b19a2e1c0266d5fa01f1f615ec93ca0d1966b9
