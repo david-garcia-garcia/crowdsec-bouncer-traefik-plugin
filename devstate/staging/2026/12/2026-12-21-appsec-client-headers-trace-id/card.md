@@ -27,17 +27,17 @@ Proof: unit tests in `pkg/appsec`, `pkg/bouncer`, `pkg/configuration` and the ro
 **End users.** The request id on the ban page now matches the `request_uuid` in CrowdSec AppSec logs, so support can trace a blocked request from that id.
 
 ## Merge readiness
-In progress. 0 items remain.
+Ready for review. 0 items remain.
 
 Priority: P2 — a client can spoof the AppSec request id and log correlation today, with limited blast radius (no verdict bypass at the CRS default of 100 % sampling).
-Reviewed head: 9d6ab647
+Reviewed head: 3ac28cbc
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
-| Overall readiness | 1/6 | Not ready |
-| CI proof | 1/6 | not seen |
+| Overall readiness | 6/6 | Ready |
+| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/251/checks |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -47,7 +47,7 @@ Owner decision: Required. See Explore Decisions.
 | Branch | 2026-12-21-appsec-client-headers-trace-id pushed | `git` |
 | OpenSpec | drop-appsec-client-headers-and-forward-trace-id | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/251 | pr-host |
-| CI | not seen | caller omitted CI snapshot |
+| CI | build 3ac28cbc succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/251/checks | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/251/checks |
 | Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
@@ -65,7 +65,7 @@ None.
 None.
 
 ## How this fits together
-Ticket 2026-12-21-appsec-client-headers-trace-id on branch 2026-12-21-appsec-client-headers-trace-id targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/251; CI not seen.
+Ticket 2026-12-21-appsec-client-headers-trace-id on branch 2026-12-21-appsec-client-headers-trace-id targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/251; CI build 3ac28cbc succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/251/checks.
 
 ## Explore Decisions
 | Question | Rank | Decision | By |
@@ -94,7 +94,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 3 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 9d6ab647c33cf02b85dfda808e1d9755517d526a | Card must match the branch you measured |
+| Reviewed head | 3ac28cbcbe72702cf2b2918f25ebccda9d484b4f | Card must match the branch you measured |
 
 ### Stored data model
 None.
