@@ -47,7 +47,7 @@ Proof:
 In progress. 1 items remain.
 
 Priority: P1 — production is unsafe today: with the default failure actions, any HTTP/2 or HTTP/3 client skips body inspection on AppSec and ModSec by leaving out `Content-Length`.
-Reviewed head: 8066f199
+Reviewed head: 16c9bdb6
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -77,7 +77,7 @@ Worktree:
 - [core_plugin_modsecurity_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-11-23-waf-unknown-length-body/openspec/changes/archive/2026-11-23-waf-inspect-unknown-length-body/proposal.md) — modified
 - [core_plugin_modsecurity_inspect](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-11-23-waf-unknown-length-body/openspec/changes/archive/2026-11-23-waf-inspect-unknown-length-body/proposal.md) — modified
 - [core_plugin_wafhop_shared-request](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-11-23-waf-unknown-length-body/openspec/changes/archive/2026-11-23-waf-inspect-unknown-length-body/proposal.md) — modified
-- [core_plugin_wafhop_shared-request](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-11-23-waf-unknown-length-body/openspec/changes/waf-body-read-bound-by-default/proposal.md) — modified
+- [core_plugin_wafhop_shared-request](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-11-23-waf-unknown-length-body/openspec/changes/archive/2026-12-21-waf-body-read-bound-by-default/proposal.md) — modified
 
 Completed:
 - [core_plugin_appsec_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-11-23-waf-unknown-length-body/openspec/specs/core_plugin_appsec_client/spec.md) — modified
@@ -127,7 +127,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 15 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 8066f1993bace7b3d8b376f836523b355b37c756 | Card must match the branch you measured |
+| Reviewed head | 16c9bdb69e40c932a8d00d4a07b4039c930f454c | Card must match the branch you measured |
 
 ### Stored data model
 None.
