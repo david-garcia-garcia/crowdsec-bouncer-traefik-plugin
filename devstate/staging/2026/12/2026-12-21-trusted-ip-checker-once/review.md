@@ -34,3 +34,8 @@ head: da616e2b752699a4ee9b5f007cfa35702cbd1563
 phase: archive
 verdict: ready for review
 head: 826c9d58cf35d17fe1bf15c556b8b7e4b4475361
+
+## pullrequest (2026-12-21)
+phase: pullrequest
+verdict: ready for review
+head: c65586573c28045cbc349e00122c7300d9fcde40

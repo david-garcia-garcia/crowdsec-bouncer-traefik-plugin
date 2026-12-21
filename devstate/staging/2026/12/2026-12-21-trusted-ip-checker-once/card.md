@@ -26,7 +26,7 @@ Proof: a `pkg/configuration` test counts builds through the package's builder va
 Ready for review. 1 items remain.
 
 Priority: P2 — operators with many routers and long trusted lists wait tens of seconds for each config reload; limited to that setup.
-Reviewed head: 826c9d58
+Reviewed head: c6558657
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -92,7 +92,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 2 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 826c9d58cf35d17fe1bf15c556b8b7e4b4475361 | Card must match the branch you measured |
+| Reviewed head | c65586573c28045cbc349e00122c7300d9fcde40 | Card must match the branch you measured |
 
 ### Stored data model
 None.
