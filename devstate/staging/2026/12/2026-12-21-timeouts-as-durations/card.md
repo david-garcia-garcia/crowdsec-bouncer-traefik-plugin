@@ -17,8 +17,8 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: 5f1f899c
-Owner decision: None.
+Reviewed head: dfff8fc7
+Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
@@ -51,7 +51,10 @@ None.
 Ticket 2026-12-21-timeouts-as-durations on branch 2026-12-21-timeouts-as-durations targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/253; CI not seen.
 
 ## Explore Decisions
-None.
+| Question | Rank | Decision | By |
+| --- | --- | --- | --- |
+| Should the plugin itself fail at startup when a removed timeout key is present, given Traefik silently ignores it? | additive incidental — adds one `,remain` field and one check in `ValidateParams`; no requirement line asks for a failure (the spec only asks for the migration table when Traefik ignores the key) | assumed — yes, for the six keys this change removes only: the router fails with an error naming the configured key and its replacement (measured: Traefik v3.7.19 ignores unknown keys silently, and a `,remain` field lets `New` see them). A silent fallback to the new `2s` defaults after an upgrade is the failure this prevents. The PR body still carries the migration table. Owner may prefer silent ignore plus the table only. | explore |
+
 
 ## Findings
 None.
@@ -66,7 +69,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | none | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 5f1f899ce7125125fa06c9764abd64404c53abc6 | Card must match the branch you measured |
+| Reviewed head | dfff8fc722263be37c3779f15682a6d14b9dd0b6 | Card must match the branch you measured |
 
 ### Stored data model
 None.
