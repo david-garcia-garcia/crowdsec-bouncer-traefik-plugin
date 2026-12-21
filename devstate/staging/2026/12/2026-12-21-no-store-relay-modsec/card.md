@@ -17,7 +17,7 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: 2de353f7
+Reviewed head: a411701d
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -32,14 +32,17 @@ Owner decision: Required. See Explore Decisions.
 | Check | Result | Evidence |
 | --- | --- | --- |
 | Branch | 2026-12-21-no-store-relay-modsec pushed | `git` |
-| OpenSpec | none | `openspec/` |
+| OpenSpec | default-no-store-on-relayed-waf-responses | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/252 | pr-host |
 | CI | not seen | caller omitted CI snapshot |
 | Local tests | none | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
 ## Specs
-None.
+Worktree:
+- [core_plugin_appsec_bot-detection](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-no-store-relay-modsec/openspec/changes/default-no-store-on-relayed-waf-responses/proposal.md) — modified
+- [core_plugin_modsecurity_inspect](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-no-store-relay-modsec/openspec/changes/default-no-store-on-relayed-waf-responses/proposal.md) — modified
+
 
 ## Deviations from the ask
 None.
@@ -67,9 +70,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | none | Same list as ## Specs |
+| Specs in this PR | 0 added / 2 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 2de353f7d269f9dafa5f82d37fad232442253608 | Card must match the branch you measured |
+| Reviewed head | a411701db7152c2543ef9a4ef079929aaa08c6fa | Card must match the branch you measured |
 
 ### Stored data model
 None.
