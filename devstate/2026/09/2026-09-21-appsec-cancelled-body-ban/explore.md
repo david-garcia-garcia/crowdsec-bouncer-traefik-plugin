@@ -41,7 +41,7 @@ Bouncer.handleNextServeHTTP
 
 **Reproduce:** **reproduced** on this worktree (`master` product layout).
 
-- Temp dir (not committed): `C:\Users\DAVIDG~1\AppData\Local\Temp\opd-explore-appsec-cancel-301881134`
+- Temp dir: a throwaway local probe (not committed)
 - Command (overlay tests; no product-tree test files):
   - `go test -overlay=<tmpdir>\overlay.json ./pkg/appsec/ -run TestExploreAppSecCancelBody_Query -count=1 -v`
   - `go test -overlay=<tmpdir>\overlay_bouncer.json ./pkg/bouncer/ -run TestExploreAppSecCancelBody_HandleNext403 -count=1 -v`

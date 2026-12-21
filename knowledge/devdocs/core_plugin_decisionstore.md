@@ -40,7 +40,7 @@ _Avoid_: `time.Now().Unix()` as PublishTick `now` on memory, treating `ExpiresAt
 
 ## Overview
 
-Open a DecisionStore with `lapi.OpenDecisionStore` on the same Traefik `New` ctx as `Open`. Pass `SessionHex` as Redis `keyPrefix` for every mode. Do not restore a package-level map. Do not Close the store from `lapi.Client.Close`. There is no second `liveStore`: live/none memo is Store Put and Lookup. `pkg/cache` must not exist as the DecisionStore bag. Stream lease (`updated` / `Acquire`) is gone; intra-instance skip is `core_plugin_lapi_stream-single-flight.md`.
+Open a DecisionStore with `lapi.OpenDecisionStore` on the same Traefik `New` ctx as `Open`. Pass `SessionHex` as Redis `keyPrefix` for every mode. Do not add a package-level map. Do not Close the store from `lapi.Client.Close`. There is no second `liveStore`: live/none memo is Store Put and Lookup. `pkg/cache` must not exist as the DecisionStore bag. There is no stream lease (`updated` / `Acquire`); intra-instance skip is `core_plugin_lapi_stream-single-flight.md`.
 
 ## How to use
 
