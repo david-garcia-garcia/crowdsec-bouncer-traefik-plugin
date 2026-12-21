@@ -1,0 +1,39 @@
+{
+  "issueKey": "2026-11-14-lapi-remediation-fallback",
+  "jobName": "Add lapiRemediationFallback for unknown LAPI decision types",
+  "startedAt": "2026-11-14T19:02:19.108Z",
+  "phases": {
+    "prepare": {
+      "work": false,
+      "card": false
+    },
+    "explore": {
+      "work": false,
+      "card": false
+    },
+    "propose": {
+      "work": false,
+      "card": false
+    },
+    "implement": {
+      "work": false,
+      "card": false
+    },
+    "codereview": {
+      "work": false,
+      "card": false
+    },
+    "devdocsimpact": {
+      "work": false,
+      "card": false
+    },
+    "archive": {
+      "work": false,
+      "card": false
+    },
+    "pullrequest": {
+      "work": false,
+      "card": false
+    }
+  }
+}
