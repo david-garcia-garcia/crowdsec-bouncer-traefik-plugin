@@ -72,7 +72,7 @@ Measured differences from the spec table: behind a request clone (as in Traefik)
 
 - Q: What does `EnableFullDuplex` do on HTTP/3 (quic-go writer) behind Traefik v3.7.19?
   Rank: additive asked — one new call in `ServeHTTP`, no existing caller changes; owner decision 1 ("On error: debug log only")
-  Decision: assumed — not measured. If the quic-go writer has no `EnableFullDuplex`, the controller returns `ErrNotSupported` and the bouncer logs it at debug and still calls next. HTTP/3 streams have no HTTP/1 drain-before-write rule, so there is nothing to turn off there.
+  Decision: assumed — not measured. If the quic-go writer has no `EnableFullDuplex`, the controller returns `ErrNotSupported` and the bouncer logs it at debug and still calls next. HTTP/3 streams have no HTTP/1 drain-before-write rule, so there is nothing to turn off there. Owner acknowledged at pullrequest: covered by owner decision 1 ("On error: debug log only"); HTTP/3 stays unmeasured.
   By: explore
 
 - Q: Where does the full-duplex call go when AppSec and ModSec both run?
