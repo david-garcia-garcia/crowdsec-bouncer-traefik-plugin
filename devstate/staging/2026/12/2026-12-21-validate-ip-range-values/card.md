@@ -20,7 +20,7 @@ Validation sits on the two store chokepoints, so every ingest path (stream New a
 Ready for review. 0 items remain.
 
 Priority: P2 — real operator harm (Range and header-scope decisions silently lost or downgraded) with limited blast radius, since it needs LAPI write access
-Reviewed head: c742363b
+Reviewed head: f4e64d80
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -85,7 +85,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 2 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | c742363b25a1e759f051c7b37af9f77fe007851a | Card must match the branch you measured |
+| Reviewed head | f4e64d80ee5c0c2b9fa537760608c6a9616ff80f | Card must match the branch you measured |
 
 ### Stored data model
 - Redis decision store (and the in-process memory store): no key, field or format change. Ip-scoped values that are not an address (nor a /32 or /128) are no longer written as verbatim keys, and Range values that are not CIDRs are no longer written as `range-index` lines. Leftover verbatim keys expire with their TTL; leftover unparseable `range-index` lines never match and can still be dropped by an identical Range Deleted row. Rollback-compatible.
