@@ -109,6 +109,38 @@ func TestWriteBlock_copiesEndToEndHeadersAndBody(t *testing.T) {
 	}
 }
 
+func TestWriteBlock_cacheControl(t *testing.T) {
+	tests := []struct {
+		name         string
+		status       int
+		cacheControl string
+		want         string
+	}{
+		{name: "sidecar sends none: no-store default", status: http.StatusNotFound, want: "no-cache, no-store"},
+		{name: "sidecar value wins", status: http.StatusForbidden, cacheControl: "max-age=60", want: "max-age=60"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			status, cacheControl := tt.status, tt.cacheControl
+			sidecar := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				if cacheControl != "" {
+					w.Header().Set("Cache-Control", cacheControl)
+				}
+				http.Error(w, "blocked-by-crs", status)
+			}))
+			defer sidecar.Close()
+			client := newTestClient(t, testModsecConfig(sidecar.URL))
+			rw := mustBlock(t, client, getRequest("http://example.com/?test=../etc"))
+			if rw.Code != tt.status {
+				t.Fatalf("status=%d want %d", rw.Code, tt.status)
+			}
+			if got := rw.Header().Values("Cache-Control"); len(got) != 1 || got[0] != tt.want {
+				t.Fatalf("Cache-Control=%q want exactly %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestInspect_sidecar3xxIsBlockNotFollowed(t *testing.T) {
 	followed := 0
 	sidecar := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

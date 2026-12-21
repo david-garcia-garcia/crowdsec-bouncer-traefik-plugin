@@ -89,6 +89,7 @@ Describe "CrowdSec Bouncer Real AppSec Tests" {
             (Get-FirstHeader -Headers $response.Headers -Name "X-Remediation") | Should -Be "captcha:challenge"
             $response.Content | Should -Match "<title>CrowdSec Challenge</title>"
             $response.Content | Should -Not -Match "Hostname:" -Because "the origin whoami must not answer a challenged request"
+            (@($response.Headers["Cache-Control"]) -join ", ") | Should -Match "no-store" -Because "a challenge page must not be cached"
         }
 
         It "Should relay the challenge script <Script> from AppSec" -TestCases @(
@@ -100,6 +101,9 @@ Describe "CrowdSec Bouncer Real AppSec Tests" {
             $response.StatusCode | Should -Be 200
             (Get-FirstHeader -Headers $response.Headers -Name "X-Remediation") | Should -Be "captcha:challenge"
             $response.ContentType | Should -Match "javascript"
+            # .NET reorders Cache-Control directives when it parses the response, so compare them sorted.
+            $cacheControl = (@($response.Headers["Cache-Control"]) -join "," -split "," | ForEach-Object { $_.Trim() } | Sort-Object) -join ", "
+            $cacheControl | Should -Be "max-age=3600, public" -Because "the AppSec Cache-Control replaces the relay's no-store default"
         }
 
         It "Should relay the challenge submit answer from AppSec" {

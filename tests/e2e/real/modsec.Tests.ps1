@@ -45,6 +45,9 @@ Describe "CrowdSec Bouncer ModSec CRS sidecar" {
             Get-ResponseHeader $response $script:Header | Should -Be "ban:modsec"
             $response.Content | Should -Match "Forbidden" -Because "the visitor gets the page ModSecurity produced"
             $response.Content | Should -Not -Match "Hostname:" -Because "the origin must not be called"
+            # .NET reorders Cache-Control directives when it parses the response, so compare them sorted.
+            $cacheControl = (@($response.Headers["Cache-Control"]) -join "," -split "," | ForEach-Object { $_.Trim() } | Sort-Object) -join ", "
+            $cacheControl | Should -Be "no-cache, no-store" -Because "the CRS block page has no Cache-Control of its own, so it gets the no-store default"
 
             $wait = Wait-ForCondition -Description "CRS rule 930110 in the sidecar log" -TimeoutSeconds 10 -Silent -Condition {
                 $script:Rules = Get-CrsRuleIds -Since $since -Uri $uri

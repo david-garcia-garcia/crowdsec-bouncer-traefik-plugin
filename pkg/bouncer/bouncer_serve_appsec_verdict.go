@@ -74,6 +74,9 @@ func (b *Bouncer) handleAppsecResponseServeHTTP(rw http.ResponseWriter, req clie
 		b.recordDropped(req, originAppsec, "")
 	}
 
+	// A relayed page is not cacheable by default; a Cache-Control in user_headers replaces this
+	// (CrowdSec marks the static challenge scripts public, max-age=3600).
+	rw.Header().Set("Cache-Control", "no-cache, no-store")
 	// Copy AppSec-supplied headers, skipping hop-by-hop names and Set-Cookie (cookies have their own field).
 	for name, values := range decision.UserHeaders {
 		if wafhop.IsHopByHopHeader(name) || strings.EqualFold(name, "Set-Cookie") {

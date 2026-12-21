@@ -7,7 +7,7 @@ The sidecar HTTP request this plugin builds from the inbound request: same metho
 _Avoid_: `X-Crowdsec-Appsec-*`, setting `X-Real-IP`, appending `RemoteAddr` to `X-Forwarded-For`
 
 **Copied block**:
-Sidecar HTTP 3xx or 4xx copied to the client by `modsecurity.WriteBlock` (end-to-end headers except `Server`, status, body). `next` is not called. Not a WAF failure.
+Sidecar HTTP 3xx or 4xx copied to the client by `modsecurity.WriteBlock` (end-to-end headers except `Server`, status, body). `Cache-Control` defaults to `no-cache, no-store`; a sidecar `Cache-Control` replaces it. `next` is not called. Not a WAF failure.
 _Avoid_: following a sidecar 3xx, treating 5xx as a block page, writing the block inside `Inspect`
 
 **WAF failure**:
@@ -82,3 +82,4 @@ default:
 - `CheckRedirect` must return `http.ErrUseLastResponse` so a sidecar 302 is a copied block, not a followed hop.
 - Drain leftover sidecar bytes (2xx and 5xx) so the HTTP slot can be reused. Do not forward the 5xx body.
 - `WriteBlock` deletes on `rw` only the names the sidecar sends, so `ban:modsec` set before it survives unless the sidecar sends that same header.
+- `WriteBlock` sets `Cache-Control: no-cache, no-store` before that delete-then-copy, so the sidecar's own `Cache-Control` wins and a block without one (a heuristically cacheable 301/404/405, RFC 9111) is not stored by a cache in front of Traefik. No other cache directive is added.
