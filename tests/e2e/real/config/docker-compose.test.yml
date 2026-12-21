@@ -46,6 +46,7 @@ services:
       - crowdsec
       - dragonfly
       - dummy-captcha
+      - stream-echo
       - waf
       - waf-5xx
       - waf-flaky
@@ -61,6 +62,16 @@ services:
     command: ["python", "/dummy-captcha.py"]
     volumes:
       - "./dummy-captcha.py:/dummy-captcha.py:ro"
+
+  # Streaming echo origin: answers at once and echoes the body while it still reads it.
+  # Served by dynamic/appsec-full-duplex.yml, so no Traefik labels.
+  stream-echo:
+    image: python:3.12-alpine
+    container_name: "stream-echo-test"
+    restart: unless-stopped
+    command: ["python", "/stream-echo.py"]
+    volumes:
+      - "./stream-echo.py:/stream-echo.py:ro"
 
   # One whoami origin. Routers and middlewares stay distinct; PathPrefix must not nest.
   whoami:

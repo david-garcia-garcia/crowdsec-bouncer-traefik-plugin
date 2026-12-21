@@ -1,0 +1,34 @@
+# AppSec alone with a 1 MiB appsecBodyLimit, in front of an origin that answers while it still reads
+# the request body (stream-echo). AppSec is listener 7424 (e2e/dual-vpatch: no CRS), so random body
+# bytes are not blocked. A body over the limit must still reach the origin whole.
+http:
+  routers:
+    appsec-full-duplex:
+      rule: PathPrefix(`/appsec-full-duplex`)
+      entryPoints: [web]
+      middlewares: [bouncer-appsec-full-duplex]
+      service: stream-echo
+  services:
+    stream-echo:
+      loadBalancer:
+        servers:
+          - url: "http://stream-echo-test:8080"
+  middlewares:
+    bouncer-appsec-full-duplex:
+      plugin:
+        bouncer:
+          appsecBodyLimit: "1048576"
+          appsecEnabled: "true"
+          appsecHost: crowdsec:7424
+          appsecHttpTimeoutSeconds: "10"
+          appsecKey: c51a1c70000000000000000000000005
+          appsecUnhealthyBackOffPeriodSecs: "0"
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          lapiEnabled: "false"
+          logFormat: json
+          logLevel: DEBUG
+          reclaimGraceSeconds: "2"

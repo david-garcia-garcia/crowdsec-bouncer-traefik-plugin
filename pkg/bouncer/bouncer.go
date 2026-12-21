@@ -202,6 +202,7 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 	if b.serveModSec(rw, req, match) {
 		return
 	}
+	b.enableFullDuplexForUnreadClientBody(rw, req)
 	b.next.ServeHTTP(rw, req.Request)
 }
 

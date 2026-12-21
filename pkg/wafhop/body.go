@@ -106,7 +106,7 @@ func ReadBody(httpReq *http.Request, limit int64, mode LimitMode, ctrl *http.Res
 // buffered and nobody read since is returned as is and starts no timer. timedOut reports that the read
 // deadline fired during this call's read.
 func bufferBody(httpReq *http.Request, limit int64, ctrl *http.ResponseController, timeout time.Duration) (data []byte, timedOut bool, err error) {
-	if prior, ok := httpReq.Body.(*bufferedBody); ok && prior.complete && !prior.touched {
+	if prior, ok := bufferedReplay(httpReq); ok && prior.complete && !prior.touched {
 		return prior.data, false, nil
 	}
 	src := httpReq.Body
@@ -155,6 +155,27 @@ func cutBodyRead(ctrl *http.ResponseController, body io.Closer) {
 	if ctrl == nil || ctrl.SetReadDeadline(time.Now()) != nil {
 		_ = body.Close()
 	}
+}
+
+// ReplayHasUnreadClientBody reports that httpReq.Body is a replay a leg left after reading only the
+// first limit bytes, so whoever reads it next streams the unread client body after the buffered bytes.
+// It is false for any other body: nil, http.NoBody, a body no leg buffered, or a body buffered whole.
+// The bouncer asks it right before next, because only the owner of the response can keep the server
+// from discarding the unread client body once the response starts.
+func ReplayHasUnreadClientBody(httpReq *http.Request) bool {
+	replay, ok := bufferedReplay(httpReq)
+	return ok && !replay.complete
+}
+
+// bufferedReplay returns httpReq.Body when it is the replay a leg left. Every assertion of a request body
+// to *bufferedBody goes through here: under Yaegi v0.16.1 asserting http.NoBody to *bufferedBody panics
+// with "reflect: Field index out of bounds" instead of reporting false, so HasBody runs first.
+func bufferedReplay(httpReq *http.Request) (*bufferedBody, bool) {
+	if !HasBody(httpReq) {
+		return nil, false
+	}
+	replay, ok := httpReq.Body.(*bufferedBody)
+	return replay, ok
 }
 
 // bufferedBody is the client body after a leg buffered it: data, then the unread rest.

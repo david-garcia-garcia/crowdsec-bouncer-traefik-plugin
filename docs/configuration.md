@@ -647,7 +647,7 @@ Timeout in seconds when contacting AppSec. Must be at least `1`. For example, `1
 
 `int64` · default `10485760` (10 MB)
 
-Send at most this many bytes of the request body to AppSec. `0` or a negative value means the default 10 MB; there is no unlimited value. The bytes past the limit still reach your application, uninspected. Only POST, PUT, PATCH, and DELETE bodies are sent, with or without `Content-Length`. `/crowdsec-internal/challenge/submit` must reach AppSec with the full form. The default 10MB is enough. A smaller positive limit cuts the proof short.
+Send at most this many bytes of the request body to AppSec. `0` or a negative value means the default 10 MB; there is no unlimited value. The bytes past the limit still reach your application, uninspected, also when your application starts its response before it has read the whole body (for example an echo or a streaming upload endpoint). That case is measured over HTTP/1.1 and HTTP/2, not HTTP/3. Only POST, PUT, PATCH, and DELETE bodies are sent, with or without `Content-Length`. `/crowdsec-internal/challenge/submit` must reach AppSec with the full form. The default 10MB is enough. A smaller positive limit cuts the proof short.
 
 #### `appsecBodyReadTimeoutSeconds`
 
