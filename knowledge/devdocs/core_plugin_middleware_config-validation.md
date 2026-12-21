@@ -55,8 +55,8 @@ _Avoid_: `GetVariable` as a feature-flag check
 - Use the same trigger as `CaptchaGateSecret`: `captchaEnabled`, not "failure action is captcha" and not a leftover provider.
 - Error text: `CaptchaSiteKey: cannot be empty when CaptchaProvider is set` and the secret twin.
 - When `captchaEnabled` is true, keep site, secret, and gate secret required. Do not fail `ValidateParams` because `CaptchaFilePath` is empty or `GetTemplate` fails, or because `BouncerBanFilePath` is unloadable. Empty ban path stays accepted at validation.
-- The captcha owner (`captcha.Client.New` when `captchaEnabled`) warns once at startup with `crowdsec captcha template unavailable` and `reason` `empty` or `unloadable` (`configuration.TemplateUnavailableReason`), returns nil, and leaves `Valid` false so captcha remediations use the existing ban path. Bounce-only never Opens captcha, so unused default `/captcha.html` is never read and must not emit this WARN.
-- `bouncer.New` warns once with `crowdsec bouncer ban template unavailable` and the same `reason` values when the ban file is empty or not loadable, keeps `banTemplate` nil, and succeeds. Ban GET stays status with an empty body. Do not warn from `bouncer.New` about `CaptchaFilePath`. Do not invent bundled default templates.
+- The captcha owner (`captcha.Client.New` when `captchaEnabled`) logs `crowdsec captcha template unavailable` once at startup with `reason` from `configuration.TemplateUnavailableReason`: WARN for `empty` (an empty path is a choice), ERROR for `unloadable` (a set path that cannot be read or parsed is a fault). Either way it returns nil and leaves `Valid` false so captcha remediations use the existing ban path (`ban:captcha-downgrade`). Do not fail `New` on an unloadable template. Bounce-only never Opens captcha, so unused default `/captcha.html` is never read and must not emit this line.
+- `bouncer.New` logs `crowdsec bouncer ban template unavailable` once with the same `reason` values and levels: WARN for an empty ban path, ERROR when the set path is not loadable. It keeps `banTemplate` nil and succeeds. Ban GET stays status with an empty body. Do not log from `bouncer.New` about `CaptchaFilePath`. Do not invent bundled default templates.
 - After CAPI (alone) or LAPI (other modes), call `validateAppsecURLKeyAndTLS` only when `config.AppsecEnabled`. Do not hide that `if` only inside a LAPI wrapper — alone never calls it.
 - Reuse `AppsecEnabled`. Do not re-derive from leftover AppSec fields or `lapiMode`.
 - Reject `lapiMode: appsec` (E4). Gate LAPI URL/keys on `LapiEnabled`. Reject leftover instance name or secret when bounce and owner flags are both false (E2). Captcha E2 is leftover `captchaInstanceName` only; leftover owner-read `captcha*` is not a secret. Leftover `bouncerCaptcha*` never reaches `New`. ModSec E2 is leftover `modsecInstanceName` only; leftover owner-read `modsec*` is not a secret. Rate-limit E2 is leftover `rateLimitInstanceName` only; a subscriber ignores leftover owner-read `rateLimit*`.
@@ -118,8 +118,8 @@ if siteKey == "" {
 - `pkg/configuration/configuration.go` (`ValidateParams`, `validateEnabledCaptchaSettings`, `validateCaptchaCredentialsAndTemplates`, `GetTemplate`, `TemplateUnavailableReason`, `GetVariable`, `validateLogging`, `validateModsecURL`, `validateFailureAction`, `validateRateLimit`, `RateLimitSyncRateDuration`)
 - `pkg/ratelimit` (`NewBucketSet`)
 - `pkg/httprule` (`New`, `NewActionSet`)
-- `pkg/captcha/captcha.go` (`Client.New` captcha-template WARN)
-- `pkg/bouncer/bouncer.go` (`New` ban-template WARN)
+- `pkg/captcha/captcha.go` (`Client.New` captcha-template WARN or ERROR)
+- `pkg/bouncer/bouncer.go` (`New` ban-template WARN or ERROR)
 - `plugin.go` (`New` returns `nil, err` before LAPI Open; `appsec.Open` when `AppsecEnabled`; `NewWithFormat` then `ValidateParams`)
 
 ## Gotchas
@@ -129,7 +129,7 @@ if siteKey == "" {
 - Whitespace-only keys and an empty key file are empty after trim.
 - Alone still skips LAPI URL/key/TLS after CAPI. Captcha still runs. AppSec helper runs only when `AppsecEnabled`.
 - An owner (`captchaEnabled`) with default `ban` actions still needs a non-empty site key. Secret is required except when the provider is `recaptcha-enterprise`. `eucaptcha` requires the secret.
-- An owner with an empty or unloadable captcha template still passes `ValidateParams` when keys and gate resolve; the captcha WARN and `!Valid` ban fallback happen at `Client.New`. A leftover provider on a subscriber does not Open captcha.
+- An owner with an empty or unloadable captcha template still passes `ValidateParams` when keys and gate resolve; the captcha template line (WARN for empty, ERROR for unloadable) and `!Valid` ban fallback happen at `Client.New`. A leftover provider on a subscriber does not Open captcha.
 - Default `BouncerBanFilePath` is empty, so expect one ban-template WARN at `bouncer.New` when no ban file is configured.
 - Leftover invalid AppSec CA or missing key file boots when AppSec is off (live, stream, none, and alone). `lapiMode: appsec` is rejected.
 - Empty AppSec key after a successful lookup still passes; `appsec.Prepare` copies the LAPI key.

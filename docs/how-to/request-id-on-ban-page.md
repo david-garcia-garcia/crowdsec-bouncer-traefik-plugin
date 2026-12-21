@@ -17,7 +17,7 @@ The ban template can also use:
 - `{{ .Domain }}` — the requested host
 - `{{ .RemediationReason }}` — `LAPI`, `APPSEC`, `MODSEC`, `RATE_LIMIT`, or `TECHNICAL_ISSUE`
 
-A sample page is in [examples/custom-ban-page](../../examples/custom-ban-page/README.md). Without `bouncerBanFilePath`, a ban is just the status code with an empty body.
+A sample page is in [examples/custom-ban-page](../../examples/custom-ban-page/README.md). Without `bouncerBanFilePath`, a ban is just the status code with an empty body. The same happens when the file cannot be read or does not parse: the plugin logs `crowdsec bouncer ban template unavailable` at ERROR at startup and serves the status code alone.
 
 ## Find the same request in access logs and in CrowdSec AppSec
 
