@@ -39,7 +39,7 @@ A value without a unit, `0`, or a negative value stops the middleware at startup
 Ready for review. 0 items remain.
 
 Priority: P2 — operators had real latency pain on dependency hangs, with a workaround (raise or keep whole-second values) and no data loss.
-Reviewed head: d1ea2270
+Reviewed head: ca14ca90
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -128,7 +128,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 26 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | d1ea22704fea2198207b418130f0cf869e004f4f | Card must match the branch you measured |
+| Reviewed head | ca14ca90bf63b1ff648701c6bbc0b1e24b580553 | Card must match the branch you measured |
 
 ### Stored data model
 None.
