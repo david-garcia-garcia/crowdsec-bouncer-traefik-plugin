@@ -28,7 +28,7 @@ Process note: this run used the OpenDev CLI (`opd-mcp/scripts/cli.mjs`) instead 
 In progress. 0 items remain.
 
 Priority: P2 — operators get no choice for unknown decision types and an unknown-type delete can clear a real ban; the default still fails closed, so the blast radius is limited
-Reviewed head: 7eed8c22
+Reviewed head: 2195dac9
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -43,7 +43,7 @@ Owner decision: Required. See Explore Decisions.
 | Check | Result | Evidence |
 | --- | --- | --- |
 | Branch | 2026-11-14-lapi-remediation-fallback pushed | `git` |
-| OpenSpec | lapi-remediation-fallback | `openspec/` |
+| OpenSpec | lapi-remediation-fallback-allow | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/205 | pr-host |
 | CI | not seen | caller omitted CI snapshot |
 | Local tests | passed | handoff.yaml localTests |
@@ -55,6 +55,7 @@ Worktree:
 - [core_plugin_lapi_origin-based-decision-remap](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-11-14-lapi-remediation-fallback/openspec/changes/archive/2026-11-14-lapi-remediation-fallback/proposal.md) — modified
 - [core_plugin_lapi_reclaim-key](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-11-14-lapi-remediation-fallback/openspec/changes/archive/2026-11-14-lapi-remediation-fallback/proposal.md) — modified
 - [core_plugin_lapi_remediation-fallback](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-11-14-lapi-remediation-fallback/openspec/changes/archive/2026-11-14-lapi-remediation-fallback/proposal.md) — added
+- [core_plugin_lapi_remediation-fallback](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-11-14-lapi-remediation-fallback/openspec/changes/lapi-remediation-fallback-allow/proposal.md) — added
 
 Completed:
 - [core_plugin_decisions_scopes](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-11-14-lapi-remediation-fallback/openspec/specs/core_plugin_decisions_scopes/spec.md) — modified
@@ -97,9 +98,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | 2 added / 6 modified | Same list as ## Specs |
+| Specs in this PR | 3 added / 6 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 7eed8c22fc93d52c19ff78bb08c3876d072ac127 | Card must match the branch you measured |
+| Reviewed head | 2195dac9facda30ab613bd7cd7258551986b1e43 | Card must match the branch you measured |
 
 ### Stored data model
 - DecisionStore (memory `ttl_map` and Redis, key prefix `SessionHex`): no new key, table, or field. The stream session payload hashed into `SessionHex` gains `remediationFallback` (`omitempty`, filled only when the effective `lapiRemediationFallback` is not `ban`). Omitted, empty, or `ban` keeps the pre-knob `SessionHex` and Redis key prefix; `captcha` or `ignore` forks to a new prefix that refills from LAPI with `startup=true`, and the old keys expire by TTL. No migration needed (derived identity, not a schema).
