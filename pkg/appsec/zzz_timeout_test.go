@@ -17,9 +17,9 @@ func TestOpen_AppsecOverrideAdoptsTimeout(t *testing.T) {
 
 	ctx := context.Background()
 	firstCfg := testAppsecConfig("127.0.0.1:1")
-	firstCfg.AppsecHTTPTimeoutSeconds = 10
+	firstCfg.AppsecHTTPTimeout = "10s"
 	secondCfg := testAppsecConfig("127.0.0.1:1")
-	secondCfg.AppsecHTTPTimeoutSeconds = 30
+	secondCfg.AppsecHTTPTimeout = "30s"
 
 	first, err := Open(ctx, firstCfg, slog.Default(), "first", "test")
 	if err != nil {
@@ -38,7 +38,7 @@ func TestQuery_HangHonorsAppsecOverride(t *testing.T) {
 	reclaim.ResetForTestWith(0)
 	t.Cleanup(func() { reclaim.ResetForTest() })
 
-	// Never Accept: Query must use AppsecHTTPTimeoutSeconds.
+	// Never Accept: Query must give up after appsecHttpTimeout, a sub-second value here.
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -46,7 +46,7 @@ func TestQuery_HangHonorsAppsecOverride(t *testing.T) {
 	t.Cleanup(func() { _ = listener.Close() })
 
 	cfg := testAppsecConfig(listener.Addr().String())
-	cfg.AppsecHTTPTimeoutSeconds = 1
+	cfg.AppsecHTTPTimeout = "300ms"
 	cfg.BouncerAppsecFailureAction = configuration.FailureActionPassthrough
 	client, err := Open(context.Background(), cfg, slog.Default(), "hang", "test")
 	if err != nil {
@@ -64,7 +64,7 @@ func TestQuery_HangHonorsAppsecOverride(t *testing.T) {
 	if decision == nil || decision.Action != ActionAllow {
 		t.Fatalf("passthrough hang: %+v", decision)
 	}
-	if elapsed >= 4*time.Second {
-		t.Fatalf("Query took %v, want well under a 10s timeout", elapsed)
+	if elapsed >= time.Second {
+		t.Fatalf("Query took %v, want about 300ms (appsecHttpTimeout)", elapsed)
 	}
 }

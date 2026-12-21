@@ -4,7 +4,6 @@ import (
 	"context"
 	"os"
 	"path/filepath"
-	"strconv"
 	"testing"
 	"time"
 
@@ -13,7 +12,7 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/reclaim"
 )
 
-func testOwnerConfig(t *testing.T, timeout int64) *configuration.Config {
+func testOwnerConfig(t *testing.T, timeout string) *configuration.Config {
 	t.Helper()
 	templatePath := filepath.Join(t.TempDir(), "captcha.html")
 	if err := os.WriteFile(templatePath, []byte("captcha"), 0o600); err != nil {
@@ -26,7 +25,7 @@ func testOwnerConfig(t *testing.T, timeout int64) *configuration.Config {
 	cfg.CaptchaSecretKey = "secret"
 	cfg.CaptchaGateSecret = "gate-secret"
 	cfg.CaptchaFilePath = templatePath
-	cfg.CaptchaSiteverifyHTTPTimeoutSeconds = timeout
+	cfg.CaptchaSiteverifyHTTPTimeout = timeout
 	return cfg
 }
 
@@ -56,9 +55,12 @@ func TestPrepare_SubscriberOmitStaysEmpty(t *testing.T) {
 func TestOpen_SiteverifyTimeoutHonorsOverride(t *testing.T) {
 	reclaim.ResetForTestWith(0)
 	t.Cleanup(func() { reclaim.ResetForTest() })
-	for _, seconds := range []int64{1, 10} {
-		t.Run(strconv.FormatInt(seconds, 10), func(t *testing.T) {
-			cfg := testOwnerConfig(t, seconds)
+	for _, tc := range []struct {
+		raw  string
+		want time.Duration
+	}{{"1s", time.Second}, {"750ms", 750 * time.Millisecond}, {configuration.DefaultCaptchaSiteverifyHTTPTimeout, 10 * time.Second}} {
+		t.Run(tc.raw, func(t *testing.T) {
+			cfg := testOwnerConfig(t, tc.raw)
 			client, err := Open(context.Background(), cfg, logger.New("ERROR"), "cs-owner", "")
 			if err != nil {
 				t.Fatal(err)
@@ -67,15 +69,15 @@ func TestOpen_SiteverifyTimeoutHonorsOverride(t *testing.T) {
 			if httpClient == nil {
 				t.Fatal("siteverify client was not stored")
 			}
-			if httpClient.Timeout != time.Duration(seconds)*time.Second {
-				t.Fatalf("Timeout = %v want %ds", httpClient.Timeout, seconds)
+			if httpClient.Timeout != tc.want {
+				t.Fatalf("Timeout = %v want %v", httpClient.Timeout, tc.want)
 			}
 		})
 	}
 }
 
 func TestOwnershipKey_ExcludesSlotAndBounce(t *testing.T) {
-	left := testOwnerConfig(t, 10)
+	left := testOwnerConfig(t, "10s")
 	right := *left
 	left.CaptchaInstanceName = "shared"
 	left.BouncerEnabled = true
@@ -91,7 +93,7 @@ func TestOwnershipKey_ExcludesSlotAndBounce(t *testing.T) {
 }
 
 func TestOwnershipKey_EnterpriseKnobChangeReclaims(t *testing.T) {
-	left := testOwnerConfig(t, 10)
+	left := testOwnerConfig(t, "10s")
 	left.CaptchaEnterpriseMinScore = "0.5"
 	right := *left
 	right.CaptchaEnterpriseMinScore = "0.9"
@@ -102,7 +104,7 @@ func TestOwnershipKey_EnterpriseKnobChangeReclaims(t *testing.T) {
 
 // TestOwnershipKey_ScoreDelayChangeReclaims proves the score delay is part of the ownership key.
 func TestOwnershipKey_ScoreDelayChangeReclaims(t *testing.T) {
-	left := testOwnerConfig(t, 10)
+	left := testOwnerConfig(t, "10s")
 	left.CaptchaEnterpriseScoreDelayMilliseconds = 1000
 	right := *left
 	right.CaptchaEnterpriseScoreDelayMilliseconds = 0
@@ -113,7 +115,7 @@ func TestOwnershipKey_ScoreDelayChangeReclaims(t *testing.T) {
 
 // TestOwnershipKey_LogConfigChangeReclaims proves OwnershipKey forks when logLevel or logFormat changes.
 func TestOwnershipKey_LogConfigChangeReclaims(t *testing.T) {
-	left := testOwnerConfig(t, 10)
+	left := testOwnerConfig(t, "10s")
 	// logLevel-only Config change must change OwnershipKey.
 	rightLevel := *left
 	rightLevel.LogLevel = "DEBUG"
@@ -125,5 +127,21 @@ func TestOwnershipKey_LogConfigChangeReclaims(t *testing.T) {
 	rightFormat.LogFormat = "json"
 	if OwnershipKey(left, "mw") == OwnershipKey(&rightFormat, "mw") {
 		t.Fatal("logFormat change must change the ownership key")
+	}
+}
+
+// TestOwnershipKey_SiteverifyTimeoutIsParsed proves the siteverify timeout is on the ownership key as a
+// parsed duration: a different value reclaims, the same value written another way does not.
+func TestOwnershipKey_SiteverifyTimeoutIsParsed(t *testing.T) {
+	left := testOwnerConfig(t, "2s")
+	same := *left
+	same.CaptchaSiteverifyHTTPTimeout = "2000ms"
+	if OwnershipKey(left, "mw") != OwnershipKey(&same, "mw") {
+		t.Fatal("2s and 2000ms must give the same ownership key")
+	}
+	other := *left
+	other.CaptchaSiteverifyHTTPTimeout = "3s"
+	if OwnershipKey(left, "mw") == OwnershipKey(&other, "mw") {
+		t.Fatal("a siteverify timeout change must change the ownership key")
 	}
 }

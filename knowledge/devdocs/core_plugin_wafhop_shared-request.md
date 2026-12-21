@@ -7,7 +7,7 @@ A leg that copies the inbound request to an inspecting backend: AppSec (CrowdSec
 _Avoid_: putting LAPI or captcha under this name
 
 **Body read deadline**:
-The total time one WAF leg waits to receive a body of unknown length (`ContentLength < 0`: HTTP/1.1 chunked, HTTP/2 or HTTP/3 without the header) up to its body limit: `appsecBodyReadTimeoutSeconds` or `modsecBodyReadTimeoutSeconds`, default 30. Counted from the start of that leg's read, not an idle timeout. Expiry is `wafhop.ErrBodyReadTimeout`. Not a WAF failure and not the failure action.
+The total time one WAF leg waits to receive a body of unknown length (`ContentLength < 0`: HTTP/1.1 chunked, HTTP/2 or HTTP/3 without the header) up to its body limit: `appsecBodyReadTimeout` or `modsecBodyReadTimeout`, default `30s`. Counted from the start of that leg's read, not an idle timeout. Expiry is `wafhop.ErrBodyReadTimeout`. Not a WAF failure and not the failure action.
 _Avoid_: unreadable body, streaming drop, idle timeout, a per-leg private timer
 
 **Unread client body**:
@@ -16,7 +16,7 @@ _Avoid_: truncated body, incomplete body, the rest of the buffer
 
 ## Overview
 
-`pkg/wafhop` is the one place for the request-side business the WAF legs share. Settings stay per leg: AppSec passes `appsecBodyLimit` with `TruncateAtLimit` and `appsecBodyReadTimeoutSeconds`, ModSec passes `modsecBodyLimit` with `RejectOverLimit` and `modsecBodyReadTimeoutSeconds`, and each leg applies its own failure action (`bouncerAppsecFailureAction`, `bouncerModsecFailureAction`) to WAF failures only and, on a gate skip, its own backoff action (`bouncerAppsecBackOffAction`, `bouncerModsecBackOffAction`). Spec: `core_plugin_wafhop_shared-request`.
+`pkg/wafhop` is the one place for the request-side business the WAF legs share. Settings stay per leg: AppSec passes `appsecBodyLimit` with `TruncateAtLimit` and `appsecBodyReadTimeout`, ModSec passes `modsecBodyLimit` with `RejectOverLimit` and `modsecBodyReadTimeout`, and each leg applies its own failure action (`bouncerAppsecFailureAction`, `bouncerModsecFailureAction`) to WAF failures only and, on a gate skip, its own backoff action (`bouncerAppsecBackOffAction`, `bouncerModsecBackOffAction`). Spec: `core_plugin_wafhop_shared-request`.
 
 ## How to use
 

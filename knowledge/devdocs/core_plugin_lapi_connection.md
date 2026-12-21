@@ -14,7 +14,7 @@ _Avoid_: `atomic.Pointer[T]`, a write-once Client `httpClient` field, CrowdsecCo
 
 - Declare `transport` in `client_http.go`. Store it on Client as `atomic.Value`. Do not use `atomic.Pointer[T]` (Yaegi v0.16).
 - After `Open` bind, call `AdoptTransport(cfg)`: Store the new transport and idle-close the previous `*http.Client`. Last `New` wins.
-- `newTransport` sets `http.Client.Timeout` and stored `httpTimeoutSeconds` from `cfg.LapiHTTPTimeoutSeconds`. Do not inherit from a shared default. Store the knob so `fieldsDiffer` sees a timeout change.
+- `newTransport` builds one `*http.Transport` (one pool, one TLS config) and two `http.Client` values over it: `liveClient` (`Timeout` = `lapiHttpTimeout`) and `backgroundClient` (`Timeout` = `lapiStreamTimeout`), and stores both parsed durations (`httpTimeout`, `streamTimeout`) so `fieldsDiffer` and the `lapi transport replaced` INFO line see either change. `sendQuery` takes a `callPath`: `liveQuery` (`queryLiveDecisions`, live and none lookups) uses `pathLive`; `crowdsecQuery` (stream pulls, alone CAPI downloads, the metrics push) and `getToken` use `pathBackground`. The alone 401 replay keeps its path. `closeIdle` closes the shared transport once. Do not inherit from a shared default; do not split the transport.
 - Write the CAPI token on the stored transport (`getToken`). Do not keep a write-once Client key field beside it.
 - Pass `defaultDecisionSeconds` into `LiveLookup`. Do not store that TTL on Client.
 - After `LiveLookup`, the client-address cache key holds the `?ip=` result only. Header remediations stay on `HeaderScopeKey` via `cacheLiveScope`. Do not write the merged PreferRemediation verdict onto the IP key.

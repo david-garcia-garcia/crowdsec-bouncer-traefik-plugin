@@ -595,7 +595,7 @@ func TestReportMetricsWindowSurvivesAdoptTransport(t *testing.T) {
 	adopted := testStreamConfig(lapiURL.Host, 0)
 	adopted.LapiScheme = lapiURL.Scheme
 	adopted.LapiKey = "second-key"
-	adopted.LapiHTTPTimeoutSeconds = 11
+	adopted.LapiHTTPTimeout = "11s"
 	if _, err := client.AdoptTransport(adopted); err != nil {
 		t.Fatal(err)
 	}

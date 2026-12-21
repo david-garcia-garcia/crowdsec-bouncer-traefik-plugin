@@ -42,7 +42,7 @@ func (b *Bouncer) serveModSec(rw http.ResponseWriter, req clientrequest.Request,
 		// The admission gate is backing off: the sidecar was not called and the failure action does not apply.
 		return b.applyBackOffAction(rw, req, match, b.modsecBackOffAction, configuration.ReasonMODSEC, headerReasonModsecBackoff, lapi.OriginPluginModsecFailure)
 	case errors.Is(err, wafhop.ErrBodyReadTimeout):
-		b.handleBodyReadTimeoutServeHTTP(rw, req, legModsec, msgModsecBodyReadTimeout, client.BodyReadTimeoutSeconds())
+		b.handleBodyReadTimeoutServeHTTP(rw, req, legModsec, msgModsecBodyReadTimeout, client.BodyReadTimeout())
 		return true
 	case errors.Is(err, modsecurity.ErrBodyTooLarge):
 		b.log.Debug("serveModSec: request body over modsecBodyLimit", "ip", req.IPAddrString())

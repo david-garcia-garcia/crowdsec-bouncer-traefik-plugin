@@ -22,7 +22,7 @@ http:
           bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
           lapiEnabled: "true"
           lapiHost: lapi-flaky:80
-          lapiHttpTimeoutSeconds: "2"
+          lapiHttpTimeout: "2s"
           lapiKey: c51a1c7000000000000000000000001f
           lapiMetricsUpdateIntervalSeconds: "0"
           lapiMode: live

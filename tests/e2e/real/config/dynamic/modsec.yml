@@ -61,7 +61,7 @@ http:
           logFormat: json
           logLevel: DEBUG
           modsecEnabled: "true"
-          modsecHttpTimeoutSeconds: "10"
+          modsecHttpTimeout: "10s"
           modsecUrl: http://waf:8080
           reclaimGraceSeconds: "2"
     bouncer-modsec-body:
@@ -77,7 +77,7 @@ http:
           logLevel: DEBUG
           modsecBodyLimit: "1024"
           modsecEnabled: "true"
-          modsecHttpTimeoutSeconds: "10"
+          modsecHttpTimeout: "10s"
           modsecUrl: http://waf:8080
           reclaimGraceSeconds: "2"
     # 127.0.0.1:9 inside the Traefik container refuses every connection: a sidecar outage.
@@ -94,7 +94,7 @@ http:
           logFormat: json
           logLevel: DEBUG
           modsecEnabled: "true"
-          modsecHttpTimeoutSeconds: "2"
+          modsecHttpTimeout: "2s"
           modsecUrl: http://127.0.0.1:9
           # A permanently down sidecar: keep the gate off so every request shows the failure action.
           modsecUnhealthyBackOffPeriodSecs: "0"
@@ -113,7 +113,7 @@ http:
           logFormat: json
           logLevel: DEBUG
           modsecEnabled: "true"
-          modsecHttpTimeoutSeconds: "2"
+          modsecHttpTimeout: "2s"
           modsecUrl: http://127.0.0.1:9
           # A permanently down sidecar: keep the gate off so every request shows the failure action.
           modsecUnhealthyBackOffPeriodSecs: "0"
@@ -142,7 +142,7 @@ http:
           logFormat: json
           logLevel: DEBUG
           modsecEnabled: "true"
-          modsecHttpTimeoutSeconds: "2"
+          modsecHttpTimeout: "2s"
           modsecUrl: http://127.0.0.1:9
           # A permanently down sidecar: keep the gate off so every request shows the failure action.
           modsecUnhealthyBackOffPeriodSecs: "0"
@@ -164,10 +164,10 @@ http:
           logFormat: json
           logLevel: DEBUG
           modsecEnabled: "true"
-          modsecHttpTimeoutSeconds: "10"
+          modsecHttpTimeout: "10s"
           modsecUrl: http://waf:8080
           reclaimGraceSeconds: "2"
-    # modsecBodyReadTimeoutSeconds 2 with the default failure action (passthrough): a body without
+    # modsecBodyReadTimeout 2s with the default failure action (passthrough): a body without
     # Content-Length that stalls is still blocked.
     bouncer-modsec-stall:
       plugin:
@@ -180,8 +180,8 @@ http:
           lapiEnabled: "false"
           logFormat: json
           logLevel: DEBUG
-          modsecBodyReadTimeoutSeconds: "2"
+          modsecBodyReadTimeout: "2s"
           modsecEnabled: "true"
-          modsecHttpTimeoutSeconds: "10"
+          modsecHttpTimeout: "10s"
           modsecUrl: http://waf:8080
           reclaimGraceSeconds: "2"

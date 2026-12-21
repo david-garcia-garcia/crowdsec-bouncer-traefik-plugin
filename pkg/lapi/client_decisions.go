@@ -114,7 +114,7 @@ func (c *Client) queryLiveDecisions(rawQuery string) (liveResult, error) {
 		Path:     c.crowdsecPath + crowdsecLapiRoute,
 		RawQuery: rawQuery,
 	}
-	body, err := c.crowdsecQuery(routeURL.String(), nil)
+	body, err := c.liveQuery(routeURL.String())
 	c.gate.Record(ticket, liveQueryHealthy(err))
 	if err != nil {
 		return liveResult{}, err

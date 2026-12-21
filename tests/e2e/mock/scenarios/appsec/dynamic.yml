@@ -25,7 +25,7 @@ http:
       plugin:
         bouncer:
           appsecBodyLimit: 4
-          appsecBodyReadTimeoutSeconds: 2
+          appsecBodyReadTimeout: 2s
           appsecEnabled: "true"
           appsecHost: "@@APPSEC_HOST@@"
           appsecScheme: http
@@ -43,7 +43,7 @@ http:
     bouncer-stream:
       plugin:
         bouncer:
-          appsecBodyReadTimeoutSeconds: 2
+          appsecBodyReadTimeout: 2s
           appsecEnabled: "true"
           appsecHost: "@@APPSEC_HOST@@"
           appsecScheme: http

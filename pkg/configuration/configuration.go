@@ -65,9 +65,6 @@ const (
 	DefaultModsecBodyLimit int64 = 8 * 1024 * 1024
 	// DefaultAppsecBodyLimit is 10 MiB when appsecBodyLimit is omitted, 0, or negative.
 	DefaultAppsecBodyLimit int64 = 10485760
-	// DefaultBodyReadTimeoutSeconds is the default of appsecBodyReadTimeoutSeconds and
-	// modsecBodyReadTimeoutSeconds: the total time a WAF leg waits for a body without Content-Length.
-	DefaultBodyReadTimeoutSeconds int64 = 30
 	// DefaultAppsecUnhealthyBackOffPeriodSecs is the AppSec gate cooldown when omitted.
 	DefaultAppsecUnhealthyBackOffPeriodSecs int64 = 10
 	// DefaultModsecUnhealthyBackOffPeriodSecs is the ModSec gate cooldown when omitted.
@@ -76,6 +73,25 @@ const (
 	DefaultLapiUnhealthyBackOffPeriodSecs int64 = 10
 	// RateLimitStoreRedis is the only rate-limit store in this version.
 	RateLimitStoreRedis = "redis"
+)
+
+// Timeout defaults, as the Go duration strings New writes into Config.
+const (
+	// DefaultAppsecHTTPTimeout is the default of appsecHttpTimeout.
+	DefaultAppsecHTTPTimeout = "2s"
+	// DefaultModsecHTTPTimeout is the default of modsecHttpTimeout.
+	DefaultModsecHTTPTimeout = "10s"
+	// DefaultLapiHTTPTimeout is the default of lapiHttpTimeout (live and none lookups).
+	DefaultLapiHTTPTimeout = "2s"
+	// DefaultLapiStreamTimeout is the default of lapiStreamTimeout (stream pulls, CAPI, metrics push).
+	DefaultLapiStreamTimeout = "60s"
+	// DefaultCaptchaSiteverifyHTTPTimeout is the default of captchaSiteverifyHttpTimeout.
+	DefaultCaptchaSiteverifyHTTPTimeout = "10s"
+	// DefaultBodyReadTimeoutString is the default of appsecBodyReadTimeout and modsecBodyReadTimeout.
+	DefaultBodyReadTimeoutString = "30s"
+	// DefaultBodyReadTimeout is DefaultBodyReadTimeoutString parsed: the total time a WAF leg waits
+	// for a body without Content-Length.
+	DefaultBodyReadTimeout = 30 * time.Second
 )
 
 const (
@@ -89,10 +105,10 @@ const (
 // appsec / bouncer / captcha / lapi / log / reclaim form one visible block each.
 type Config struct {
 	AppsecBodyLimit                     int64                        `json:"appsecBodyLimit,omitempty"`
-	AppsecBodyReadTimeoutSeconds        int64                        `json:"appsecBodyReadTimeoutSeconds,omitempty"`
+	AppsecBodyReadTimeout               string                       `json:"appsecBodyReadTimeout,omitempty"`
 	AppsecEnabled                       bool                         `json:"appsecEnabled,omitempty"`
 	AppsecHost                          string                       `json:"appsecHost,omitempty"`
-	AppsecHTTPTimeoutSeconds            int64                        `json:"appsecHttpTimeoutSeconds,omitempty"`
+	AppsecHTTPTimeout                   string                       `json:"appsecHttpTimeout,omitempty"`
 	AppsecInstanceName                  string                       `json:"appsecInstanceName,omitempty"`
 	AppsecKey                           string                       `json:"appsecKey,omitempty"`
 	AppsecKeyFile                       string                       `json:"appsecKeyFile,omitempty"`
@@ -149,7 +165,7 @@ type Config struct {
 	CaptchaSecretKeyFile                string                       `json:"captchaSecretKeyFile,omitempty"`
 	CaptchaSiteKey                      string                       `json:"captchaSiteKey,omitempty"`
 	CaptchaSiteKeyFile                  string                       `json:"captchaSiteKeyFile,omitempty"`
-	CaptchaSiteverifyHTTPTimeoutSeconds int64                        `json:"captchaSiteverifyHttpTimeoutSeconds,omitempty"`
+	CaptchaSiteverifyHTTPTimeout        string                       `json:"captchaSiteverifyHttpTimeout,omitempty"`
 	LapiCapiMachineID                   string                       `json:"lapiCapiMachineId,omitempty"`
 	LapiCapiMachineIDFile               string                       `json:"lapiCapiMachineIdFile,omitempty"`
 	LapiCapiPassword                    string                       `json:"lapiCapiPassword,omitempty"`
@@ -158,7 +174,7 @@ type Config struct {
 	LapiDefaultDecisionSeconds          int64                        `json:"lapiDefaultDecisionSeconds,omitempty"`
 	LapiEnabled                         bool                         `json:"lapiEnabled,omitempty"`
 	LapiHost                            string                       `json:"lapiHost,omitempty"`
-	LapiHTTPTimeoutSeconds              int64                        `json:"lapiHttpTimeoutSeconds,omitempty"`
+	LapiHTTPTimeout                     string                       `json:"lapiHttpTimeout,omitempty"`
 	LapiInstanceName                    string                       `json:"lapiInstanceName,omitempty"`
 	LapiKey                             string                       `json:"lapiKey,omitempty"`
 	LapiKeyFile                         string                       `json:"lapiKeyFile,omitempty"`
@@ -173,6 +189,7 @@ type Config struct {
 	LapiRedisReadHosts                  []string                     `json:"lapiRedisReadHosts,omitempty"`
 	LapiScheme                          string                       `json:"lapiScheme,omitempty"`
 	LapiStreamScopes                    []string                     `json:"lapiStreamScopes,omitempty"`
+	LapiStreamTimeout                   string                       `json:"lapiStreamTimeout,omitempty"`
 	LapiTLSCertificateAuthority         string                       `json:"lapiTlsCertificateAuthority,omitempty"`
 	LapiTLSCertificateAuthorityFile     string                       `json:"lapiTlsCertificateAuthorityFile,omitempty"`
 	LapiTLSClientCertificate            string                       `json:"lapiTlsClientCertificate,omitempty"`
@@ -186,9 +203,9 @@ type Config struct {
 	LogFormat                           string                       `json:"logFormat,omitempty"`
 	LogLevel                            string                       `json:"logLevel,omitempty"`
 	ModsecBodyLimit                     int64                        `json:"modsecBodyLimit,omitempty"`
-	ModsecBodyReadTimeoutSeconds        int64                        `json:"modsecBodyReadTimeoutSeconds,omitempty"`
+	ModsecBodyReadTimeout               string                       `json:"modsecBodyReadTimeout,omitempty"`
 	ModsecEnabled                       bool                         `json:"modsecEnabled,omitempty"`
-	ModsecHTTPTimeoutSeconds            int64                        `json:"modsecHttpTimeoutSeconds,omitempty"`
+	ModsecHTTPTimeout                   string                       `json:"modsecHttpTimeout,omitempty"`
 	ModsecInstanceName                  string                       `json:"modsecInstanceName,omitempty"`
 	ModsecUnhealthyBackOffPeriodSecs    int64                        `json:"modsecUnhealthyBackOffPeriodSecs,omitempty"`
 	ModsecURL                           string                       `json:"modsecUrl,omitempty"`
@@ -352,10 +369,10 @@ func EffectiveRateLimitFailureAction(action string) string {
 func New() *Config {
 	return &Config{
 		AppsecBodyLimit:                     DefaultAppsecBodyLimit,
-		AppsecBodyReadTimeoutSeconds:        DefaultBodyReadTimeoutSeconds,
+		AppsecBodyReadTimeout:               DefaultBodyReadTimeoutString,
 		AppsecEnabled:                       false,
 		AppsecHost:                          "crowdsec:7422",
-		AppsecHTTPTimeoutSeconds:            10,
+		AppsecHTTPTimeout:                   DefaultAppsecHTTPTimeout,
 		AppsecKey:                           "",
 		AppsecPath:                          "/",
 		AppsecScheme:                        "",
@@ -395,52 +412,53 @@ func New() *Config {
 
 		CaptchaEnterpriseScoreDelayMilliseconds: DefaultCaptchaEnterpriseScoreDelayMilliseconds,
 
-		CaptchaFilePath:                     "/captcha.html",
-		CaptchaGateBindIP:                   true,
-		CaptchaGracePeriodSeconds:           86400,
-		CaptchaInstanceName:                 "",
-		CaptchaProvider:                     "",
-		CaptchaSecretKey:                    "",
-		CaptchaSiteKey:                      "",
-		CaptchaSiteverifyHTTPTimeoutSeconds: 10,
-		LapiDefaultDecisionSeconds:          60,
-		LapiHost:                            "crowdsec:8080",
-		LapiHTTPTimeoutSeconds:              10,
-		LapiKey:                             "",
-		LapiMetricsUpdateIntervalSeconds:    600,
-		LapiMode:                            LiveMode,
-		LapiPath:                            "/",
-		LapiRedisDatabase:                   "",
-		LapiRedisEnabled:                    false,
-		LapiRedisHost:                       "redis:6379",
-		LapiRedisPassword:                   "",
-		LapiRedisReadHosts:                  []string{},
-		LapiScheme:                          HTTP,
-		LapiStreamScopes:                    []string{},
-		LapiTLSInsecureVerify:               false,
-		LapiUnhealthyBackOffPeriodSecs:      DefaultLapiUnhealthyBackOffPeriodSecs,
-		LapiUpdateIntervalSeconds:           60,
-		LapiUpdateMaxFailure:                0,
-		LogFormat:                           "common",
-		LogLevel:                            LogINFO,
-		ModsecBodyLimit:                     DefaultModsecBodyLimit,
-		ModsecBodyReadTimeoutSeconds:        DefaultBodyReadTimeoutSeconds,
-		ModsecEnabled:                       false,
-		ModsecHTTPTimeoutSeconds:            10,
-		ModsecUnhealthyBackOffPeriodSecs:    DefaultModsecUnhealthyBackOffPeriodSecs,
-		RateLimitAlgorithm:                  ratelimit.AlgorithmSlidingWindow,
-		RateLimitBuckets:                    []ratelimit.BucketRule{},
-		RateLimitEnabled:                    false,
-		RateLimitFailureAction:              FailureActionPassthrough,
-		RateLimitInstanceName:               "",
-		RateLimitRedisDatabase:              "",
-		RateLimitRedisHost:                  "redis:6379",
-		RateLimitRedisPassword:              "",
-		RateLimitResponseHeaders:            true,
-		RateLimitStatusCode:                 http.StatusTooManyRequests,
-		RateLimitStore:                      RateLimitStoreRedis,
-		RateLimitSyncRate:                   "200ms",
-		ReclaimGraceSeconds:                 30,
+		CaptchaFilePath:                  "/captcha.html",
+		CaptchaGateBindIP:                true,
+		CaptchaGracePeriodSeconds:        86400,
+		CaptchaInstanceName:              "",
+		CaptchaProvider:                  "",
+		CaptchaSecretKey:                 "",
+		CaptchaSiteKey:                   "",
+		CaptchaSiteverifyHTTPTimeout:     DefaultCaptchaSiteverifyHTTPTimeout,
+		LapiDefaultDecisionSeconds:       60,
+		LapiHost:                         "crowdsec:8080",
+		LapiHTTPTimeout:                  DefaultLapiHTTPTimeout,
+		LapiKey:                          "",
+		LapiMetricsUpdateIntervalSeconds: 600,
+		LapiMode:                         LiveMode,
+		LapiPath:                         "/",
+		LapiRedisDatabase:                "",
+		LapiRedisEnabled:                 false,
+		LapiRedisHost:                    "redis:6379",
+		LapiRedisPassword:                "",
+		LapiRedisReadHosts:               []string{},
+		LapiScheme:                       HTTP,
+		LapiStreamScopes:                 []string{},
+		LapiStreamTimeout:                DefaultLapiStreamTimeout,
+		LapiTLSInsecureVerify:            false,
+		LapiUnhealthyBackOffPeriodSecs:   DefaultLapiUnhealthyBackOffPeriodSecs,
+		LapiUpdateIntervalSeconds:        60,
+		LapiUpdateMaxFailure:             0,
+		LogFormat:                        "common",
+		LogLevel:                         LogINFO,
+		ModsecBodyLimit:                  DefaultModsecBodyLimit,
+		ModsecBodyReadTimeout:            DefaultBodyReadTimeoutString,
+		ModsecEnabled:                    false,
+		ModsecHTTPTimeout:                DefaultModsecHTTPTimeout,
+		ModsecUnhealthyBackOffPeriodSecs: DefaultModsecUnhealthyBackOffPeriodSecs,
+		RateLimitAlgorithm:               ratelimit.AlgorithmSlidingWindow,
+		RateLimitBuckets:                 []ratelimit.BucketRule{},
+		RateLimitEnabled:                 false,
+		RateLimitFailureAction:           FailureActionPassthrough,
+		RateLimitInstanceName:            "",
+		RateLimitRedisDatabase:           "",
+		RateLimitRedisHost:               "redis:6379",
+		RateLimitRedisPassword:           "",
+		RateLimitResponseHeaders:         true,
+		RateLimitStatusCode:              http.StatusTooManyRequests,
+		RateLimitStore:                   RateLimitStoreRedis,
+		RateLimitSyncRate:                "200ms",
+		ReclaimGraceSeconds:              30,
 	}
 }
 
@@ -654,6 +672,80 @@ func RateLimitSyncRateDuration(config *Config) (time.Duration, error) {
 		return 0, errors.New("RateLimitSyncRate: cannot be negative")
 	}
 	return syncRate, nil
+}
+
+// timeoutFields lists the seven timeout keys in json-tag order: Go field name and value.
+func timeoutFields(config *Config) [][2]string {
+	return [][2]string{
+		{"AppsecBodyReadTimeout", config.AppsecBodyReadTimeout},
+		{"AppsecHTTPTimeout", config.AppsecHTTPTimeout},
+		{"CaptchaSiteverifyHTTPTimeout", config.CaptchaSiteverifyHTTPTimeout},
+		{"LapiHTTPTimeout", config.LapiHTTPTimeout},
+		{"LapiStreamTimeout", config.LapiStreamTimeout},
+		{"ModsecBodyReadTimeout", config.ModsecBodyReadTimeout},
+		{"ModsecHTTPTimeout", config.ModsecHTTPTimeout},
+	}
+}
+
+// validateTimeouts parses every timeout key; the first that fails names its Go field.
+func validateTimeouts(config *Config) error {
+	for _, field := range timeoutFields(config) {
+		if _, err := positiveDuration(field[0], field[1]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// positiveDuration is the one timeout parser: trim, time.ParseDuration, then more than 0. Errors start
+// with the Go field name. A bare number has no unit and fails.
+func positiveDuration(field, raw string) (time.Duration, error) {
+	d, err := time.ParseDuration(strings.TrimSpace(raw))
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", field, err)
+	}
+	if d <= 0 {
+		return 0, fmt.Errorf("%s: must be more than 0 (got %q)", field, raw)
+	}
+	return d, nil
+}
+
+// AppsecHTTPTimeoutDuration parses appsecHttpTimeout (AppSec call).
+func AppsecHTTPTimeoutDuration(config *Config) (time.Duration, error) {
+	return positiveDuration("AppsecHTTPTimeout", config.AppsecHTTPTimeout)
+}
+
+// ModsecHTTPTimeoutDuration parses modsecHttpTimeout (ModSecurity sidecar call).
+func ModsecHTTPTimeoutDuration(config *Config) (time.Duration, error) {
+	return positiveDuration("ModsecHTTPTimeout", config.ModsecHTTPTimeout)
+}
+
+// LapiHTTPTimeoutDuration parses lapiHttpTimeout (LAPI live and none lookups, request path).
+func LapiHTTPTimeoutDuration(config *Config) (time.Duration, error) {
+	return positiveDuration("LapiHTTPTimeout", config.LapiHTTPTimeout)
+}
+
+// LapiStreamTimeoutDuration parses lapiStreamTimeout (LAPI stream pulls, CAPI login and downloads,
+// usage-metrics push).
+func LapiStreamTimeoutDuration(config *Config) (time.Duration, error) {
+	return positiveDuration("LapiStreamTimeout", config.LapiStreamTimeout)
+}
+
+// CaptchaSiteverifyHTTPTimeoutDuration parses captchaSiteverifyHttpTimeout (captcha verification).
+func CaptchaSiteverifyHTTPTimeoutDuration(config *Config) (time.Duration, error) {
+	return positiveDuration("CaptchaSiteverifyHTTPTimeout", config.CaptchaSiteverifyHTTPTimeout)
+}
+
+// AppsecBodyReadTimeoutDuration parses appsecBodyReadTimeout (AppSec read of a body without
+// Content-Length).
+func AppsecBodyReadTimeoutDuration(config *Config) (time.Duration, error) {
+	return positiveDuration("AppsecBodyReadTimeout", config.AppsecBodyReadTimeout)
+}
+
+// ModsecBodyReadTimeoutDuration parses modsecBodyReadTimeout (ModSecurity read of a body without
+// Content-Length).
+func ModsecBodyReadTimeoutDuration(config *Config) (time.Duration, error) {
+	return positiveDuration("ModsecBodyReadTimeout", config.ModsecBodyReadTimeout)
 }
 
 // validateOpenVsSubscribe rejects leftover secrets or names when nothing owns or subscribes (E2).
@@ -1040,15 +1132,9 @@ func validateParamsRequired(config *Config) error {
 		}
 	}
 	requiredInt1 := map[string]int64{
-		"LapiUpdateIntervalSeconds":           config.LapiUpdateIntervalSeconds,
-		"LapiDefaultDecisionSeconds":          config.LapiDefaultDecisionSeconds,
-		"LapiHTTPTimeoutSeconds":              config.LapiHTTPTimeoutSeconds,
-		"AppsecHTTPTimeoutSeconds":            config.AppsecHTTPTimeoutSeconds,
-		"AppsecBodyReadTimeoutSeconds":        config.AppsecBodyReadTimeoutSeconds,
-		"CaptchaSiteverifyHTTPTimeoutSeconds": config.CaptchaSiteverifyHTTPTimeoutSeconds,
-		"CaptchaGracePeriodSeconds":           config.CaptchaGracePeriodSeconds,
-		"ModsecHTTPTimeoutSeconds":            config.ModsecHTTPTimeoutSeconds,
-		"ModsecBodyReadTimeoutSeconds":        config.ModsecBodyReadTimeoutSeconds,
+		"LapiUpdateIntervalSeconds":  config.LapiUpdateIntervalSeconds,
+		"LapiDefaultDecisionSeconds": config.LapiDefaultDecisionSeconds,
+		"CaptchaGracePeriodSeconds":  config.CaptchaGracePeriodSeconds,
 	}
 	for key, val := range requiredInt1 {
 		if val < 1 {
@@ -1057,6 +1143,9 @@ func validateParamsRequired(config *Config) error {
 	}
 	if config.LapiUpdateMaxFailure < -1 {
 		return errors.New("LapiUpdateMaxFailure: cannot be less than -1")
+	}
+	if err := validateTimeouts(config); err != nil {
+		return err
 	}
 	if err := validateGatedLegActions(config); err != nil {
 		return err

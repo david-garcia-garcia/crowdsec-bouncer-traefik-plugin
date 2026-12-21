@@ -124,7 +124,7 @@ func Test_appsecQuery_hopCancelDoesNotTripGate(t *testing.T) {
 	defer srv.Close()
 	u, _ := url.Parse(srv.URL)
 	cfg := testAppsecConfig(u.Host)
-	cfg.AppsecHTTPTimeoutSeconds = 30
+	cfg.AppsecHTTPTimeout = "30s"
 	cfg.AppsecUnhealthyBackOffPeriodSecs = 30
 	client, err := New(cfg, logger.New("ERROR"), "test", "n", "k")
 	if err != nil {
