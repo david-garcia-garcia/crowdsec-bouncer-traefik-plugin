@@ -28,14 +28,14 @@ Process note: this run used the OpenDev CLI (`opd-mcp/scripts/cli.mjs`) instead 
 In progress. 0 items remain.
 
 Priority: P2 — operators get no choice for unknown decision types and an unknown-type delete can clear a real ban; the default still fails closed, so the blast radius is limited
-Reviewed head: 2195dac9
+Reviewed head: e4c915bf
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
-| Overall readiness | 1/6 | Not ready |
-| CI proof | 1/6 | not seen |
+| Overall readiness | 3/6 | Limited confidence |
+| CI proof | 3/6 | in progress |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -45,7 +45,7 @@ Owner decision: Required. See Explore Decisions.
 | Branch | 2026-11-14-lapi-remediation-fallback pushed | `git` |
 | OpenSpec | lapi-remediation-fallback-allow | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/205 | pr-host |
-| CI | not seen | caller omitted CI snapshot |
+| CI | build e4c915bf in progress | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/205/checks |
 | Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
@@ -71,7 +71,7 @@ None.
 None.
 
 ## How this fits together
-Ticket 2026-11-14-lapi-remediation-fallback on branch 2026-11-14-lapi-remediation-fallback targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/205; CI not seen.
+Ticket 2026-11-14-lapi-remediation-fallback on branch 2026-11-14-lapi-remediation-fallback targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/205; CI build e4c915bf in progress.
 
 ## Explore Decisions
 | Question | Rank | Decision | By |
@@ -100,7 +100,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 3 added / 6 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 2195dac9facda30ab613bd7cd7258551986b1e43 | Card must match the branch you measured |
+| Reviewed head | e4c915bff7545d780eb626592abffb9687991fa7 | Card must match the branch you measured |
 
 ### Stored data model
 - DecisionStore (memory `ttl_map` and Redis, key prefix `SessionHex`): no new key, table, or field. The stream session payload hashed into `SessionHex` gains `remediationFallback` (`omitempty`, filled only when the effective `lapiRemediationFallback` is not `ban`). Omitted, empty, or `ban` keeps the pre-knob `SessionHex` and Redis key prefix; `captcha` or `ignore` forks to a new prefix that refills from LAPI with `startup=true`, and the old keys expire by TTL. No migration needed (derived identity, not a schema).
