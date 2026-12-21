@@ -59,7 +59,7 @@ Proof:
 In progress. 1 items remain.
 
 Priority: P1 — production is unsafe today: with ModSec's default failure action, any HTTP/2 or HTTP/3 client can skip body inspection by leaving out `Content-Length`.
-Reviewed head: c764ca62
+Reviewed head: 1eff226d
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -114,7 +114,7 @@ Ticket 2026-11-23-waf-unknown-length-body on branch 2026-11-23-waf-unknown-lengt
 ## Explore Decisions
 | Question | Rank | Decision | By |
 | --- | --- | --- | --- |
-| One deadline key per leg or one shared key; name, default, validation, and does it enter each leg's reclaim identity? | additive asked — two new public keys and two identity fields; decision 1 "Whether there is one key per leg (`appsecBodyReadTimeoutSeconds` / `modsecBodyReadTimeoutSeconds`, consistent with per-leg settings and shared leg instances) or one shared key: explore decides and records why" | assumed — one key per leg: `appsecBodyReadTimeoutSeconds` (Go `AppsecBodyReadTimeoutSeconds`) and `modsecBodyReadTimeoutSeconds` (Go `ModsecBodyReadTimeoutSeconds`), `int64`, `omitempty`, default `30` each, in `requiredInt1` next to the `*HTTPTimeoutSeconds` siblings (`< 1` → `<Name>: cannot be less than 1`); no `0 = disabled` mode (it would reopen the hang decision 1 closes). Why per leg: leg instances are shared by owner (`appsecInstanceName` / `modsecInstanceName`, owner Open + alias), and a router may run AppSec owned by one middleware and ModSec owned by another; each leg's knobs live on its own Client and reclaim key (`pkg/appsec/session.go:18-31`, `pkg/modsecurity/session.go:20-26`), so a shared key would have no owner. Each key joins its leg's identity (a change Opens a new Client, spec "reclaimed by listener/sidecar identity"). Default 30 s: below Traefik's default `readTimeout` of 60 s (`traefik/traefik@v3.7.19:pkg/config/static/static_config.go:51`), so with Traefik defaults the plugin's logged block fires first; enough for 10 MiB on roughly 2.8 Mbit/s. Inside each package the stored field drops the leg prefix (`bodyReadTimeout`). | explore |
+| How is the "never reads a body without bound by omission of configuration" test built, which cases does it cover, and what does it assert? | additive asked — one new test file, no production change; round 2 requirement 2 "NEW TEST REQUIRED: prove that, by omission of configuration, the plugin never reads a request body without bound. Through real `New()` + `ServeHTTP`, send a ~2 GB body generated lazily … assert the plugin consumes at most `limit + 1` bytes before handing off to next" | assumed — one root-package file (e.g. `zzz_servehttp_body_read_bound_test.go`). Config starts from `CreateConfig()` (what Traefik decodes YAML onto, so "omitted" = its default) with only the keys of each case set; LAPI off (`LapiEnabled=false`, `LapiKey=""`, as `cfgModsecOwnerAt` does) or the `liveLAPI` stub. AppSec and ModSec are one `httptest.Server` each (or shared) that drains the body (`io.Copy(io.Discard, r.Body)`) and answers 200; a stub that does not drain can fail the 10 MiB forward and turn the case into a failure-action pass, so AppSec's stub also records the bytes it received and the test asserts it got exactly the leg's limit. The body is a type with `Read` copying from a fixed 64 KiB chunk (builtin `copy`, no per-byte loop, so Yaegi stays fast), a running counter, a 2 GiB total, `Close` no-op; it never allocates the total. `next` stores the counter on entry and does not read the body. Cases (all measured, Concepts › Round 2: bound test probe): AppSec `appsecBodyLimit` omitted / `0` / `-1`, each with `ContentLength = 2 GiB` and with `ContentLength = -1` at `ProtoMajor` 1 (chunked) and 2; ModSec `modsecBodyLimit` omitted, with and without length → 413, `next` not called; both legs with defaults → 413, and both legs with `appsecBodyLimit: 1048576` (ModSec limit larger) → 413; control `appsecBodyLimit: 67108864` with a 32 MiB body → 200 and the whole body read. Asserts: counter at `next` (when called) and after `ServeHTTP` ≤ `limit + 1` (AppSec 10485761, ModSec 8388609), both legs ≤ `max(appsecLimit, modsecLimit) + 1`; status 200 / 413; `next` called or not; control counter = 32 MiB. Runtime measured natively: 0.12 s for 10 cases. `math.MaxInt64` is not a case (already unit-tested, `pkg/wafhop/zzz_body_test.go:186-200`). Yaegi: the root package runs under `yaegi test -v .` in CI, so the test runs there with no extra harness; close `httptest` servers through a closure (`zzz_modsec_plugin_test.go:23`), no `select`, no `sync/atomic` generic types; implement relies on this branch's CI for the Yaegi measurement (local `yaegi test` needs the CI GOPATH layout). | explore |
 
 
 ## Findings
@@ -138,7 +138,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 14 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | c764ca6228e4c63f0d7fff79062090e586102be6 | Card must match the branch you measured |
+| Reviewed head | 1eff226db1d93ecbd170b7d61f1ddbe6a68774f7 | Card must match the branch you measured |
 
 ### Stored data model
 None.
