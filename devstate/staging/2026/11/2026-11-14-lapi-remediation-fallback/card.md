@@ -30,7 +30,7 @@ Not breaking: the default `ban` is the behaviour of fork PR #198.
 Ready for review. 0 items remain.
 
 Priority: P2 — operators get no choice for unknown decision types and an unknown-type delete can clear a real ban; the default still fails closed, so the blast radius is limited
-Reviewed head: 2db2b673
+Reviewed head: 39cc5d1a
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -57,7 +57,7 @@ Worktree:
 - [core_plugin_lapi_origin-based-decision-remap](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-11-14-lapi-remediation-fallback/openspec/changes/archive/2026-11-14-lapi-remediation-fallback/proposal.md) — modified
 - [core_plugin_lapi_reclaim-key](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-11-14-lapi-remediation-fallback/openspec/changes/archive/2026-11-14-lapi-remediation-fallback/proposal.md) — modified
 - [core_plugin_lapi_remediation-fallback](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-11-14-lapi-remediation-fallback/openspec/changes/archive/2026-11-14-lapi-remediation-fallback/proposal.md) — added
-- [core_plugin_lapi_remediation-fallback](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-11-14-lapi-remediation-fallback/openspec/changes/lapi-remediation-fallback-allow/proposal.md) — added
+- [core_plugin_lapi_remediation-fallback](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-11-14-lapi-remediation-fallback/openspec/changes/archive/2026-12-21-lapi-remediation-fallback-allow/proposal.md) — added
 
 Completed:
 - [core_plugin_decisions_scopes](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-11-14-lapi-remediation-fallback/openspec/specs/core_plugin_decisions_scopes/spec.md) — modified
@@ -102,7 +102,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 3 added / 6 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 2db2b673d6e53a34337f0addca183fd9581c81ef | Card must match the branch you measured |
+| Reviewed head | 39cc5d1a211d918195250b62ef0653f28861611c | Card must match the branch you measured |
 
 ### Stored data model
 - DecisionStore (memory `ttl_map` and Redis, key prefix `SessionHex`): no new key, table, or field. The stream session payload hashed into `SessionHex` gains `remediationFallback` (`omitempty`, filled only when the effective `lapiRemediationFallback` is not `ban`). Omitted, empty, or `ban` keeps the `SessionHex` and Redis key prefix of a config without the setting; `captcha` or `ignore` forks to a new prefix that refills from LAPI with `startup=true`, and the old keys expire by TTL. No migration needed (derived identity, not a schema).

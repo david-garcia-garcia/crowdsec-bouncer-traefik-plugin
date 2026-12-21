@@ -84,3 +84,8 @@ head: 6d7329080866131bf6d0521e76200afe0d1ce385
 phase: devdocsimpact
 verdict: ready for review
 head: 2db2b673d6e53a34337f0addca183fd9581c81ef
+
+## archive (2026-12-21)
+phase: archive
+verdict: ready for review
+head: 39cc5d1a211d918195250b62ef0653f28861611c
