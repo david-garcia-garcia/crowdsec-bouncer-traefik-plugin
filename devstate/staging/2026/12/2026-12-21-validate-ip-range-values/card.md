@@ -17,7 +17,7 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: 72b57bcd
+Reviewed head: 6c4bc58d
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -32,14 +32,16 @@ Owner decision: Required. See Explore Decisions.
 | Check | Result | Evidence |
 | --- | --- | --- |
 | Branch | 2026-12-21-validate-ip-range-values pushed | `git` |
-| OpenSpec | none | `openspec/` |
+| OpenSpec | skip-invalid-ip-and-range-values | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/256 | pr-host |
 | CI | not seen | caller omitted CI snapshot |
 | Local tests | none | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
 ## Specs
-None.
+Worktree:
+- [core_plugin_decisions_scopes](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-validate-ip-range-values/openspec/changes/skip-invalid-ip-and-range-values/proposal.md) — modified
+
 
 ## Deviations from the ask
 None.
@@ -67,9 +69,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | none | Same list as ## Specs |
+| Specs in this PR | 0 added / 1 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 72b57bcdfc139d9a7969c753dd28ab4fc3401de2 | Card must match the branch you measured |
+| Reviewed head | 6c4bc58d14c2d85ac4a71ebc8589a5ed0e0669d0 | Card must match the branch you measured |
 
 ### Stored data model
 None.
