@@ -25,8 +25,8 @@
     },
     "codereview": {
       "work": true,
-      "card": false,
-      "at": null
+      "card": true,
+      "at": "2026-12-21T00:58:11.349Z"
     },
     "devdocsimpact": {
       "work": false,
