@@ -16,7 +16,7 @@ One opener knob on `lapi.Client` decides what LAPI ingest does with a type that 
 - Map every LAPI type to a store letter with `ingestRemediationKind`. Treat an empty kind as not stored: skip the Put, the Range upsert, and the live pick.
 - Gate every stream Deleted row with `deletedTypeClearsStore(type)`, Ip/header (`streamDeleteItem`) and Range alike. Under `ignore` an unknown-type delete is a no-op; under `ban` / `captcha` it clears the whole slot or CIDR.
 - Rank live decisions with `strongestLiveDecision`: first ban by ingest kind, else first captcha. Under `ignore` an IP whose only rows are unknown types gets `NoBannedValue`.
-- Keep the knob on both identities through `nonDefaultRemediationFallback` (`core_plugin_lapi_reclaim-key.md`). The default `ban` encodes as empty so pre-knob SessionHex and Redis keys survive an upgrade.
+- Keep the knob on both identities through `nonDefaultRemediationFallback` (`core_plugin_lapi_reclaim-key.md`). The default `ban` encodes as empty, so a config with `ban` keeps the SessionHex and Redis keys of a config without the setting.
 - Add a new value in three places together: the `LapiRemediationFallback*` constant, the `validateParamsRequired` enum, and the `ingestRemediationKind` / `deletedTypeClearsStore` switches.
 
 ## Pattern snippet

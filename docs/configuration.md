@@ -368,9 +368,9 @@ What to do while the AppSec backoff gate skips AppSec (`appsecUnhealthyBackOffPe
 
 #### `bouncerAppsecFailureAction`
 
-`string` · default `passthrough` (was `ban`)
+`string` · default `passthrough`
 
-What to do when AppSec cannot give an answer (unreachable, HTTP 500, an unexpected status, or a response that cannot be read): `passthrough`, `ban`, or `captcha`. It does not cover the client's own body: a body that cannot be read, or that does not arrive within [`appsecBodyReadTimeout`](#appsecbodyreadtimeout), gets HTTP 400 whatever this action says. While the backoff gate skips AppSec, [`bouncerAppsecBackOffAction`](#bouncerappsecbackoffaction) applies instead. Set `ban` to keep the earlier default. See [Choose what happens when CrowdSec is down](how-to/crowdsec-down.md).
+What to do when AppSec cannot give an answer (unreachable, HTTP 500, an unexpected status, or a response that cannot be read): `passthrough`, `ban`, or `captcha`. It does not cover the client's own body: a body that cannot be read, or that does not arrive within [`appsecBodyReadTimeout`](#appsecbodyreadtimeout), gets HTTP 400 whatever this action says. While the backoff gate skips AppSec, [`bouncerAppsecBackOffAction`](#bouncerappsecbackoffaction) applies instead. See [Choose what happens when CrowdSec is down](how-to/crowdsec-down.md).
 
 #### `bouncerBanFilePath`
 
@@ -536,7 +536,7 @@ What to do with a LAPI decision whose type is neither `ban` nor `captcha` (for e
 
 `int64` · default `10`
 
-`live` and `none` only. Cooldown in seconds of the LAPI backoff gate. After 5 live lookups in a row that LAPI does not answer (timeout, refused connection, 5xx, or 429; a 401 or 403 does not count), LAPI is not called for this long and lookups get each router's [`bouncerLapiBackOffAction`](#bouncerlapibackoffaction) (default `ban`) at once, instead of waiting up to `lapiHttpTimeout` each. `0` turns the gate off: every lookup calls LAPI, as in earlier versions. Must be `0` or more. Set on the middleware that connects to LAPI; ignored in `stream` and `alone`. See [LAPI](failure-modes.md#lapi).
+`live` and `none` only. Cooldown in seconds of the LAPI backoff gate. After 5 live lookups in a row that LAPI does not answer (timeout, refused connection, 5xx, or 429; a 401 or 403 does not count), LAPI is not called for this long and lookups get each router's [`bouncerLapiBackOffAction`](#bouncerlapibackoffaction) (default `ban`) at once, instead of waiting up to `lapiHttpTimeout` each. `0` turns the gate off: every lookup calls LAPI. Must be `0` or more. Set on the middleware that connects to LAPI; ignored in `stream` and `alone`. See [LAPI](failure-modes.md#lapi).
 
 #### `lapiStreamScopes`
 
@@ -702,7 +702,7 @@ Do not verify AppSec's certificate. Not for production.
 
 #### `appsecUnhealthyBackOffPeriodSecs`
 
-`int64` · default `10` (was `30`)
+`int64` · default `10`
 
 Cooldown in seconds of the AppSec backoff gate. After 5 AppSec failures in a row (or failures above about 30% of requests), AppSec is skipped for this long: requests get each router's [`bouncerAppsecBackOffAction`](#bouncerappsecbackoffaction) (default `passthrough`), not `bouncerAppsecFailureAction`. `0` turns the gate off, so every request calls AppSec and every failure gets the failure action. Set on the middleware that connects to AppSec. See [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff).
 
@@ -736,9 +736,9 @@ Total time ModSec waits to receive a request body that has no `Content-Length` (
 
 #### `modsecUnhealthyBackOffPeriodSecs`
 
-`int64` · default `10` (was `0`, off)
+`int64` · default `10`
 
-Cooldown in seconds of the ModSec backoff gate, same rule as `appsecUnhealthyBackOffPeriodSecs`: after 5 sidecar failures in a row, the sidecar is skipped for this long and requests get each router's [`bouncerModsecBackOffAction`](#bouncermodsecbackoffaction) (default `passthrough`), not `bouncerModsecFailureAction`. `0` turns the gate off, as before. Set on the middleware that connects to the sidecar.
+Cooldown in seconds of the ModSec backoff gate, same rule as `appsecUnhealthyBackOffPeriodSecs`: after 5 sidecar failures in a row, the sidecar is skipped for this long and requests get each router's [`bouncerModsecBackOffAction`](#bouncermodsecbackoffaction) (default `passthrough`), not `bouncerModsecFailureAction`. `0` turns the gate off, so every request calls the sidecar and every failure gets the failure action. Set on the middleware that connects to the sidecar.
 
 ### Rate limit
 

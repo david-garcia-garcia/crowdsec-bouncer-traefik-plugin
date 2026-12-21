@@ -38,13 +38,13 @@ The `custom` provider cannot stand in. Its JSON body is fixed as `secret`, `resp
 - Reject and the widget allows retry: render the challenge again with the reason in `Status` (checkbox).
 - Reject and the widget does not allow retry: render the same page with the reason in `Status` and the boot script omitted (score), so the browser does not call Google again.
 
-Today `(false, nil)` means both "no token" and "provider said no". Those stay collapsed only inside the siteverify and assessment verifiers' pass bit. `Validate` itself distinguishes "no token" from "rejected" so a score refusal cannot reload into another `execute`.
+Inside the siteverify and assessment verifiers' pass bit, `(false, nil)` means both "no token" and "provider said no". `Validate` itself distinguishes "no token" from "rejected" so a score refusal cannot reload into another `execute`.
 
 ## Verifiers
 
 One interface. Two implementations. The form-versus-JSON choice stays inside the siteverify implementation. Both encodings are still `secret` + `response` + `success`.
 
-**Siteverify** — hCaptcha, classic reCAPTCHA, Turnstile, and `custom`. Move today's `postSiteverify` and `success` decode here. Behavior unchanged, including `remoteip` only when the client address is non-empty, and JSON only when `captchaProvider` is `custom` and `captchaCustomValidateBody` is `json`.
+**Siteverify** — hCaptcha, classic reCAPTCHA, Turnstile, and `custom`. It holds `postSiteverify` and the `success` decode: `remoteip` only when the client address is non-empty, and JSON only when `captchaProvider` is `custom` and `captchaCustomValidateBody` is `json`.
 
 **Assessment** — `recaptcha-enterprise`, both key types. `POST` JSON to `https://recaptchaenterprise.googleapis.com/v1/projects/{project}/assessments`:
 
@@ -86,7 +86,7 @@ What Google does when the key and the page do not match, measured on 2026-12-15:
 - Assessment of a token minted with another key: `valid: false`, `invalidReason: KEY_MISMATCH`. A second assessment of the same token right after the first still answered `valid: true`.
 - Assessment with a wrong API key: HTTP 400. With a project the key does not belong to: HTTP 403.
 
-The stock `captcha.html` stays one page. Template data keeps `SiteKey`, `FrontendJS`, `FrontendKey`, and `ChallengeURL`, and gains `BootScript`, `Action`, `DrawCheckbox`, and `Status` (the reason code, empty on a first render). The map stays `map[string]string`. `DrawCheckbox` is non-empty when the checkbox div should render. Operators who replace the template and want a score key must include the boot placeholder. Checkbox keeps working on a template that only has the current `g-recaptcha` div, as long as `FrontendJS` is the enterprise script.
+The stock `captcha.html` is one page. Template data has `SiteKey`, `FrontendJS`, `FrontendKey`, `ChallengeURL`, `BootScript`, `Action`, `DrawCheckbox`, and `Status` (the reason code, empty on a first render). The map stays `map[string]string`. `DrawCheckbox` is non-empty when the checkbox div should render. Operators who replace the template and want a score key must include the boot placeholder. Checkbox works on a template that only has the `g-recaptcha` div, as long as `FrontendJS` is the enterprise script.
 
 ## Config
 

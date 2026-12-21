@@ -452,7 +452,7 @@ Cookies SHALL use the same predicate shape as headers against that cookie's valu
 #### Scenario: Empty list still looks up
 - **WHEN** `bouncerActionRules` is omitted or empty
 - **AND** the bouncer subscribed to LAPI
-- **THEN** ServeHTTP still consults `LookupRemediation` or `LiveLookup` as today
+- **THEN** ServeHTTP still consults `LookupRemediation` or `LiveLookup`
 
 #### Scenario: Bypass LAPI path skips stream store and unhealthy failure
 - **WHEN** `bouncerActionRules` contains `{name: healthz, path: "^/healthz$", action: [bypassLapi]}`

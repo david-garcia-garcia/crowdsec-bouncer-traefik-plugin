@@ -125,7 +125,7 @@ The match set SHALL be the path of `CaptchaCustomJsURL` plus, when set, the path
 - **THEN** the request MUST NOT match passthrough
 
 ### Requirement: Optional challenge URL is not a required custom field
-The plugin SHALL expose optional `captchaCustomChallengeUrl`. Empty SHALL mean the match set is `CaptchaCustomJsURL` path only. Custom-provider validation MUST still require only the existing four custom fields. When the key is non-empty on a custom provider, configuration validation SHALL reject a value that names no absolute path, because no browser request could ever match it. A built-in provider SHALL ignore the key. The bundled default `captcha.html` MUST NOT gain a `ChallengeURL` placeholder from this change.
+The plugin SHALL expose optional `captchaCustomChallengeUrl`. Empty SHALL mean the match set is `CaptchaCustomJsURL` path only. Custom-provider validation MUST still require only the existing four custom fields. When the key is non-empty on a custom provider, configuration validation SHALL reject a value that names no absolute path, because no browser request could ever match it. A built-in provider SHALL ignore the key. The bundled default `captcha.html` MUST NOT have a `ChallengeURL` placeholder.
 
 #### Scenario: Empty challenge URL is valid custom config
 - **WHEN** provider is custom

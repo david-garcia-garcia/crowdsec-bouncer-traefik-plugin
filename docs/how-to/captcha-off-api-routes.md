@@ -42,7 +42,7 @@ These are unchanged on a matching request:
 | Any ban: a CrowdSec `ban` decision, an AppSec block, a `ban` rule, a failure or backoff action `ban`. | The request is banned. |
 | A ban that `bouncerOriginBasedDecisionRemap` softens to a captcha (`ban: captcha`). | It stays a ban on these requests. Otherwise a ban would end as a pass. A remap `ban: pass` still lets the request through. |
 | The AppSec bot-detection challenge (`captcha:challenge`). | It is still served. It is AppSec's own page, not this router's captcha, although its header value starts with `captcha:`. |
-| A request the rule does not match. | It gets the captcha as before. |
+| A request the rule does not match. | It gets the captcha, as on a route without the rule. |
 | A client in `bouncerClientTrustedIps`. | It skips the whole plugin, these rules included. |
 
 `captcha` and `bypassCaptcha` in the same rule are rejected when the configuration loads.
