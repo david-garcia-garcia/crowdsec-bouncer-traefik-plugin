@@ -1,4 +1,10 @@
 # Specs
+change: waf-body-read-bound-by-default
+- folded core_plugin_wafhop_shared-request (confidence high; candidates: core_plugin_wafhop_shared-request, core_plugin_appsec_client, core_plugin_modsecurity_inspect) — ADDED "A request body is read to at most the largest WAF limit plus one byte" (round 2; one requirement on the shared read, so a fold; the per-leg rules it composes stay in "ReadBody buffers under the leg's limit and restores the body" and core_plugin_appsec_client "Non-positive body limit is the default cap")
+- new: none
+- not touched: README bullet, docs tense rewrites, and release notes are docs and card text, not a live promise (tasks only)
+
+## Round 1 (archived at openspec/changes/archive/2026-11-23-waf-inspect-unknown-length-body/)
 change: waf-inspect-unknown-length-body
 - folded core_plugin_wafhop_shared-request (confidence high; candidates: core_plugin_wafhop_shared-request, core_plugin_appsec_client, core_plugin_modsecurity_inspect) — REMOVED "One body rule set for every WAF leg"; MODIFIED "ReadBody buffers under the leg's limit and restores the body", "Client-body failures are classified once"; ADDED "Every WAF leg reads a body of any length", "A body of unknown length is read under the leg's total read deadline", "The read deadline cuts the read without changing the success path"
 - folded core_plugin_appsec_failure-action (confidence high; candidates: core_plugin_appsec_failure-action, core_plugin_appsec_client) — REMOVED "One action covers 500, unreachable, and unreadable body"; ADDED "One action covers AppSec 500, unexpected status, and unreachable"; MODIFIED "Structured AppSec verdicts are not failure actions", "Three AppSec block booleans are removed", "Unhealthy skip is not a failure action"

@@ -12,5 +12,5 @@ localTests: passed
 requirement: requirement.md
 comments: none
 explore: explore.md
-change: waf-inspect-unknown-length-body
+change: waf-body-read-bound-by-default
 pr: { id: 237, url: https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/237 }
