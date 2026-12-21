@@ -59,3 +59,8 @@ head: fb1056c3b6ca9166ff5e458b4b6757214b1ed0d1
 phase: prepare
 verdict: in progress
 head: acaf52139410a8e103b9f5a96b6487223524260f
+
+## explore (2026-12-21)
+phase: explore
+verdict: in progress
+head: 7eed8c22fc93d52c19ff78bb08c3876d072ac127

@@ -28,7 +28,7 @@ Process note: this run used the OpenDev CLI (`opd-mcp/scripts/cli.mjs`) instead 
 In progress. 0 items remain.
 
 Priority: P2 — operators get no choice for unknown decision types and an unknown-type delete can clear a real ban; the default still fails closed, so the blast radius is limited
-Reviewed head: acaf5213
+Reviewed head: 7eed8c22
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -75,7 +75,7 @@ Ticket 2026-11-14-lapi-remediation-fallback on branch 2026-11-14-lapi-remediatio
 ## Explore Decisions
 | Question | Rank | Decision | By |
 | --- | --- | --- | --- |
-| Where do README, devdocs and the delivery card state the position on `whitelist` / `allow` decisions, and with which references? | additive asked — new documentation text; requirement Desired 5 and "Delivery card (must)" | assumed — README: one paragraph under "## Decisions" (after the scope list) plus the `LapiRemediationFallback` Variables entry, which also says it is not `bouncerLapiFailureAction`. Devdocs: the stream-apply and origin-remap packets. Card: codereview's Delivery axis writes it into `codereview_delivery.md` `## Motivation`. Text in all three: `whitelist` and `allow` are not valid CrowdSec decision types and are an inadequate way to manage whitelists, because the LAPI stream is designed to say WHAT TO BLOCK, not WHAT TO ALLOW; use parser whitelists or LAPI allowlists (`cscli allowlists`). References: upstream issue #402 point 1 (https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/issues/402), upstream PR #403 point 1 (https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/pull/403), upstream PR #433 whitelist part (https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/pull/433), fork PR #198 (https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/198). Source: requirement.md; human, chat 2026-11-14. Implement wrote the README paragraph (under "## Decisions", after the scope list and header mapping) and the Variables entry, and the same statement in `knowledge/devdocs/core_plugin_lapi_stream-apply.md` and `core_plugin_lapi_origin-based-decision-remap.md`; the card Motivation stays with codereview's Delivery axis. | implement |
+| How does this fork differ from upstream #447, and what does the card say? | additive asked — card text only; requirement Round 2 Desired 5 ("Card cites upstream #447 and fork #205, and says how this differs") | assumed — Motivation cites upstream PR #447 (https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/pull/447) and fork PR #205 (https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/205). Differences: (1) no special `allow`: upstream returns "" for type `allow` before the fallback, here `allow` follows `lapiRemediationFallback` like `throttle`; (2) `ignore` never clears another decision on the slot (Ip, header scope and Range Deleted rows of an unknown type are no-ops), same intent as upstream but also on Range and header scopes; (3) the fallback is part of the shared LAPI identity (Open key, and `SessionHex` when not `ban`), next to `lapiHttpTimeout` / `lapiStreamTimeout`; (4) setting name `lapiRemediationFallback` (fork `lapi*` prefix) instead of `remediationFallback`; (5) unknown types log at TRACE, not INFO; (6) captcha-without-provider and AppSec unknown actions are not routed through the fallback. Not breaking: default `ban` is today's behaviour. Codereview writes this into `codereview_delivery.md` `## Motivation`. | explore |
 
 
 ## Findings
@@ -99,7 +99,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 2 added / 6 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | acaf52139410a8e103b9f5a96b6487223524260f | Card must match the branch you measured |
+| Reviewed head | 7eed8c22fc93d52c19ff78bb08c3876d072ac127 | Card must match the branch you measured |
 
 ### Stored data model
 - DecisionStore (memory `ttl_map` and Redis, key prefix `SessionHex`): no new key, table, or field. The stream session payload hashed into `SessionHex` gains `remediationFallback` (`omitempty`, filled only when the effective `lapiRemediationFallback` is not `ban`). Omitted, empty, or `ban` keeps the pre-knob `SessionHex` and Redis key prefix; `captcha` or `ignore` forks to a new prefix that refills from LAPI with `startup=true`, and the old keys expire by TTL. No migration needed (derived identity, not a schema).
