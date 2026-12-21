@@ -26,7 +26,7 @@ Proof: a `pkg/configuration` test counts builds through the package's builder va
 Ready for review. 1 items remain.
 
 Priority: P2 — operators with many routers and long trusted lists wait tens of seconds for each config reload; limited to that setup.
-Reviewed head: dc3e4461
+Reviewed head: da616e2b
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -43,7 +43,7 @@ Owner decision: Required. See Explore Decisions.
 | Branch | 2026-12-21-trusted-ip-checker-once pushed | `git` |
 | OpenSpec | build-trusted-ip-checkers-once | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/254 | pr-host |
-| CI | build dc3e4461f373212cd2085f71152dcf14fc81666c succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/254/checks | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/254/checks |
+| CI | build dc3e4461 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/254/checks | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/254/checks |
 | Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
@@ -60,12 +60,12 @@ None.
 
 
 ## How this fits together
-Ticket 2026-12-21-trusted-ip-checker-once on branch 2026-12-21-trusted-ip-checker-once targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/254; CI build dc3e4461f373212cd2085f71152dcf14fc81666c succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/254/checks.
+Ticket 2026-12-21-trusted-ip-checker-once on branch 2026-12-21-trusted-ip-checker-once targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/254; CI build dc3e4461 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/254/checks.
 
 ## Explore Decisions
 | Question | Rank | Decision | By |
 | --- | --- | --- | --- |
-| How does a test observe that each list is built exactly once per instance without a production counter? | additive incidental — adds an unexported package-level builder variable in `pkg/configuration`; no criterion names the seam (criterion 3 names only the outcome) | assumed — `var newChecker = ip.NewChecker` in `pkg/configuration`; the test swaps it for a counting wrapper. `bouncer.New` reuse is proven by pointer identity. Root `plugin.go` wiring is covered by the compiler (the only path to a checker is the `ValidateParams` return) and by the mutation check. | explore |
+| How does a test observe that each list is built exactly once per instance without a production counter? | additive incidental — adds an unexported package-level builder variable in `pkg/configuration`; no criterion names the seam (criterion 3 names only the outcome) | assumed — `var newChecker = ip.NewChecker` in `pkg/configuration`; the test swaps it for a counting wrapper. `bouncer.New` reuse is proven by pointer identity. Root `plugin.go` wiring is covered by the compiler (the only path to a checker is the `ValidateParams` return) and by the mutation check. The conductor accepted this seam at devdocsimpact. | explore |
 
 
 ## Findings
@@ -89,7 +89,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 1 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | dc3e4461f373212cd2085f71152dcf14fc81666c | Card must match the branch you measured |
+| Reviewed head | da616e2b752699a4ee9b5f007cfa35702cbd1563 | Card must match the branch you measured |
 
 ### Stored data model
 None.
