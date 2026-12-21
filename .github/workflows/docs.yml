@@ -32,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@v10
+      - uses: astral-sh/setup-uv@v10.4.2
 
       - name: Build and check links
         run: uv run --no-project --with-requirements docs-site/requirements.txt python docs-site/site.py build
