@@ -47,7 +47,7 @@ Proof:
 In progress. 1 items remain.
 
 Priority: P1 — production is unsafe today: with the default failure actions, any HTTP/2 or HTTP/3 client skips body inspection on AppSec and ModSec by leaving out `Content-Length`.
-Reviewed head: 599b29c8
+Reviewed head: 8066f199
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -127,7 +127,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 15 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 599b29c8c1eb4c058e8a297e92d3b177e4d6d4cd | Card must match the branch you measured |
+| Reviewed head | 8066f1993bace7b3d8b376f836523b355b37c756 | Card must match the branch you measured |
 
 ### Stored data model
 None.
