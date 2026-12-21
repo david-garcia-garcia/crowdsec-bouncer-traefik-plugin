@@ -75,6 +75,14 @@
       ],
       "depNameTemplate": "traefik/traefik",
       "datasourceTemplate": "github-releases"
+    },
+    {
+      "description": "Traefik image tag in compose snippets inside Markdown (example READMEs, docs), which the docker-compose manager does not read",
+      "customType": "regex",
+      "managerFilePatterns": ["/(^|/)[^/]+\\.md$/"],
+      "matchStrings": ["image:\\s*\"?traefik:(?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)\"?"],
+      "depNameTemplate": "traefik",
+      "datasourceTemplate": "docker"
     }
   ]
 }
