@@ -251,6 +251,34 @@ When the bouncer writes the operator ban page, the response SHALL set `Cache-Con
 - **WHEN** `handleBanServeHTTP` writes a ban and the ban template is nil
 - **THEN** `Cache-Control` is `no-cache, no-store`
 
+### Requirement: Bans carry no Retry-After
+The bouncer MUST NOT add `Retry-After` to a ban it writes (`handleBanServeHTTP`, `handleBanStatusServeHTTP`), whatever the status code, 429 included, and whatever decided the ban: a LAPI decision in any mode and scope, an AppSec ban verdict (including `http_status` 429 from AppSec `RateLimit()`), a failure or backoff action, an action rule, or a captcha served as a ban. The plugin MUST NOT derive a retry time from a decision's `duration`.
+
+The plugin sends `Retry-After` only when its source gives a retry time: a rate-limit bucket's `ratelimit` answer carries the counter's next admit (`core_plugin_ratelimit_buckets`), and `answerRateLimit` sets it before it calls `handleBanStatusServeHTTP`. A response relayed from AppSec (`user_headers`) or from the ModSecurity sidecar keeps the headers that source sent, `Retry-After` included.
+
+This is a design decision. Sending the time left on a LAPI ban was evaluated and not adopted: fork PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/229, upstream PRs https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/pull/439 and https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/pull/443, upstream issue https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/issues/444. The reasons:
+- A decision's time left is not a retry time. It is too short when another decision outlives the one served: the lookup keeps one decision per request, and an Ip ban hides a longer Range or header-scope ban. It is too long when a decision is deleted early (`cscli decisions delete`), so a client that honours it stays away after an unban.
+- It tells an attacker exactly when the ban ends.
+- RFC 6585 makes `Retry-After` optional on 429.
+- It needs the decision end carried through the store (memory slot, Redis value, lookup signatures) for a header that only routers answering bans with 429 would send.
+
+A change that sends `Retry-After` on a ban needs a source that gives a real retry time, not a decision end.
+
+#### Scenario: LAPI ban answered 429 has no Retry-After
+- **WHEN** `bouncerRemediationStatusCode` is 429
+- **AND** a stored Ip ban with an hour left matches the client
+- **THEN** the response is 429
+- **AND** it has no `Retry-After` header, on GET and on HEAD
+
+#### Scenario: AppSec rate-limit ban has no Retry-After
+- **WHEN** AppSec answers `{"action":"ban","http_status":429}`
+- **THEN** the response is 429 with the operator ban page
+- **AND** it has no `Retry-After` header
+
+#### Scenario: A rate-limit answer keeps its Retry-After
+- **WHEN** a `ratelimit` bucket answers a request over its limit with `rateLimitResponseHeaders` true
+- **THEN** the response carries `Retry-After` with the counter's next admit (`core_plugin_ratelimit_buckets`)
+
 ### Requirement: Structured remediation header values
 
 When `bouncerRemediationHeadersCustomName` is non-empty, each remediating response this bouncer writes SHALL set that header to a Structured Fields Dictionary (RFC 9651) with one-letter keys, members joined by `,` with no space: `a=<kind>,r=<reason>`, then `o=<origin>` or `b=<bucket>` when the reason carries one. Each value SHALL be a token when it is one (a letter or `*` first, then tchar, `:` or `/`), otherwise a quoted string with `\` and `"` escaped. Bytes a string cannot hold (controls, DEL, non-ASCII) SHALL be dropped and surrounding spaces trimmed; a member left empty SHALL be omitted, and an empty kind or reason SHALL omit the header. An AppSec action outside the closed table SHALL be the `a` value, serialized the same way. Consumers SHALL read members by key, not by position. Empty header name SHALL still omit the header. Pass, skip-to-next from action rules, trusted IP, failure-action passthrough, backoff-action passthrough, remap-to-pass, widget-asset passthrough, valid gate-cookie origin GET, disabled bouncer, and startup 503 MUST NOT set this header. The plugin MUST NOT emit `allow: pass`. The plugin MUST NOT add a public config key for this header.
