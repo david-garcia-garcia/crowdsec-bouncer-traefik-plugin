@@ -18,7 +18,7 @@ live/none ---------------------------------> memoLive --> Store.Put --> slotKeys
 
 ## Decisions
 - `IPCacheKey` returns empty for a value that is neither an IP nor a /32 or /128 host CIDR; `slotKeys` then skips it for Put and Delete on both backends.
-- `rangeIndexCIDR` keeps bare-IP-to-host-CIDR mapping, then returns empty unless `net.ParseCIDR` accepts the text; upserts and removals skip it.
+- Range upserts keep bare-IP-to-host-CIDR mapping, then are skipped unless `net.ParseCIDR` accepts the text; removals keep the raw-text match (design D2).
 - `streamPutItem` and `streamDeleteItem` log `handleStreamCache:invalidValue` at TRACE (scope, value) when `SlotKey` is empty and do not count the item; the Range branches in `fetchAndApplyStreamDecisions` do the same for an invalid CIDR.
 - Rejected: separate Redis namespaces for slots and the range index (owner chose ingest validation, no key-format change).
 - Rejected: validating only in `pkg/lapi` (the store chokepoint also covers live Put and any future caller).
@@ -31,8 +31,8 @@ live/none ---------------------------------> memoLive --> Store.Put --> slotKeys
   By: explore
 - Q: Should leftover invalid lines already in a shared `range-index` blob, or verbatim Ip slots already in Redis, be cleaned?
   Rank: additive incidental — would add a sweep nobody asked for; requirement Out of scope lists no key-format change
-  Decision: assumed — no sweep; legacy slots expire with their TTL, leftover unparseable index lines never match (membership rebuild uses `ParseCIDR`) and stay until the blob is rewritten without them.
-  By: explore
+  Decision: assumed — no sweep; legacy slots expire with their TTL. Range removals keep today's raw-text match (only upserts are gated), so a leftover unparseable index line can still be dropped by its own Deleted row; it never matches a client (membership rebuild uses `ParseCIDR`).
+  By: propose
 - Q: Is a bare IP in Range scope still accepted?
   Rank: additive asked — keeps existing behavior; requirement "Range values are validated with net.ParseCIDR"
   Decision: assumed — yes: it is mapped to its host CIDR first, which then passes `net.ParseCIDR`; spec line on bare IP stays.
