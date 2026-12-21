@@ -29,5 +29,5 @@
   By: explore
 - Q: Who owns the Cache-Control value: the plugin default or the responder?
   Rank: additive asked — new default on two existing writers, existing callers unchanged; Owner decision line "so the responder's own Cache-Control wins"
-  Decision: resolved — the responder (AppSec `user_headers`, sidecar headers) wins; the plugin sets only the default.
-  By: explore
+  Decision: resolved — the responder (AppSec `user_headers`, sidecar headers) wins; the plugin sets only the default. Spec deltas carry it as a scenario on each relay.
+  By: propose
