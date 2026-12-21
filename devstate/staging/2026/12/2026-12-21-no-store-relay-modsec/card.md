@@ -22,14 +22,14 @@ Proof: unit tests cover an unknown AppSec action with a body (exactly `no-cache,
 Ready for review. 0 items remain.
 
 Priority: P2 — a shared cache in front of Traefik can serve one visitor's block page to others; limited to deployments with such a cache and WAF responses that carry no Cache-Control.
-Reviewed head: f8a2b050
+Reviewed head: b149a7e2
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
 | Overall readiness | 6/6 | Ready |
-| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/commit/cb84a9208217bf59aa20a874aa68555f331269d9/checks |
+| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/252/checks |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -39,7 +39,7 @@ Owner decision: Required. See Explore Decisions.
 | Branch | 2026-12-21-no-store-relay-modsec pushed | `git` |
 | OpenSpec | default-no-store-on-relayed-waf-responses | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/252 | pr-host |
-| CI | build cb84a920 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/commit/cb84a9208217bf59aa20a874aa68555f331269d9/checks | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/commit/cb84a9208217bf59aa20a874aa68555f331269d9/checks |
+| CI | build cb84a920 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/252/checks | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/252/checks |
 | Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
@@ -56,7 +56,7 @@ None.
 None.
 
 ## How this fits together
-Ticket 2026-12-21-no-store-relay-modsec on branch 2026-12-21-no-store-relay-modsec targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/252; CI build cb84a920 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/commit/cb84a9208217bf59aa20a874aa68555f331269d9/checks.
+Ticket 2026-12-21-no-store-relay-modsec on branch 2026-12-21-no-store-relay-modsec targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/252; CI build cb84a920 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/252/checks.
 
 ## Explore Decisions
 | Question | Rank | Decision | By |
@@ -85,7 +85,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 2 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | f8a2b05093ae4e1f4cf228478afbad9491aae6ff | Card must match the branch you measured |
+| Reviewed head | b149a7e2cb36bf31131576255670bb9eadde6b3a | Card must match the branch you measured |
 
 ### Stored data model
 None.
