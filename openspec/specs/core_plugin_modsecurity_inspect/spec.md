@@ -92,7 +92,7 @@ Per-router `bouncerModsecFailureAction` SHALL be `passthrough` (default, call `n
 
 #### Scenario: Passthrough does not let a stalled body through
 - **WHEN** `bouncerModsecFailureAction` is `passthrough`
-- **AND** a body without Content-Length does not arrive within `modsecBodyReadTimeoutSeconds`
+- **AND** a body without Content-Length does not arrive within `modsecBodyReadTimeout`
 - **THEN** the response is HTTP 400 with `error:body-read-timeout`
 - **AND** `next` is not called
 
@@ -126,7 +126,7 @@ When a matching action rule skipped ModSec, ServeHTTP SHALL NOT buffer the body 
 
 #### Scenario: A stalled body is a read timeout
 - **WHEN** an HTTP/2 POST without Content-Length sends 2 bytes and then nothing
-- **THEN** `Inspect` returns `wafhop.ErrBodyReadTimeout` after `modsecBodyReadTimeoutSeconds`
+- **THEN** `Inspect` returns `wafhop.ErrBodyReadTimeout` after `modsecBodyReadTimeout`
 - **AND** the sidecar is not called
 
 ### Requirement: Gate skip answers with the ModSec backoff action

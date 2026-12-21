@@ -280,22 +280,6 @@ When `BouncerBanFilePath` is empty or `GetTemplate` fails for that path, `Valida
 - **THEN** Traefik decode leaves `ModsecUrl` empty
 - **AND** the source key is not a field on `Config`
 
-### Requirement: Independent HTTP timeout knobs
-`Config` SHALL expose `LapiHTTPTimeoutSeconds` (`lapiHttpTimeoutSeconds`), `AppsecHTTPTimeoutSeconds` (`appsecHttpTimeoutSeconds`), and `CaptchaSiteverifyHTTPTimeoutSeconds` (`captchaSiteverifyHttpTimeoutSeconds`). `CreateConfig` and `configuration.New` SHALL default each to 10. `ValidateParams` SHALL reject any of those knobs less than 1 (`cannot be less than 1`). `Config` MUST NOT expose `HTTPTimeoutSeconds`, `httpTimeoutSeconds`, or `EffectiveHTTPTimeoutSeconds`. Setting one timeout MUST NOT move the others. An omitted AppSec scheme or key MAY still copy from LAPI when AppSec is owned; the AppSec timeout MUST NOT copy.
-
-#### Scenario: Defaults are ten
-- **WHEN** the operator omits all three timeout keys
-- **THEN** `CreateConfig` leaves each knob at 10
-- **AND** `ValidateParams` returns no error
-
-#### Scenario: Zero is invalid
-- **WHEN** `lapiHttpTimeoutSeconds` is 0
-- **THEN** `ValidateParams` returns an error that names `LapiHTTPTimeoutSeconds` and `cannot be less than 1`
-
-#### Scenario: One knob does not move the others
-- **WHEN** `lapiHttpTimeoutSeconds` is 2 and `appsecHttpTimeoutSeconds` is omitted
-- **THEN** LAPI timeout is 2 and AppSec timeout stays 10
-
 ### Requirement: Captcha own-axis keys and default
 `Config` SHALL expose `captchaEnabled` (Go `CaptchaEnabled`, default false) and `captchaInstanceName` (Go `CaptchaInstanceName`, default empty). `CreateConfig` MUST NOT default `captchaEnabled` true from a set `captchaProvider`. Owner-style captcha checks (provider, site/secret keys, gate secret, loadable template, custom-validate body tokens) SHALL run only when `captchaEnabled` is true. A subscriber leftover owner-read `captcha*` MUST NOT fail those checks. Empty secret SHALL fail those checks only when the provider is not `recaptcha-enterprise`.
 
@@ -522,22 +506,6 @@ A row with no predicate SHALL pass (it matches every request). `ValidateParams` 
 - **THEN** `ValidateParams` fails
 - **AND** `New` returns a nil handler and that error
 
-### Requirement: WAF body read timeouts are per leg and at least 1
-`Config` SHALL expose `AppsecBodyReadTimeoutSeconds` (`appsecBodyReadTimeoutSeconds`) and `ModsecBodyReadTimeoutSeconds` (`modsecBodyReadTimeoutSeconds`). `CreateConfig` and `configuration.New` SHALL default each to 30. `ValidateParams` SHALL reject either one below 1 (`<Field>: cannot be less than 1`); there is no value that disables the deadline. There SHALL be no shared, unprefixed body read timeout key. Setting one MUST NOT move the other.
-
-#### Scenario: Defaults are thirty
-- **WHEN** the operator omits both keys
-- **THEN** `CreateConfig` leaves each knob at 30
-- **AND** `ValidateParams` returns no error
-
-#### Scenario: Zero is invalid
-- **WHEN** `modsecBodyReadTimeoutSeconds` is 0
-- **THEN** `ValidateParams` returns an error that names `ModsecBodyReadTimeoutSeconds` and `cannot be less than 1`
-
-#### Scenario: One knob does not move the other
-- **WHEN** `appsecBodyReadTimeoutSeconds` is 5 and `modsecBodyReadTimeoutSeconds` is omitted
-- **THEN** the AppSec body read timeout is 5 and the ModSec one stays 30
-
 ### Requirement: appsecBodyLimit is not range-checked
 `ValidateParams` MUST NOT reject any `appsecBodyLimit` value. A value of 0 or less SHALL mean the 10485760-byte default (`core_plugin_appsec_client`). `modsecBodyLimit` keeps its own check (`ModsecBodyLimit: cannot be less than 1`).
 
@@ -627,3 +595,44 @@ When `bouncerEnabled` is true and either `appsecEnabled` is true or `appsecInsta
 #### Scenario: A name outside the namespace passes
 - **WHEN** `bouncerEnabled` and `appsecEnabled` are true and `bouncerTraceHeadersCustomName` is `X-Request-Id`
 - **THEN** `ValidateParams` returns no error from that setting
+
+### Requirement: HTTP timeouts are per-leg Go durations
+`Config` SHALL expose, as strings holding Go durations (`time.ParseDuration`), `AppsecHTTPTimeout` (`appsecHttpTimeout`), `ModsecHTTPTimeout` (`modsecHttpTimeout`), `LapiHTTPTimeout` (`lapiHttpTimeout`), `LapiStreamTimeout` (`lapiStreamTimeout`), and `CaptchaSiteverifyHTTPTimeout` (`captchaSiteverifyHttpTimeout`). `CreateConfig` and `configuration.New` SHALL default them to `2s`, `10s`, `2s`, `60s`, and `10s`. `ValidateParams` SHALL parse each one after trimming spaces and SHALL reject a value that does not parse (a bare number without a unit included) or that is 0 or negative; the error SHALL start with the Go field name (for example `LapiHTTPTimeout: `). The legs SHALL read the parsed values through the same parser. `Config` MUST NOT expose a timeout shared by several legs. Setting one timeout MUST NOT move the others. An omitted AppSec scheme or key MAY still copy from LAPI when AppSec is owned; the AppSec timeout MUST NOT copy.
+
+#### Scenario: Defaults
+- **WHEN** the operator omits all five timeout keys
+- **THEN** `CreateConfig` leaves them at `2s` (AppSec), `10s` (ModSec), `2s` (LAPI), `60s` (LAPI stream), and `10s` (captcha)
+- **AND** `ValidateParams` returns no error
+
+#### Scenario: Sub-second values are accepted
+- **WHEN** `appsecHttpTimeout` is `500ms` and `lapiHttpTimeout` is `1.5s`
+- **THEN** `ValidateParams` returns no error
+- **AND** the AppSec timeout is 500 milliseconds and the LAPI timeout is 1.5 seconds
+
+#### Scenario: Zero, negative and unparsable values are invalid
+- **WHEN** `lapiHttpTimeout` is `0s`, `-1s`, `2` or `soon`
+- **THEN** `ValidateParams` returns an error that starts with `LapiHTTPTimeout: `
+
+#### Scenario: Each key is validated
+- **WHEN** only `lapiStreamTimeout` is `0`
+- **THEN** `ValidateParams` returns an error that starts with `LapiStreamTimeout: `
+
+#### Scenario: One knob does not move the others
+- **WHEN** `lapiHttpTimeout` is `5s` and `appsecHttpTimeout` and `lapiStreamTimeout` are omitted
+- **THEN** the LAPI timeout is 5 seconds, the AppSec timeout stays 2 seconds and the LAPI stream timeout stays 60 seconds
+
+### Requirement: WAF body read timeouts are per leg and positive durations
+`Config` SHALL expose `AppsecBodyReadTimeout` (`appsecBodyReadTimeout`) and `ModsecBodyReadTimeout` (`modsecBodyReadTimeout`) as Go duration strings. `CreateConfig` and `configuration.New` SHALL default each to `30s`. `ValidateParams` SHALL reject either one when it does not parse or is 0 or negative, with an error that starts with the Go field name; there is no value that disables the deadline. There SHALL be no shared, unprefixed body read timeout key. Setting one MUST NOT move the other.
+
+#### Scenario: Body read defaults are thirty seconds
+- **WHEN** the operator omits both keys
+- **THEN** `CreateConfig` leaves each knob at `30s`
+- **AND** `ValidateParams` returns no error
+
+#### Scenario: Zero body read timeout is invalid
+- **WHEN** `modsecBodyReadTimeout` is `0s`
+- **THEN** `ValidateParams` returns an error that starts with `ModsecBodyReadTimeout: `
+
+#### Scenario: One body read knob does not move the other
+- **WHEN** `appsecBodyReadTimeout` is `5s` and `modsecBodyReadTimeout` is omitted
+- **THEN** the AppSec body read timeout is 5 seconds and the ModSec one stays 30 seconds
