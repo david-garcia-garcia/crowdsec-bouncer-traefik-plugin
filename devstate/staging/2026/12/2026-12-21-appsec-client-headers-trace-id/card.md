@@ -30,7 +30,7 @@ Proof: unit tests in `pkg/appsec`, `pkg/bouncer`, `pkg/configuration` and the ro
 Ready for review. 0 items remain.
 
 Priority: P2 — a client can spoof the AppSec request id and log correlation today, with limited blast radius (no verdict bypass at the CRS default of 100 % sampling).
-Reviewed head: 3ac28cbc
+Reviewed head: a6045a23
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -79,7 +79,7 @@ None.
 ## Axis review
 [Standards](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-client-headers-trace-id/devstate/staging/2026/12/2026-12-21-appsec-client-headers-trace-id/codereview_standards.md) — 0 total, 0 pending, 0 completed
 [Nitpicks](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-client-headers-trace-id/devstate/staging/2026/12/2026-12-21-appsec-client-headers-trace-id/codereview_nitpicks.md) — 1 total, 0 pending, 0 completed, 1 skipped
-[Spec](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-client-headers-trace-id/devstate/staging/2026/12/2026-12-21-appsec-client-headers-trace-id/codereview_spec.md) — 1 total, 0 pending, 0 completed, 1 skipped
+[Spec](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-client-headers-trace-id/devstate/staging/2026/12/2026-12-21-appsec-client-headers-trace-id/codereview_spec.md) — 1 total, 0 pending, 1 completed
 [Scope](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-client-headers-trace-id/devstate/staging/2026/12/2026-12-21-appsec-client-headers-trace-id/codereview_scope.md) — 0 total, 0 pending, 0 completed
 [Security](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-client-headers-trace-id/devstate/staging/2026/12/2026-12-21-appsec-client-headers-trace-id/codereview_security.md) — 0 total, 0 pending, 0 completed
 [Performance](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-client-headers-trace-id/devstate/staging/2026/12/2026-12-21-appsec-client-headers-trace-id/codereview_performance.md) — 0 total, 0 pending, 0 completed
@@ -94,7 +94,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 3 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 3ac28cbcbe72702cf2b2918f25ebccda9d484b4f | Card must match the branch you measured |
+| Reviewed head | a6045a23efbaef575eb1a9b9413f3f3bed7c7ecd | Card must match the branch you measured |
 
 ### Stored data model
 None.
