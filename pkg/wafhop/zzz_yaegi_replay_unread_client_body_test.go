@@ -7,9 +7,10 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/yaegitest"
 )
 
-// TestYaegi_ReplayHasUnreadClientBody runs ReplayHasUnreadClientBody under yaegi v0.16.1, the
-// interpreter Traefik loads this plugin with. Yaegi reports ok when it asserts http.NoBody to the
-// package's replay type, so the bodyless request every GET carries must answer false without a panic.
+// TestYaegi_ReplayHasUnreadClientBody runs ReplayHasUnreadClientBody and ReadBody under yaegi v0.16.1,
+// the interpreter Traefik loads this plugin with. Yaegi panics when it asserts http.NoBody to the
+// package's replay type, so the bodyless request every GET carries must answer false, and ReadBody must
+// read it as an empty body, without a panic.
 func TestYaegi_ReplayHasUnreadClientBody(t *testing.T) {
 	yaegitest.Run(t, yaegitest.GoPath(t), fmt.Sprintf(yaegiReplayUnreadClientBodyProgram, yaegitest.ModulePath+"/pkg/wafhop"))
 }
@@ -46,6 +47,10 @@ func main() {
 	}
 	if wafhop.ReplayHasUnreadClientBody(newRequest(http.NoBody)) {
 		exitWithFailure("http.NoBody: true, want false")
+	}
+	noBody, err := wafhop.ReadBody(newRequest(http.NoBody), 4, wafhop.TruncateAtLimit, nil, time.Second)
+	if err != nil || len(noBody) != 0 {
+		exitWithFailure("http.NoBody ReadBody: %%q, %%v, want no bytes and no error", noBody, err)
 	}
 	if wafhop.ReplayHasUnreadClientBody(newRequest(io.NopCloser(strings.NewReader("0123456789")))) {
 		exitWithFailure("body no leg buffered: true, want false")

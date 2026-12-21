@@ -27,7 +27,7 @@ See proposal.md (Why). Current shape:
 
 ### Predicate `wafhop.ReplayHasUnreadClientBody(httpReq *http.Request) bool`
 
-True only when `httpReq.Body` is a `*bufferedBody` with `complete` false, which means `next` will stream the unread client body after the buffered bytes. It returns false for any other body (nil, `http.NoBody`, a body no leg wrapped, a complete replay). It lives in `pkg/wafhop/body.go` next to `bufferedBody`, and `complete` stays private. It checks `HasBody` before the type assertion: under Yaegi v0.16.1 the comma-ok assertion of `http.NoBody` to `*bufferedBody` reports ok and the field read panics (found by `make yaegi_test` on a bodyless GET; guarded by a `pkg/wafhop` Yaegi test).
+True only when `httpReq.Body` is a `*bufferedBody` with `complete` false, which means `next` will stream the unread client body after the buffered bytes. It returns false for any other body (nil, `http.NoBody`, a body no leg wrapped, a complete replay). It lives in `pkg/wafhop/body.go` next to `bufferedBody`, and `complete` stays private. It checks `HasBody` before the type assertion: under Yaegi v0.16.1 the comma-ok assertion of `http.NoBody` to `*bufferedBody` panics instead of reporting false (found by `make yaegi_test` on a bodyless GET; guarded by a `pkg/wafhop` Yaegi test).
 
 - The name says what the caller acts on: a replay whose rest is still the client's unread body. It does not name the response-side action, so the body package does not take on a response job.
 - Rejected: exporting `complete` or the `bufferedBody` type. That would leak the replay's internals to every caller.
