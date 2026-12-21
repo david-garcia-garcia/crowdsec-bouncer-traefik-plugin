@@ -24,7 +24,7 @@ Proof: a root test through `CreateConfig`, `New` and `ServeHTTP` (natively and u
 In progress. 0 items remain.
 
 Priority: P2 — end users lose upload bytes silently, limited to HTTP/1.x bodies over `appsecBodyLimit` sent to backends that answer while they read.
-Reviewed head: 9c9d5709
+Reviewed head: d630d09f
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -47,8 +47,12 @@ Owner decision: Required. See Explore Decisions.
 
 ## Specs
 Worktree:
-- [core_plugin_appsec_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-full-duplex-over-limit/openspec/changes/forward-whole-body-after-truncated-appsec-read/proposal.md) — modified
-- [core_plugin_wafhop_shared-request](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-full-duplex-over-limit/openspec/changes/forward-whole-body-after-truncated-appsec-read/proposal.md) — modified
+- [core_plugin_appsec_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-full-duplex-over-limit/openspec/changes/archive/2026-12-21-forward-whole-body-after-truncated-appsec-read/proposal.md) — modified
+- [core_plugin_wafhop_shared-request](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-full-duplex-over-limit/openspec/changes/archive/2026-12-21-forward-whole-body-after-truncated-appsec-read/proposal.md) — modified
+
+Completed:
+- [core_plugin_appsec_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-full-duplex-over-limit/openspec/specs/core_plugin_appsec_client/spec.md) — modified
+- [core_plugin_wafhop_shared-request](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-full-duplex-over-limit/openspec/specs/core_plugin_wafhop_shared-request/spec.md) — modified
 
 
 ## Deviations from the ask
@@ -85,9 +89,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | 0 added / 2 modified | Same list as ## Specs |
+| Specs in this PR | 0 added / 4 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 9c9d5709ff622f2a2f588ac0ed637235d1e73f80 | Card must match the branch you measured |
+| Reviewed head | d630d09f24c6c1714a38a33bbdaf87a1e1867acd | Card must match the branch you measured |
 
 ### Stored data model
 None.
