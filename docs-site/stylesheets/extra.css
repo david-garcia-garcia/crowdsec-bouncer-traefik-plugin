@@ -1,0 +1,128 @@
+/* Colors */
+:root,
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #4338ca;
+  --md-primary-fg-color--light: #6366f1;
+  --md-primary-fg-color--dark: #3730a3;
+  --md-accent-fg-color: #4f46e5;
+  --md-typeset-a-color: #4338ca;
+  --hero-from: #eef2ff;
+  --hero-to: #f8fafc;
+  --card-border: #e2e8f0;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #818cf8;
+  --md-primary-fg-color--light: #a5b4fc;
+  --md-primary-fg-color--dark: #6366f1;
+  --md-accent-fg-color: #a5b4fc;
+  --md-typeset-a-color: #a5b4fc;
+  --hero-from: #1e1b4b;
+  --hero-to: transparent;
+  --card-border: #334155;
+}
+
+/* Links read as links without underlining every one */
+.md-typeset a {
+  text-decoration: none;
+}
+.md-typeset a:hover {
+  text-decoration: underline;
+}
+
+/* Right-hand outline: setting names without code boxes, long ones wrapped */
+.md-nav--secondary .md-nav__link code {
+  background: none;
+  padding: 0;
+  font-size: 0.85em;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+/* Setting headings in the configuration reference */
+.md-typeset h4 code {
+  font-size: 0.95em;
+  padding: 0.1em 0.45em;
+}
+
+/* Tables use the full width */
+.md-typeset__table {
+  display: block;
+}
+.md-typeset__table table:not([class]) {
+  display: table;
+  width: 100%;
+}
+
+/* Landing page */
+.hero {
+  margin: 0 0 2.5rem;
+  padding: 3rem 2.5rem;
+  border-radius: 1rem;
+  background: linear-gradient(160deg, var(--hero-from), var(--hero-to));
+  border: 1px solid var(--card-border);
+}
+.md-typeset .hero h1 {
+  margin: 0 0 1rem;
+  font-size: 2.6rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--md-typeset-color);
+}
+.md-typeset .hero__eyebrow {
+  margin: 0 0 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--md-primary-fg-color);
+}
+.md-typeset .hero__lead {
+  max-width: 44rem;
+  margin: 0 0 1.8rem;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: var(--md-default-fg-color--light);
+}
+.md-typeset .hero__actions p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
+}
+.md-typeset .hero__actions .md-button {
+  margin: 0;
+}
+
+.md-typeset .grid.cards > ul > li {
+  border-color: var(--card-border);
+  border-radius: 0.75rem;
+}
+.md-typeset .grid.cards > ul > li:hover {
+  border-color: var(--md-primary-fg-color--light);
+}
+.md-typeset .grid.cards .lg {
+  color: var(--md-primary-fg-color);
+  width: 1.4em;
+  height: 1.4em;
+  vertical-align: -0.3em;
+  margin-right: 0.3em;
+}
+@media screen and (min-width: 60em) {
+  .md-typeset .grid.cards.next {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.md-typeset .grid.cards hr {
+  margin: 0.6rem 0;
+}
+
+@media screen and (max-width: 44.9375em) {
+  .hero {
+    padding: 2rem 1.25rem;
+  }
+  .md-typeset .hero h1 {
+    font-size: 2rem;
+  }
+}
