@@ -73,14 +73,18 @@ Reproduced, both sides.
 
 ## Open questions
 
+- Q: Should the docs warning also mention CRS sampling?
+  Rank: additive asked — one sentence in docs this change writes; requirement "Owner decision 3" names the trusted-proxy warning
+  Decision: assumed — yes, one sentence: when CRS sampling is below 100 %, whoever picks the transaction id also picks whether CRS inspects the request (CRS rule 901410 hashes `UNIQUE_ID`). This is one more reason the header must come from a trusted proxy or CDN.
+  By: explore
 - Q: Drop the whole `X-Crowdsec-Appsec-` namespace from the client copy, or only the eight names CrowdSec reads?
-  Rank: additive asked — adds a filter step in the outbound copy this change creates; requirement "Owner decision 1" names dropping every client header in the namespace
-  Decision: assumed — drop the whole namespace, as owner decision 1 and upstream #456 do. Trade-off for the owner: CrowdSec v1.8.3 strips only its eight `forwardedHeaders` before Coraza (`knowledge/research/ext_crowdsec_appsec_transaction-id/`), so today a client header such as `X-Crowdsec-Appsec-Foo` is inspected by AppSec; after this change AppSec no longer sees it, while origin still receives it. It is the same kind of gap the wafhop gotcha warns about. The alternative, dropping only the eight exact names, loses no inspection, but a control header added in a later CrowdSec release could be spoofed until the list catches up.
-  By: explore
+  Rank: additive asked — adds a filter step in the outbound copy and one step at the top of `ServeHTTP`; requirement "Owner decision 1" names dropping every client header in the namespace, and the owner's 2026-12-21 answer on this row extends it to the request forwarded to the backend
+  Decision: resolved — owner (2026-12-21): drop every client header in the namespace, compared case-insensitively, from BOTH the request sent to AppSec and the request forwarded to the backend. No client can spoof a CrowdSec control header, and nothing reaches the backend that AppSec did not see. The backend no longer receives client headers in that namespace on a router that runs AppSec; README and `docs/configuration.md` say so (present tense), and the card's Operators line carries the behaviour change.
+  By: propose
 - Q: Where does the prefix filter live: `newAppsecForwardRequest` or a new option in `pkg/wafhop`?
-  Rank: additive asked — new step inside one unexported builder with 1 caller; requirement Unknowns names this placement and "Owner decision 1" names the filter
-  Decision: assumed — in `newAppsecForwardRequest`, after the copy and before the Sets, case-insensitive prefix match; `pkg/wafhop` unchanged (see Decisions, rejected alternatives).
-  By: explore
+  Rank: additive asked — one exported helper in `pkg/appsec` with 2 call sites (`newAppsecForwardRequest`, `Bouncer.ServeHTTP`) plus one predicate in `pkg/configuration`; requirement Unknowns names this placement and "Owner decision 1" names the filter
+  Decision: assumed — one predicate `configuration.IsAppsecHeaderName` (the prefix constant lives next to it, because `pkg/configuration` is the leaf both `pkg/appsec` and `pkg/bouncer` import and the startup check needs it too) and one helper `appsec.DropClientAppsecHeaders(http.Header)`. `newAppsecForwardRequest` calls it on the outbound copy after `CopyEndToEndHeaders` and before the plugin's Sets (the Client's protocol guarantee, for any caller of `Query`); the Bouncer calls it on the inbound request (the backend guarantee). `pkg/wafhop` unchanged (see Decisions, rejected alternatives).
+  By: propose
 - Q: Who owns the trace id fact the AppSec request carries?
   Rank: additive asked — one Bouncer helper replaces an inline expression with 1 caller; requirement "Owner decision 2" names reusing `trustedTraceID` and matching the ban page
   Decision: assumed — the Bouncer owns it (per-router `bouncerTraceHeadersCustomName` plus `trustedTraceID`). One helper feeds both the ban page and the AppSec Policy, so `pkg/appsec` never reads that header itself.
@@ -98,17 +102,13 @@ Reproduced, both sides.
   Decision: resolved — CrowdSec reads exactly eight: the six the plugin always Sets, `-Http-Version` (Set only when `ProtoMajor > 0`, so a client value leaks when it is 0; measured) and `-Transaction-Id`. Dropping the namespace loses nothing CrowdSec reads.
   By: explore
 - Q: What happens when `bouncerTraceHeadersCustomName` itself is a name in the `X-Crowdsec-Appsec-` namespace?
-  Rank: additive asked — no code shape changes; requirement Unknowns lists this edge case
-  Decision: resolved — it works: the value is read from the inbound `req.Header`, which the copy never mutates, and the filter only acts on the outbound copy. Propose adds a unit row for it.
-  By: explore
+  Rank: additive incidental — one new startup check in `ValidateParams`; no criterion names it, it follows from the owner's 2026-12-21 answer (row 1) that strips the inbound request
+  Decision: assumed — rejected at startup. The Bouncer now strips the namespace from the inbound request before it reads the trace header, so such a name would never carry a value. `ValidateParams` fails with an error that names `BouncerTraceHeadersCustomName` and the namespace when this router runs AppSec (`bouncerEnabled` and either `appsecEnabled` or `appsecInstanceName`); `plugin.New` returns it before any Open. A router without AppSec accepts the name (nothing is stripped there).
+  By: propose
 - Q: Can a real e2e prove the trace value reaches CrowdSec as `request_uuid`?
-  Rank: additive asked — new Pester test and fixture labels; requirement Unknowns asks for it
-  Decision: resolved — yes, by grepping `docker logs crowdsec-test` for `request_uuid=<value>` (debug lines, present because the compose file sets `LEVEL_DEBUG: "true"`; measured on v1.8.3). The test depends on that setting; propose decides whether to reuse the `bouncer-appsec` router or add one.
-  By: explore
-- Q: Should the docs warning also mention CRS sampling?
-  Rank: additive asked — one sentence in docs this change writes; requirement "Owner decision 3" names the trusted-proxy warning
-  Decision: assumed — yes, one sentence: when CRS sampling is below 100 %, whoever picks the transaction id also picks whether CRS inspects the request (CRS rule 901410 hashes `UNIQUE_ID`). This is one more reason the header must come from a trusted proxy or CDN.
-  By: explore
+  Rank: additive asked — new Pester context and a new dynamic-file router; requirement Unknowns asks for it
+  Decision: resolved — yes, by grepping `docker logs crowdsec-test` for `request_uuid=<value>` (debug lines, present because the compose file sets `LEVEL_DEBUG: "true"`; measured on v1.8.3). Propose adds a dedicated router (`/trace-id-appsec`, file `tests/e2e/real/config/dynamic/appsec-trace-id.yml`, whoami backend, `bouncerTraceHeadersCustomName: X-Request-Id`) instead of changing `bouncer-appsec`, so the other AppSec cases keep their configuration; the whoami body also proves the backend receives no client `X-Crowdsec-Appsec-*` header.
+  By: propose
 - Q: How do the docs phrase "access logs"?
   Rank: additive asked — docs wording only; requirement Unknowns notes the plugin writes no access logs
   Decision: assumed — say the id shows in Traefik access logs when the operator adds that header to `accessLog.fields.headers`, as `docs/how-to/verdict-in-access-logs.md` already says for the remediation header.
@@ -117,3 +117,11 @@ Reproduced, both sides.
   Rank: additive asked — behaviour of the helper this change creates
   Decision: assumed — the first (`Header.Get`), which is what the ban page uses today, so both stay equal.
   By: explore
+- Q: On which routers, and where in `ServeHTTP`, does the Bouncer strip the namespace from the inbound request?
+  Rank: additive asked — one new step at the top of `ServeHTTP`; the owner's 2026-12-21 answer (row 1) names the backend request
+  Decision: assumed — on every router that runs AppSec (`appsecLeg.subscribed`), right after the `bouncerEnabled` check and before client IP resolution, the trusted-client bypass, the action-rule fold, and every leg. So the result never depends on runtime state (trusted client, bypass rule, gate back-off, failure action, AppSec client not yet published) and the backend never sees a header AppSec could not have seen. Routers without AppSec, and a router with `bouncerEnabled: false`, keep the headers untouched: they have no AppSec protocol to protect, and stripping there would change ModSec-only or LAPI-only routers for no gain. ModSec on an AppSec router sees the stripped request, like the backend.
+  By: propose
+- Q: Which other per-router settings may name a request header in the namespace on a router that runs AppSec?
+  Rank: additive incidental — the same startup check covers three more existing settings; no criterion names them, they follow from stripping before IP resolution, the rule fold, and the scope lookup
+  Decision: assumed — none. Besides `bouncerTraceHeadersCustomName`, `ValidateParams` rejects `bouncerForwardedHeadersCustomName`, a `bouncerDecisionScopeHeaders` header, and a `bouncerActionRules` `headers` key in the namespace on such a router, each error naming its key. Each would otherwise silently never see its header (client IP from the wrong source, a scope or rule that never matches). Owner may narrow this to the trace header only.
+  By: propose
