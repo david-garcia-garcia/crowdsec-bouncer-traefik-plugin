@@ -24,7 +24,7 @@ Proof: a root test through `CreateConfig`, `New` and `ServeHTTP` (natively and u
 In progress. 0 items remain.
 
 Priority: P2 — end users lose upload bytes silently, limited to HTTP/1.x bodies over `appsecBodyLimit` sent to backends that answer while they read.
-Reviewed head: 8d7f4fa7
+Reviewed head: 9c9d5709
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -87,7 +87,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 2 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 8d7f4fa72e6d0580bd2f854a3c50737ac0248616 | Card must match the branch you measured |
+| Reviewed head | 9c9d5709ff622f2a2f588ac0ed637235d1e73f80 | Card must match the branch you measured |
 
 ### Stored data model
 None.
