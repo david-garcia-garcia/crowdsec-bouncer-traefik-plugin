@@ -31,6 +31,26 @@ LAPI types `ban` and `captcha` SHALL store and apply as ban (`t`) and captcha (`
 - **WHEN** `lapiRemediationFallback` is `ignore`, an Ip slot holds a ban, and a stream New decision of type `whitelist` arrives for the same Ip
 - **THEN** the Ip slot kind is still ban (`t`)
 
+#### Scenario: Allow type follows the ban fallback
+- **WHEN** `lapiRemediationFallback` is `ban` and a stream New Ip decision has type `allow`
+- **THEN** the Ip slot kind is ban (`t`)
+
+#### Scenario: Allow type follows the captcha fallback
+- **WHEN** `lapiRemediationFallback` is `captcha` and a stream New Ip decision has type `allow`
+- **THEN** the Ip slot kind is captcha (`c`)
+
+#### Scenario: Allow type is not stored under ignore
+- **WHEN** `lapiRemediationFallback` is `ignore` and a stream New Ip decision has type `allow`
+- **THEN** that Ip slot is absent after PublishTick
+
+#### Scenario: Allow delete under ignore keeps a ban
+- **WHEN** `lapiRemediationFallback` is `ignore`, an Ip slot holds a ban, and a later stream poll has only a Deleted row of type `allow` for that Ip
+- **THEN** the Ip slot kind is still ban (`t`)
+
+#### Scenario: Live allow follows the fallback
+- **WHEN** live returns only a decision of type `allow`
+- **THEN** the result kind is ban (`t`) under `ban`, captcha (`c`) under `captcha`, and no-remediation (`f`) under `ignore`
+
 ### Requirement: Ban and captcha fallbacks store the unknown type as that kind
 When `lapiRemediationFallback` is `ban` or `captcha`, a type that is neither `ban` nor `captcha` SHALL store as ban (`t`) or captcha (`c`) respectively on stream New (Ip, header-mapped scopes, Range) and SHALL rank as that kind in the live/none strongest pick. A captcha kind on a router without a subscribed captcha SHALL take the ordinary captcha path (WARN and ban page).
 

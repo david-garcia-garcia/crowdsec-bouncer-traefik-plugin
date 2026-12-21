@@ -1,5 +1,5 @@
 # Specs
-change: lapi-remediation-fallback-allow
+change: lapi-remediation-fallback-allow (archived as openspec/changes/archive/2026-12-21-lapi-remediation-fallback-allow)
 - modified core_plugin_lapi_remediation-fallback (FindSpecHost fold, high; "Only types other than ban and captcha follow the fallback": `allow` scenarios under `ban`, `captcha`, `ignore`, Deleted under `ignore`, live; requirement text unchanged)
 - not written: core_plugin_lapi_reclaim-key (no delta; the merge of `origin/master` already lists the fallback next to `lapiHttpTimeout`, `lapiStreamTimeout`, `lapiUnhealthyBackOffPeriodSecs`), core_plugin_lapi_origin-based-decision-remap, core_plugin_decisions_scopes (unchanged since round 1)
 
