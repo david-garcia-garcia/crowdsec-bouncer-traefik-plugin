@@ -14,10 +14,10 @@ Not yet.
 **End users.** None.
 
 ## Merge readiness
-In progress. 0 items remain.
+In progress. 1 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: e385a620
+Reviewed head: f9eb9cbf
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -35,7 +35,7 @@ Owner decision: Required. See Explore Decisions.
 | OpenSpec | build-trusted-ip-checkers-once | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/254 | pr-host |
 | CI | not seen | caller omitted CI snapshot |
-| Local tests | none | handoff.yaml localTests |
+| Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
 ## Specs
@@ -47,7 +47,8 @@ Worktree:
 None.
 
 ## Follow-up issues
-None.
+- [ ] [Speed up iplookup trie construction under yaegi](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-trusted-ip-checker-once/knowledge/debt/2026-12-21-iplookup-trie-build-under-yaegi.md) — building the `iplookup` trie under yaegi is about 10.7x upstream's slice; the fix belongs in `traefik-middleware-utilities`, which this ticket does not change.
+
 
 ## How this fits together
 Ticket 2026-12-21-trusted-ip-checker-once on branch 2026-12-21-trusted-ip-checker-once targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/254; CI not seen.
@@ -71,7 +72,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 1 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | e385a6203591979975690a0bd23e443bbc826c9d | Card must match the branch you measured |
+| Reviewed head | f9eb9cbfb98cc0efae7bb12f0608d50b101a3d27 | Card must match the branch you measured |
 
 ### Stored data model
 None.
