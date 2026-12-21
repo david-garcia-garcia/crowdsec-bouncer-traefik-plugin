@@ -3,8 +3,10 @@
 # Real-stack Secure flag. Traefik stays on HTTP :80. The published-port peer is
 # the compose gateway 172.28.0.1, which entrypoint trustedIPs already includes
 # (172.16.0.0/12), so Traefik keeps X-Forwarded-Proto. CrowdSec mints
-# __crowdsec_challenge on /origin-scheme via GrantChallengeCookie. The captcha
-# route mints crowdsec_captcha_gate on a dummy solve.
+# __crowdsec_challenge on /origin-scheme via GrantChallengeCookie; the bouncer
+# sends AppSec an origin-form URI and adds Secure to that relayed cookie when the
+# client scheme is https. The captcha route mints crowdsec_captcha_gate on a
+# dummy solve.
 
 BeforeAll {
     . "$PSScriptRoot/TestUtils.ps1"

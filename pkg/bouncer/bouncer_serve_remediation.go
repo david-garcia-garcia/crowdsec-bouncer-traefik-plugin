@@ -46,18 +46,24 @@ func (b *Bouncer) handleBanStatusServeHTTP(rw http.ResponseWriter, req clientreq
 	templateData := map[string]string{
 		"RemediationReason": reason,
 		"ClientIP":          req.IPAddrString(),
-		"Domain":            html.EscapeString(captcha.RequestDomain(req.Host)),
+		"Domain":            html.EscapeString(captcha.RequestDomain(req)),
 	}
 
 	if b.traceCustomHeader != "" {
-		headerValue := req.Header.Get(b.traceCustomHeader)
-		templateData["TraceID"] = trustedTraceID(headerValue)
+		templateData["TraceID"] = b.traceID(req)
 	}
 
 	err := b.banTemplate.Execute(rw, templateData)
 	if err != nil {
 		b.log.Warn("handleBanServeHTTP could not write template to ResponseWriter", "error", err)
 	}
+}
+
+// writeNoStoreError writes a plain-text error the plugin answers itself (not a ban, not a captcha),
+// with Cache-Control no-cache, no-store so a cache in front of Traefik does not store it.
+func writeNoStoreError(rw http.ResponseWriter, text string, statusCode int) {
+	rw.Header().Set("Cache-Control", "no-cache, no-store")
+	http.Error(rw, text, statusCode)
 }
 
 // statusAllowsBody reports whether net/http lets a response with statusCode carry a body.

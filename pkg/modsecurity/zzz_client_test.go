@@ -100,15 +100,34 @@ func TestOpen_sameKnobsWake(t *testing.T) {
 	t.Fatal("same name and knobs must Wake the same Client before grace ends")
 }
 
-func TestNew_omittedBackoffHasNoGate(t *testing.T) {
+// TestNew_omittedBackoffBuildsTenSecondGate pins the packaged ModSec cooldown: an omitted
+// modsecUnhealthyBackOffPeriodSecs builds a 10 s gate.
+func TestNew_omittedBackoffBuildsTenSecondGate(t *testing.T) {
 	cfg := testModsecConfig("http://127.0.0.1:1")
+	if cfg.ModsecUnhealthyBackOffPeriodSecs != 10 {
+		t.Fatalf("omitted modsecUnhealthyBackOffPeriodSecs=%d want 10", cfg.ModsecUnhealthyBackOffPeriodSecs)
+	}
+	client, err := New(cfg, slog.Default(), "test", "n", "k")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	if client.GateForTest() == nil {
+		t.Fatal("omitted backoff must build a gate")
+	}
+}
+
+// TestNew_zeroBackoffHasNoGate keeps 0 as the switch that turns the ModSec gate off.
+func TestNew_zeroBackoffHasNoGate(t *testing.T) {
+	cfg := testModsecConfig("http://127.0.0.1:1")
+	cfg.ModsecUnhealthyBackOffPeriodSecs = 0
 	client, err := New(cfg, slog.Default(), "test", "n", "k")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer client.Close()
 	if client.GateForTest() != nil {
-		t.Fatal("omitted backoff must not build a gate")
+		t.Fatal("modsecUnhealthyBackOffPeriodSecs 0 must not build a gate")
 	}
 }
 
@@ -139,9 +158,10 @@ func TestOpen_connectionKnobsSplitClient(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, change := range map[string]func(*configuration.Config){
-		"url":       func(c *configuration.Config) { c.ModsecURL = "http://127.0.0.1:2" },
-		"timeout":   func(c *configuration.Config) { c.ModsecHTTPTimeoutSeconds = 30 },
-		"bodyLimit": func(c *configuration.Config) { c.ModsecBodyLimit = 1024 },
+		"url":             func(c *configuration.Config) { c.ModsecURL = "http://127.0.0.1:2" },
+		"timeout":         func(c *configuration.Config) { c.ModsecHTTPTimeout = "30s" },
+		"bodyLimit":       func(c *configuration.Config) { c.ModsecBodyLimit = 1024 },
+		"bodyReadTimeout": func(c *configuration.Config) { c.ModsecBodyReadTimeout = "5s" },
 	} {
 		cfg := testModsecConfig("http://127.0.0.1:1")
 		change(cfg)
@@ -149,8 +169,23 @@ func TestOpen_connectionKnobsSplitClient(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if other == base {
+		if other == base || other.Incarnation() == base.Incarnation() {
 			t.Fatalf("%s change must open a new Client", name)
 		}
+		if OwnershipKey(cfg, "same") == OwnershipKey(testModsecConfig("http://127.0.0.1:1"), "same") {
+			t.Fatalf("%s change must change the ownership key", name)
+		}
+	}
+}
+
+// TestOwnershipKey_timeoutsAreParsed proves the identity holds parsed durations: the same values
+// written another way keep the ownership key.
+func TestOwnershipKey_timeoutsAreParsed(t *testing.T) {
+	base := testModsecConfig("http://127.0.0.1:1")
+	same := testModsecConfig("http://127.0.0.1:1")
+	same.ModsecHTTPTimeout = "10000ms"
+	same.ModsecBodyReadTimeout = "0.5m"
+	if OwnershipKey(base, "same") != OwnershipKey(same, "same") {
+		t.Fatal("10s / 10000ms and 30s / 0.5m must give the same ownership key")
 	}
 }

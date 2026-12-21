@@ -3,6 +3,16 @@ priority: normal
 local: std_go_net-http_body-read-errors/
 description: Errors io.ReadAll returns when a client disconnects mid-body on an HTTP/2 request.
 
+## Request body read deadline
+priority: normal
+local: std_go_net-http_body-read-deadline/
+description: How a net/http handler stops an in-flight request body read at a deadline on HTTP/1.1 and HTTP/2, and the error the read returns.
+
+## Full duplex request body
+priority: normal
+local: std_go_net-http_full-duplex/
+description: What the HTTP/1 server does with an unread request body when the response starts, and ResponseController.EnableFullDuplex through Traefik v3.7.19 and Yaegi.
+
 ## Go test _test.go filename suffix
 priority: normal
 local: std_go_go-test_test-filename-suffix/

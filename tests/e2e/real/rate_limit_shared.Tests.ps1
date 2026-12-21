@@ -171,7 +171,7 @@ Describe "Shared rate-limit leg" {
                     $responses[$attempt].StatusCode | Should -Be 200 -Because "request $($attempt + 1) of 3 through $($case.Subscriber) is within the owner's bucket"
                 }
                 $responses[3].StatusCode | Should -Be 503 -Because "the owner's rateLimitStatusCode answers on $($case.Subscriber)"
-                [string]$responses[3].Headers["X-Crowdsec-Remediation"] | Should -Be "ban:ratelimit:per-ip"
+                [string]$responses[3].Headers["X-Crowdsec-Remediation"] | Should -Be "a=ban,r=ratelimit,b=per-ip"
                 [int]([string]$responses[3].Headers["Retry-After"]) | Should -BeGreaterThan 0
             }
         }
@@ -326,7 +326,7 @@ Describe "Shared rate-limit leg" {
                 $after[$attempt].StatusCode | Should -Be 200 -Because "requests 4 and 5 fit the raised bucket of 5"
             }
             $after[2].StatusCode | Should -Be 503 -Because "the 3 requests before the edit still count: request 6 is over 5"
-            [string]$after[2].Headers["X-Crowdsec-Remediation"] | Should -Be "ban:ratelimit:per-ip"
+            [string]$after[2].Headers["X-Crowdsec-Remediation"] | Should -Be "a=ban,r=ratelimit,b=per-ip"
         }
     }
 }

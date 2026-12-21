@@ -17,54 +17,64 @@ const (
 	headerReasonLAPI                 = "lapi"
 	headerReasonRules                = "rules"
 	headerReasonLAPIFailure          = "lapi-failure"
+	headerReasonLAPIBackoff          = "lapi-backoff"
 	headerReasonStreamUnhealthy      = "stream-unhealthy"
 	headerReasonCacheFail            = "cache-fail"
 	headerReasonAppsec               = "appsec"
 	headerReasonAppsecChallengeEmpty = "appsec-challenge-empty"
 	headerReasonAppsecActionEmpty    = "appsec-action-empty"
 	headerReasonAppsecFailure        = "appsec-failure"
+	headerReasonAppsecBackoff        = "appsec-backoff"
 	headerReasonRateLimit            = "ratelimit"
 	headerReasonRateLimitFailure     = "ratelimit-failure"
 	headerReasonModsec               = "modsec"
 	headerReasonModsecFailure        = "modsec-failure"
+	headerReasonModsecBackoff        = "modsec-backoff"
 	headerReasonCaptchaDowngrade     = "captcha-downgrade"
 	headerReasonChallenge            = "challenge"
 	headerReasonClientDisconnected   = "client-disconnected"
 	headerReasonClientBodyRead       = "client-body-read"
+	headerReasonBodyReadTimeout      = "body-read-timeout"
 
-	listsHeaderPrefix = "lists_"
+	headerKeyAction = "a"
+	headerKeyReason = "r"
+	headerKeyOrigin = "o"
+	headerKeyBucket = "b"
 )
 
-// formatRemediationHeader joins kind:reason, or kind:reason:third when the reason carries a third field
-// and it is non-empty (headerThirdField). Empty kind or reason returns empty; it does not invent allow: pass.
+// formatRemediationHeader builds the value as a Structured Fields Dictionary (RFC 9651) with short keys
+// and no spaces: a=kind,r=reason, then o=<origin> for lapi or b=<bucket> for ratelimit when that field is
+// non-empty (headerThirdField). Empty kind or reason returns empty; it does not invent allow: pass.
 func formatRemediationHeader(kind, reason, origin string) string {
-	if kind == "" || reason == "" {
+	kindItem, reasonItem := sfBareItem(kind), sfBareItem(reason)
+	if kindItem == "" || reasonItem == "" {
 		return ""
 	}
-	if third := headerThirdField(reason, origin); third != "" {
-		return kind + ":" + reason + ":" + third
+	value := headerKeyAction + "=" + kindItem + "," + headerKeyReason + "=" + reasonItem
+	if key, third := headerThirdField(reason, origin); third != "" {
+		value += "," + key + "=" + third
 	}
-	return kind + ":" + reason
+	return value
 }
 
-// headerThirdField is the third header field a reason carries: the encoded metrics origin for lapi, the
-// bucket name (the origin after plugin:ratelimit:) for ratelimit, and none for the ratelimit origin without
-// a bucket (plugin:ratelimit). Every other reason has none.
-func headerThirdField(reason, origin string) string {
+// headerThirdField is the key and encoded value of the extra member a reason carries: o=<metrics origin>
+// for lapi, b=<bucket name> (the origin after plugin:ratelimit:) for ratelimit, and none for the ratelimit
+// origin without a bucket (plugin:ratelimit). Every other reason has none.
+func headerThirdField(reason, origin string) (key, value string) {
 	switch reason {
 	case headerReasonLAPI:
-		return encodeHeaderOrigin(origin)
+		return headerKeyOrigin, sfBareItem(origin)
 	case headerReasonRateLimit:
 		if !strings.HasPrefix(origin, lapi.OriginPluginRateLimitPrefix) {
-			return ""
+			return "", ""
 		}
-		return stripHeaderCtl(origin[len(lapi.OriginPluginRateLimitPrefix):])
+		return headerKeyBucket, sfBareItem(origin[len(lapi.OriginPluginRateLimitPrefix):])
 	default:
-		return ""
+		return "", ""
 	}
 }
 
-// setRemediationHeader sets bouncerRemediationHeadersCustomName to kind:reason for this response.
+// setRemediationHeader sets bouncerRemediationHeadersCustomName to the formatted value for this response.
 // It does nothing when the operator did not name the header or the value is empty.
 func (b *Bouncer) setRemediationHeader(rw http.ResponseWriter, kind, reason, origin string) {
 	if b.remediationCustomHeader == "" {
@@ -75,17 +85,45 @@ func (b *Bouncer) setRemediationHeader(rw http.ResponseWriter, kind, reason, ori
 	}
 }
 
-// encodeHeaderOrigin strips CR/LF/TAB and rewrites only the lists: prefix to lists_.
-func encodeHeaderOrigin(origin string) string {
-	origin = stripHeaderCtl(origin)
-	if strings.HasPrefix(origin, listsOriginPrefix) {
-		return listsHeaderPrefix + origin[len(listsOriginPrefix):]
+// sfBareItem serializes value as a Structured Fields bare item: a token when it is one (letter or *
+// first, then tchar, ":" or "/"), otherwise a quoted string. Surrounding spaces are trimmed, and bytes a
+// string cannot hold (controls, DEL, non-ASCII) are dropped, so the value cannot split a log line.
+// Empty in, or nothing left, returns empty.
+func sfBareItem(value string) string {
+	var b strings.Builder
+	for _, c := range []byte(value) {
+		if c >= 0x20 && c <= 0x7e {
+			b.WriteByte(c)
+		}
 	}
-	return origin
+	value = strings.TrimSpace(b.String())
+	if value == "" || isSFToken(value) {
+		return value
+	}
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(value) + `"`
+}
+
+// isSFToken reports whether value is a Structured Fields token (RFC 9651 section 3.3.4).
+func isSFToken(value string) bool {
+	for i, c := range []byte(value) {
+		isAlpha := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+		if i == 0 {
+			if !isAlpha && c != '*' {
+				return false
+			}
+			continue
+		}
+		if !isAlpha && !(c >= '0' && c <= '9') && !strings.ContainsRune("!#$%&'*+-.^_`|~:/", rune(c)) {
+			return false
+		}
+	}
+	return value != ""
 }
 
 // headerReasonFromOrigin maps a metrics origin to a closed header reason.
-// Plugin origins stay a reason token. Every other origin is lapi (third field is that origin).
+// Plugin origins stay a reason token. Every other origin is lapi (o= carries that origin).
+// A *-backoff reason is never derived here: a backoff answer shares its leg's failure origin, and
+// the leg that answered the gate skip passes that reason to the writer.
 func headerReasonFromOrigin(origin string) string {
 	if strings.HasPrefix(origin, lapi.OriginPluginRulesPrefix) {
 		return headerReasonRules
@@ -98,6 +136,8 @@ func headerReasonFromOrigin(origin string) string {
 		return headerReasonLAPIFailure
 	case lapi.OriginPluginTechStreamFail:
 		return headerReasonStreamUnhealthy
+	case lapi.OriginPluginTechCacheFail:
+		return headerReasonCacheFail
 	case lapi.OriginPluginAppsecFailure:
 		return headerReasonAppsecFailure
 	case lapi.OriginPluginRateLimitChallengeForm:
@@ -112,23 +152,12 @@ func headerReasonFromOrigin(origin string) string {
 }
 
 // formatAppsecRelayHeader is the structured header for a relayed AppSec envelope (challenge, or an unknown action with a body).
+// An unknown action is kept as the a= member, serialized like any other bare item.
 func formatAppsecRelayHeader(action string) string {
 	switch action {
 	case appsec.ActionChallenge:
 		return formatRemediationHeader(headerKindCaptcha, headerReasonChallenge, "")
 	default:
-		return formatRemediationHeader(sanitizeAppsecAction(action), headerReasonAppsec, "")
+		return formatRemediationHeader(action, headerReasonAppsec, "")
 	}
-}
-
-// sanitizeAppsecAction keeps an unknown AppSec action as one kind field.
-func sanitizeAppsecAction(action string) string {
-	action = strings.TrimSpace(action)
-	action = stripHeaderCtl(action)
-	return strings.ReplaceAll(action, ":", "_")
-}
-
-// stripHeaderCtl removes CR, LF, and TAB so the value cannot split Traefik log lines.
-func stripHeaderCtl(value string) string {
-	return strings.NewReplacer("\r", "", "\n", "", "\t", "").Replace(value)
 }

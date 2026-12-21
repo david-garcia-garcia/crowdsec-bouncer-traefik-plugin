@@ -41,8 +41,8 @@ func TestPrepare_AloneModeRewritesCAPIEndpoint(t *testing.T) {
 func TestNew_MissingLapiKey(t *testing.T) {
 	cfg := testStreamConfig("lapi.example:8080", 0)
 	cfg.LapiKey = ""
-	store := decisionstore.NewMemory(logger.New("ERROR", ""))
-	_, err := New(cfg, logger.New("ERROR", ""), "test", store, "router", "bind")
+	store := decisionstore.NewMemory(logger.New("ERROR"))
+	_, err := New(cfg, logger.New("ERROR"), "test", store, "router", "bind")
 	if err == nil || !strings.Contains(err.Error(), "LapiKey") {
 		t.Fatalf("New err = %v, want missing LapiKey", err)
 	}
@@ -116,9 +116,9 @@ func TestNew_AloneModeLoadsWhenCapiLoginFails(t *testing.T) {
 	cfg.LapiCapiPassword = "secret"
 	// One second, so the failed-poll retry (one interval when shorter than failedPollRetry) is fast.
 	cfg.LapiUpdateIntervalSeconds = 1
-	store := decisionstore.NewMemory(logger.New("ERROR", ""))
+	store := decisionstore.NewMemory(logger.New("ERROR"))
 
-	client, err := New(cfg, logger.New("ERROR", ""), "test", store, "router", "bind")
+	client, err := New(cfg, logger.New("ERROR"), "test", store, "router", "bind")
 	if err != nil {
 		t.Fatalf("New must not fail when the CAPI login fails at startup: %v", err)
 	}

@@ -9,10 +9,10 @@ import (
 )
 
 // newHTTPClient builds the sidecar HTTP client. CheckRedirect keeps a 3xx as a copied block.
-func newHTTPClient(timeoutSeconds int64) *http.Client {
-	timeout := 10 * time.Second
-	if timeoutSeconds > 0 {
-		timeout = time.Duration(timeoutSeconds) * time.Second
+// A timeout of 0 or less falls back to 10 seconds (the modsecHttpTimeout default).
+func newHTTPClient(timeout time.Duration) *http.Client {
+	if timeout <= 0 {
+		timeout = 10 * time.Second
 	}
 	dialer := &net.Dialer{
 		Timeout:   30 * time.Second,

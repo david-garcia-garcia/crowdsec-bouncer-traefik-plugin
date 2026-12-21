@@ -7,6 +7,7 @@ import (
 	"sync"
 	"text/template"
 
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/appsec"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	configuration "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionscope"
@@ -20,6 +21,7 @@ import (
 type Bouncer struct {
 	appsecLeg                legBinding // *appsec.Client
 	appsecFailureAction      string
+	appsecBackOffAction      string // per-router answer while the shared AppSec gate backs off
 	actionRules              *httprule.ActionSet
 	banTemplate              *template.Template
 	banTemplateContentType   string
@@ -32,9 +34,11 @@ type Bouncer struct {
 	forwardedHeadersInsecure bool
 	lapiLeg                  legBinding // *lapi.Client
 	lapiFailureAction        string     // per-router LAPI fallback (not on Client identity)
+	lapiBackOffAction        string     // per-router answer while the shared live/none LAPI gate backs off
+	lapiRedisFailureAction   string     // per-router action when the LAPI Redis cache read fails
 	modsecFailureAction      string
-	redisUnreachableBlock    bool  // per-router Redis fail-closed
-	defaultDecisionSeconds   int64 // per-router live-cache TTL passed into LiveLookup
+	modsecBackOffAction      string // per-router answer while the shared ModSec gate backs off
+	defaultDecisionSeconds   int64  // per-router live-cache TTL passed into LiveLookup
 	log                      *slog.Logger
 	bindingMu                sync.Mutex // serializes bind / unbind traces of every leg
 	name                     string
@@ -60,11 +64,10 @@ type Subscriptions struct {
 }
 
 // New returns a per-router handler. Clients arrive later through ReceiveLAPI, ReceiveAppSec, ReceiveCaptcha,
-// ReceiveModSec, and ReceiveRateLimit.
-func New(next http.Handler, name string, config *configuration.Config, subscriptions Subscriptions, log *slog.Logger) (*Bouncer, error) {
+// ReceiveModSec, and ReceiveRateLimit. trusted are the pools configuration.ValidateParams built from config;
+// New does not build them again.
+func New(next http.Handler, name string, config *configuration.Config, trusted configuration.TrustedIPCheckers, subscriptions Subscriptions, log *slog.Logger) (*Bouncer, error) {
 	log = log.With("traefikName", name)
-	hopChecker, _ := ip.NewChecker(log, config.BouncerForwardedHeadersTrustedIPs)
-	clientChecker, _ := ip.NewChecker(log, config.BouncerClientTrustedIPs)
 	forwardedCustomHeader := config.BouncerForwardedHeadersCustomName
 	if config.BouncerForwardedHeadersInsecure && forwardedCustomHeader == "X-Forwarded-For" {
 		forwardedCustomHeader = "X-Real-Ip"
@@ -85,7 +88,7 @@ func New(next http.Handler, name string, config *configuration.Config, subscript
 		var err error
 		banTemplate, banTemplateContentType, err = configuration.GetTemplate(config.BouncerBanFilePath)
 		if err != nil {
-			log.Warn(msgBanTemplateUnavailable, "reason", configuration.TemplateUnavailableReason(config.BouncerBanFilePath, err))
+			log.Error(msgBanTemplateUnavailable, "reason", configuration.TemplateUnavailableReason(config.BouncerBanFilePath, err))
 			banTemplate = nil
 			banTemplateContentType = ""
 		}
@@ -98,28 +101,32 @@ func New(next http.Handler, name string, config *configuration.Config, subscript
 		captchaLeg:               legBinding{leg: "captcha", instanceName: config.CaptchaInstanceName, subscribed: subscriptions.Captcha},
 		modsecLeg:                legBinding{leg: "modsec", instanceName: config.ModsecInstanceName, subscribed: subscriptions.ModSec},
 		rateLimitLeg:             legBinding{leg: "ratelimit", instanceName: config.RateLimitInstanceName, subscribed: subscriptions.RateLimit},
-		appsecFailureAction:      configuration.EffectiveFailureAction(config.BouncerAppsecFailureAction),
+		appsecFailureAction:      configuration.EffectiveAppsecFailureAction(config.BouncerAppsecFailureAction),
+		appsecBackOffAction:      configuration.EffectiveAppsecBackOffAction(config.BouncerAppsecBackOffAction),
 		actionRules:              actionRules,
 		banTemplate:              banTemplate,
 		banTemplateContentType:   banTemplateContentType,
-		trustedClients:           &ip.PoolStrategy{Checker: clientChecker},
+		trustedClients:           &ip.PoolStrategy{Checker: trusted.Client},
 		decisionScopeHeaders:     decisionscope.NormalizeDecisionScopeHeaders(config.BouncerDecisionScopeHeaders),
 		enabled:                  config.BouncerEnabled,
 		forwardedCustomHeader:    forwardedCustomHeader,
 		forwardedHeadersInsecure: config.BouncerForwardedHeadersInsecure,
-		lapiFailureAction:        configuration.EffectiveFailureAction(config.BouncerLapiFailureAction),
+		lapiFailureAction:        configuration.EffectiveLapiFailureAction(config.BouncerLapiFailureAction),
+		lapiBackOffAction:        configuration.EffectiveLapiBackOffAction(config.BouncerLapiBackOffAction),
 		modsecFailureAction:      configuration.EffectiveModsecFailureAction(config.BouncerModsecFailureAction),
-		redisUnreachableBlock:    config.BouncerRedisUnreachableBlock,
+		lapiRedisFailureAction:   configuration.EffectiveLapiRedisFailureAction(config.BouncerLapiRedisFailureAction),
+		modsecBackOffAction:      configuration.EffectiveModsecBackOffAction(config.BouncerModsecBackOffAction),
 		defaultDecisionSeconds:   config.LapiDefaultDecisionSeconds,
 		log:                      log,
 		name:                     name,
 		next:                     next,
 		remediationCustomHeader:  config.BouncerRemediationHeadersCustomName,
 		remediationStatusCode:    config.BouncerRemediationStatusCode,
-		trustedHops:              &ip.PoolStrategy{Checker: hopChecker},
+		trustedHops:              &ip.PoolStrategy{Checker: trusted.ForwardedHeaders},
 		traceCustomHeader:        config.BouncerTraceHeadersCustomName,
 		originBasedDecisionRemap: copyOriginBasedDecisionRemap(config.BouncerOriginBasedDecisionRemap),
 	}
+	routeHandler.warnStricterBackOffActions(config, subscriptions)
 	// A router rebuilt without the rate limit drops the owner-unavailable WARN its name still has pending.
 	if !subscriptions.RateLimit {
 		pendingRateLimitOwnerWarnings.forget(name)
@@ -150,6 +157,11 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 	if !b.enabled {
 		b.next.ServeHTTP(rw, httpReq)
 		return
+	}
+
+	// On a router with AppSec, no client header in the AppSec namespace reaches any check, leg, or the backend.
+	if b.appsecLeg.subscribed {
+		appsec.DropClientAppsecHeaders(httpReq.Header)
 	}
 
 	// prepare client request
@@ -195,6 +207,7 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 	if b.serveModSec(rw, req, match) {
 		return
 	}
+	b.enableFullDuplexForUnreadClientBody(rw, req)
 	b.next.ServeHTTP(rw, req.Request)
 }
 
@@ -202,7 +215,7 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 // The challenge prefix belongs to CrowdSec, not to the site: AppSec must answer it to solve the challenge,
 // so a bypass or bypassAppsec rule that also matches it does not skip AppSec there. LAPI skips stay.
 func (b *Bouncer) foldActionRules(req clientrequest.Request) httprule.ActionMatch {
-	match := b.actionRules.Fold(req.Request)
+	match := b.actionRules.Fold(req)
 	if match.AmbiguousPathName != "" {
 		logger.Trace(b.log, "foldActionRules", "ip", req.IPAddrString(), "ambiguousPathRule", match.AmbiguousPathName)
 	}

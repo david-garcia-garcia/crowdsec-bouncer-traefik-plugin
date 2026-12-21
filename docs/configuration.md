@@ -111,9 +111,10 @@ http:
       plugin:
         bouncer:
           appsecBodyLimit: 10485760
+          appsecBodyReadTimeout: 30s
           appsecEnabled: false
           appsecHost: crowdsec:7422
-          appsecHttpTimeoutSeconds: 1
+          appsecHttpTimeout: 1s
           appsecInstanceName: ""
           appsecPath: "/"
           appsecScheme: ""
@@ -125,7 +126,7 @@ http:
           captchaProvider: hcaptcha
           captchaSecretKey: FIXME
           captchaSiteKey: FIXME
-          captchaSiteverifyHttpTimeoutSeconds: 10
+          captchaSiteverifyHttpTimeout: 10s
           bouncerClientTrustedIps:
             - 192.168.1.0/24
           bouncerActionRules:
@@ -147,12 +148,12 @@ http:
             - 10.0.10.23/32
             - 10.0.20.0/24
           bouncerLapiFailureAction: ban
+          bouncerLapiRedisFailureAction: ban
           bouncerOriginBasedDecisionRemap:
             CAPI:
               ban: captcha
             lists:firehol_level1:
               ban: captcha
-          bouncerRedisUnreachableBlock: true
           bouncerRemediationHeadersCustomName: cs-remediation
           bouncerRemediationStatusCode: 403
           bouncerTraceHeadersCustomName: X-Request-ID
@@ -166,7 +167,7 @@ http:
           lapiDefaultDecisionSeconds: 60
           lapiEnabled: true
           lapiHost: crowdsec:8080
-          lapiHttpTimeoutSeconds: 10
+          lapiHttpTimeout: 2s
           lapiInstanceName: ""
           lapiKey: privateKey-foo
           lapiMetricsUpdateIntervalSeconds: 600
@@ -179,8 +180,10 @@ http:
           lapiRedisReadHosts:
             - "redis-replica-1:6379"
             - "redis-replica-2:6379"
+          lapiRemediationFallback: ban
           lapiScheme: http
           lapiStreamScopes: []
+          lapiStreamTimeout: 60s
           lapiTlsCertificateAuthority: |-
             -----BEGIN CERTIFICATE-----
             MIIEBzCCAu+gAwIBAgICEAAwDQYJKoZIhvcNAQELBQAwgZQxCzAJBgNVBAYTAlVT
@@ -203,7 +206,6 @@ http:
           lapiTlsInsecureVerify: false
           lapiUpdateIntervalSeconds: 60
           lapiUpdateMaxFailure: 0
-          logFilePath: ""
           logFormat: common
           logLevel: DEBUG
           rateLimitAlgorithm: slidingWindow
@@ -237,6 +239,8 @@ http:
 
 Names are written as in YAML. In Docker labels, use the same names (`traefik.http.middlewares.<name>.plugin.bouncer.lapiKey=...`).
 
+Timeouts (`appsecHttpTimeout`, `appsecBodyReadTimeout`, `captchaSiteverifyHttpTimeout`, `lapiHttpTimeout`, `lapiStreamTimeout`, `modsecHttpTimeout`, `modsecBodyReadTimeout`) are Go durations: a number with a unit, such as `500ms`, `2s`, `1.5s`, or `1m`. A number without a unit, `0`, or a negative value stops the middleware at startup with an error that names the setting.
+
 Secrets and certificates can also be read from a file: add `File` to the name (`lapiKey` → `lapiKeyFile`). If both are set, the file wins. See [Read a value from a file](#read-a-value-from-a-file).
 
 ### Connections and sharing
@@ -257,7 +261,7 @@ This middleware connects to LAPI and shares the connection as `lapiInstanceName`
 
 #### `lapiInstanceName`
 
-`string` · default the middleware name
+`string` · default the middleware name with its provider (`<middleware>@<provider>`, see [Middleware architecture](middleware-architecture.md))
 
 Name under which the LAPI connection is shared, or which one to use. See [Middleware architecture](middleware-architecture.md).
 
@@ -269,7 +273,7 @@ This middleware connects to AppSec and shares the connection as `appsecInstanceN
 
 #### `appsecInstanceName`
 
-`string` · default the middleware name
+`string` · default the middleware name with its provider (`<middleware>@<provider>`, see [Middleware architecture](middleware-architecture.md))
 
 Name under which the AppSec connection is shared, or which one to use. See [Middleware architecture](middleware-architecture.md).
 
@@ -281,7 +285,7 @@ This middleware sets up the captcha provider and shares it as `captchaInstanceNa
 
 #### `captchaInstanceName`
 
-`string` · default the middleware name
+`string` · default the middleware name with its provider (`<middleware>@<provider>`, see [Middleware architecture](middleware-architecture.md))
 
 Name under which the captcha provider is shared, or which one to use. See [Middleware architecture](middleware-architecture.md).
 
@@ -293,7 +297,7 @@ This middleware connects to the ModSecurity CRS sidecar and shares the connectio
 
 #### `modsecInstanceName`
 
-`string` · default the middleware name when it connects
+`string` · default the middleware name with its provider (`<middleware>@<provider>`, see [Middleware architecture](middleware-architecture.md)) when it connects
 
 Name under which the sidecar connection is shared, or which one to use. See [Middleware architecture](middleware-architecture.md).
 
@@ -305,7 +309,7 @@ Open the rate-limit Redis connection and share it, with `rateLimitBuckets` and t
 
 #### `rateLimitInstanceName`
 
-`string` · default the middleware name when `rateLimitEnabled`
+`string` · default the middleware name with its provider (`<middleware>@<provider>`, see [Middleware architecture](middleware-architecture.md)) when `rateLimitEnabled`
 
 On the middleware with `rateLimitEnabled`: the name its policy is shared as. On a middleware with `bouncerEnabled`: the policy this router applies, counted under this middleware's name. A middleware with neither `bouncerEnabled` nor `rateLimitEnabled` fails at startup when it sets it. See [Limit how often a client calls a route](rate-limit.md).
 
@@ -325,12 +329,13 @@ What this router does with each request. These settings are per router, even whe
 
 Rules that, for matching requests, skip checks or force a ban or captcha. Each rule has a unique `name` (no `:`), conditions, and an `action` list.
 
-- Conditions (all optional, all must match): `method`, `path`, `host`, `headers`, `cookies`. Values are regular expressions matched anywhere in the value, so anchor them (`^/health$`). `method` accepts a leading `!` to negate (`!POST`). An empty header or cookie pattern means "is present". A rule must have at least one condition.
+- Conditions (all optional, all must match): `method`, `path`, `host`, `headers`, `cookies`. Values are regular expressions matched anywhere in the value, so anchor them (`^/health$`). Matching is case-sensitive: to ignore case, start the pattern with `(?i)` (`(?i)^/admin`, `(?i)bot`). `method` accepts a leading `!` to negate (`!POST`). `host` is matched against the host name in lower case, without the port and without a trailing dot, so `RULES.TEST.:443` reads `rules.test`; write the pattern in lower case or start it with `(?i)`. An empty header or cookie pattern means "is present". A rule must have at least one condition.
 - Actions: `bypass` (skip LAPI, AppSec, and ModSec), `bypassLapi`, `bypassAppsec`, `bypassModsec`, `bypassCaptcha`, `bypassRateLimit` (skip only the [rate limit](rate-limit.md); `bypass` does not skip it), `captcha`, `ban`. `ban` must be the only action of its rule. `captcha` and `bypassCaptcha` cannot share a rule.
 - Every matching rule applies. A `ban` applies immediately. A `captcha` is shown unless CrowdSec bans the client anyway.
 - A `bypass`, `bypassLapi`, `bypassAppsec`, `bypassModsec` or `bypassRateLimit` rule with a `path` only skips checks when the path can be read one way. If the request path has percent-encoding (`%2F`, `%20`...), `;`, `\`, `*`, or `.`, `..` or empty segments, the rule still applies its `captcha` but skips nothing. Some backends read such paths differently: Java servers read `/health/..;/admin` as `/admin`. Anchoring the pattern does not prevent this; this check does.
 - `bypass*` rules never skip AppSec under `/crowdsec-internal/challenge/` (see [bot detection](concepts.md#appsec)).
 - `bypassCaptcha` skips no check. Where a captcha would be served, the request goes through; bans still apply. It wins over a `captcha` action of another matching rule. Its `path` is matched as written, without the check of the previous point. See [Keep captchas off API routes](how-to/captcha-off-api-routes.md) for where it applies and where it does not.
+- On a router that runs AppSec, a `headers` key in the `X-Crowdsec-Appsec-` namespace is rejected at startup: that router removes those headers from every request before rules are matched (see [AppSec](#appsec)).
 
 ```yaml
 bouncerActionRules:
@@ -355,17 +360,23 @@ bouncerActionRules:
 
 To try the rules out, see [Test a ban or a captcha](how-to/test-ban-or-captcha.md).
 
+#### `bouncerAppsecBackOffAction`
+
+`string` · default `passthrough`
+
+What to do while the AppSec backoff gate skips AppSec (`appsecUnhealthyBackOffPeriodSecs`): `passthrough`, `ban`, or `captcha`. AppSec is not called. Per router: two routers on the same AppSec connection share the gate and can answer differently. Verdict header `a=ban,r=appsec-backoff` or `a=captcha,r=appsec-backoff`. `captcha` needs a captcha instance on this router. See [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff).
+
 #### `bouncerAppsecFailureAction`
 
-`string` · default `ban`
+`string` · default `passthrough`
 
-What to do when AppSec cannot give an answer (unreachable, error, or request body cannot be read): `ban`, `passthrough`, or `captcha`. While the backoff gate skips AppSec (`appsecUnhealthyBackOffPeriodSecs`), this action does not apply. See [Choose what happens when CrowdSec is down](how-to/crowdsec-down.md).
+What to do when AppSec cannot give an answer (unreachable, HTTP 500, an unexpected status, or a response that cannot be read): `passthrough`, `ban`, or `captcha`. It does not cover the client's own body: a body that cannot be read, or that does not arrive within [`appsecBodyReadTimeout`](#appsecbodyreadtimeout), gets HTTP 400 whatever this action says. While the backoff gate skips AppSec, [`bouncerAppsecBackOffAction`](#bouncerappsecbackoffaction) applies instead. See [Choose what happens when CrowdSec is down](how-to/crowdsec-down.md).
 
 #### `bouncerBanFilePath`
 
 `string` · default `""`
 
-Path to the ban page. Empty means no page (status code only). Content-Type is inferred from the extension. See [Put a request id on the ban page](how-to/request-id-on-ban-page.md) for the template fields.
+Path to the ban page. Empty means no page (status code only), and the plugin logs `crowdsec bouncer ban template unavailable` at WARN with `reason` `empty` at startup. Content-Type is inferred from the extension. When the path is set but the file cannot be read or is not a valid template, the plugin still starts, logs the same message at ERROR with `reason` `unloadable`, and serves each ban as the status code with an empty body. See [Put a request id on the ban page](how-to/request-id-on-ban-page.md) for the template fields.
 
 #### `bouncerClientTrustedIps`
 
@@ -377,13 +388,13 @@ Client IPs or ranges that skip all checks, the rate limit, AppSec, and ModSec in
 
 `map[string]string` · default `{}`
 
-Maps a CrowdSec scope (country, AS, or any custom one) to the request header holding its value. See [Decisions](concepts.md#decisions).
+Maps a CrowdSec scope (country, AS, or any custom one) to the request header holding its value. See [Decisions](concepts.md#decisions). On a router that runs AppSec, no header name in the `X-Crowdsec-Appsec-` namespace is accepted here (startup fails), because that router removes those headers from every request (see [AppSec](#appsec)).
 
 #### `bouncerForwardedHeadersCustomName`
 
 `string` · default `"X-Forwarded-For"`
 
-Header holding the real client IP. Only read when the connection comes from an IP in `bouncerForwardedHeadersTrustedIps`. For `X-Forwarded-For`, trusted proxy IPs are skipped from right to left and the first other address is used. Use `X-Real-Ip` only if your front proxy (e.g. nginx or HAProxy) sets it: Traefik fills it in with the connecting IP when missing, so behind Cloudflare it would hold Cloudflare's address. Behind Cloudflare, use `CF-Connecting-IP`.
+Header holding the real client IP. Only read when the connection comes from an IP in `bouncerForwardedHeadersTrustedIps`. For `X-Forwarded-For`, trusted proxy IPs are skipped from right to left and the first other address is used. Use `X-Real-Ip` only if your front proxy (e.g. nginx or HAProxy) sets it: Traefik fills it in with the connecting IP when missing, so behind Cloudflare it would hold Cloudflare's address. Behind Cloudflare, use `CF-Connecting-IP`. On a router that runs AppSec, no header name in the `X-Crowdsec-Appsec-` namespace is accepted here (startup fails), because that router removes those headers from every request (see [AppSec](#appsec)).
 
 #### `bouncerForwardedHeadersInsecure`
 
@@ -397,29 +408,41 @@ Trust the header from any connection, as a single address. Only safe when Traefi
 
 IPs or ranges of the proxies in front of Traefik (for example Cloudflare's ranges). The forwarded header is only used when the connection comes from one of them; when empty, the connecting IP is used. Do not use a catch-all such as `0.0.0.0/0`: every address in the header is then treated as a proxy and the plugin silently falls back to the connecting IP. On a private network you can list private ranges (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), as long as real clients are not in them. See [Remediate the visitor, not the proxy](how-to/behind-proxy.md).
 
+#### `bouncerLapiBackOffAction`
+
+`string` · default `ban`
+
+What to do in `live` and `none` while the LAPI backoff gate skips LAPI (`lapiUnhealthyBackOffPeriodSecs`): `ban`, `passthrough`, or `captcha`. LAPI is not called and nothing is cached. Per router. Verdict header `a=ban,r=lapi-backoff` or `a=captcha,r=lapi-backoff`. Ignored in `stream` and `alone`. A router with `bouncerLapiFailureAction: passthrough` and this default logs a WARN at startup: set this to `passthrough` too to let requests through for the whole outage. See [LAPI](failure-modes.md#lapi).
+
 #### `bouncerLapiFailureAction`
 
 `string` · default `ban`
 
-What to do when LAPI cannot give an answer: `ban`, `passthrough`, or `captcha`. In `live` and `none`, this also applies when a country, AS, or other header-scope lookup fails. See [Choose what happens when CrowdSec is down](how-to/crowdsec-down.md).
+What to do when LAPI cannot give an answer: `ban`, `passthrough`, or `captcha`. In `live` and `none`, this also applies when a country, AS, or other header-scope lookup fails, and [`bouncerLapiBackOffAction`](#bouncerlapibackoffaction) applies instead while the backoff gate skips LAPI. See [Choose what happens when CrowdSec is down](how-to/crowdsec-down.md).
+
+#### `bouncerModsecBackOffAction`
+
+`string` · default `passthrough`
+
+What to do while the ModSec backoff gate skips the sidecar (`modsecUnhealthyBackOffPeriodSecs`): `passthrough`, `ban`, or `captcha`, as for AppSec. The sidecar is not called. Per router. Verdict header `a=ban,r=modsec-backoff` or `a=captcha,r=modsec-backoff`. See [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff).
+
+#### `bouncerLapiRedisFailureAction`
+
+`string` · default `ban`
+
+What to do when the LAPI Redis cache cannot be read: `ban`, `passthrough`, or `captcha`. Every failure counts: Redis cannot be reached, answers in more than about 1 second, or answers with an error (TLS rejected, wrong or missing password). `passthrough` skips the LAPI check and the request goes on to the next checks. `bouncerLapiFailureAction` does not apply. See [The LAPI Redis cache](failure-modes.md#the-lapi-redis-cache).
 
 #### `bouncerModsecFailureAction`
 
 `string` · default `passthrough`
 
-What to do when the ModSecurity sidecar gives no verdict (5xx, timeout, unreachable, or no connection published yet): `passthrough`, `ban`, or `captcha`, as for AppSec. A POST, PUT, or PATCH body streamed without a length is inspected on its headers only with `passthrough`, and gets this action otherwise. While the backoff gate skips the sidecar, this action does not apply. A 3xx or 4xx from the sidecar is a block, not a failure. See [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff).
+What to do when the ModSecurity sidecar gives no verdict (5xx, timeout, unreachable, or no connection published yet): `passthrough`, `ban`, or `captcha`, as for AppSec. A body without `Content-Length` is read and inspected like any other, under [`modsecBodyReadTimeout`](#modsecbodyreadtimeout), so leaving out `Content-Length` never skips CRS; a body that does not arrive in time gets HTTP 400, not this action. While the backoff gate skips the sidecar, [`bouncerModsecBackOffAction`](#bouncermodsecbackoffaction) applies instead. A 3xx or 4xx from the sidecar is a block, not a failure. See [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff).
 
 #### `bouncerOriginBasedDecisionRemap`
 
 `map[string]map[string]string` · default `{}`
 
 Turn bans or captchas from specific origins into a captcha or a pass on this router. See [Show a community ban as a captcha](how-to/community-ban-as-captcha.md).
-
-#### `bouncerRedisUnreachableBlock`
-
-`bool` · default `true`
-
-When the LAPI Redis cache cannot be reached, ban (`true`) or skip the LAPI check (`false`). A Redis that answers too slowly bans either way. `bouncerLapiFailureAction` does not apply. See [The LAPI Redis cache](failure-modes.md#the-lapi-redis-cache).
 
 #### `bouncerRemediationHeadersCustomName`
 
@@ -433,11 +456,13 @@ Response header that tells why a request was blocked or challenged. Empty disabl
 
 HTTP status for a ban from the LAPI, a failure action, or an action rule. It does not set the status of an AppSec ban. An AppSec ban is answered with the `http_status` of the AppSec response when it is between 200 and 599. CrowdSec sets that value to 403 unless `user_blocked_http_code` or [SetReturnCode()](https://docs.crowdsec.net/docs/appsec/hooks/#on_match) changes it, and to 429 for a `RateLimit()` block (CrowdSec 1.8.2+). To change the status of AppSec bans, set `user_blocked_http_code` in the CrowdSec appsec-config. This value applies only when the AppSec response has no valid `http_status`. A 204 or 304 status is sent without the ban page.
 
+A ban never carries `Retry-After`, not even with 429: the time left on a CrowdSec decision is not a retry time (another decision can outlast it, and an operator can delete it early). Only a rate-limit bucket answer sends `Retry-After` (`rateLimitResponseHeaders`).
+
 #### `bouncerTraceHeadersCustomName`
 
 `string` · default `""`
 
-Request header copied into the ban page as `{{ .TraceID }}`. See [Put a request id on the ban page](how-to/request-id-on-ban-page.md).
+Request header that carries a request id. Its first value, when it is 1 to 200 letters, digits, `_`, `.`, `:`, or `-`, is copied into the ban page as `{{ .TraceID }}` and, on a router that runs AppSec, sent to AppSec as `X-Crowdsec-Appsec-Transaction-Id`, which CrowdSec logs as the request's `request_uuid`. Any other value is left out of both, and CrowdSec generates its own id. The header must be set by a trusted proxy or CDN: a client that can send it chooses the `request_uuid`. On a router that runs AppSec, no header name in the `X-Crowdsec-Appsec-` namespace is accepted here (startup fails), because that router removes those headers from every request (see [AppSec](#appsec)). See [Put a request id on the ban page](how-to/request-id-on-ban-page.md).
 
 ### LAPI
 
@@ -473,11 +498,17 @@ Path appended to `lapiHost`. Ignored in `alone`.
 
 `http` or `https`. See [Use HTTPS to communicate with LAPI](connect-to-crowdsec.md#use-https-to-communicate-with-lapi).
 
-#### `lapiHttpTimeoutSeconds`
+#### `lapiHttpTimeout`
 
-`int64` · default `10`
+`string` (Go duration) · default `2s`
 
-Timeout in seconds when contacting LAPI. Must be at least `1`.
+Timeout of one LAPI lookup on the request path: the `live` and `none` lookups. A lookup that takes longer fails and gets [`bouncerLapiFailureAction`](#bouncerlapifailureaction). Must be more than `0`. Background calls use [`lapiStreamTimeout`](#lapistreamtimeout).
+
+#### `lapiStreamTimeout`
+
+`string` (Go duration) · default `60s`
+
+Timeout of one LAPI or CAPI call made in the background: each `stream` pull (the first one after startup included), the CAPI login and downloads in `alone`, and the usage-metrics push. Must be more than `0`. Keep it above the time a full stream download takes; request-path lookups use [`lapiHttpTimeout`](#lapihttptimeout).
 
 #### `lapiUpdateIntervalSeconds`
 
@@ -489,13 +520,25 @@ Seconds between decision refreshes in `stream`. Fixed to `7200` in `alone`. Afte
 
 `int64` · default `0`
 
-`stream` and `alone` only. Number of failed refreshes tolerated before `bouncerLapiFailureAction` applies to clients without a known decision. `0` reacts on the first failure; `-1` never. Known decisions keep applying. In `live` and `none` it has no effect: `bouncerLapiFailureAction` applies on the first failed lookup. To let traffic through while LAPI is down there, use `bouncerLapiFailureAction: passthrough`. See [Choose what happens when CrowdSec is down](how-to/crowdsec-down.md).
+`stream` and `alone` only. Number of failed refreshes tolerated before `bouncerLapiFailureAction` applies to clients without a known decision. `0` reacts on the first failure; `-1` never. Known decisions keep applying. In `live` and `none` it has no effect: `bouncerLapiFailureAction` applies on the first failed lookup, then the backoff gate (`lapiUnhealthyBackOffPeriodSecs`) takes over. To let traffic through while LAPI is down there, use `bouncerLapiFailureAction: passthrough` and `bouncerLapiBackOffAction: passthrough`. See [Choose what happens when CrowdSec is down](how-to/crowdsec-down.md).
 
 #### `lapiDefaultDecisionSeconds`
 
 `int64` · default `60`
 
 `live` only. How long a LAPI answer is cached, at most.
+
+#### `lapiRemediationFallback`
+
+`string` · default `ban`
+
+What to do with a LAPI decision whose type is neither `ban` nor `captcha` (for example `throttle`): `ban` stores it as a ban, `captcha` stores it as a captcha, `ignore` neither stores it nor lets a deleted decision of that type remove anything. `ban` and `captcha` decisions are not affected. Set it on the middleware that connects to LAPI. A captcha on a router without captcha serves the ban page, as for any captcha decision. This is not [`bouncerLapiFailureAction`](#bouncerlapifailureaction), which decides what to do when LAPI cannot answer. See [Decisions](concepts.md#decisions).
+
+#### `lapiUnhealthyBackOffPeriodSecs`
+
+`int64` · default `10`
+
+`live` and `none` only. Cooldown in seconds of the LAPI backoff gate. After 5 live lookups in a row that LAPI does not answer (timeout, refused connection, 5xx, or 429; a 401 or 403 does not count), LAPI is not called for this long and lookups get each router's [`bouncerLapiBackOffAction`](#bouncerlapibackoffaction) (default `ban`) at once, instead of waiting up to `lapiHttpTimeout` each. `0` turns the gate off: every lookup calls LAPI. Must be `0` or more. Set on the middleware that connects to LAPI; ignored in `stream` and `alone`. See [LAPI](failure-modes.md#lapi).
 
 #### `lapiStreamScopes`
 
@@ -571,7 +614,7 @@ Redis primary, `host:port`.
 
 `[]string` · default `[]`
 
-Redis replicas for reads, used in turn. Defaults to `lapiRedisHost`. Reads do not fall back to the primary, so an outage of the replicas blocks requests (see `bouncerRedisUnreachableBlock`) even if the primary is up.
+Redis replicas for reads, used in turn. Defaults to `lapiRedisHost`. Reads do not fall back to the primary, so an outage of the replicas blocks requests (see [`bouncerLapiRedisFailureAction`](#bouncerlapiredisfailureaction)) even if the primary is up.
 
 #### `lapiRedisPassword`
 
@@ -588,6 +631,8 @@ Redis database.
 ### AppSec
 
 How the middleware that connects to AppSec (`appsecEnabled: true`) reaches it. See [AppSec](concepts.md#appsec).
+
+A router that runs AppSec (`bouncerEnabled` with `appsecEnabled` or `appsecInstanceName`) removes every client header whose name starts with `X-Crowdsec-Appsec-` (any casing) from each request, before any check. Neither AppSec nor ModSec nor the backend receives such a header, so a client cannot choose a CrowdSec AppSec field such as the transaction id. The only `X-Crowdsec-Appsec-*` headers AppSec receives are the ones the plugin sets. Routers without AppSec pass those headers through.
 
 #### `appsecHost`
 
@@ -613,17 +658,27 @@ Path appended to `appsecHost`.
 
 `http` or `https`. Defaults to `lapiScheme`. See [Use HTTPS to communicate with AppSec](connect-to-crowdsec.md#use-https-to-communicate-with-appsec).
 
-#### `appsecHttpTimeoutSeconds`
+#### `appsecHttpTimeout`
 
-`int64` · default `10`
+`string` (Go duration) · default `2s`
 
-Timeout in seconds when contacting AppSec. Must be at least `1`. For example, `1` with `bouncerAppsecFailureAction: passthrough` lets requests through after one second if AppSec hangs.
+Timeout of one AppSec call. Must be more than `0`. For example, `500ms` with `bouncerAppsecFailureAction: passthrough` lets requests through after half a second if AppSec hangs.
 
 #### `appsecBodyLimit`
 
 `int64` · default `10485760` (10 MB)
 
-Send at most this many bytes of the request body to AppSec. `0` means no limit: the whole body is sent. Only POST, PUT, PATCH, and DELETE bodies are sent. `/crowdsec-internal/challenge/submit` must reach AppSec with the full form. The default 10MB is enough. A smaller positive limit cuts the proof short.
+Send at most this many bytes of the request body to AppSec. `0` or a negative value means the default 10 MB; there is no unlimited value. The bytes past the limit still reach your application, uninspected, also when your application starts its response before it has read the whole body (for example an echo or a streaming upload endpoint). That case is measured over HTTP/1.1 and HTTP/2, not HTTP/3. Only POST, PUT, PATCH, and DELETE bodies are sent, with or without `Content-Length`. `/crowdsec-internal/challenge/submit` must reach AppSec with the full form. The default 10MB is enough. A smaller positive limit cuts the proof short.
+
+#### `appsecBodyReadTimeout`
+
+`string` (Go duration) · default `30s`
+
+Total time AppSec waits to receive a request body that has no `Content-Length` (HTTP/1.1 chunked, or HTTP/2 and HTTP/3 without the header), up to [`appsecBodyLimit`](#appsecbodylimit). Must be more than `0`. A body that has not ended, or reached the limit, by then is blocked with HTTP 400 and the verdict header `a=error,r=body-read-timeout`, whatever [`bouncerAppsecFailureAction`](#bouncerappsecfailureaction) says, and AppSec is not called. Bodies with a `Content-Length` are not affected. With the defaults, a client must send 10 MB in 30 s, about 2.8 Mbit/s. A body that never ends (gRPC client or bidirectional streaming, Connect streaming, an endless upload) is always blocked: exclude those routes with a `bypassAppsec` rule, see [Run streaming request bodies through the WAF legs](how-to/streaming-request-bodies.md).
+
+With ModSec on the same router, a body AppSec read whole is not read again. When [`modsecBodyLimit`](#modsecbodylimit) is larger than `appsecBodyLimit`, ModSec reads the rest under its own [`modsecBodyReadTimeout`](#modsecbodyreadtimeout), so the longest wait is the sum of both timeouts.
+
+Use Traefik v3.7.17 or later for the HTTP/1.1 cut: from v3.7.17 a stalled HTTP/1.1 body is blocked when the timeout fires, while on Traefik v3.7.11 and v3.7.16 the block only arrives when the client ends its body (measured). This applies to `modsecBodyReadTimeout` as well. See [How fast the block arrives](how-to/streaming-request-bodies.md#how-fast-the-block-arrives).
 
 #### `appsecTlsCertificateAuthority`
 
@@ -651,9 +706,9 @@ Do not verify AppSec's certificate. Not for production.
 
 #### `appsecUnhealthyBackOffPeriodSecs`
 
-`int64` · default `30`
+`int64` · default `10`
 
-Cooldown in seconds of the AppSec backoff gate. After 5 AppSec failures in a row (or failures above about 30% of requests), AppSec is skipped for this long: requests continue without AppSec and without `bouncerAppsecFailureAction`. `0` turns the gate off, so every request calls AppSec and every failure gets the failure action. Set on the middleware that connects to AppSec. See [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff).
+Cooldown in seconds of the AppSec backoff gate. After 5 AppSec failures in a row (or failures above about 30% of requests), AppSec is skipped for this long: requests get each router's [`bouncerAppsecBackOffAction`](#bouncerappsecbackoffaction) (default `passthrough`), not `bouncerAppsecFailureAction`. `0` turns the gate off, so every request calls AppSec and every failure gets the failure action. Set on the middleware that connects to AppSec. See [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff).
 
 ### ModSecurity
 
@@ -665,11 +720,11 @@ How the middleware that connects to the sidecar (`modsecEnabled: true`) reaches 
 
 Absolute `http` or `https` URL of the inspect-only sidecar, for example `http://waf:8080`. Required when `modsecEnabled` is true. The request path and query are appended to it, so it must not have a query or fragment of its own.
 
-#### `modsecHttpTimeoutSeconds`
+#### `modsecHttpTimeout`
 
-`int64` · default `10`
+`string` (Go duration) · default `10s`
 
-Timeout in seconds for one sidecar call. Must be at least `1`. CRS can take seconds on a large body; a timeout is a failure, not an allow.
+Timeout of one sidecar call. Must be more than `0`. CRS can take seconds on a large body; a timeout is a failure, not an allow.
 
 #### `modsecBodyLimit`
 
@@ -677,11 +732,17 @@ Timeout in seconds for one sidecar call. Must be at least `1`. CRS can take seco
 
 Largest request body sent to the ModSecurity sidecar. A larger body gets HTTP 413 and the sidecar is not called. The whole body is held in memory, so there is no unlimited value: it must be at least `1`. Keep it at or below the sidecar's `MODSEC_REQ_BODY_NOFILES_LIMIT` (128 KiB in the image by default), or the sidecar answers 413 itself and the visitor gets that as a block.
 
+#### `modsecBodyReadTimeout`
+
+`string` (Go duration) · default `30s`
+
+Total time ModSec waits to receive a request body that has no `Content-Length` (HTTP/1.1 chunked, or HTTP/2 and HTTP/3 without the header), up to [`modsecBodyLimit`](#modsecbodylimit). Must be more than `0`. A body that has not ended, or gone over the limit, by then is blocked with HTTP 400 and the verdict header `a=error,r=body-read-timeout`, whatever [`bouncerModsecFailureAction`](#bouncermodsecfailureaction) says, and the sidecar is not called. Bodies with a `Content-Length` are not affected. A body that never ends (gRPC client or bidirectional streaming, Connect streaming, an endless upload) is always blocked: exclude those routes with a `bypassModsec` rule, see [Run streaming request bodies through the WAF legs](how-to/streaming-request-bodies.md). With AppSec on the same router, see the note under [`appsecBodyReadTimeout`](#appsecbodyreadtimeout).
+
 #### `modsecUnhealthyBackOffPeriodSecs`
 
-`int64` · default `0`
+`int64` · default `10`
 
-Cooldown in seconds of the ModSec backoff gate, same rule as `appsecUnhealthyBackOffPeriodSecs`: after 5 sidecar failures in a row, the sidecar is skipped for this long, without `bouncerModsecFailureAction`. `0` turns the gate off. Set on the middleware that connects to the sidecar.
+Cooldown in seconds of the ModSec backoff gate, same rule as `appsecUnhealthyBackOffPeriodSecs`: after 5 sidecar failures in a row, the sidecar is skipped for this long and requests get each router's [`bouncerModsecBackOffAction`](#bouncermodsecbackoffaction) (default `passthrough`), not `bouncerModsecFailureAction`. `0` turns the gate off, so every request calls the sidecar and every failure gets the failure action. Set on the middleware that connects to the sidecar.
 
 ### Rate limit
 
@@ -691,7 +752,7 @@ The rate-limit policy and its Redis connection. Every setting below is read only
 
 `[]object` · default `[]`
 
-The rate-limit buckets, checked in list order. Required when `rateLimitEnabled` is `true`. Each bucket has a unique `name` (no `:`), optional conditions (`method`, `path`, `host`, `headers`, `cookies`, as in `bouncerActionRules`; none means every request), `key` (list of `from`: `ip`, `header`, `cookie`, `query`, `host`, `path`, `method`, with `name` for `header`/`cookie`/`query`, optional `pattern` with a capture group, and `ipv4Prefix` / `ipv6Prefix` for `ip`), `requests` (at least 1), `window` (a duration in whole seconds, at least `1s`), `burst` (only with `rateLimitAlgorithm: tokenBucket`, at least 1, default `requests`), `action` (`ratelimit` by default, `captcha`, or `log`; `deny` fails at startup), and `final` (default `false`). `algorithm` on a bucket fails at startup: use `rateLimitAlgorithm`. Read only on the middleware with `rateLimitEnabled`. See [Limit how often a client calls a route](rate-limit.md).
+The rate-limit buckets, checked in list order. Required when `rateLimitEnabled` is `true`. Each bucket has a unique `name` (no `:`), optional conditions (`method`, `path`, `host`, `headers`, `cookies`, as in `bouncerActionRules`; none means every request), `key` (list of `from`: `ip`, `header`, `cookie`, `query`, `host`, `path`, `method`, with `name` for `header`/`cookie`/`query`, optional `pattern` with a capture group, and `ipv4Prefix` / `ipv6Prefix` for `ip`), `requests` (at least 1), `window` (a duration in whole seconds, at least `1s`), `burst` (only with `rateLimitAlgorithm: tokenBucket`, at least 1, default `requests`), `action` (`ratelimit` by default, `captcha`, or `log`; `deny` fails at startup), and `final` (default `false`). `algorithm` on a bucket fails at startup: use `rateLimitAlgorithm`. Read only on the middleware with `rateLimitEnabled`. On a router that runs AppSec, client headers named `X-Crowdsec-Appsec-*` are removed before buckets read headers (see [AppSec](#appsec)), so there a bucket keyed on such a header is skipped and a `headers` condition on it sees the header as absent. See [Limit how often a client calls a route](rate-limit.md).
 
 #### `rateLimitAlgorithm`
 
@@ -703,7 +764,7 @@ How every bucket of the policy counts: `slidingWindow` (`requests` per rolling `
 
 `string` · default `passthrough`
 
-What to do when the rate-limit Redis cannot answer: `passthrough`, `ban`, or `captcha` (the captcha of each router that applies the policy; a router without one serves `ban:captcha-downgrade`). Read only on the middleware with `rateLimitEnabled`. With the sliding window and the default buffered `rateLimitSyncRate`, an unreachable Redis does not trigger it: each replica keeps its own count. It applies with `rateLimitSyncRate: 0`, always with `rateLimitAlgorithm: tokenBucket`, and in every mode to a bucket reached after the 250ms the rate limit may spend on Redis.
+What to do when the rate-limit Redis cannot answer: `passthrough`, `ban`, or `captcha` (the captcha of each router that applies the policy; a router without one serves `a=ban,r=captcha-downgrade`). Read only on the middleware with `rateLimitEnabled`. With the sliding window and the default buffered `rateLimitSyncRate`, an unreachable Redis does not trigger it: each replica keeps its own count. It applies with `rateLimitSyncRate: 0`, always with `rateLimitAlgorithm: tokenBucket`, and in every mode to a bucket reached after the 250ms the rate limit may spend on Redis.
 
 #### `rateLimitStatusCode`
 
@@ -793,6 +854,8 @@ How long a solved captcha is valid. After that, the visitor is challenged again 
 
 Path to the captcha page template. Content-Type is inferred from the extension.
 
+The middleware with `captchaEnabled` loads the template at startup. When the file cannot be read or is not a valid template, the plugin still starts and logs `crowdsec captcha template unavailable` at ERROR with `reason` `unloadable`. An empty value logs the same message at WARN with `reason` `empty`. In both cases the captcha is unavailable: each captcha a router should serve becomes a ban (`a=ban,r=captcha-downgrade`).
+
 A custom template must put this hidden field inside its challenge form:
 
 ```html
@@ -801,11 +864,39 @@ A custom template must put this hidden field inside its challenge form:
 
 The plugin uses it to recognise a leftover challenge form. Example: the visitor has the captcha open in two tabs, solves it in one, then submits the other. With the field, that second POST is redirected and never reaches your application. Without it, the captcha still works, but the second POST is forwarded to the backend (a route that only accepts GET answers 405). The provider's response field (`g-recaptcha-response`, `h-captcha-response`, ...) is not used for this, because your application's own forms may embed the same widget. When the loaded template does not contain the field, the plugin logs `crowdsec captcha template missing challenge marker` at startup.
 
-#### `captchaSiteverifyHttpTimeoutSeconds`
+When the provider refuses a token or cannot check it, the page is served again with `{{ .Status }}` set to one of the codes below, and the stock page shows the matching message, the code, and a **Try again** button. The same refusal is logged once per 5 seconds per code, as `captcha:ServeHTTP:rejected:<code>`: at WARN for the codes marked *site*, which the site owner has to fix, at INFO otherwise. A provider error is logged as `captcha:ServeHTTP:validate`. After a refusal or an error, a `score` page does not run the check again on its own.
 
-`int64` · default `10`
+| Code | When | Providers |
+| --- | --- | --- |
+| `LOW_SCORE` | The score is under `captchaEnterpriseMinScore`. | reCAPTCHA Enterprise |
+| `ACTION_MISMATCH` (*site*) | The token was issued for another action than `captchaEnterpriseAction`. | reCAPTCHA Enterprise |
+| `EXPIRED` | The token is too old, or the provider says it expired or was already used. | all |
+| `DUPE` | The token was already verified. | reCAPTCHA Enterprise, hCaptcha |
+| `INVALID_TOKEN` | The token is malformed, missing, or invalid. | all |
+| `BROWSER_ERROR` | Google says the browser failed to run the check. | reCAPTCHA Enterprise |
+| `KEY_MISMATCH` (*site*) | The token was issued for another site key, or the site key does not match the secret. | reCAPTCHA Enterprise, hCaptcha |
+| `DOMAIN_MISMATCH` (*site*) | The site key does not allow this domain. | reCAPTCHA Enterprise |
+| `SECRET_INVALID` (*site*) | The provider does not accept `captchaSecretKey`. | siteverify providers |
+| `VERIFIER_CONFIG` (*site*) | The provider refused the plugin's own request: wrong API key or project, missing permission, bad parameters. | all |
+| `VERIFIER_UNAVAILABLE` | The provider could not be reached, failed, or answered something unreadable. | all |
+| `REJECTED` | Refused with no more specific reason. | all |
 
-Timeout in seconds when validating a captcha with the provider. Must be at least `1`.
+The stock page also shows codes found in the browser, with no request to the plugin:
+
+| Code | When |
+| --- | --- |
+| `SCRIPT_LOAD_FAILED` | The provider's script did not load: blocked by the network or an extension, or refused by the provider. Google refuses it for a `score` page whose site key is a `checkbox` key, so on a `score` page the stock message also suggests a key made for another type of check. |
+| `EXECUTE_FAILED` | `score` only. Google would not run the check: the site key does not exist, or it does not allow this domain. |
+| `EXECUTE_TIMEOUT` | `score` only. The check did not finish within 15 seconds. |
+| `WIDGET_ERROR` | The checkbox widget reported an error, for example a `score` key used as `checkbox`, or a domain the key does not allow. The provider's own error code, when it gives one, is shown next to it. |
+
+A custom template can show these too: print `{{ .Status }}`, and define `window.crowdsecCaptchaStatus(state, code, detail)` before the provider's script to receive the browser codes (`state` is `busy` or `error`). The stock page's messages are in one `messages` object at the top of `captcha.html`; copy it to translate them.
+
+#### `captchaSiteverifyHttpTimeout`
+
+`string` (Go duration) · default `10s`
+
+Timeout of one captcha validation call to the provider. Must be more than `0`.
 
 #### `captchaCustomJsUrl`
 
@@ -874,7 +965,7 @@ captchaEnabled: true
 
 `string` · no default
 
-`recaptcha-enterprise` only. `checkbox` or `score`. Required.
+`recaptcha-enterprise` only. `checkbox` or `score`. Required. It must match the type the site key was created with in Google Cloud: a key is either a checkbox key or a score key, and changing this setting without changing `captchaSiteKey` breaks the page (`SCRIPT_LOAD_FAILED` on a `score` page, `WIDGET_ERROR` on a `checkbox` page).
 
 #### `captchaEnterpriseAction`
 
@@ -886,9 +977,17 @@ captchaEnabled: true
 
 `string` · default `""`
 
-`recaptcha-enterprise` only. Minimum score to pass, greater than `0` and up to `1` (e.g. `"0.5"`). Required for `score` keys, ignored for `checkbox` keys.
+`recaptcha-enterprise` only. Minimum score to pass, greater than `0` and up to `1` (e.g. `"0.5"`). Required for `score` keys. Optional for `checkbox` keys: when set, it is checked the same way.
+
+#### `captchaEnterpriseScoreDelayMilliseconds`
+
+`int64` · default `1000`
+
+`recaptcha-enterprise` `score` keys only. How long the page waits, once Google's script has loaded, before it runs the check. The page shows a spinner meanwhile. From `0` to `10000`. Google's check itself adds about a second.
 
 ### Logging
+
+The plugin writes its logs to stdout, next to Traefik's own. Send them to a file, rotate them, or ship them with Traefik's or the container runtime's log handling (for example the Docker logging driver or journald).
 
 #### `logLevel`
 
@@ -901,12 +1000,6 @@ captchaEnabled: true
 `string` · default `common`
 
 `common` (text) or `json`.
-
-#### `logFilePath`
-
-`string` · default `""`
-
-Write logs to this file instead of stdout/stderr. Must be writable by Traefik.
 
 ## Read a value from a file
 

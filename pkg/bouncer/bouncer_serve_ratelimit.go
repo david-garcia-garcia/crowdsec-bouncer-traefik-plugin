@@ -61,7 +61,7 @@ func (b *Bouncer) serveRateLimit(rw http.ResponseWriter, req clientrequest.Reque
 	// One budget for every bucket and every Redis command of this request.
 	ctx, cancel := context.WithTimeout(req.Context(), ratelimit.StepBudget)
 	defer cancel()
-	verdict := buckets.Charge(ctx, rateLimitClient, b.name, req.Request, req.IPAddr(), gateCleared)
+	verdict := buckets.Charge(ctx, rateLimitClient, b.name, req, gateCleared)
 
 	// Log buckets over their limit: the dry run exists to be read.
 	for _, exceeded := range verdict.Exceeded {
@@ -91,7 +91,7 @@ func (b *Bouncer) serveRateLimit(rw http.ResponseWriter, req clientrequest.Reque
 // rateLimitClient's policy can answer with a captcha (a captcha bucket or failure action captcha), no
 // bypassCaptcha rule matched, and the body carries the marker. The gate then validates the POST as AppSec
 // does for a form it let through: the solved redirect with the gate cookie, or the challenge page again
-// with header captcha:ratelimit and drop origin plugin:ratelimit (no bucket answered).
+// with header a=captcha,r=ratelimit and drop origin plugin:ratelimit (no bucket answered).
 // The body is read for the marker only after the other checks pass.
 func (b *Bouncer) isRateLimitChallengeFormAnswer(req clientrequest.Request, match httprule.ActionMatch, captchaClient *captcha.Client, rateLimitClient *ratelimit.Client) bool {
 	if captchaClient == nil || !rateLimitAnswersWithCaptcha(rateLimitClient) || match.BypassCaptchaName != "" {
@@ -101,7 +101,7 @@ func (b *Bouncer) isRateLimitChallengeFormAnswer(req clientrequest.Request, matc
 }
 
 // answerRateLimit is the ratelimit answer for bucket: the ban page with the owner's status code,
-// Retry-After when its policy says so, and header ban:ratelimit:<bucket>. When a captcha action rule also
+// Retry-After when its policy says so, and header a=ban,r=ratelimit,b=<bucket>. When a captcha action rule also
 // matched, it warns that the rule lost.
 func (b *Bouncer) answerRateLimit(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch, bucket ratelimit.AnsweringBucket, policy ratelimit.Policy) {
 	b.warnCaptchaSuperseded(req, match)
@@ -113,7 +113,7 @@ func (b *Bouncer) answerRateLimit(rw http.ResponseWriter, req clientrequest.Requ
 }
 
 // answerCaptchaBucket answers for a captcha bucket over its limit with this router's challenge page
-// (header captcha:ratelimit:<bucket>). It gives the ratelimit answer instead when a bypassCaptcha rule
+// (header a=captcha,r=ratelimit,b=<bucket>). It gives the ratelimit answer instead when a bypassCaptcha rule
 // matched, so the limit does not become unlimited, or when captchaClient is nil (no usable captcha).
 // False means the captcha gate did not write, and the request continues.
 func (b *Bouncer) answerCaptchaBucket(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch, bucket ratelimit.AnsweringBucket, policy ratelimit.Policy, captchaClient *captcha.Client) bool {
@@ -147,7 +147,7 @@ func (b *Bouncer) applyRateLimitFailureAction(rw http.ResponseWriter, req client
 
 // captchaRateLimitFailure serves the captcha gate for the rate-limit failure action. Without a usable
 // captcha (captchaClient nil) it logs the downgrade like a captcha bucket does and writes the ban page
-// with ban:captcha-downgrade.
+// with a=ban,r=captcha-downgrade.
 // False means a cleared gate or a bypassCaptcha rule, and the caller continues.
 func (b *Bouncer) captchaRateLimitFailure(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch, captchaClient *captcha.Client) bool {
 	if b.bypassesCaptcha(req, match) {

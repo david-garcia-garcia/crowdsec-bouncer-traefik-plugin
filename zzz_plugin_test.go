@@ -149,6 +149,17 @@ func TestNew_RejectsBeforeOpeningLAPI(t *testing.T) {
 			},
 			want: "BouncerActionRules",
 		},
+		{
+			name:       "trace header in the AppSec namespace on an AppSec router",
+			middleware: "invalid-appsec-trace-header",
+			mutate: func(cfg *configuration.Config) {
+				cfg.BouncerEnabled = true
+				cfg.AppsecEnabled = true
+				cfg.AppsecHost = "crowdsec:7422"
+				cfg.BouncerTraceHeadersCustomName = "X-Crowdsec-Appsec-Request-Id"
+			},
+			want: "BouncerTraceHeadersCustomName",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -186,7 +197,6 @@ func TestNew_EmptyCaptchaFilePathWarnsAndBans(t *testing.T) {
 		cfg := cfgCaptchaOwnerAt(t, "shared")
 		cfg.CaptchaFilePath = ""
 		cfg.LogLevel = "WARN"
-		cfg.LogFilePath = logFile
 
 		h, err := New(ctx, testNextOK(), cfg, "cs-owner")
 		if err != nil {
@@ -207,8 +217,8 @@ func TestNew_EmptyCaptchaFilePathWarnsAndBans(t *testing.T) {
 
 		rw := httptest.NewRecorder()
 		h.ServeHTTP(rw, captchaForceReq())
-		if got := rw.Header().Get("X-Remediation"); got != "ban:captcha-downgrade" {
-			t.Fatalf("remediation %q want ban:captcha-downgrade, body: %s", got, rw.Body.String())
+		if got := rw.Header().Get("X-Remediation"); got != "a=ban,r=captcha-downgrade" {
+			t.Fatalf("remediation %q want a=ban,r=captcha-downgrade, body: %s", got, rw.Body.String())
 		}
 		if rw.Body.Len() != 0 {
 			t.Fatalf("captcha remediation must use empty ban body, got %q", rw.Body.String())
@@ -228,7 +238,6 @@ func TestNew_EmptyCaptchaFilePathWarnsAndBans(t *testing.T) {
 		sub.CaptchaEnabled = false
 		sub.CaptchaFilePath = "/captcha.html"
 		sub.LogLevel = "WARN"
-		sub.LogFilePath = logFile
 
 		h, err := New(ctx, testNextOK(), sub, "cs-bounce")
 		if err != nil {

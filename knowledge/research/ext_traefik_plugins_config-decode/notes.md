@@ -33,3 +33,13 @@ So a YAML or Docker label that still sets `banHtmlFilePath` / `captchaHtmlFilePa
 Traefik does not set `TagName`. mapstructure then matches the field name, case-insensitive, not the `json` tag string as a separate spelling. `captchaHTMLFilePath` and `captchaHtmlFilePath` both map to `CaptchaHTMLFilePath`. Neither maps to `CaptchaFilePath` (`captchahtmlfilepath` ≠ `captchafilepath`). Same for ban: `banHTMLFilePath` / `banHtmlFilePath` ≠ `BanFilePath`.
 
 Owner: mapstructure default match plus Traefik `DecoderConfig` above. This plugin’s current tags: `this-repo` `pkg/configuration/configuration.go` (`BanFilePath` `json:"banFilePath,omitempty"`, `CaptchaFilePath` `json:"captchaFilePath,omitempty"`). The removed HTML-path fields no longer exist on Config.
+
+## Same decoder on v3.7.19
+
+Traefik v3.7.19 `createConfig` is unchanged: same `DecoderConfig`, no `ErrorUnused`, no `TagName`. Owner: `github.com/traefik/traefik@v3.7.19:pkg/plugins/middlewareyaegi.go` (`createConfig`), read through the GitHub contents API on 2026-12-21.
+
+Measured on `traefik:v3.7.19` (Docker, this plugin as a local plugin, file provider, a throwaway local probe): a bouncer middleware with an extra key `appsecHttpTimeoutMilliseconds: 2` builds, its router serves, and Traefik logs nothing about the key (the key appears only in the DEBUG `Configuration received` dump). A bouncer middleware with a known key failing `ValidateParams` (`lapiHttpTimeoutSeconds: 0`) logs `ERR ... router.go ... error="LapiHTTPTimeoutSeconds: cannot be less than 1"` and its router answers 404. File-provider scalar values reach the plugin as strings (`"lapiHttpTimeoutSeconds":"0"` in that dump).
+
+## Collecting leftover keys
+
+mapstructure moves every key that matches no field into a `map[string]interface{}` field tagged `mapstructure:",remain"` (package comment "Remainder Values"). Traefik's decoder honours it for an interpreted Yaegi struct: measured on `traefik:v3.7.19` with a throwaway probe plugin whose Config had `Unknown map[string]interface{} \`json:"-" mapstructure:",remain"\``. Given `appsecHttpTimeoutSeconds: 2` (not a field of the probe), `New` saw `Unknown = {appsecHttpTimeoutSeconds: ...}` with the key spelled as configured, returned an error naming it, and Traefik logged `ERR ... error="remainprobe: unknown config keys [appsecHttpTimeoutSeconds]"` and answered 404 on that router. A probe middleware with only known keys left the map empty and served. This plugin already relies on mapstructure tags under Yaegi (`mapstructure:",squash"` in `pkg/httprule/action.go`).

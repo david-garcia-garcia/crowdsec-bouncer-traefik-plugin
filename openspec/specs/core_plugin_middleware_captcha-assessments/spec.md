@@ -5,7 +5,7 @@ Owns how a recaptcha-enterprise solver token is posted to Google Cloud assessmen
 ## Requirements
 
 ### Requirement: Assessments POST uses the Cloud assessments URL and header API key
-When the captcha provider is `recaptcha-enterprise` and a solver token is posted, the captcha challenge handler SHALL POST JSON to `https://recaptchaenterprise.googleapis.com/v1/projects/{project}/assessments` where `{project}` is the configured project id. The Cloud API key SHALL be sent as the `X-Goog-Api-Key` header. The handler MUST NOT put the API key in the query string and MUST NOT log the API key. The request SHALL use the captcha client's existing HTTP client and `captchaSiteverifyHTTPTimeoutSeconds`. The plugin MUST NOT add a Google client library.
+When the captcha provider is `recaptcha-enterprise` and a solver token is posted, the captcha challenge handler SHALL POST JSON to `https://recaptchaenterprise.googleapis.com/v1/projects/{project}/assessments` where `{project}` is the configured project id. The Cloud API key SHALL be sent as the `X-Goog-Api-Key` header. The handler MUST NOT put the API key in the query string and MUST NOT log the API key. The request SHALL use the captcha client's existing HTTP client and `captchaSiteverifyHTTPTimeout`. The plugin MUST NOT add a Google client library.
 
 #### Scenario: Assessments URL includes the project id
 - **WHEN** the provider is `recaptcha-enterprise` and a solver POST has a non-empty token

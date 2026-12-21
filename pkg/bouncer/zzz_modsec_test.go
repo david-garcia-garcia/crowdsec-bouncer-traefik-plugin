@@ -20,7 +20,7 @@ import (
 
 func testModsecBouncer(t *testing.T, failureAction string, rules []httprule.ActionRule) (*Bouncer, *bool) {
 	t.Helper()
-	log := logger.New("ERROR", "")
+	log := logger.New("ERROR")
 	clientChecker, err := ip.NewChecker(log, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -42,6 +42,8 @@ func testModsecBouncer(t *testing.T, failureAction string, rules []httprule.Acti
 		trustedClients:           &ip.PoolStrategy{Checker: clientChecker},
 		log:                      log,
 		modsecFailureAction:      configuration.EffectiveModsecFailureAction(failureAction),
+		modsecBackOffAction:      configuration.EffectiveModsecBackOffAction(""),
+		appsecBackOffAction:      configuration.EffectiveAppsecBackOffAction(""),
 		remediationCustomHeader:  "X-Remediation",
 		remediationStatusCode:    http.StatusForbidden,
 		banTemplate:              banTemplate,
@@ -106,8 +108,8 @@ func TestServeHTTP_modsecBlockRelaysSidecarPage(t *testing.T) {
 	if rw.Code != http.StatusForbidden || !strings.Contains(rw.Body.String(), "crs-page") {
 		t.Fatalf("status=%d body=%q want the sidecar 403 page", rw.Code, rw.Body.String())
 	}
-	if rw.Header().Get("X-Remediation") != "ban:modsec" {
-		t.Fatalf("header=%q want ban:modsec", rw.Header().Get("X-Remediation"))
+	if rw.Header().Get("X-Remediation") != "a=ban,r=modsec" {
+		t.Fatalf("header=%q want a=ban,r=modsec", rw.Header().Get("X-Remediation"))
 	}
 }
 
@@ -172,8 +174,9 @@ func TestServeHTTP_modsecSidecarDownUsesFailureAction(t *testing.T) {
 	assertModsecFailureBan(t, banRW, *banPassed)
 }
 
-// After the gate trips, ModSec is skipped like AppSec: no sidecar call and no failure action.
-func TestServeHTTP_modsecGateSkipPassesWithoutFailureAction(t *testing.T) {
+// After the gate trips, ModSec is skipped like AppSec: no sidecar call and no failure action. The
+// default backoff action passthrough lets the request through.
+func TestServeHTTP_modsecGateSkipUsesDefaultBackOffPassthrough(t *testing.T) {
 	hits := 0
 	b, passed := testModsecBouncer(t, configuration.FailureActionBan, nil)
 	bindTestModSec(b, failingModsec(t, 30, &hits))
@@ -181,7 +184,7 @@ func TestServeHTTP_modsecGateSkipPassesWithoutFailureAction(t *testing.T) {
 		rw := httptest.NewRecorder()
 		*passed = false
 		b.ServeHTTP(rw, testModsecRequest("/"))
-		if *passed || rw.Header().Get("X-Remediation") != "ban:modsec-failure" {
+		if *passed || rw.Header().Get("X-Remediation") != "a=ban,r=modsec-failure" {
 			t.Fatalf("failure #%d before the trip must apply ban, passed=%v header=%q", i+1, *passed, rw.Header().Get("X-Remediation"))
 		}
 	}
@@ -222,14 +225,14 @@ func TestServeHTTP_appsecGateSkipStillRunsModsec(t *testing.T) {
 	cfg.AppsecScheme = "http"
 	cfg.AppsecTLSInsecureVerify = true
 	cfg.AppsecUnhealthyBackOffPeriodSecs = 30
-	appsecClient, err := appsec.New(cfg, logger.New("ERROR", ""), "test", "n", "k")
+	appsecClient, err := appsec.New(cfg, logger.New("ERROR"), "test", "n", "k")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer appsecClient.Close()
 	for range admission.TripFailures {
 		req := testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/", nil), "203.0.113.40")
-		_, _ = appsecClient.Query(req, appsec.Policy{FailureAction: configuration.FailureActionBan})
+		_, _ = appsecClient.Query(req, appsec.Policy{FailureAction: configuration.FailureActionBan}, nil)
 	}
 
 	b, passed := testModsecBouncer(t, configuration.FailureActionPassthrough, nil)
@@ -241,8 +244,8 @@ func TestServeHTTP_appsecGateSkipStillRunsModsec(t *testing.T) {
 	if *passed {
 		t.Fatal("AppSec skip must still let ModSec block")
 	}
-	if rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "ban:modsec" {
-		t.Fatalf("status=%d header=%q want 403 ban:modsec", rw.Code, rw.Header().Get("X-Remediation"))
+	if rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "a=ban,r=modsec" {
+		t.Fatalf("status=%d header=%q want 403 a=ban,r=modsec", rw.Code, rw.Header().Get("X-Remediation"))
 	}
 	if hits != admission.TripFailures {
 		t.Fatalf("AppSec hits=%d want %d", hits, admission.TripFailures)
@@ -257,8 +260,8 @@ func assertModsecFailureBan(t *testing.T, rw *httptest.ResponseRecorder, passed 
 	if rw.Code != http.StatusForbidden {
 		t.Fatalf("status=%d want 403", rw.Code)
 	}
-	if rw.Header().Get("X-Remediation") != "ban:modsec-failure" {
-		t.Fatalf("header=%q want ban:modsec-failure", rw.Header().Get("X-Remediation"))
+	if rw.Header().Get("X-Remediation") != "a=ban,r=modsec-failure" {
+		t.Fatalf("header=%q want a=ban,r=modsec-failure", rw.Header().Get("X-Remediation"))
 	}
 	if rw.Body.String() != "banned "+configuration.ReasonMODSEC {
 		t.Fatalf("body=%q want the ban template with reason %s", rw.Body.String(), configuration.ReasonMODSEC)
@@ -266,7 +269,7 @@ func assertModsecFailureBan(t *testing.T, rw *httptest.ResponseRecorder, passed 
 }
 
 // TestServeHTTP_modsecFailureActionCaptcha proves the ModSec failure action captcha serves the gate
-// with captcha:modsec-failure, and that a bypassCaptcha rule lets the request through instead,
+// with a=captcha,r=modsec-failure, and that a bypassCaptcha rule lets the request through instead,
 // as it does for the AppSec failure action captcha.
 func TestServeHTTP_modsecFailureActionCaptcha(t *testing.T) {
 	hits := 0
@@ -280,8 +283,8 @@ func TestServeHTTP_modsecFailureActionCaptcha(t *testing.T) {
 
 	rw := httptest.NewRecorder()
 	b.ServeHTTP(rw, testModsecRequest("/catalog"))
-	if *passed || rw.Header().Get("X-Remediation") != "captcha:modsec-failure" {
-		t.Fatalf("outside the rule want captcha:modsec-failure, passed=%v header=%q", *passed, rw.Header().Get("X-Remediation"))
+	if *passed || rw.Header().Get("X-Remediation") != "a=captcha,r=modsec-failure" {
+		t.Fatalf("outside the rule want a=captcha,r=modsec-failure, passed=%v header=%q", *passed, rw.Header().Get("X-Remediation"))
 	}
 
 	rw = httptest.NewRecorder()

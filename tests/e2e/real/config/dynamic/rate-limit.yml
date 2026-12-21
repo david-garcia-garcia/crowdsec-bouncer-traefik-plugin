@@ -62,7 +62,7 @@ http:
           bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
           lapiEnabled: "true"
           lapiHost: crowdsec:8080
-          lapiHttpTimeoutSeconds: "30"
+          lapiHttpTimeout: "30s"
           lapiKey: "c51a1c7000000000000000000000001e"
           lapiMetricsUpdateIntervalSeconds: "10"
           lapiMode: none

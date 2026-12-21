@@ -40,13 +40,13 @@ _Avoid_: `time.Now().Unix()` as PublishTick `now` on memory, treating `ExpiresAt
 
 ## Overview
 
-Open a DecisionStore with `lapi.OpenDecisionStore` on the same Traefik `New` ctx as `Open`. Pass `SessionHex` as Redis `keyPrefix` for every mode. Do not restore a package-level map. Do not Close the store from `lapi.Client.Close`. There is no second `liveStore`: live/none memo is Store Put and Lookup. `pkg/cache` must not exist as the DecisionStore bag. Stream lease (`updated` / `Acquire`) is gone; intra-instance skip is `core_plugin_lapi_stream-single-flight.md`.
+Open a DecisionStore with `lapi.OpenDecisionStore` on the same Traefik `New` ctx as `Open`. Pass `SessionHex` as Redis `keyPrefix` for every mode. Do not add a package-level map. Do not Close the store from `lapi.Client.Close`. There is no second `liveStore`: live/none memo is Store Put and Lookup. `pkg/cache` must not exist as the DecisionStore bag. There is no stream lease (`updated` / `Acquire`); intra-instance skip is `core_plugin_lapi_stream-single-flight.md`.
 
 ## How to use
 
 - Call `lapi.OpenDecisionStore(ctx, cfg, log, name)` then `lapi.New(..., store)` (or `Open`, which Peek then Open the store first). `name` is Traefik `New(..., name)`. Reporter still omits `active_decisions` unless stream/alone.
 - Memory: in-process COW tick/published `map[string]LiveSlot` plus the Range blob. Maps stay non-nil. Each `LiveSlot.ExpiresAt` is int32 elapsed seconds on the package clock (eight-byte `{uint32,int32}` slots). Live PutMany copy-on-writes onto published (one clone, then sweep expired keys with `elapsedNow()`). Published slots are `atomic.Value` of `*publishedSlots`; lookup `Load`s and does not take `mu`. Expiry compare uses the same elapsed clock.
-- Redis: import `github.com/david-garcia-garcia/traefik-middleware-utilities/simpleredis` at `v1.0.12`. Prefix is `SessionHex` (cursor), not live `IdentityHex`. Logical keys are the client IP, header-scope key, and `range-index`. Writer plus optional readers; `nextReader` never retries the writer. MSetEX/DEL are void. Do not re-patch `vendor/.../iplookup` (Contains RLock and IPv4 four-byte walk are upstream).
+- Redis: import `github.com/david-garcia-garcia/traefik-middleware-utilities/simpleredis` at `v1.0.12`. Prefix is `SessionHex` (cursor), not live `IdentityHex`. Logical keys are the canonical client IP (`IPCacheKey`), the header-scope key (`<scope>:<value>`), and `range-index`, all under that one prefix. Writer plus optional readers; `nextReader` never retries the writer. MSetEX/DEL are void. Do not re-patch `vendor/.../iplookup` (Contains RLock and IPv4 four-byte walk are upstream).
 - Same SessionHex → same Store. Redis off: leftover host/password/database/read hosts do not fork SessionHex. Redis on: the whole Redis set is in SessionHex (read hosts sorted), so a Redis change is a new store. `createdBy` is write-once metadata, not a `New`-fail lock.
 - `streamReady` / `streamPollInFlight` stay on the store across Client reincarnation. Do not zero them in `lapi.New`. Stream skip is `TryBeginStreamPoll` (`core_plugin_lapi_stream-single-flight.md`).
 - `bouncerDecisionScopeHeaders` and poller intervals stay off the store key. Stream `scopes=` is opener-only `lapiStreamScopes` (`core_plugin_lapi_scope-union.md`). Header extraction stays on the bouncer map.
@@ -88,4 +88,5 @@ kind, origin, originID, err := lapiClient.LookupRemediation(remoteIP, ipAddr, sc
 - Do not copy `SimpleRedis` by value after `New`. Dial 2s and command 1s (not utilities zero-Config defaults).
 - Memory expiry is elapsed-only: wall Unix in `PublishTick` or lookup would treat every slot as expired after stream apply.
 - Yaegi-safe: do not put a map-holding type in an interface. Store `atomic.Value` holds `*RangeMembership` and `string`. Memory published snapshot is `*publishedSlots`, not the map.
+- Put and Delete key an Ip value through `IPCacheKey` and skip an empty key. An Ip value that is not an address (nor a /32 or /128) is therefore never written or deleted, so it cannot overwrite a header-scope slot or the shared `range-index`. Range upserts that are not CIDRs are skipped the same way inside `ApplyRangeIndex` (`core_plugin_decisionscope.md`).
 - Memory `ActiveCounts` is the last PublishTick walk. Redis `ActiveCounts` is empty until a slot-inventory redesign.

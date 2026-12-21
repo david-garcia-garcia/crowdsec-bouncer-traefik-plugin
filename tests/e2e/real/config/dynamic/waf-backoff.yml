@@ -1,17 +1,23 @@
 # Admission gates (backoff) for both WAF legs.
 #
 # waf-backoff-default: AppSec with the shipped defaults (no appsecUnhealthyBackOffPeriodSecs,
-#   no bouncerAppsecFailureAction): cooldown 30 s, failure budget 5, action ban. The listener
-#   is waf-5xx (nginx answering 503 on every path), a permanent outage.
+#   no bouncerAppsecFailureAction, no bouncerAppsecBackOffAction): cooldown 10 s, failure
+#   budget 5, failure action passthrough, backoff action passthrough. The listener is waf-5xx
+#   (nginx answering 503 on every path), a permanent outage.
 #
 # appsec-cycle: AppSec through appsec-flaky (nginx proxy to the CRS listener 7422) plus the
 #   healthy ModSec sidecar waf. waf_backoff.Tests.ps1 stops and starts appsec-flaky-test.
+#   The AppSec connection is published as instance appsec-cycle.
+#
+# appsec-backoff-ban: a second router on the appsec-cycle AppSec instance (shared gate) with
+#   bouncerAppsecBackOffAction: ban. While the gate backs off it answers a=ban,r=appsec-backoff,
+#   while appsec-cycle (default backoff action passthrough) lets the request through.
 #
 # modsec-cycle: ModSec through waf-flaky (second CRS sidecar) plus the healthy AppSec
 #   listener 7424 (no CRS, drops "appsec-drop" paths). The test stops and starts waf-flaky-test.
 #
 # Both cycle routes use a 10 s cooldown and the ban failure action, so each admitted failure
-# shows as ban:<leg>-failure until the gate trips.
+# shows as a=ban,r=<leg>-failure until the gate trips.
 http:
   routers:
     waf-backoff-default:
@@ -24,6 +30,11 @@ http:
       entryPoints: [web]
       middlewares: [bouncer-appsec-cycle]
       service: whoami@docker
+    appsec-backoff-ban:
+      rule: PathPrefix(`/appsec-backoff-ban`)
+      entryPoints: [web]
+      middlewares: [bouncer-appsec-backoff-ban]
+      service: whoami@docker
     modsec-cycle:
       rule: PathPrefix(`/modsec-cycle`)
       entryPoints: [web]
@@ -35,7 +46,7 @@ http:
         bouncer:
           appsecEnabled: "true"
           appsecHost: waf-5xx:80
-          appsecHttpTimeoutSeconds: "2"
+          appsecHttpTimeout: "2s"
           appsecKey: c51a1c70000000000000000000000005
           appsecPath: /waf-backoff-default
           bouncerEnabled: "true"
@@ -52,7 +63,8 @@ http:
         bouncer:
           appsecEnabled: "true"
           appsecHost: appsec-flaky:80
-          appsecHttpTimeoutSeconds: "2"
+          appsecHttpTimeout: "2s"
+          appsecInstanceName: appsec-cycle
           appsecKey: c51a1c70000000000000000000000005
           appsecUnhealthyBackOffPeriodSecs: "10"
           bouncerAppsecFailureAction: ban
@@ -65,15 +77,29 @@ http:
           logFormat: json
           logLevel: DEBUG
           modsecEnabled: "true"
-          modsecHttpTimeoutSeconds: "10"
+          modsecHttpTimeout: "10s"
           modsecUrl: http://waf:8080
+          reclaimGraceSeconds: "2"
+    bouncer-appsec-backoff-ban:
+      plugin:
+        bouncer:
+          appsecInstanceName: appsec-cycle
+          bouncerAppsecBackOffAction: ban
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          lapiEnabled: "false"
+          logFormat: json
+          logLevel: DEBUG
           reclaimGraceSeconds: "2"
     bouncer-modsec-cycle:
       plugin:
         bouncer:
           appsecEnabled: "true"
           appsecHost: crowdsec:7424
-          appsecHttpTimeoutSeconds: "10"
+          appsecHttpTimeout: "10s"
           appsecKey: c51a1c70000000000000000000000005
           appsecUnhealthyBackOffPeriodSecs: "0"
           bouncerEnabled: "true"
@@ -86,7 +112,7 @@ http:
           logFormat: json
           logLevel: DEBUG
           modsecEnabled: "true"
-          modsecHttpTimeoutSeconds: "2"
+          modsecHttpTimeout: "2s"
           modsecUnhealthyBackOffPeriodSecs: "10"
           modsecUrl: http://waf-flaky:8080
           reclaimGraceSeconds: "2"
