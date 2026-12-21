@@ -126,14 +126,10 @@ HTTP 200 and HTTP 403 with parseable AppSec JSON `action` values (`allow`, `ban`
 - **WHEN** `lapiEnabled` is false, `appsecEnabled` is true, and `bouncerAppsecFailureAction` is `ban` or omitted
 - **THEN** the handler does not subscribe to captcha solely for that action
 
-### Requirement: Three AppSec block booleans are removed
-`crowdsecAppsecFailureBlock`, `crowdsecAppsecUnreachableBlock`, and `crowdsecAppsecUnreadableBodyBlock` SHALL be removed from the plugin config struct. Operators who previously set `crowdsecAppsecFailureBlock` or `crowdsecAppsecUnreachableBlock` to `false` MUST set `bouncerAppsecFailureAction: passthrough`. `crowdsecAppsecUnreadableBodyBlock` SHALL have no replacement: no key SHALL let a body of unknown length reach origin uninspected. A route that must not be inspected SHALL be excluded with a `bouncerActionRules` row whose action is `bypassAppsec` or `bypass`.
+### Requirement: No AppSec key lets a body reach origin uninspected
+`bouncerAppsecFailureAction` SHALL be the only key that chooses what happens when AppSec cannot answer. No plugin config key SHALL let a request body of unknown length reach origin without AppSec inspecting it. A route that must not be inspected SHALL be excluded with a `bouncerActionRules` row whose action is `bypassAppsec` or `bypass`.
 
-#### Scenario: Old bool fields are gone
-- **WHEN** plugin config is decoded
-- **THEN** those three JSON keys are not fields on `Config` and do not change runtime behavior
-
-#### Scenario: Passthrough is not a replacement for the unreadable-body bool
+#### Scenario: Passthrough still inspects a body of unknown length
 - **WHEN** `bouncerAppsecFailureAction` is `passthrough`
 - **AND** an HTTP/2 POST without `Content-Length` carries a body that ends
 - **THEN** AppSec receives that body

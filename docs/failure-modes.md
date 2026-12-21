@@ -31,16 +31,7 @@ With the default settings:
 | Captcha provider | A visitor who submits the captcha gets the captcha page again. Nobody passes the captcha, nobody is banned for it. | [`captchaSiteverifyHttpTimeout`](configuration.md#captchasiteverifyhttptimeout) | Captcha'd visitors stay blocked until the provider answers. |
 | A connection no loaded middleware shares | LAPI, AppSec and ModSec apply their failure action; a captcha becomes a ban; the rate limit lets the request through. | The same failure actions | Ban on LAPI, pass on AppSec, ModSec and the rate limit. |
 
-**Changed defaults.** These defaults changed together with the LAPI backoff gate. To keep the earlier behavior, set the key shown:
-
-| What changed | Earlier default | Key that restores it |
-| ------------ | --------------- | -------------------- |
-| AppSec failure action is `passthrough` | `ban` | `bouncerAppsecFailureAction: ban` on each router |
-| AppSec cooldown is 10 seconds | 30 seconds | `appsecUnhealthyBackOffPeriodSecs: 30` on the middleware that connects to AppSec |
-| ModSec gate is on, 10 seconds | Off | `modsecUnhealthyBackOffPeriodSecs: 0` on the middleware that connects to the sidecar |
-| LAPI in `live` / `none` has a gate, 10 seconds | No gate | `lapiUnhealthyBackOffPeriodSecs: 0` on the middleware that connects to LAPI |
-
-The new gates also change what a router that set its own failure action gets while a gate backs off. A router with `bouncerModsecFailureAction: ban` (or `captcha`) now lets requests through without CRS during the cooldown, because `bouncerModsecBackOffAction` defaults to `passthrough`: set `bouncerModsecBackOffAction` to the same value on that router to keep it closed. A router with `bouncerLapiFailureAction: passthrough` now bans during the cooldown, because `bouncerLapiBackOffAction` defaults to `ban`: set `bouncerLapiBackOffAction: passthrough` on that router to keep it open.
+**A router's failure action does not cover the cooldown.** While a gate backs off, each router gets its backoff action, not its failure action. A router with `bouncerModsecFailureAction: ban` (or `captcha`) lets requests through without CRS during the cooldown, because `bouncerModsecBackOffAction` defaults to `passthrough`: set `bouncerModsecBackOffAction` to the same value on that router to keep it closed. A router with `bouncerLapiFailureAction: passthrough` bans during the cooldown, because `bouncerLapiBackOffAction` defaults to `ban`: set `bouncerLapiBackOffAction: passthrough` on that router to keep it open. Each gate's cooldown is set on the middleware that connects to that backend (`lapiUnhealthyBackOffPeriodSecs`, `appsecUnhealthyBackOffPeriodSecs`, `modsecUnhealthyBackOffPeriodSecs`, 10 seconds by default); `0` turns that gate off.
 
 ## Three rules shared by every leg
 

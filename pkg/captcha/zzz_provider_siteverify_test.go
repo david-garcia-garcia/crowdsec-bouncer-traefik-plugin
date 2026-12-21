@@ -258,77 +258,105 @@ func Test_ServeHTTP_clientErrorJSONIsReject(t *testing.T) {
 	}
 }
 
-// Test_New_warnsWhenCaptchaTemplateUnavailable leaves Valid false and returns nil.
-func Test_New_warnsWhenCaptchaTemplateUnavailable(t *testing.T) {
-	t.Run("empty path", func(t *testing.T) {
-		log, sink := newTestLogSink(slog.LevelWarn)
-		client := &Client{}
-		err := client.New(
-			log,
-			http.DefaultClient,
-			"hcaptcha",
-			"",
-			"",
-			"",
-			"",
-			"",
-			"",
-			"site",
-			"secret",
-			"gate-secret",
-			true,
-			"",
-			3600,
-			Enterprise{},
-		)
-		if err != nil {
-			t.Fatalf("New() error = %v", err)
+// newCaptchaWithTemplatePath runs New for an hcaptcha owner with templatePath and returns the
+// client with the captured log.
+func newCaptchaWithTemplatePath(t *testing.T, templatePath string) (*Client, string) {
+	t.Helper()
+	log, sink := newTestLogSink(slog.LevelWarn)
+	client := &Client{}
+	err := client.New(
+		log,
+		http.DefaultClient,
+		"hcaptcha",
+		"",
+		"",
+		"",
+		"",
+		"",
+		"",
+		"site",
+		"secret",
+		"gate-secret",
+		true,
+		templatePath,
+		3600,
+		Enterprise{},
+	)
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	return client, sink.String()
+}
+
+// countCaptchaLogLines counts log lines that hold every attr.
+func countCaptchaLogLines(logged string, attrs ...string) int {
+	total := 0
+	for _, line := range strings.Split(logged, "\n") {
+		matched := line != ""
+		for _, attr := range attrs {
+			matched = matched && strings.Contains(line, attr)
 		}
-		if client.Valid {
-			t.Fatal("New must leave Valid false when the captcha template is empty")
+		if matched {
+			total++
 		}
-		logged := sink.String()
-		if strings.Count(logged, msgCaptchaTemplateUnavailable) != 1 {
-			t.Fatalf("want one captcha template WARN, got %s", logged)
-		}
-		if !strings.Contains(logged, `"reason":"empty"`) {
-			t.Fatalf("want reason empty, got %s", logged)
-		}
-	})
-	t.Run("missing file", func(t *testing.T) {
-		log, sink := newTestLogSink(slog.LevelWarn)
-		client := &Client{}
-		missing := filepath.Join(t.TempDir(), "missing-captcha.html")
-		err := client.New(
-			log,
-			http.DefaultClient,
-			"hcaptcha",
-			"",
-			"",
-			"",
-			"",
-			"",
-			"",
-			"site",
-			"secret",
-			"gate-secret",
-			true,
-			missing,
-			3600,
-			Enterprise{},
-		)
-		if err != nil {
-			t.Fatalf("New() error = %v", err)
-		}
-		if client.Valid {
-			t.Fatal("New must leave Valid false when the captcha template is unloadable")
-		}
-		logged := sink.String()
-		if strings.Count(logged, msgCaptchaTemplateUnavailable) != 1 {
-			t.Fatalf("want one captcha template WARN, got %s", logged)
-		}
-		if !strings.Contains(logged, `"reason":"unloadable"`) {
-			t.Fatalf("want reason unloadable, got %s", logged)
-		}
-	})
+	}
+	return total
+}
+
+// Test_New_warnsWhenCaptchaTemplateEmpty proves an empty captchaFilePath is a choice: one WARN
+// with reason empty, New returns nil, and Valid stays false so each captcha is served as a ban.
+func Test_New_warnsWhenCaptchaTemplateEmpty(t *testing.T) {
+	client, logged := newCaptchaWithTemplatePath(t, "")
+	if client.Valid {
+		t.Fatal("New must leave Valid false when the captcha template is empty")
+	}
+	if got := countCaptchaLogLines(logged, `"level":"WARN"`, `"msg":"`+msgCaptchaTemplateUnavailable+`"`, `"reason":"empty"`); got != 1 {
+		t.Fatalf("want one captcha template WARN with reason empty, got %s", logged)
+	}
+	if got := countCaptchaLogLines(logged, `"level":"ERROR"`); got != 0 {
+		t.Fatalf("an empty captcha path must not log at ERROR, got %s", logged)
+	}
+}
+
+// Test_New_logsErrorWhenCaptchaTemplateUnloadable proves a set captchaFilePath that cannot be read
+// or parsed logs one ERROR with reason unloadable, New returns nil, and Valid stays false so each
+// captcha is served as a ban.
+func Test_New_logsErrorWhenCaptchaTemplateUnloadable(t *testing.T) {
+	tests := []struct {
+		name         string
+		templatePath func(t *testing.T) string
+	}{
+		{
+			name: "missing file",
+			templatePath: func(t *testing.T) string {
+				t.Helper()
+				return filepath.Join(t.TempDir(), "missing-captcha.html")
+			},
+		},
+		{
+			name: "template that does not parse",
+			templatePath: func(t *testing.T) string {
+				t.Helper()
+				path := filepath.Join(t.TempDir(), "broken-captcha.html")
+				if err := os.WriteFile(path, []byte("<p>{{ .SiteKey </p>"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				return path
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			client, logged := newCaptchaWithTemplatePath(t, tc.templatePath(t))
+			if client.Valid {
+				t.Fatal("New must leave Valid false when the captcha template is unloadable")
+			}
+			if got := countCaptchaLogLines(logged, `"level":"ERROR"`, `"msg":"`+msgCaptchaTemplateUnavailable+`"`, `"reason":"unloadable"`); got != 1 {
+				t.Fatalf("want one captcha template ERROR with reason unloadable, got %s", logged)
+			}
+			if got := countCaptchaLogLines(logged, `"msg":"`+msgCaptchaTemplateUnavailable+`"`); got != 1 {
+				t.Fatalf("want the captcha template line once, got %s", logged)
+			}
+		})
+	}
 }

@@ -130,6 +130,9 @@ func (c *Client) fetchAndApplyStreamDecisions() (int, int, error) {
 	deletedCount := 0
 	for _, decision := range stream.Deleted {
 		if decisionscope.NormalizeScope(decision.Scope) == decisionscope.ScopeRange {
+			if !c.deletedTypeClearsStore(decision.Type) {
+				continue
+			}
 			if cidr := strings.TrimSpace(decision.Value); cidr != "" {
 				rangeRemovals = append(rangeRemovals, cidr)
 				deletedCount++
@@ -156,11 +159,7 @@ func (c *Client) fetchAndApplyStreamDecisions() (int, int, error) {
 			continue
 		}
 		if decisionscope.NormalizeScope(decision.Scope) == decisionscope.ScopeRange {
-			cidr := strings.TrimSpace(decision.Value)
-			origin := MetricsOrigin(decision.Origin, decision.Scenario)
-			kind := c.ingestRemediationKind(decision.Type)
-			if cidr != "" {
-				rangeUpserts[cidr] = decisionstore.KindOriginString(kind, origin)
+			if c.addRangeUpsert(decision, rangeUpserts) {
 				newCount++
 			}
 			continue
@@ -184,4 +183,20 @@ func (c *Client) fetchAndApplyStreamDecisions() (int, int, error) {
 		return 0, 0, fmt.Errorf("handleStreamCache:rangeIndex %w", err)
 	}
 	return newCount, deletedCount, nil
+}
+
+// addRangeUpsert records one Range New decision on upserts, or reports false when it is skipped:
+// a value that is not a CIDR (TRACE) or a type the remediation fallback (ignore) does not store.
+func (c *Client) addRangeUpsert(decision Decision, upserts map[string]string) bool {
+	cidr := strings.TrimSpace(decision.Value)
+	if decisionstore.RangeUpsertCIDR(cidr) == "" {
+		c.traceInvalidValue(decisionscope.ScopeRange, decision.Value)
+		return false
+	}
+	kind := c.ingestRemediationKind(decision.Type)
+	if kind == "" {
+		return false
+	}
+	upserts[cidr] = decisionstore.KindOriginString(kind, MetricsOrigin(decision.Origin, decision.Scenario))
+	return true
 }

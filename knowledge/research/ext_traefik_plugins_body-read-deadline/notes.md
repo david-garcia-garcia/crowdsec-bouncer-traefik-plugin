@@ -9,7 +9,7 @@ Fetched: 2026-11-23. Pin: `traefik/traefik@v3.7.19`, read from the local module 
 - Traefik wraps every Yaegi and Wasm plugin with `wrapExternal`: the plugin's `ServeHTTP` gets an `entryWriter` around the writer that reached the plugin. `entryWriter` has no `SetReadDeadline` of its own and exposes `Unwrap()` to the inner writer. (`pkg/plugins/external.go` L31-46, L60-93; `pkg/plugins/middlewareyaegi.go` L62-65; `.sources/external.go.md`)
 - The `next` handler gets an `exitWriter` only when the plugin passes on a different writer. Its `SetReadDeadline` tries the plugin's writer and falls back to the entry writer on `http.ErrNotSupported`; `Unwrap()` returns the plugin's writer. (`pkg/plugins/external.go` L48-57, L96-146)
 - In v3.7.19 every ResponseWriter wrapper under `pkg/middlewares` (capture, compress, customerrors x2, observability/status_code, recovery, response_modifier, retry, ingressnginx/snippet) and both plugin writers implement `Unwrap() http.ResponseWriter`. The only `pkg/` writer holders without it (`proxy/fast` writeFlusher, loadbalancer mirror) sit after the middlewares. (`.sources/responsewriter-unwrap.md`)
-- So `ResponseController.SetReadDeadline` from the plugin can walk `Unwrap` down to the `net/http` server writer (HTTP/1 `*response`, HTTP/2 stream writer). (authority: inference — from the files above plus `../std_go_net-http_body-read-deadline/` § ResponseController and wrappers; not measured on v3.7.19)
+- So `ResponseController.SetReadDeadline` from the plugin can walk `Unwrap` down to the `net/http` server writer (HTTP/1 `*response`, HTTP/2 stream writer). (authority: inference — from the files above plus `../std_go_net-http_body-read-deadline/` § ResponseController and wrappers; the HTTP/1.1 cut it implies is measured below)
 
 ## HTTP/1.1 connection
 
@@ -33,11 +33,29 @@ Owner: `CHANGELOG.md` at v3.7.19. Extract: `.sources/CHANGELOG.md.md`.
 - v3.7.17: "Fix broken flush, hijack, and deadlines in wrapped ResponseWriters" (#14082). (L77)
 - v3.7.18: "Bump github.com/traefik/yaegi to v0.16.3" (#14231). (L34; not in the v3.7.19 section) `go.mod` at v3.7.19 requires `github.com/traefik/yaegi v0.16.3` (L78).
 
-## v3.7.11 result vs v3.7.19 (authority: inference)
+## HTTP/1.1 cut per Traefik version (measured 2026-12-21)
 
-- The superseded PR #204 measured on Traefik v3.7.11 that a plugin's `ResponseController.SetReadDeadline` did **not** cut an HTTP/1.1 chunked body read, while HTTP/2 was cut. (`../std_go_net-http_body-read-deadline/` § Measured on the superseded PR #204 branch)
-- #14082 (v3.7.17) touches deadlines in wrapped ResponseWriters and is a plausible reason that result changed by v3.7.19. Not established from the PR diff (v3.7.11 source not read).
-- **Not measured on v3.7.19.** The mock e2e must measure the HTTP/1.1 chunked cut through a real Traefik v3.7.19 binary before relying on it.
+The mock e2e `appsec` scenario runs the plugin in a real Traefik binary. Route `/stream` sets `appsecBodyReadTimeout: 2s`; curl sends an HTTP/1.1 chunked body that sends one byte, stalls 5 s, then ends. The scenario asserts `X-Remediation: error:body-read-timeout` and a Traefik access-log duration in 1500..3500 ms.
+
+Command, from the repository root (the harness downloads Linux or macOS Traefik binaries only, so on another host it runs in a container):
+
+```sh
+docker run --rm -e TRAEFIK_VERSION=<version> -v "<repo>:/src" -w /src golang:1.22-alpine \
+  sh -c 'apk add -q bash curl tar && bash tests/e2e/mock/scenarios/appsec/run.sh'
+```
+
+| Traefik | yaegi in Traefik `go.mod` | HTTP/1.1 stall: status, header | Answered after | Cut at the deadline |
+| --- | --- | --- | --- | --- |
+| v3.7.11 | v0.16.1 | 400, `error:body-read-timeout` | 4999 ms | No |
+| v3.7.16 | v0.16.1 | 400, `error:body-read-timeout` | 4999 ms | No |
+| v3.7.17 | v0.16.1 | 400, `error:body-read-timeout` | 2001 ms | Yes |
+| v3.7.19 | v0.16.3 | 400, `error:body-read-timeout` | 2001 ms | Yes |
+| v3.8.3 | v0.16.3 (v1 runtime) | 400, `error:body-read-timeout` | 2002 ms | Yes |
+
+- On v3.7.11 and v3.7.16 the block arrives when the client ends its body, so the scenario stops at the HTTP/1.1 timing assertion and the HTTP/2 stall case does not run. On v3.7.17 and v3.8.3 the whole scenario passes, and the HTTP/2 stall is answered after 2001 ms.
+- The first version measured to cut is v3.7.17, which carries "Fix broken flush, hijack, and deadlines in wrapped ResponseWriters" (#14082). That this PR is the cause is an inference: its diff is not read.
+- The v3.7.19 row comes from a run in `golang:1.22` (Debian, curl 7.88.1). With that curl the HTTP/2 stall header dump stays empty on every version, so the HTTP/2 header assertion fails even though Traefik logs the 400 after 2001 ms. Use the Alpine image (curl 8.14.1), as above.
+- Earlier evidence: the superseded PR #204 measured on Traefik v3.7.11 that the HTTP/1.1 read was not cut while HTTP/2 was. (`../std_go_net-http_body-read-deadline/` § Measured on the superseded PR #204 branch)
 
 ## Sources
 

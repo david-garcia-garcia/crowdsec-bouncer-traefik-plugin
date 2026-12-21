@@ -61,7 +61,7 @@ match := set.Fold(req)
 
 - Unanchored `health` matches `/unhealthy`. Operators who want an exact path write `^/health$`.
 - Anchoring does not stop path confusion: Traefik v3.7.11 forwards `/healthz/..;/admin`, `/healthz/%2E%2E;/admin` (decoded to `..;`) and `/healthz/..%5Cadmin` unchanged, and `^/healthz/` matches them. A Java servlet backend reads `..;` as `..`. That is why `Fold` drops skips on such paths.
-- `%20` and other percent-encoding make a path ambiguous too, so a bypass path rule no longer skips those requests. Fail-safe: the leg inspects them.
+- `%20` and other percent-encoding make a path ambiguous too, so a bypass path rule does not skip those requests. Fail-safe: the leg inspects them.
 - `bypassCaptcha` is the exception: its path regex applies as written on every path, by an operator decision that leans on Traefik. Traefik resolves `..`, `%2e%2e` and `\` before the plugin, and `..;` from v3.7.18; it forwards `..%2F`, `..%5C`, `..%3B` and double encoding unless the entry point rejects them (`knowledge/research/ext_traefik_entrypoints_request-path/`). Only a captcha is weakened; bans are not.
 - Host match text is the lower-case hostname only. `Example.COM.:443` matches `^example.com$`; `^EXAMPLE` matches nothing unless written `(?i)^EXAMPLE`. `[::1]:443` matches `^::1$`, not `^\[::1\]$`.
 - Method, path, header, and cookie patterns are case-sensitive: `^post$` does not match `POST`. Write `(?i)` or `^POST$`. The operator docs tell users to start a pattern with `(?i)` to ignore case.

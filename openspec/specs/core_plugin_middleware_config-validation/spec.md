@@ -13,7 +13,7 @@ Startup validation for plugin configuration in `pkg/configuration.ValidateParams
 - **AND** an invalid AppSec host fails at `ValidateParams`
 
 ### Requirement: AppSec HTTPS CA validated at startup
-When `appsecEnabled` is true, `appsecScheme` is explicitly set to `https`, and `appsecTlsInsecureVerify` is false, `ValidateParams` SHALL parse `appsecTlsCertificateAuthority` PEM when provided, rejecting invalid PEM the same way LAPI CA is rejected today.
+When `appsecEnabled` is true, `appsecScheme` is explicitly set to `https`, and `appsecTlsInsecureVerify` is false, `ValidateParams` SHALL parse `appsecTlsCertificateAuthority` PEM when provided, rejecting invalid PEM the same way LAPI CA is rejected.
 
 #### Scenario: Invalid AppSec CA with LAPI HTTP
 - **WHEN** `appsecEnabled` is true, `lapiScheme` is `http`, `appsecScheme` is `https`, and AppSec CA PEM is garbage
@@ -95,7 +95,7 @@ The configuration package SHALL include unit tests covering: custom captcha prov
 - **THEN** `ValidateParams` returns no error
 
 ### Requirement: Enabled AppSec requires a listener host
-When `appsecEnabled` is true, `ValidateParams` SHALL reject an empty `appsecHost` and any AppSec URL that `http.NewRequest` accepts only because the host is missing. When `appsecEnabled` is false, `ValidateParams` MUST NOT fail solely because `appsecHost` is empty. Shared LAPI URL validation MUST keep accepting an empty host the same way it does today.
+When `appsecEnabled` is true, `ValidateParams` SHALL reject an empty `appsecHost` and any AppSec URL that `http.NewRequest` accepts only because the host is missing. When `appsecEnabled` is false, `ValidateParams` MUST NOT fail solely because `appsecHost` is empty. Shared LAPI URL validation MUST accept an empty host.
 
 #### Scenario: Enabled AppSec with empty host is rejected
 - **WHEN** `appsecEnabled` is true and `appsecHost` is empty

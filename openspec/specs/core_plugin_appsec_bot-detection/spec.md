@@ -5,7 +5,7 @@ Relay CrowdSec 1.8 AppSec structured remediations (bot-detection challenge HTML,
 ## Requirements
 
 ### Requirement: Client IP for AppSec is GetRemoteIP
-The bouncer SHALL pass the address from `pkg/ip.GetRemoteIP` into `appsec.Client.Query` as today (`X-Crowdsec-Appsec-Ip`). AppSec MUST NOT parse `RemoteAddr` or cookies to invent a second client address.
+The bouncer SHALL pass the address from `pkg/ip.GetRemoteIP` into `appsec.Client.Query` (`X-Crowdsec-Appsec-Ip`). AppSec MUST NOT parse `RemoteAddr` or cookies to invent a second client address.
 
 #### Scenario: Forwarded IP is the AppSec client
 - **WHEN** Traefik forwards a trusted `X-Forwarded-For` and AppSec is enabled
@@ -30,7 +30,7 @@ The bouncer SHALL pass the address from `pkg/ip.GetRemoteIP` into `appsec.Client
 - **THEN** `Query` returns a nil error and the request proceeds to `next`
 
 ### Requirement: Challenge is relayed to the client
-When the structured `action` is `challenge` with non-empty `user_body_content`, or is not empty, `allow`, `ban`, `captcha`, or `challenge` and has non-empty `user_body_content`, the bouncer SHALL write `http_status`, `user_headers`, `user_cookies` (as `Set-Cookie`), and `user_body_content` to the client and MUST NOT call `next`. `http_status` of zero SHALL be treated as 200. `http_status` outside 100–999 SHALL fall back to `bouncerRemediationStatusCode`. Missing `Content-Type` SHALL fall back to `banTemplateContentType` when that is set. When `bouncerRemediationHeadersCustomName` is configured, a `challenge` action with non-empty `user_body_content` SHALL set that header to `a=captcha,r=challenge`. Any other relayed action SHALL set that header to `a=<action>,r=appsec`, where the AppSec action is serialized like every value of that header (`core_plugin_middleware_bouncer`): trimmed, with controls, DEL and non-ASCII dropped, and quoted when it is not a Structured Fields token. `allow`, empty, and `captcha` MUST NOT reach relay. A relay whose request path is under `/crowdsec-internal/challenge/` MUST NOT increment `dropped` (unit `request` or unit `byte`). A relay on any other path SHALL increment `dropped` once (request and bytes). Bans and captcha-gate remediations are not this relay and stay counted as today. A `challenge` action with empty `user_body_content` SHALL ban instead of writing an empty page, and when the header name is configured the value SHALL be `a=ban,r=appsec-challenge-empty`. An action other than `allow`, `ban`, `captcha`, or `challenge` with empty `user_body_content` SHALL ban with the operator ban page (template reason `APPSEC`, metrics origin `appsec`) instead of writing an empty page, and when the header name is configured the value SHALL be `a=ban,r=appsec-action-empty`. `user_headers` of the same name SHALL replace any existing header of that name on the writer (MUST NOT append a second value). Hop-by-hop names and `Set-Cookie` in `user_headers` SHALL be skipped. Each `user_cookies` entry SHALL be written as its own `Set-Cookie` header (MUST NOT join entries with commas). When the inbound-request scheme is `https` and an entry has no `Secure` attribute, the bouncer SHALL append `; Secure` to that entry, whatever CrowdSec version answered. An entry has the attribute when a `;`-separated segment after the first, trimmed and cut at its first `=`, equals `Secure` case-insensitively; text inside the cookie value or another attribute's value MUST NOT count. The bouncer MUST NOT add a second `Secure`, MUST NOT remove `Secure` under `http`, and MUST NOT rewrite any other part of an entry. An empty entry SHALL be written unchanged.
+When the structured `action` is `challenge` with non-empty `user_body_content`, or is not empty, `allow`, `ban`, `captcha`, or `challenge` and has non-empty `user_body_content`, the bouncer SHALL write `http_status`, `user_headers`, `user_cookies` (as `Set-Cookie`), and `user_body_content` to the client and MUST NOT call `next`. `http_status` of zero SHALL be treated as 200. `http_status` outside 100–999 SHALL fall back to `bouncerRemediationStatusCode`. Missing `Content-Type` SHALL fall back to `banTemplateContentType` when that is set. When `bouncerRemediationHeadersCustomName` is configured, a `challenge` action with non-empty `user_body_content` SHALL set that header to `a=captcha,r=challenge`. Any other relayed action SHALL set that header to `a=<action>,r=appsec`, where the AppSec action is serialized like every value of that header (`core_plugin_middleware_bouncer`): trimmed, with controls, DEL and non-ASCII dropped, and quoted when it is not a Structured Fields token. `allow`, empty, and `captcha` MUST NOT reach relay. A relay whose request path is under `/crowdsec-internal/challenge/` MUST NOT increment `dropped` (unit `request` or unit `byte`). A relay on any other path SHALL increment `dropped` once (request and bytes). Bans and captcha-gate remediations are not this relay and are counted. A `challenge` action with empty `user_body_content` SHALL ban instead of writing an empty page, and when the header name is configured the value SHALL be `a=ban,r=appsec-challenge-empty`. An action other than `allow`, `ban`, `captcha`, or `challenge` with empty `user_body_content` SHALL ban with the operator ban page (template reason `APPSEC`, metrics origin `appsec`) instead of writing an empty page, and when the header name is configured the value SHALL be `a=ban,r=appsec-action-empty`. `user_headers` of the same name SHALL replace any existing header of that name on the writer (MUST NOT append a second value). Hop-by-hop names and `Set-Cookie` in `user_headers` SHALL be skipped. Each `user_cookies` entry SHALL be written as its own `Set-Cookie` header (MUST NOT join entries with commas). When the inbound-request scheme is `https` and an entry has no `Secure` attribute, the bouncer SHALL append `; Secure` to that entry, whatever CrowdSec version answered. An entry has the attribute when a `;`-separated segment after the first, trimmed and cut at its first `=`, equals `Secure` case-insensitively; text inside the cookie value or another attribute's value MUST NOT count. The bouncer MUST NOT add a second `Secure`, MUST NOT remove `Secure` under `http`, and MUST NOT rewrite any other part of an entry. An empty entry SHALL be written unchanged.
 
 #### Scenario: Challenge HTML and cookie are served
 - **WHEN** AppSec returns a parseable `action` `challenge` with `http_status` 200, HTML body, Content-Type, and a `__crowdsec_challenge` cookie
@@ -149,19 +149,19 @@ When the structured `action` is `ban`, the bouncer SHALL use the existing `handl
 - **WHEN** AppSec returns `{"action":"ban","http_status":204}` and a ban template is configured
 - **THEN** the client status is 204 and the body is empty
 
-### Requirement: Legacy non-JSON AppSec 403 still bans
-When AppSec returns a non-200 status and the body is empty or not a structured action, the bouncer SHALL ban as today (`handleBanServeHTTP` with `ReasonAPPSEC`).
+### Requirement: Non-JSON AppSec 403 bans
+When AppSec returns a non-200 status and the body is empty or not a structured action, the bouncer SHALL ban (`handleBanServeHTTP` with `ReasonAPPSEC`).
 
 #### Scenario: Empty 403 is a ban
 - **WHEN** AppSec returns HTTP 403 with an empty body
 - **THEN** the client is forbidden with the operator ban page and `next` is not called
 
-### Requirement: No new plugin option for bot-detection
-Bot-detection SHALL work with existing `appsecEnabled` (and the existing AppSec host/key/TLS knobs). The plugin MUST NOT add a dedicated bot-detection config key.
+### Requirement: No dedicated plugin option for bot-detection
+Bot-detection SHALL work with `appsecEnabled` and the AppSec host/key/TLS knobs. The plugin MUST NOT have a dedicated bot-detection config key.
 
 #### Scenario: AppSec enabled is enough
 - **WHEN** `appsecEnabled` is true and AppSec returns a challenge
-- **THEN** the plugin relays it without a new middleware field
+- **THEN** the plugin relays it without any other middleware field
 
 ### Requirement: AppSec captcha verdict uses the router captcha gate
 An AppSec `captcha` verdict SHALL be remediated as captcha kind through the same captcha gate that serves a CrowdSec captcha decision, with metrics origin `appsec`, header reason `appsec`, and downgrade template reason `APPSEC`. The bouncer MUST NOT write the envelope's `http_status`, `user_headers`, `user_cookies`, or `user_body_content`. When a captcha action rule matched the request, the rule's captcha gate SHALL serve it instead.
@@ -197,7 +197,7 @@ An AppSec `captcha` verdict SHALL be remediated as captcha kind through the same
 - **THEN** the client receives the captcha challenge page with header `a=captcha,r=rules`
 
 ### Requirement: Challenge-marker POST let through by AppSec stays on the captcha gate
-When the AppSec leg (a verdict, or failure action `passthrough`) did not write a response for a request with no matching captcha action rule and no AppSec skip, a POST carrying challenge marker `crowdsec_captcha_challenge=v1` SHALL go to the router captcha gate (metrics origin `appsec`) instead of `next`, provided this router has a subscribed, published, Valid captcha client. Every other request SHALL reach `next` as before, with its body unchanged.
+When the AppSec leg (a verdict, or failure action `passthrough`) did not write a response for a request with no matching captcha action rule and no AppSec skip, a POST carrying challenge marker `crowdsec_captcha_challenge=v1` SHALL go to the router captcha gate (metrics origin `appsec`) instead of `next`, provided this router has a subscribed, published, Valid captcha client. Every other request SHALL reach `next` with its body unchanged.
 
 #### Scenario: Captcha solve allowed by AppSec is validated
 - **WHEN** AppSec allows a POST that carries `crowdsec_captcha_challenge=v1` and a valid provider token
@@ -221,7 +221,7 @@ When the AppSec leg (a verdict, or failure action `passthrough`) did not write a
 - **THEN** the backend receives the POST
 
 ### Requirement: Unanswered AppSec challenge-prefix paths terminate
-When AppSec is in use for this request (the bouncer subscribed to AppSec; an action rule cannot skip AppSec on this prefix, see "Action rules cannot skip AppSec on the challenge prefix") and the URL path has prefix `/crowdsec-internal/challenge/`, and neither AppSec nor the router captcha gate wrote a response, the bouncer SHALL write HTTP 404 and MUST NOT call `next`. A challenge, captcha, or ban envelope for that path SHALL still be written as today. Paths outside that prefix SHALL keep allow → `next`. Trusted IPs that already skip the bouncer before AppSec SHALL stay skipped. The bouncer MUST NOT add a new trusted-IP exception.
+When AppSec is in use for this request (the bouncer subscribed to AppSec; an action rule cannot skip AppSec on this prefix, see "Action rules cannot skip AppSec on the challenge prefix") and the URL path has prefix `/crowdsec-internal/challenge/`, and neither AppSec nor the router captcha gate wrote a response, the bouncer SHALL write HTTP 404 and MUST NOT call `next`. A challenge, captcha, or ban envelope for that path SHALL be written as on any other path. Paths outside that prefix SHALL keep allow → `next`. Trusted IPs that already skip the bouncer before AppSec SHALL stay skipped. The bouncer MUST NOT have a trusted-IP exception of its own for that prefix.
 
 #### Scenario: AppSec allow on custom.js is 404
 - **WHEN** AppSec is in use

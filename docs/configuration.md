@@ -180,6 +180,7 @@ http:
           lapiRedisReadHosts:
             - "redis-replica-1:6379"
             - "redis-replica-2:6379"
+          lapiRemediationFallback: ban
           lapiScheme: http
           lapiStreamScopes: []
           lapiStreamTimeout: 60s
@@ -367,15 +368,15 @@ What to do while the AppSec backoff gate skips AppSec (`appsecUnhealthyBackOffPe
 
 #### `bouncerAppsecFailureAction`
 
-`string` · default `passthrough` (was `ban`)
+`string` · default `passthrough`
 
-What to do when AppSec cannot give an answer (unreachable, HTTP 500, an unexpected status, or a response that cannot be read): `passthrough`, `ban`, or `captcha`. It does not cover the client's own body: a body that cannot be read, or that does not arrive within [`appsecBodyReadTimeout`](#appsecbodyreadtimeout), gets HTTP 400 whatever this action says. While the backoff gate skips AppSec, [`bouncerAppsecBackOffAction`](#bouncerappsecbackoffaction) applies instead. Set `ban` to keep the earlier default. See [Choose what happens when CrowdSec is down](how-to/crowdsec-down.md).
+What to do when AppSec cannot give an answer (unreachable, HTTP 500, an unexpected status, or a response that cannot be read): `passthrough`, `ban`, or `captcha`. It does not cover the client's own body: a body that cannot be read, or that does not arrive within [`appsecBodyReadTimeout`](#appsecbodyreadtimeout), gets HTTP 400 whatever this action says. While the backoff gate skips AppSec, [`bouncerAppsecBackOffAction`](#bouncerappsecbackoffaction) applies instead. See [Choose what happens when CrowdSec is down](how-to/crowdsec-down.md).
 
 #### `bouncerBanFilePath`
 
 `string` · default `""`
 
-Path to the ban page. Empty means no page (status code only). Content-Type is inferred from the extension. See [Put a request id on the ban page](how-to/request-id-on-ban-page.md) for the template fields.
+Path to the ban page. Empty means no page (status code only), and the plugin logs `crowdsec bouncer ban template unavailable` at WARN with `reason` `empty` at startup. Content-Type is inferred from the extension. When the path is set but the file cannot be read or is not a valid template, the plugin still starts, logs the same message at ERROR with `reason` `unloadable`, and serves each ban as the status code with an empty body. See [Put a request id on the ban page](how-to/request-id-on-ban-page.md) for the template fields.
 
 #### `bouncerClientTrustedIps`
 
@@ -525,11 +526,17 @@ Seconds between decision refreshes in `stream`. Fixed to `7200` in `alone`.
 
 `live` only. How long a LAPI answer is cached, at most.
 
+#### `lapiRemediationFallback`
+
+`string` · default `ban`
+
+What to do with a LAPI decision whose type is neither `ban` nor `captcha` (for example `throttle`): `ban` stores it as a ban, `captcha` stores it as a captcha, `ignore` neither stores it nor lets a deleted decision of that type remove anything. `ban` and `captcha` decisions are not affected. Set it on the middleware that connects to LAPI. A captcha on a router without captcha serves the ban page, as for any captcha decision. This is not [`bouncerLapiFailureAction`](#bouncerlapifailureaction), which decides what to do when LAPI cannot answer. See [Decisions](concepts.md#decisions).
+
 #### `lapiUnhealthyBackOffPeriodSecs`
 
 `int64` · default `10`
 
-`live` and `none` only. Cooldown in seconds of the LAPI backoff gate. After 5 live lookups in a row that LAPI does not answer (timeout, refused connection, 5xx, or 429; a 401 or 403 does not count), LAPI is not called for this long and lookups get each router's [`bouncerLapiBackOffAction`](#bouncerlapibackoffaction) (default `ban`) at once, instead of waiting up to `lapiHttpTimeout` each. `0` turns the gate off: every lookup calls LAPI, as in earlier versions. Must be `0` or more. Set on the middleware that connects to LAPI; ignored in `stream` and `alone`. See [LAPI](failure-modes.md#lapi).
+`live` and `none` only. Cooldown in seconds of the LAPI backoff gate. After 5 live lookups in a row that LAPI does not answer (timeout, refused connection, 5xx, or 429; a 401 or 403 does not count), LAPI is not called for this long and lookups get each router's [`bouncerLapiBackOffAction`](#bouncerlapibackoffaction) (default `ban`) at once, instead of waiting up to `lapiHttpTimeout` each. `0` turns the gate off: every lookup calls LAPI. Must be `0` or more. Set on the middleware that connects to LAPI; ignored in `stream` and `alone`. See [LAPI](failure-modes.md#lapi).
 
 #### `lapiStreamScopes`
 
@@ -669,6 +676,8 @@ Total time AppSec waits to receive a request body that has no `Content-Length` (
 
 With ModSec on the same router, a body AppSec read whole is not read again. When [`modsecBodyLimit`](#modsecbodylimit) is larger than `appsecBodyLimit`, ModSec reads the rest under its own [`modsecBodyReadTimeout`](#modsecbodyreadtimeout), so the longest wait is the sum of both timeouts.
 
+Use Traefik v3.7.17 or later for the HTTP/1.1 cut: from v3.7.17 a stalled HTTP/1.1 body is blocked when the timeout fires, while on Traefik v3.7.11 and v3.7.16 the block only arrives when the client ends its body (measured). This applies to `modsecBodyReadTimeout` as well. See [How fast the block arrives](how-to/streaming-request-bodies.md#how-fast-the-block-arrives).
+
 #### `appsecTlsCertificateAuthority`
 
 `string` · default `""`
@@ -695,7 +704,7 @@ Do not verify AppSec's certificate. Not for production.
 
 #### `appsecUnhealthyBackOffPeriodSecs`
 
-`int64` · default `10` (was `30`)
+`int64` · default `10`
 
 Cooldown in seconds of the AppSec backoff gate. After 5 AppSec failures in a row (or failures above about 30% of requests), AppSec is skipped for this long: requests get each router's [`bouncerAppsecBackOffAction`](#bouncerappsecbackoffaction) (default `passthrough`), not `bouncerAppsecFailureAction`. `0` turns the gate off, so every request calls AppSec and every failure gets the failure action. Set on the middleware that connects to AppSec. See [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff).
 
@@ -729,9 +738,9 @@ Total time ModSec waits to receive a request body that has no `Content-Length` (
 
 #### `modsecUnhealthyBackOffPeriodSecs`
 
-`int64` · default `10` (was `0`, off)
+`int64` · default `10`
 
-Cooldown in seconds of the ModSec backoff gate, same rule as `appsecUnhealthyBackOffPeriodSecs`: after 5 sidecar failures in a row, the sidecar is skipped for this long and requests get each router's [`bouncerModsecBackOffAction`](#bouncermodsecbackoffaction) (default `passthrough`), not `bouncerModsecFailureAction`. `0` turns the gate off, as before. Set on the middleware that connects to the sidecar.
+Cooldown in seconds of the ModSec backoff gate, same rule as `appsecUnhealthyBackOffPeriodSecs`: after 5 sidecar failures in a row, the sidecar is skipped for this long and requests get each router's [`bouncerModsecBackOffAction`](#bouncermodsecbackoffaction) (default `passthrough`), not `bouncerModsecFailureAction`. `0` turns the gate off, so every request calls the sidecar and every failure gets the failure action. Set on the middleware that connects to the sidecar.
 
 ### Rate limit
 
@@ -842,6 +851,8 @@ How long a solved captcha is valid. After that, the visitor is challenged again 
 `string` · default `/captcha.html`
 
 Path to the captcha page template. Content-Type is inferred from the extension.
+
+The middleware with `captchaEnabled` loads the template at startup. When the file cannot be read or is not a valid template, the plugin still starts and logs `crowdsec captcha template unavailable` at ERROR with `reason` `unloadable`. An empty value logs the same message at WARN with `reason` `empty`. In both cases the captcha is unavailable: each captcha a router should serve becomes a ban (`a=ban,r=captcha-downgrade`).
 
 A custom template must put this hidden field inside its challenge form:
 

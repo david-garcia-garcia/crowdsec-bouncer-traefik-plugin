@@ -452,7 +452,7 @@ Cookies SHALL use the same predicate shape as headers against that cookie's valu
 #### Scenario: Empty list still looks up
 - **WHEN** `bouncerActionRules` is omitted or empty
 - **AND** the bouncer subscribed to LAPI
-- **THEN** ServeHTTP still consults `LookupRemediation` or `LiveLookup` as today
+- **THEN** ServeHTTP still consults `LookupRemediation` or `LiveLookup`
 
 #### Scenario: Bypass LAPI path skips stream store and unhealthy failure
 - **WHEN** `bouncerActionRules` contains `{name: healthz, path: "^/healthz$", action: [bypassLapi]}`
@@ -690,7 +690,7 @@ When a captcha-bypass flag is set, `ActionMatch.CaptchaName` SHALL be empty even
 
 A rate-limit bucket with `action: captcha` is the one exception: on a request a `bypassCaptcha` row matches, that bucket SHALL answer as a `ratelimit` bucket (`rateLimitStatusCode`, `Retry-After`, `a=ban,r=ratelimit,b=<bucket>`) instead of letting the request through, so a rate limit does not become unlimited (`core_plugin_ratelimit_buckets`).
 
-Everything that is not this router's captcha gate SHALL be unchanged: a `ban` row; a LAPI ban; a fail-closed ban from the LAPI leg (failure action or backoff action `ban`); an AppSec `ban` verdict, failure-action `ban`, or backoff-action `ban`; a ModSec failure-action or backoff-action `ban`; an AppSec `challenge` (relayed when it carries a page, `a=ban,r=appsec-challenge-empty` when it does not, although its header value starts with `captcha:`); and any other AppSec action.
+Everything that is not this router's captcha gate SHALL be unchanged: a `ban` row; a LAPI ban; a fail-closed ban from the LAPI leg (failure action or backoff action `ban`); an AppSec `ban` verdict, failure-action `ban`, or backoff-action `ban`; a ModSec failure-action or backoff-action `ban`; an AppSec `challenge` (relayed when it carries a page, `a=ban,r=appsec-challenge-empty` when it does not, although its relayed header value has `a=captcha`); and any other AppSec action.
 
 A row with a `path` predicate SHALL apply `bypassCaptcha` on every request its regex matches. The single-reading path requirement ("Action-rule skips need a single-reading path") covers `bypass`, `bypassLapi`, `bypassAppsec`, and `bypassModsec` only. On a path with more than one reading, a row `{action: [bypassCaptcha, bypassLapi]}` SHALL still bypass the captcha and SHALL NOT skip LAPI. The operator relies on Traefik for the path: Traefik resolves `.` and `..` segments and decodes `%2e` before the plugin runs, and by default does not reject `%2F`, `%5C`, `%3B`, or double encoding (`knowledge/research/ext_traefik_entrypoints_request-path/`).
 

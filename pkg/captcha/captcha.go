@@ -92,7 +92,13 @@ func (c *Client) New(log *slog.Logger, httpClient *http.Client, provider, js, ch
 		c.gracePeriodSeconds = gracePeriodSeconds
 		c.log = log
 		c.httpClient = httpClient
-		c.log.Warn(msgCaptchaTemplateUnavailable, "reason", configuration.TemplateUnavailableReason(captchaTemplatePath, err))
+		// An empty path is a choice: WARN. A set path that cannot be read or parsed is a fault: ERROR.
+		reason := configuration.TemplateUnavailableReason(captchaTemplatePath, err)
+		if reason == "empty" {
+			c.log.Warn(msgCaptchaTemplateUnavailable, "reason", reason)
+		} else {
+			c.log.Error(msgCaptchaTemplateUnavailable, "reason", reason)
+		}
 		return nil
 	}
 	c.template = challengeTemplate

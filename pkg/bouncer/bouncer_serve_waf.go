@@ -36,7 +36,7 @@ func (b *Bouncer) handleClientDisconnectedServeHTTP(rw http.ResponseWriter, req 
 func (b *Bouncer) handleClientBodyReadServeHTTP(rw http.ResponseWriter, req clientrequest.Request, leg string, err error) {
 	b.log.Debug("client body read failed while buffering the request body", "ip", req.IPAddrString(), "leg", leg, "error", err)
 	b.setRemediationHeader(rw, headerKindError, headerReasonClientBodyRead, "")
-	http.Error(rw, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
+	writeNoStoreError(rw, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
 }
 
 // handleBodyReadTimeoutServeHTTP answers 400 when a body without Content-Length did not arrive within
@@ -47,7 +47,7 @@ func (b *Bouncer) handleBodyReadTimeoutServeHTTP(rw http.ResponseWriter, req cli
 	logger.Debounced(b.log, slog.LevelWarn, bodyReadTimeoutWarnWindow, warning,
 		"ip", req.IPAddrString(), "leg", leg, "method", req.Method, "host", req.Host, "path", req.URL.Path, "timeout", timeout.String())
 	b.setRemediationHeader(rw, headerKindError, headerReasonBodyReadTimeout, "")
-	http.Error(rw, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
+	writeNoStoreError(rw, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
 }
 
 // enableFullDuplexForUnreadClientBody switches the response to full duplex when the request body still

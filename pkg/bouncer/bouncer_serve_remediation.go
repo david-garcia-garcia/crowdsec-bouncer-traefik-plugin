@@ -59,6 +59,13 @@ func (b *Bouncer) handleBanStatusServeHTTP(rw http.ResponseWriter, req clientreq
 	}
 }
 
+// writeNoStoreError writes a plain-text error the plugin answers itself (not a ban, not a captcha),
+// with Cache-Control no-cache, no-store so a cache in front of Traefik does not store it.
+func writeNoStoreError(rw http.ResponseWriter, text string, statusCode int) {
+	rw.Header().Set("Cache-Control", "no-cache, no-store")
+	http.Error(rw, text, statusCode)
+}
+
 // statusAllowsBody reports whether net/http lets a response with statusCode carry a body.
 func statusAllowsBody(statusCode int) bool {
 	return statusCode != http.StatusNoContent && statusCode != http.StatusNotModified

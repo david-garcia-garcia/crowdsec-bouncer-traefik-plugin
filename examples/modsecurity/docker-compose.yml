@@ -2,7 +2,7 @@
 # Run from the repository root: make run_modsecurity
 services:
   traefik:
-    image: "traefik:v3.7.11"
+    image: "traefik:v3.8.3"
     container_name: "traefik"
     restart: unless-stopped
     command:
