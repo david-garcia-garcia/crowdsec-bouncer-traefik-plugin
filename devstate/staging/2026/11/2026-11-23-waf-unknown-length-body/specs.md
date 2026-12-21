@@ -3,6 +3,7 @@ change: waf-body-read-bound-by-default
 - folded core_plugin_wafhop_shared-request (confidence high; candidates: core_plugin_wafhop_shared-request, core_plugin_appsec_client, core_plugin_modsecurity_inspect) — ADDED "A request body is read to at most the largest WAF limit plus one byte" (round 2; one requirement on the shared read, so a fold; the per-leg rules it composes stay in "ReadBody buffers under the leg's limit and restores the body" and core_plugin_appsec_client "Non-positive body limit is the default cap")
 - new: none
 - not touched: README bullet, docs tense rewrites, and release notes are docs and card text, not a live promise (tasks only)
+- archive (2026-12-21): FindSpecHost re-run, same verdict (fold core_plugin_wafhop_shared-request, confidence high); ADDED requirement appended to openspec/specs/core_plugin_wafhop_shared-request/spec.md; change moved to openspec/changes/archive/2026-12-21-waf-body-read-bound-by-default/
 
 ## Round 1 (archived at openspec/changes/archive/2026-11-23-waf-inspect-unknown-length-body/)
 change: waf-inspect-unknown-length-body
