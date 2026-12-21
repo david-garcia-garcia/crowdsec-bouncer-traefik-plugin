@@ -19,9 +19,9 @@
       "at": "2026-12-21T06:52:45.781Z"
     },
     "implement": {
-      "work": false,
-      "card": false,
-      "at": null
+      "work": true,
+      "card": true,
+      "at": "2026-12-21T07:21:19.858Z"
     },
     "codereview": {
       "work": false,

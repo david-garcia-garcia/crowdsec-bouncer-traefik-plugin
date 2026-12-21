@@ -17,7 +17,7 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: 993b132f
+Reviewed head: 6fa4a232
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -34,8 +34,8 @@ Owner decision: Required. See Explore Decisions.
 | Branch | 2026-12-21-timeouts-as-durations pushed | `git` |
 | OpenSpec | timeouts-as-durations | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/253 | pr-host |
-| CI | not seen | caller omitted CI snapshot |
-| Local tests | none | handoff.yaml localTests |
+| CI | not seen | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/253/checks |
+| Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
 ## Specs
@@ -67,7 +67,7 @@ Ticket 2026-12-21-timeouts-as-durations on branch 2026-12-21-timeouts-as-duratio
 ## Explore Decisions
 | Question | Rank | Decision | By |
 | --- | --- | --- | --- |
-| Should the plugin itself fail at startup when a removed timeout key is present, given Traefik silently ignores it? | additive incidental — adds one `,remain` field and one check in `ValidateParams`; no requirement line asks for a failure (the spec only asks for the migration table when Traefik ignores the key) | assumed — yes, for the six keys this change removes only: the router fails with an error naming the configured key and its replacement (measured: Traefik v3.7.19 ignores unknown keys silently, and a `,remain` field lets `New` see them). A silent fallback to the new `2s` defaults after an upgrade is the failure this prevents. The PR body still carries the migration table. Owner may prefer silent ignore plus the table only. | explore |
+| Two `http.Client` values over one transport, or per-request deadlines? | bounded asked — same 4 call sites; Owner table row `lapiStreamTimeout` | assumed — two clients sharing one `*http.Transport`; the leg stays one shared instance and both timeouts join its Open key. | explore |
 
 
 ## Findings
@@ -83,7 +83,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 13 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 993b132f471bdbcc3f8893e0d2b9a6d51f2f8068 | Card must match the branch you measured |
+| Reviewed head | 6fa4a2328c9472e2c0c553f83fc7647e5a87501b | Card must match the branch you measured |
 
 ### Stored data model
 None.
