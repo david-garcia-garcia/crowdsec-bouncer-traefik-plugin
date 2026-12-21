@@ -18,10 +18,10 @@ body() {
   echo "[$SCENARIO] benign request passes"
   assert_body_contains "http://127.0.0.1:${WEB_PORT}/foo" "E2E_BACKEND_OK" -H "X-Forwarded-For: 1.2.3.4"
 
-  echo "[$SCENARIO] AppSec captcha serves the router captcha page (200 + marker + captcha:appsec)"
+  echo "[$SCENARIO] AppSec captcha serves the router captcha page (200 + marker + a=captcha,r=appsec)"
   assert_status "$url" 200 -H "X-Forwarded-For: 1.2.3.4"
   assert_body_contains "$url" "E2E_CAPTCHA_PAGE_MARKER" -H "X-Forwarded-For: 1.2.3.4"
-  assert_header "$url" "X-Remediation" "captcha:appsec" -H "X-Forwarded-For: 1.2.3.4"
+  assert_header "$url" "X-Remediation" "a=captcha,r=appsec" -H "X-Forwarded-For: 1.2.3.4"
 
   echo "[$SCENARIO] captcha form POST allowed by AppSec issues 302 and crowdsec_captcha_gate"
   local solve_status solve_body="$WORKDIR/solve.body" cookie=""
@@ -51,9 +51,9 @@ body() {
   echo "[$SCENARIO] ordinary POST allowed by AppSec reaches the backend"
   assert_body_contains "$url" "E2E_BACKEND_OK" -X POST -d "username=alice" -H "X-Forwarded-For: 1.2.3.4"
 
-  echo "[$SCENARIO] unknown AppSec action without a page is a ban (403 + ban:appsec-action-empty)"
+  echo "[$SCENARIO] unknown AppSec action without a page is a ban (403 + a=ban,r=appsec-action-empty)"
   assert_status "http://127.0.0.1:${WEB_PORT}/foo/appsec-tarpit" 403 -H "X-Forwarded-For: 1.2.3.4"
-  assert_header "http://127.0.0.1:${WEB_PORT}/foo/appsec-tarpit" "X-Remediation" "ban:appsec-action-empty" -H "X-Forwarded-For: 1.2.3.4"
+  assert_header "http://127.0.0.1:${WEB_PORT}/foo/appsec-tarpit" "X-Remediation" "a=ban,r=appsec-action-empty" -H "X-Forwarded-For: 1.2.3.4"
 }
 
 run_scenario "$SCENARIO" "$HERE" body

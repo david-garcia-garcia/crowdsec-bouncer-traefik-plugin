@@ -116,7 +116,7 @@ A `ratelimit` bucket that answers SHALL write the subscribing router's ban page 
 
 When the owner's `rateLimitResponseHeaders` is true (default), the response SHALL carry `Retry-After` with the counter's `RetryAfter` for that hit: with `slidingWindow` (`windowcounter.Status`, utilities v1.0.10+) the time until the first whole second at which one more hit on the same key is admitted with no other traffic, sliding-window weight included; with `tokenBucket` (`tokenbucket.Status`) the time until the bucket holds one token again. It SHALL be rounded up to whole seconds, at least 1. When false, no `Retry-After` is sent. `RateLimit-*` headers SHALL NOT be sent.
 
-The remediation header, when configured, SHALL be `ban:ratelimit:<bucket name>`. The answer SHALL count one usage-metrics drop with origin `plugin:ratelimit:<bucket name>` and remediation `ban` (`core_plugin_lapi_usage-metrics`).
+The remediation header, when configured, SHALL be `a=ban,r=ratelimit,b=<bucket name>`. The answer SHALL count one usage-metrics drop with origin `plugin:ratelimit:<bucket name>` and remediation `ban` (`core_plugin_lapi_usage-metrics`).
 
 A `captcha` bucket that answers as `ratelimit` (requirement "A captcha bucket answers with the router's captcha") SHALL write this same response for that bucket.
 
@@ -124,7 +124,7 @@ A `captcha` bucket that answers as `ratelimit` (requirement "A captcha bucket an
 - **WHEN** a `ratelimit` bucket `login` with `requests: 3` and `window: 60s` answers a client's fourth hit at second 45 of its window, with no hits in the previous window
 - **THEN** the status is 429
 - **AND** `Retry-After` is `45`: 15s to the window end, then 30s until 1 + 4 x (1 - t/60) fits in 3
-- **AND** the remediation header is `ban:ratelimit:login` when `bouncerRemediationHeadersCustomName` is set
+- **AND** the remediation header is `a=ban,r=ratelimit,b=login` when `bouncerRemediationHeadersCustomName` is set
 
 #### Scenario: Status code setting is separate from the ban status
 - **WHEN** `bouncerRemediationStatusCode` is 403 and the owner's `rateLimitStatusCode` is 503
@@ -160,22 +160,22 @@ A row that sets `algorithm`, whatever its value, SHALL fail `ValidateParams` wit
 - **THEN** `ValidateParams` fails with an error that names `RateLimitStore`
 
 ### Requirement: A captcha bucket answers with the router's captcha
-A `captcha` bucket that answers SHALL serve the subscribing router's captcha challenge page with remediation header `captcha:ratelimit:<bucket name>`. A solve SHALL set the router's captcha gate, valid for `captchaGracePeriodSeconds`. It SHALL answer as a `ratelimit` bucket instead when a `bypassCaptcha` action rule matches the request, or when the router has no usable captcha client (not subscribed, not published, or not valid).
+A `captcha` bucket that answers SHALL serve the subscribing router's captcha challenge page with remediation header `a=captcha,r=ratelimit,b=<bucket name>`. A solve SHALL set the router's captcha gate, valid for `captchaGracePeriodSeconds`. It SHALL answer as a `ratelimit` bucket instead when a `bypassCaptcha` action rule matches the request, or when the router has no usable captcha client (not subscribed, not published, or not valid).
 
 #### Scenario: Over-limit captcha bucket serves the challenge
 - **WHEN** `captcha` bucket `per-ip-soft` is over its limit for a client without a valid gate on a router subscribed to a published captcha
 - **THEN** the response is that router's captcha challenge page
-- **AND** the remediation header is `captcha:ratelimit:per-ip-soft` when `bouncerRemediationHeadersCustomName` is set
+- **AND** the remediation header is `a=captcha,r=ratelimit,b=per-ip-soft` when `bouncerRemediationHeadersCustomName` is set
 
 #### Scenario: bypassCaptcha turns the captcha bucket into a rate limit
 - **WHEN** `captcha` bucket `per-ip-soft` is over its limit and a `bypassCaptcha` action rule matches the request
-- **THEN** the response is the `ratelimit` answer for `per-ip-soft`: `rateLimitStatusCode`, `Retry-After`, and `ban:ratelimit:per-ip-soft`
+- **THEN** the response is the `ratelimit` answer for `per-ip-soft`: `rateLimitStatusCode`, `Retry-After`, and `a=ban,r=ratelimit,b=per-ip-soft`
 - **AND** the request does not reach the backend
 
 #### Scenario: Router without a captcha answers as a rate limit
 - **WHEN** `captcha` bucket `per-ip-soft` is over its limit and the subscribing router has no captcha instance name
 - **THEN** the response is the `ratelimit` answer for `per-ip-soft`
-- **AND** it is not `ban:captcha-downgrade`
+- **AND** it is not `a=ban,r=captcha-downgrade`
 
 #### Scenario: Solving the challenge lets the client through
 - **WHEN** a client solves the challenge served for `per-ip-soft`
@@ -184,7 +184,7 @@ A `captcha` bucket that answers SHALL serve the subscribing router's captcha cha
 ### Requirement: The captcha page's own requests are not charged
 When the subscribing router has a usable captcha client, a request for one of that captcha's same-origin widget assets (custom provider) SHALL skip every bucket: none is charged, none answers, and the failure action does not apply. A request that carries the challenge-form marker `crowdsec_captcha_challenge=v1` SHALL skip every bucket in the same way only when the router's captcha gate answers it for the rate limit: the router has a usable captcha client, the bound policy can answer with a captcha (a `captcha` bucket, or `rateLimitFailureAction: captcha`), and no `bypassCaptcha` action rule matched. Every other marker request SHALL be charged like any other request. On a router without a usable captcha client widget-asset requests SHALL be charged like any other. The request that follows a solve SHALL be charged like any other. The policy and `bypassCaptcha` checks SHALL come before the request body is read for the marker, so a router whose policy has no captcha answer does not read POST bodies in this step.
 
-A widget asset SHALL continue to the AppSec step. A challenge-form POST that skips the buckets SHALL be answered by the router's captcha gate: a valid answer gets the 302 solved redirect with header `captcha:solved` and the gate cookie; any other answer gets the challenge page again with header `captcha:ratelimit` (no third field: no bucket answered) and one `captcha` drop under origin `plugin:ratelimit`. This holds whether or not the router also subscribes to AppSec.
+A widget asset SHALL continue to the AppSec step. A challenge-form POST that skips the buckets SHALL be answered by the router's captcha gate: a valid answer gets the 302 solved redirect with header `a=captcha,r=solved` and the gate cookie; any other answer gets the challenge page again with header `a=captcha,r=ratelimit` (no `b`: no bucket answered) and one `captcha` drop under origin `plugin:ratelimit`. This holds whether or not the router also subscribes to AppSec.
 
 #### Scenario: Verification POST is not charged
 - **WHEN** a client whose `captcha` and `ratelimit` buckets are both over their limits posts the challenge form with the marker
@@ -194,25 +194,25 @@ A widget asset SHALL continue to the AppSec step. A challenge-form POST that ski
 #### Scenario: Verification POST solves the challenge without AppSec
 - **WHEN** a router with a usable captcha and no AppSec subscription served the challenge for `per-ip-soft`
 - **AND** the client posts the challenge form with the marker and a valid answer
-- **THEN** the response is 302 with header `captcha:solved` and the gate cookie
+- **THEN** the response is 302 with header `a=captcha,r=solved` and the gate cookie
 - **AND** the form does not reach the application and no bucket counter moves
 
 #### Scenario: Verification POST with a wrong answer gets the challenge again
 - **WHEN** the client posts the challenge form with the marker and an answer the provider rejects
-- **THEN** the response is the challenge page with header `captcha:ratelimit`
+- **THEN** the response is the challenge page with header `a=captcha,r=ratelimit`
 - **AND** usage metrics count one `captcha` drop under origin `plugin:ratelimit`
 
 #### Scenario: Marker POST on a policy without a captcha answer is charged
 - **WHEN** the bound policy has only `ratelimit` and `log` buckets and failure action `passthrough`
 - **AND** a client over a `ratelimit` bucket's limit posts a form with the marker on a router with a usable captcha and no AppSec subscription
 - **THEN** every matching bucket is charged
-- **AND** the response is the `ratelimit` answer with header `ban:ratelimit:<bucket>`, and the form does not reach the application
+- **AND** the response is the `ratelimit` answer with header `a=ban,r=ratelimit,b=<bucket>`, and the form does not reach the application
 
 #### Scenario: Marker POST matching a bypassCaptcha rule is charged
 - **WHEN** the bound policy has a `captcha` bucket and a `ratelimit` bucket, and a `bypassCaptcha` action rule matches the POST
 - **AND** a client over the `ratelimit` bucket's limit posts a form with the marker on a router with a usable captcha
 - **THEN** every matching bucket is charged
-- **AND** the response is the `ratelimit` answer with header `ban:ratelimit:<bucket>`
+- **AND** the response is the `ratelimit` answer with header `a=ban,r=ratelimit,b=<bucket>`
 
 #### Scenario: Marker POST no gate answers leaves its body unread
 - **WHEN** the bound policy has no captcha answer, or a `bypassCaptcha` action rule matches

@@ -51,7 +51,7 @@ func mustBlock(t *testing.T, client *Client, req *http.Request) *httptest.Respon
 		t.Fatalf("want block, got resp=%v err=%v", resp, err)
 	}
 	rw := httptest.NewRecorder()
-	rw.Header().Set("X-Remediation", "ban:modsec")
+	rw.Header().Set("X-Remediation", "a=ban,r=modsec")
 	WriteBlock(rw, resp)
 	return rw
 }
@@ -101,7 +101,7 @@ func TestWriteBlock_copiesEndToEndHeadersAndBody(t *testing.T) {
 	if rw.Header().Get("X-Block") != "yes" {
 		t.Fatal("application header must be copied")
 	}
-	if rw.Header().Get("X-Remediation") != "ban:modsec" {
+	if rw.Header().Get("X-Remediation") != "a=ban,r=modsec" {
 		t.Fatal("a header the bouncer set before WriteBlock must survive")
 	}
 	if !strings.Contains(rw.Body.String(), "blocked-by-crs") {

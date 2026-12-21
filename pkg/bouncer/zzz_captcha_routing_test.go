@@ -330,8 +330,8 @@ func TestHandleRemediationServeHTTP_captchaHEADServesChallengePage(t *testing.T)
 	if rw.Code != http.StatusOK {
 		t.Fatalf("captcha HEAD want challenge 200, got %d", rw.Code)
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "captcha:lapi:cscli" {
-		t.Fatalf("captcha HEAD want captcha:lapi:cscli header, got %q", got)
+	if got := rw.Header().Get("X-Remediation"); got != "a=captcha,r=lapi,o=cscli" {
+		t.Fatalf("captcha HEAD want a=captcha,r=lapi,o=cscli header, got %q", got)
 	}
 	if got := rw.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
 		t.Fatalf("captcha HEAD want the captcha template content type, got %q", got)
@@ -345,8 +345,8 @@ func TestHandleRemediationServeHTTP_captchaHEADServesChallengePage(t *testing.T)
 	if banRW.Code != http.StatusForbidden {
 		t.Fatalf("ban HEAD want 403, got %d", banRW.Code)
 	}
-	if got := banRW.Header().Get("X-Remediation"); got != "ban:lapi:cscli" {
-		t.Fatalf("ban HEAD want ban:lapi:cscli header, got %q", got)
+	if got := banRW.Header().Get("X-Remediation"); got != "a=ban,r=lapi,o=cscli" {
+		t.Fatalf("ban HEAD want a=ban,r=lapi,o=cscli header, got %q", got)
 	}
 }
 

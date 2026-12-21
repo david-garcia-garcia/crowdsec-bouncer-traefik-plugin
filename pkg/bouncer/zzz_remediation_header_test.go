@@ -14,23 +14,28 @@ func TestFormatRemediationHeader(t *testing.T) {
 		origin string
 		want   string
 	}{
-		{name: "empty origin omits third field", kind: headerKindBan, reason: headerReasonLAPI, origin: "", want: "ban:lapi"},
-		{name: "crowdsec origin", kind: headerKindBan, reason: headerReasonLAPI, origin: "crowdsec", want: "ban:lapi:crowdsec"},
-		{name: "lists prefix becomes lists_", kind: headerKindBan, reason: headerReasonLAPI, origin: "lists:firehol_level1", want: "ban:lapi:lists_firehol_level1"},
-		{name: "CR LF TAB stripped from origin", kind: headerKindBan, reason: headerReasonLAPI, origin: "crowd\rsec\n:\tkeep", want: "ban:lapi:crowdsec:keep"},
-		{name: "leftover colon in non-lists origin stays", kind: headerKindBan, reason: headerReasonLAPI, origin: "custom:origin", want: "ban:lapi:custom:origin"},
-		{name: "closed reason never takes origin", kind: headerKindBan, reason: headerReasonCacheFail, origin: "plugin:tech_cachefail", want: "ban:cache-fail"},
+		{name: "empty origin omits o", kind: headerKindBan, reason: headerReasonLAPI, origin: "", want: "a=ban,r=lapi"},
+		{name: "crowdsec origin", kind: headerKindBan, reason: headerReasonLAPI, origin: "crowdsec", want: "a=ban,r=lapi,o=crowdsec"},
+		{name: "lists origin keeps its colon as a token", kind: headerKindBan, reason: headerReasonLAPI, origin: "lists:firehol_level1", want: "a=ban,r=lapi,o=lists:firehol_level1"},
+		{name: "CR LF TAB stripped from origin", kind: headerKindBan, reason: headerReasonLAPI, origin: "crowd\rsec\n:\tkeep", want: "a=ban,r=lapi,o=crowdsec:keep"},
+		{name: "colon in non-lists origin stays a token", kind: headerKindBan, reason: headerReasonLAPI, origin: "custom:origin", want: "a=ban,r=lapi,o=custom:origin"},
+		{name: "origin that is not a token is quoted and escaped", kind: headerKindBan, reason: headerReasonLAPI, origin: `my origin, "x"\y`, want: `a=ban,r=lapi,o="my origin, \"x\"\\y"`},
+		{name: "origin starting with a digit is quoted", kind: headerKindBan, reason: headerReasonLAPI, origin: "1st", want: `a=ban,r=lapi,o="1st"`},
+		{name: "non-ASCII bytes dropped from origin", kind: headerKindBan, reason: headerReasonLAPI, origin: "cs\u00e9cli", want: "a=ban,r=lapi,o=cscli"},
+		{name: "origin of only spaces and controls omits o", kind: headerKindBan, reason: headerReasonLAPI, origin: " \r\n ", want: "a=ban,r=lapi"},
+		{name: "closed reason never takes origin", kind: headerKindBan, reason: headerReasonCacheFail, origin: "plugin:tech_cachefail", want: "a=ban,r=cache-fail"},
 		{name: "empty kind does not invent allow pass", kind: "", reason: headerReasonLAPI, origin: "crowdsec", want: ""},
 		{name: "empty reason does not invent allow pass", kind: headerKindBan, reason: "", origin: "crowdsec", want: ""},
-		{name: "disconnect exact", kind: headerKindError, reason: headerReasonClientDisconnected, origin: "", want: "error:client-disconnected"},
-		{name: "client body read exact", kind: headerKindError, reason: headerReasonClientBodyRead, origin: "", want: "error:client-body-read"},
-		{name: "captcha lapi origin", kind: headerKindCaptcha, reason: headerReasonLAPI, origin: "cscli", want: "captcha:lapi:cscli"},
-		{name: "rate-limit ratelimit answer carries the bucket name", kind: headerKindBan, reason: headerReasonRateLimit, origin: lapi.OriginPluginRateLimit("login"), want: "ban:ratelimit:login"},
-		{name: "rate-limit captcha bucket challenge carries the bucket name", kind: headerKindCaptcha, reason: headerReasonRateLimit, origin: lapi.OriginPluginRateLimit("per-ip-soft"), want: "captcha:ratelimit:per-ip-soft"},
-		{name: "rate-limit bucket name is stripped of CR LF TAB", kind: headerKindBan, reason: headerReasonRateLimit, origin: lapi.OriginPluginRateLimit("lo\r\ngin\t"), want: "ban:ratelimit:login"},
-		{name: "rate-limit challenge form without a bucket has no third field", kind: headerKindCaptcha, reason: headerReasonRateLimit, origin: lapi.OriginPluginRateLimitChallengeForm, want: "captcha:ratelimit"},
-		{name: "rate-limit failure ban is closed", kind: headerKindBan, reason: headerReasonRateLimitFailure, origin: lapi.OriginPluginRateLimitFailure, want: "ban:ratelimit-failure"},
-		{name: "rate-limit failure captcha is closed", kind: headerKindCaptcha, reason: headerReasonRateLimitFailure, origin: lapi.OriginPluginRateLimitFailure, want: "captcha:ratelimit-failure"},
+		{name: "disconnect exact", kind: headerKindError, reason: headerReasonClientDisconnected, origin: "", want: "a=error,r=client-disconnected"},
+		{name: "client body read exact", kind: headerKindError, reason: headerReasonClientBodyRead, origin: "", want: "a=error,r=client-body-read"},
+		{name: "captcha lapi origin", kind: headerKindCaptcha, reason: headerReasonLAPI, origin: "cscli", want: "a=captcha,r=lapi,o=cscli"},
+		{name: "rate-limit ratelimit answer carries the bucket name", kind: headerKindBan, reason: headerReasonRateLimit, origin: lapi.OriginPluginRateLimit("login"), want: "a=ban,r=ratelimit,b=login"},
+		{name: "rate-limit captcha bucket challenge carries the bucket name", kind: headerKindCaptcha, reason: headerReasonRateLimit, origin: lapi.OriginPluginRateLimit("per-ip-soft"), want: "a=captcha,r=ratelimit,b=per-ip-soft"},
+		{name: "rate-limit bucket name is stripped of CR LF TAB", kind: headerKindBan, reason: headerReasonRateLimit, origin: lapi.OriginPluginRateLimit("lo\r\ngin\t"), want: "a=ban,r=ratelimit,b=login"},
+		{name: "rate-limit bucket starting with a digit is quoted", kind: headerKindBan, reason: headerReasonRateLimit, origin: lapi.OriginPluginRateLimit("10rps"), want: `a=ban,r=ratelimit,b="10rps"`},
+		{name: "rate-limit challenge form without a bucket has no b", kind: headerKindCaptcha, reason: headerReasonRateLimit, origin: lapi.OriginPluginRateLimitChallengeForm, want: "a=captcha,r=ratelimit"},
+		{name: "rate-limit failure ban is closed", kind: headerKindBan, reason: headerReasonRateLimitFailure, origin: lapi.OriginPluginRateLimitFailure, want: "a=ban,r=ratelimit-failure"},
+		{name: "rate-limit failure captcha is closed", kind: headerKindCaptcha, reason: headerReasonRateLimitFailure, origin: lapi.OriginPluginRateLimitFailure, want: "a=captcha,r=ratelimit-failure"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -75,10 +80,12 @@ func TestFormatAppsecRelayHeader(t *testing.T) {
 		action string
 		want   string
 	}{
-		{name: "captcha", action: "captcha", want: "captcha:appsec"},
-		{name: "challenge", action: "challenge", want: "captcha:challenge"},
-		{name: "unknown colon becomes underscore", action: "foo:bar", want: "foo_bar:appsec"},
-		{name: "unknown trimmed and ctl stripped", action: "  foo\r:\nbar\t  ", want: "foo_bar:appsec"},
+		{name: "captcha", action: "captcha", want: "a=captcha,r=appsec"},
+		{name: "challenge", action: "challenge", want: "a=captcha,r=challenge"},
+		{name: "unknown action with a colon stays a token", action: "foo:bar", want: "a=foo:bar,r=appsec"},
+		{name: "unknown action that is not a token is quoted", action: "foo bar", want: `a="foo bar",r=appsec`},
+		{name: "unknown trimmed and ctl stripped", action: "  foo\r:\nbar\t  ", want: "a=foo:bar,r=appsec"},
+		{name: "blank unknown action omits the header", action: " \t ", want: ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

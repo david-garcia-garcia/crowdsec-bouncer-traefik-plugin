@@ -13,7 +13,7 @@ const msgBackOffStricterThanFailure = "crowdsec bouncer backoff action stricter 
 
 // applyBackOffAction answers a gate skip (LAPI live/none, AppSec, or ModSec) with this router's
 // backoff action for that leg. passthrough writes nothing; captcha serves the router's captcha gate
-// (ban:captcha-downgrade without a usable client); ban writes the ban page and warns when a captcha
+// (a=ban,r=captcha-downgrade without a usable client); ban writes the ban page and warns when a captcha
 // action rule lost. banReason, headerReason (<leg>-backoff), and origin (the leg's failure origin)
 // label the answer. False means nothing was written, and the caller continues.
 func (b *Bouncer) applyBackOffAction(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch, action, banReason, headerReason, origin string) bool {

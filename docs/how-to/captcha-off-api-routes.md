@@ -21,17 +21,17 @@ On a matching request, each of these lets the request through:
 
 | A captcha would have been served because | Header it would have carried |
 | ---------------------------------------- | ---------------------------- |
-| A CrowdSec decision of type `captcha` matches the client (its IP, range, country, AS, or a custom scope). | `captcha:lapi`, `captcha:lapi:<origin>` |
-| LAPI is unreachable, or decisions could not be refreshed, and `bouncerLapiFailureAction` is `captcha`. | `captcha:lapi-failure`, `captcha:stream-unhealthy` |
-| The LAPI Redis cache could not be read and `bouncerLapiRedisFailureAction` is `captcha`. | `captcha:cache-fail` |
-| The LAPI backoff gate skips LAPI and `bouncerLapiBackOffAction` is `captcha`. | `captcha:lapi-backoff` |
-| AppSec answered `captcha`. | `captcha:appsec` |
-| AppSec is unreachable and `bouncerAppsecFailureAction` is `captcha`. | `captcha:appsec-failure` |
-| The AppSec backoff gate skips AppSec and `bouncerAppsecBackOffAction` is `captcha`. | `captcha:appsec-backoff` |
-| The ModSecurity sidecar gave no verdict and `bouncerModsecFailureAction` is `captcha`. | `captcha:modsec-failure` |
-| The ModSec backoff gate skips the sidecar and `bouncerModsecBackOffAction` is `captcha`. | `captcha:modsec-backoff` |
-| Another matching rule has the `captcha` action. | `captcha:rules` |
-| A captcha was due and this router has no captcha configured, so a ban would have been served. | `ban:captcha-downgrade` |
+| A CrowdSec decision of type `captcha` matches the client (its IP, range, country, AS, or a custom scope). | `a=captcha,r=lapi`, `a=captcha,r=lapi,o=<origin>` |
+| LAPI is unreachable, or decisions could not be refreshed, and `bouncerLapiFailureAction` is `captcha`. | `a=captcha,r=lapi-failure`, `a=captcha,r=stream-unhealthy` |
+| The LAPI Redis cache could not be read and `bouncerLapiRedisFailureAction` is `captcha`. | `a=captcha,r=cache-fail` |
+| The LAPI backoff gate skips LAPI and `bouncerLapiBackOffAction` is `captcha`. | `a=captcha,r=lapi-backoff` |
+| AppSec answered `captcha`. | `a=captcha,r=appsec` |
+| AppSec is unreachable and `bouncerAppsecFailureAction` is `captcha`. | `a=captcha,r=appsec-failure` |
+| The AppSec backoff gate skips AppSec and `bouncerAppsecBackOffAction` is `captcha`. | `a=captcha,r=appsec-backoff` |
+| The ModSecurity sidecar gave no verdict and `bouncerModsecFailureAction` is `captcha`. | `a=captcha,r=modsec-failure` |
+| The ModSec backoff gate skips the sidecar and `bouncerModsecBackOffAction` is `captcha`. | `a=captcha,r=modsec-backoff` |
+| Another matching rule has the `captcha` action. | `a=captcha,r=rules` |
+| A captcha was due and this router has no captcha configured, so a ban would have been served. | `a=ban,r=captcha-downgrade` |
 
 ## Where it does not apply
 
@@ -41,7 +41,7 @@ These are unchanged on a matching request:
 | ---- | ------------ |
 | Any ban: a CrowdSec `ban` decision, an AppSec block, a `ban` rule, a failure or backoff action `ban`. | The request is banned. |
 | A ban that `bouncerOriginBasedDecisionRemap` softens to a captcha (`ban: captcha`). | It stays a ban on these requests. Otherwise a ban would end as a pass. A remap `ban: pass` still lets the request through. |
-| The AppSec bot-detection challenge (`captcha:challenge`). | It is still served. It is AppSec's own page, not this router's captcha, although its header value starts with `captcha:`. |
+| The AppSec bot-detection challenge (`a=captcha,r=challenge`). | It is still served. It is AppSec's own page, not this router's captcha, although its header value starts with `captcha:`. |
 | A request the rule does not match. | It gets the captcha as before. |
 | A client in `bouncerClientTrustedIps`. | It skips the whole plugin, these rules included. |
 

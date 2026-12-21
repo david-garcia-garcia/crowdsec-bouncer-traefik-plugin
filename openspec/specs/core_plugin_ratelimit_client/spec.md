@@ -111,8 +111,8 @@ With `tokenBucket` there is no buffered mode: every take is one Redis round trip
 When counting a hit returns an error (in exact mode or with `tokenBucket`: Redis unreachable or timeout; in every mode: the deadline or the request context), the step SHALL stop evaluating buckets and SHALL apply the owner's `rateLimitFailureAction`, even when a `captcha` bucket was already over its limit in that walk:
 
 - `passthrough` (default): the request continues to the AppSec step as if no bucket answered. No remediation header. No drop is counted.
-- `ban`: the ban page with `bouncerRemediationStatusCode`, remediation header `ban:ratelimit-failure`, drop origin `plugin:ratelimit_failure`.
-- `captcha`: the subscribing router's captcha gate, remediation header `captcha:ratelimit-failure`, drop origin `plugin:ratelimit_failure`. A valid gate cookie lets the request continue. A request matched by a `bypassCaptcha` action rule continues. A router without a usable captcha client serves a ban (`ban:captcha-downgrade`) and logs it as `core_plugin_ratelimit_buckets` "Rate-limit captcha downgrades log on transitions" says, never WARN `crowdsec bouncer captcha unsubscribed`.
+- `ban`: the ban page with `bouncerRemediationStatusCode`, remediation header `a=ban,r=ratelimit-failure`, drop origin `plugin:ratelimit_failure`.
+- `captcha`: the subscribing router's captcha gate, remediation header `a=captcha,r=ratelimit-failure`, drop origin `plugin:ratelimit_failure`. A valid gate cookie lets the request continue. A request matched by a `bypassCaptcha` action rule continues. A router without a usable captcha client serves a ban (`a=ban,r=captcha-downgrade`) and logs it as `core_plugin_ratelimit_buckets` "Rate-limit captcha downgrades log on transitions" says, never WARN `crowdsec bouncer captcha unsubscribed`.
 
 When the counter returns an error together with a local verdict, the failure action SHALL decide and the local verdict SHALL be ignored.
 
@@ -127,16 +127,16 @@ Each failing request SHALL log at DEBUG with the client address and the error. T
 - **WHEN** `rateLimitSyncRate` is `0`, `rateLimitFailureAction` is `ban`, and Redis is unreachable
 - **AND** `bouncerRemediationHeadersCustomName` is `X-Remediation`
 - **THEN** the response status is `bouncerRemediationStatusCode`
-- **AND** `X-Remediation` is `ban:ratelimit-failure`
+- **AND** `X-Remediation` is `a=ban,r=ratelimit-failure`
 
 #### Scenario: Unreachable Redis with a token bucket applies the failure action
 - **WHEN** `rateLimitAlgorithm` is `tokenBucket`, `rateLimitSyncRate` is `200ms`, `rateLimitFailureAction` is `ban`, and Redis is unreachable
-- **THEN** the response is the ban page with remediation header `ban:ratelimit-failure`
+- **THEN** the response is the ban page with remediation header `a=ban,r=ratelimit-failure`
 
 #### Scenario: Unreachable Redis in buffered mode keeps the local limit
 - **WHEN** `rateLimitSyncRate` is `200ms`, `rateLimitFailureAction` is `ban`, Redis is unreachable, and a `ratelimit` bucket allows 1 request per minute
 - **THEN** the first request from a client reaches the backend
-- **AND** the second is answered with `rateLimitStatusCode` and remediation header `ban:ratelimit:<bucket>`, not `ban:ratelimit-failure`
+- **AND** the second is answered with `rateLimitStatusCode` and remediation header `a=ban,r=ratelimit,b=<bucket>`, not `a=ban,r=ratelimit-failure`
 
 #### Scenario: Failure-action captcha honours bypassCaptcha
 - **WHEN** `rateLimitSyncRate` is `0`, `rateLimitFailureAction` is `captcha`, and Redis is unreachable
@@ -146,7 +146,7 @@ Each failing request SHALL log at DEBUG with the client address and the error. T
 #### Scenario: Failure-action captcha on a router without a captcha does not warn per request
 - **WHEN** the owner's `rateLimitFailureAction` is `captcha`, Redis is unreachable in exact mode, and the subscribing router has no captcha instance name
 - **AND** two requests reach the rate-limit step
-- **THEN** both are answered with `ban:captcha-downgrade`
+- **THEN** both are answered with `a=ban,r=captcha-downgrade`
 - **AND** WARN `crowdsec bouncer captcha unsubscribed` is not logged
 
 #### Scenario: Slow Redis does not hold the request past the budget

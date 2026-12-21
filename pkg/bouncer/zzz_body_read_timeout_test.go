@@ -119,7 +119,7 @@ func bodyReadTimeoutTestBouncer(t *testing.T, leg, failureAction string, rules [
 }
 
 // TestServeHTTP_bodyReadTimeoutIs400WhateverTheFailureAction proves a stalled body without
-// Content-Length is answered 400 error:body-read-timeout on each leg and under each failure action:
+// Content-Length is answered 400 a=error,r=body-read-timeout on each leg and under each failure action:
 // no ban, no captcha, no dropped request, the WAF is not called, and origin is not called.
 func TestServeHTTP_bodyReadTimeoutIs400WhateverTheFailureAction(t *testing.T) {
 	for _, leg := range []string{legAppsec, legModsec} {
@@ -143,8 +143,8 @@ func assertStalledBodyIs400(t *testing.T, leg, failureAction string) {
 	if rw.Code != http.StatusBadRequest {
 		t.Fatalf("status=%d want 400", rw.Code)
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "error:body-read-timeout" {
-		t.Fatalf("X-Remediation=%q want error:body-read-timeout", got)
+	if got := rw.Header().Get("X-Remediation"); got != "a=error,r=body-read-timeout" {
+		t.Fatalf("X-Remediation=%q want a=error,r=body-read-timeout", got)
 	}
 	if *passed {
 		t.Fatal("a stalled body must not reach origin")
@@ -288,8 +288,8 @@ func TestServeHTTP_bodyReadTimeoutCutsHTTP1Chunked(t *testing.T) {
 			if got.elapsed > 3*time.Second {
 				t.Fatalf("answered after %v, want about 1s", got.elapsed)
 			}
-			if got.header != "error:body-read-timeout" || got.passed || hits.Load() != 0 {
-				t.Fatalf("header=%q passed=%v WAF calls=%d want error:body-read-timeout, no origin, no WAF call", got.header, got.passed, hits.Load())
+			if got.header != "a=error,r=body-read-timeout" || got.passed || hits.Load() != 0 {
+				t.Fatalf("header=%q passed=%v WAF calls=%d want a=error,r=body-read-timeout, no origin, no WAF call", got.header, got.passed, hits.Load())
 			}
 			if status := <-statuses; status != http.StatusBadRequest {
 				t.Fatalf("status=%d want 400", status)

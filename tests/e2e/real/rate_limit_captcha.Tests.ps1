@@ -67,18 +67,18 @@ Describe "Rate-limit captcha buckets" {
             foreach ($attempt in 2..4) {
                 $responses[$attempt].StatusCode | Should -Be 200
                 $responses[$attempt].Content | Should -Match $script:CaptchaMarker -Because "request $($attempt + 1) is over per-ip-soft only"
-                [string]$responses[$attempt].Headers["X-Crowdsec-Remediation"] | Should -Be "captcha:ratelimit:per-ip-soft"
+                [string]$responses[$attempt].Headers["X-Crowdsec-Remediation"] | Should -Be "a=captcha,r=ratelimit,b=per-ip-soft"
                 [string]$responses[$attempt].Headers["Retry-After"] | Should -BeNullOrEmpty -Because "a challenge page is not a rate-limit answer"
             }
             $responses[5].StatusCode | Should -Be 429 -Because "request 6 is over per-ip-hard, which wins over the captcha bucket listed before it"
-            [string]$responses[5].Headers["X-Crowdsec-Remediation"] | Should -Be "ban:ratelimit:per-ip-hard"
+            [string]$responses[5].Headers["X-Crowdsec-Remediation"] | Should -Be "a=ban,r=ratelimit,b=per-ip-hard"
             [int]([string]$responses[5].Headers["Retry-After"]) | Should -BeGreaterThan 0
         }
 
         It "Should let a solved client skip the captcha bucket until the ratelimit bucket answers" {
             $ip = Get-CaptchaBucketClientIP -HostNumber 2
             $responses = Send-CaptchaBucketRequests -Endpoint "/rl-captcha/page" -IP $ip -Count 3
-            [string]$responses[2].Headers["X-Crowdsec-Remediation"] | Should -Be "captcha:ratelimit:per-ip-soft"
+            [string]$responses[2].Headers["X-Crowdsec-Remediation"] | Should -Be "a=captcha,r=ratelimit,b=per-ip-soft"
 
             # The challenge page's form: marker plus the dummy provider's answer. Not charged.
             $solve = Test-HttpRequest -Endpoint "/rl-captcha/page" -IP $ip -TraefikUrl $script:TraefikUrl `
@@ -96,7 +96,7 @@ Describe "Rate-limit captcha buckets" {
                 [string]$solved[$attempt].Headers["X-Crowdsec-Remediation"] | Should -BeNullOrEmpty
             }
             $solved[2].StatusCode | Should -Be 429 -Because "the gate does not exempt the client from per-ip-hard"
-            [string]$solved[2].Headers["X-Crowdsec-Remediation"] | Should -Be "ban:ratelimit:per-ip-hard"
+            [string]$solved[2].Headers["X-Crowdsec-Remediation"] | Should -Be "a=ban,r=ratelimit,b=per-ip-hard"
         }
 
         It "Should not charge the challenge-form POST or the widget asset of a client over both buckets" {
@@ -112,21 +112,21 @@ Describe "Rate-limit captcha buckets" {
             $post = Test-HttpRequest -Endpoint "/rl-captcha/page" -IP $ip -TraefikUrl $script:TraefikUrl `
                 -Method POST -Body $script:ChallengeForm -ExtraHeaders $script:FormHeaders -MaximumRedirection 0
             $post.StatusCode | Should -Be 302 -Because "the challenge-form POST is not charged; the captcha gate answers it"
-            [string]$post.Headers["X-Crowdsec-Remediation"] | Should -Be "captcha:solved"
+            [string]$post.Headers["X-Crowdsec-Remediation"] | Should -Be "a=captcha,r=solved"
             $post.Content | Should -Not -Match "Hostname:" -Because "the form never reaches the application"
         }
 
         It "Should challenge again a challenge-form POST with a wrong answer and not charge it" {
             $ip = Get-CaptchaBucketClientIP -HostNumber 5
             $responses = Send-CaptchaBucketRequests -Endpoint "/rl-captcha/page" -IP $ip -Count 5
-            [string]$responses[4].Headers["X-Crowdsec-Remediation"] | Should -Be "captcha:ratelimit:per-ip-soft"
+            [string]$responses[4].Headers["X-Crowdsec-Remediation"] | Should -Be "a=captcha,r=ratelimit,b=per-ip-soft"
 
             # per-ip-hard is now at its limit of 5: a charged POST would be the 429.
             $wrong = Test-HttpRequest -Endpoint "/rl-captcha/page" -IP $ip -TraefikUrl $script:TraefikUrl `
                 -Method POST -Body "crowdsec_captcha_challenge=v1&dummy-captcha-response=" -ExtraHeaders $script:FormHeaders -MaximumRedirection 0
             $wrong.StatusCode | Should -Be 200
             $wrong.Content | Should -Match $script:CaptchaMarker -Because "a wrong answer gets the challenge page again"
-            [string]$wrong.Headers["X-Crowdsec-Remediation"] | Should -Be "captcha:ratelimit" -Because "no bucket answered the form"
+            [string]$wrong.Headers["X-Crowdsec-Remediation"] | Should -Be "a=captcha,r=ratelimit" -Because "no bucket answered the form"
             [string]$wrong.Headers["Set-Cookie"] | Should -Not -Match "crowdsec_captcha_gate="
         }
 
@@ -139,7 +139,7 @@ Describe "Rate-limit captcha buckets" {
                 $responses[$attempt].Content | Should -Match "Hostname:"
             }
             $responses[2].StatusCode | Should -Be 429 -Because "bypassCaptcha turns the captcha bucket into its ratelimit answer, not into no limit"
-            [string]$responses[2].Headers["X-Crowdsec-Remediation"] | Should -Be "ban:ratelimit:per-ip-soft"
+            [string]$responses[2].Headers["X-Crowdsec-Remediation"] | Should -Be "a=ban,r=ratelimit,b=per-ip-soft"
             [int]([string]$responses[2].Headers["Retry-After"]) | Should -BeGreaterThan 0
             $responses[2].Content | Should -Not -Match $script:CaptchaMarker
         }
@@ -157,7 +157,7 @@ Describe "Rate-limit captcha buckets" {
                 $responses[$attempt].Content | Should -Match "Hostname:"
             }
             $responses[2].StatusCode | Should -Be 429 -Because "the marker POSTs were charged: the third is over per-ip-soft, answered as ratelimit on a bypassCaptcha path"
-            [string]$responses[2].Headers["X-Crowdsec-Remediation"] | Should -Be "ban:ratelimit:per-ip-soft"
+            [string]$responses[2].Headers["X-Crowdsec-Remediation"] | Should -Be "a=ban,r=ratelimit,b=per-ip-soft"
             $responses[2].Content | Should -Not -Match "Hostname:"
         }
     }
@@ -174,7 +174,7 @@ Describe "Rate-limit captcha buckets" {
             }
             foreach ($attempt in 2..3) {
                 $responses[$attempt].StatusCode | Should -Be 429 -Because "no captcha: the captcha bucket answers as ratelimit"
-                [string]$responses[$attempt].Headers["X-Crowdsec-Remediation"] | Should -Be "ban:ratelimit:per-ip-soft"
+                [string]$responses[$attempt].Headers["X-Crowdsec-Remediation"] | Should -Be "a=ban,r=ratelimit,b=per-ip-soft"
                 $responses[$attempt].Content | Should -Not -Match $script:CaptchaMarker
             }
 

@@ -433,7 +433,7 @@ Public config `bouncerLapiRedisFailureAction` SHALL be validated by the same rul
 
 #### Scenario: Default is ban
 - **WHEN** the operator omits `bouncerLapiRedisFailureAction`
-- **THEN** a failed LAPI Redis read bans with verdict header `ban:cache-fail`
+- **THEN** a failed LAPI Redis read bans with verdict header `a=ban,r=cache-fail`
 
 #### Scenario: An error reply follows the action
 - **WHEN** `bouncerLapiRedisFailureAction` is `passthrough` and Redis answers a read with `-NOAUTH`

@@ -179,7 +179,7 @@ func TestRateLimit_ratelimitAnswersWithStatusRetryAfterAndHeader(t *testing.T) {
 	if got := rw.Header().Get("Retry-After"); got != "8" {
 		t.Fatalf("Retry-After=%q want 8: the counter's 7.3s rounded up", got)
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "ban:ratelimit:login" {
+	if got := rw.Header().Get("X-Remediation"); got != "a=ban,r=ratelimit,b=login" {
 		t.Fatalf("X-Remediation=%q", got)
 	}
 	if got := rw.Header().Get("Cache-Control"); got != "no-cache, no-store" {
@@ -225,7 +225,7 @@ func TestRateLimit_requestsThatNeverReachTheStepAreNotCharged(t *testing.T) {
 	})
 	lapi.SeedLiveSnapshotForTest(fixture.store, testRateLimitClientIP, decisionscope.BannedValue, "crowdsec", 60)
 	for range 3 {
-		if rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP); rw.Header().Get("X-Remediation") != "ban:lapi:crowdsec" {
+		if rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP); rw.Header().Get("X-Remediation") != "a=ban,r=lapi,o=crowdsec" {
 			t.Fatalf("LAPI ban: header %q", rw.Header().Get("X-Remediation"))
 		}
 		if fixture.serve(http.MethodGet, "/", "198.51.100.77"); !fixture.next.called {
@@ -257,11 +257,11 @@ func TestRateLimit_captchaRuleComesAfterTheRateLimit(t *testing.T) {
 	bindTestCaptcha(fixture.b, testCaptchaClient(t, "/fast.js", "", "", nil))
 	log, sink := newTestLogSink(slog.LevelWarn)
 	fixture.b.log = log
-	if rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP); rw.Header().Get("X-Remediation") != "captcha:rules" {
-		t.Fatalf("first request: header %q want captcha:rules", rw.Header().Get("X-Remediation"))
+	if rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP); rw.Header().Get("X-Remediation") != "a=captcha,r=rules" {
+		t.Fatalf("first request: header %q want a=captcha,r=rules", rw.Header().Get("X-Remediation"))
 	}
 	rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP)
-	if rw.Code != http.StatusTooManyRequests || rw.Header().Get("X-Remediation") != "ban:ratelimit:per-ip" {
+	if rw.Code != http.StatusTooManyRequests || rw.Header().Get("X-Remediation") != "a=ban,r=ratelimit,b=per-ip" {
 		t.Fatalf("second request: %d %q want the ratelimit answer", rw.Code, rw.Header().Get("X-Remediation"))
 	}
 	if logged := sink.String(); !strings.Contains(logged, `"msg":"warnCaptchaSuperseded"`) || !strings.Contains(logged, `"name":"site-captcha"`) {
@@ -289,7 +289,7 @@ func TestRateLimit_actionRuleSkips(t *testing.T) {
 	if got := queries.Load(); got != 3 {
 		t.Fatalf("AppSec queried %d times on bypassRateLimit, want 3", got)
 	}
-	if rw := fixture.serve(http.MethodGet, "/health", "198.51.100.66"); rw.Header().Get("X-Remediation") != "ban:lapi:crowdsec" {
+	if rw := fixture.serve(http.MethodGet, "/health", "198.51.100.66"); rw.Header().Get("X-Remediation") != "a=ban,r=lapi,o=crowdsec" {
 		t.Fatalf("LAPI must still run on bypassRateLimit, got %q", rw.Header().Get("X-Remediation"))
 	}
 	fixture.serve(http.MethodGet, "/api/items", "198.51.100.30")
@@ -340,10 +340,10 @@ func TestRateLimit_failureActions(t *testing.T) {
 	}{
 		{name: "passthrough", action: configuration.FailureActionPassthrough, wantNext: true, wantStatus: http.StatusOK},
 		{name: "empty is passthrough", action: "", wantNext: true, wantStatus: http.StatusOK},
-		{name: "ban", action: configuration.FailureActionBan, wantStatus: http.StatusForbidden, wantHeader: "ban:ratelimit-failure", wantDrop: "ban"},
-		{name: "captcha", action: configuration.FailureActionCaptcha, captcha: true, wantStatus: http.StatusOK, wantHeader: "captcha:ratelimit-failure", wantDrop: "captcha"},
+		{name: "ban", action: configuration.FailureActionBan, wantStatus: http.StatusForbidden, wantHeader: "a=ban,r=ratelimit-failure", wantDrop: "ban"},
+		{name: "captcha", action: configuration.FailureActionCaptcha, captcha: true, wantStatus: http.StatusOK, wantHeader: "a=captcha,r=ratelimit-failure", wantDrop: "captcha"},
 		{name: "captcha with bypassCaptcha", action: configuration.FailureActionCaptcha, captcha: true, bypassCaptchaRule: true, wantNext: true, wantStatus: http.StatusOK},
-		{name: "captcha without a captcha client", action: configuration.FailureActionCaptcha, wantStatus: http.StatusForbidden, wantHeader: "ban:captcha-downgrade", wantDrop: "ban"},
+		{name: "captcha without a captcha client", action: configuration.FailureActionCaptcha, wantStatus: http.StatusForbidden, wantHeader: "a=ban,r=captcha-downgrade", wantDrop: "ban"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fixture := newTestRateLimitFixture(t, []ratelimit.BucketRule{perIPTestBucket("per-ip", 100)}, func(cfg *configuration.Config) {

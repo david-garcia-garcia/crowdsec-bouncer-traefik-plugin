@@ -85,7 +85,7 @@ Describe "WAF admission gates" {
             $ready = Wait-ForCondition -Description "appsec-cycle route with AppSec healthy" -TimeoutSeconds 90 -RetryIntervalSeconds 2 -Condition {
                 $clean = Invoke-Cycle -Endpoint "/appsec-cycle/ready" -IP $script:IP
                 $sqli = Invoke-Cycle -Endpoint "/appsec-cycle/ready$($script:SqlInjection)" -IP $script:IP
-                return ($clean.StatusCode -eq 200 -and (Get-ResponseHeader $sqli $script:Header) -eq "ban:appsec")
+                return ($clean.StatusCode -eq 200 -and (Get-ResponseHeader $sqli $script:Header) -eq "a=ban,r=appsec")
             }
             if (-not $ready.Success) {
                 throw "appsec-cycle route never reached a healthy AppSec through appsec-flaky"
@@ -104,7 +104,7 @@ Describe "WAF admission gates" {
             foreach ($i in 1..$script:TripFailures) {
                 $response = Invoke-Cycle -Endpoint "/appsec-cycle/clean" -IP $script:IP
                 $response.StatusCode | Should -Be 403 -Because "failure $i of $($script:TripFailures) applies the failure action"
-                Get-ResponseHeader $response $script:Header | Should -Be "ban:appsec-failure"
+                Get-ResponseHeader $response $script:Header | Should -Be "a=ban,r=appsec-failure"
             }
 
             # 2. Tripped: AppSec is skipped without the failure action, and this router's default
@@ -113,19 +113,19 @@ Describe "WAF admission gates" {
             $clean.StatusCode | Should -Be 200 -Because "the default backoff action passthrough does not ban"
             Get-ResponseHeader $clean $script:Header | Should -BeNullOrEmpty
             # The second router on the same AppSec instance shares the tripped gate and answers with
-            # its own bouncerAppsecBackOffAction: ban. ban:appsec-backoff only comes from a gate skip.
+            # its own bouncerAppsecBackOffAction: ban. a=ban,r=appsec-backoff only comes from a gate skip.
             $strict = Invoke-Cycle -Endpoint "/appsec-backoff-ban/clean" -IP $script:IP
             $strict.StatusCode | Should -Be 403 -Because "the subscriber's backoff action is ban"
-            Get-ResponseHeader $strict $script:Header | Should -Be "ban:appsec-backoff" -Because "the shared gate skipped AppSec for the subscriber too"
+            Get-ResponseHeader $strict $script:Header | Should -Be "a=ban,r=appsec-backoff" -Because "the shared gate skipped AppSec for the subscriber too"
             $sqli = Invoke-Cycle -Endpoint "/appsec-cycle/skip$($script:SqlInjection)" -IP $script:IP
             $sqli.StatusCode | Should -Be 403
-            Get-ResponseHeader $sqli $script:Header | Should -Be "ban:modsec" -Because "ModSec keeps protecting while AppSec is skipped"
+            Get-ResponseHeader $sqli $script:Header | Should -Be "a=ban,r=modsec" -Because "ModSec keeps protecting while AppSec is skipped"
 
             # 3. Recovery: once AppSec is back and the cooldown ends, a probe reopens AppSec.
             Start-Container $script:Container
             $recovered = Wait-ForCondition -Description "AppSec verdict after the cooldown" -TimeoutSeconds 60 -RetryIntervalSeconds 1 -Condition {
                 $probe = Invoke-Cycle -Endpoint "/appsec-cycle/probe$($script:SqlInjection)" -IP $script:IP
-                return ((Get-ResponseHeader $probe $script:Header) -eq "ban:appsec")
+                return ((Get-ResponseHeader $probe $script:Header) -eq "a=ban,r=appsec")
             }
             $recovered.Success | Should -Be $true -Because "AppSec must decide again after a successful probe"
             (Invoke-Cycle -Endpoint "/appsec-cycle/clean" -IP $script:IP).StatusCode | Should -Be 200
@@ -148,7 +148,7 @@ Describe "WAF admission gates" {
             $ready = Wait-ForCondition -Description "modsec-cycle route with the sidecar healthy" -TimeoutSeconds 90 -RetryIntervalSeconds 2 -Condition {
                 $clean = Invoke-Cycle -Endpoint "/modsec-cycle/ready" -IP $script:IP
                 $crs = Invoke-Cycle -Endpoint "/modsec-cycle/ready?test=../etc" -IP $script:IP
-                return ($clean.StatusCode -eq 200 -and (Get-ResponseHeader $crs $script:Header) -eq "ban:modsec")
+                return ($clean.StatusCode -eq 200 -and (Get-ResponseHeader $crs $script:Header) -eq "a=ban,r=modsec")
             }
             if (-not $ready.Success) {
                 throw "modsec-cycle route never reached a healthy waf-flaky sidecar"
@@ -167,7 +167,7 @@ Describe "WAF admission gates" {
             foreach ($i in 1..$script:TripFailures) {
                 $response = Invoke-Cycle -Endpoint "/modsec-cycle/clean" -IP $script:IP
                 $response.StatusCode | Should -Be 403 -Because "failure $i of $($script:TripFailures) applies the failure action"
-                Get-ResponseHeader $response $script:Header | Should -Be "ban:modsec-failure"
+                Get-ResponseHeader $response $script:Header | Should -Be "a=ban,r=modsec-failure"
             }
 
             # 2. Tripped: ModSec is skipped without the failure action. The AppSec listener on this
@@ -179,13 +179,13 @@ Describe "WAF admission gates" {
             $crs.StatusCode | Should -Be 200 -Because "the sidecar is not called while the gate skips it"
             $drop = Invoke-Cycle -Endpoint "/modsec-cycle/appsec-drop" -IP $script:IP
             $drop.StatusCode | Should -Be 403
-            Get-ResponseHeader $drop $script:Header | Should -Be "ban:appsec" -Because "AppSec keeps protecting while ModSec is skipped"
+            Get-ResponseHeader $drop $script:Header | Should -Be "a=ban,r=appsec" -Because "AppSec keeps protecting while ModSec is skipped"
 
             # 3. Recovery: once the sidecar is back and the cooldown ends, a probe reopens ModSec.
             Start-Container $script:Container
             $recovered = Wait-ForCondition -Description "CRS verdict after the cooldown" -TimeoutSeconds 90 -RetryIntervalSeconds 1 -Condition {
                 $probe = Invoke-Cycle -Endpoint "/modsec-cycle/probe?test=../etc" -IP $script:IP
-                return ((Get-ResponseHeader $probe $script:Header) -eq "ban:modsec")
+                return ((Get-ResponseHeader $probe $script:Header) -eq "a=ban,r=modsec")
             }
             $recovered.Success | Should -Be $true -Because "ModSec must decide again after a successful probe"
             (Invoke-Cycle -Endpoint "/modsec-cycle/clean" -IP $script:IP).StatusCode | Should -Be 200

@@ -170,8 +170,8 @@ func TestHandleBanServeHTTPWithDifferentMethods(t *testing.T) {
 			if rw.Code != http.StatusForbidden {
 				t.Errorf("Expected status code 403, got %d", rw.Code)
 			}
-			if headerValue := rw.Header().Get("X-Test-Remediation"); headerValue != "ban:lapi" {
-				t.Errorf("Expected header X-Test-Remediation to be 'ban:lapi', got %s", headerValue)
+			if headerValue := rw.Header().Get("X-Test-Remediation"); headerValue != "a=ban,r=lapi" {
+				t.Errorf("Expected header X-Test-Remediation to be 'a=ban,r=lapi', got %s", headerValue)
 			}
 			if got := rw.Header().Get("Cache-Control"); got != "no-cache, no-store" {
 				t.Errorf("Expected Cache-Control no-cache, no-store, got %q", got)
@@ -312,8 +312,8 @@ func TestHandleNextServeHTTPRelaysStructuredAppsecChallenge(t *testing.T) {
 	if got := recorder.Header().Get("Set-Cookie"); got != "__crowdsec_challenge=value; Path=/; HttpOnly" {
 		t.Fatalf("expected Set-Cookie relayed, got %q", got)
 	}
-	if got := recorder.Header().Get("X-Remediation"); got != "captcha:challenge" {
-		t.Fatalf("expected custom remediation header captcha:challenge, got %q", got)
+	if got := recorder.Header().Get("X-Remediation"); got != "a=captcha,r=challenge" {
+		t.Fatalf("expected custom remediation header a=captcha,r=challenge, got %q", got)
 	}
 }
 
@@ -391,8 +391,8 @@ func TestHandleNextServeHTTPLegacyAppsecForbiddenFallsBackToBan(t *testing.T) {
 	if recorder.Code != http.StatusForbidden {
 		t.Fatalf("expected fallback ban status 403, got %d", recorder.Code)
 	}
-	if got := recorder.Header().Get("X-Remediation"); got != "ban:appsec-failure" {
-		t.Fatalf("expected fallback remediation header ban:appsec-failure, got %q", got)
+	if got := recorder.Header().Get("X-Remediation"); got != "a=ban,r=appsec-failure" {
+		t.Fatalf("expected fallback remediation header a=ban,r=appsec-failure, got %q", got)
 	}
 }
 
@@ -417,8 +417,8 @@ func TestHandleNextServeHTTPStructuredBanKeepsBanTemplate(t *testing.T) {
 	if got := recorder.Body.String(); got != want {
 		t.Fatalf("appsec ban must keep the configured ban template, got %q want %q", got, want)
 	}
-	if got := recorder.Header().Get("X-Remediation"); got != "ban:appsec" {
-		t.Fatalf("expected remediation header ban:appsec, got %q", got)
+	if got := recorder.Header().Get("X-Remediation"); got != "a=ban,r=appsec" {
+		t.Fatalf("expected remediation header a=ban,r=appsec, got %q", got)
 	}
 }
 
@@ -473,8 +473,8 @@ func TestHandleNextServeHTTPAppsecBanStatus(t *testing.T) {
 			if got := recorder.Body.String(); got != tt.wantBody {
 				t.Fatalf("expected the operator ban page %q, got %q", tt.wantBody, got)
 			}
-			if got := recorder.Header().Get("X-Remediation"); got != "ban:appsec" {
-				t.Fatalf("expected remediation header ban:appsec, got %q", got)
+			if got := recorder.Header().Get("X-Remediation"); got != "a=ban,r=appsec" {
+				t.Fatalf("expected remediation header a=ban,r=appsec, got %q", got)
 			}
 			if got := recorder.Header().Get("Cache-Control"); got != "no-cache, no-store" {
 				t.Fatalf("expected the ban Cache-Control, got %q", got)
@@ -545,8 +545,8 @@ func TestHandleNextServeHTTPEmptyChallengeBodyBansWithBanPage(t *testing.T) {
 			if recorder.Code != http.StatusForbidden {
 				t.Fatalf("expected ban status 403, got %d", recorder.Code)
 			}
-			if got := recorder.Header().Get("X-Remediation"); got != "ban:appsec-challenge-empty" {
-				t.Fatalf("expected ban:appsec-challenge-empty header, got %q", got)
+			if got := recorder.Header().Get("X-Remediation"); got != "a=ban,r=appsec-challenge-empty" {
+				t.Fatalf("expected a=ban,r=appsec-challenge-empty header, got %q", got)
 			}
 			want := "<html>operator ban for 192.0.2.10</html>"
 			if got := recorder.Body.String(); got != want {
@@ -746,8 +746,8 @@ func TestHandleNextServeHTTP_clientDisconnected(t *testing.T) {
 	if rw.wroteStatus {
 		t.Fatalf("must not WriteHeader; got status %d", rw.Code)
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "error:client-disconnected" {
-		t.Fatalf("header=%q want %q", got, "error:client-disconnected")
+	if got := rw.Header().Get("X-Remediation"); got != "a=error,r=client-disconnected" {
+		t.Fatalf("header=%q want %q", got, "a=error,r=client-disconnected")
 	}
 	if got := lapiClient.TestDroppedCount(lapi.OriginPluginAppsecFailure, "ipv4", "ban"); got != 0 {
 		t.Fatalf("dropped ban count=%d want 0", got)
@@ -819,8 +819,8 @@ func TestHandleNextServeHTTP_clientBodyRead(t *testing.T) {
 			if rw.Code != http.StatusBadRequest {
 				t.Fatalf("status=%d want %d", rw.Code, http.StatusBadRequest)
 			}
-			if got := rw.Header().Get("X-Remediation"); got != "error:client-body-read" {
-				t.Fatalf("header=%q want %q", got, "error:client-body-read")
+			if got := rw.Header().Get("X-Remediation"); got != "a=error,r=client-body-read" {
+				t.Fatalf("header=%q want %q", got, "a=error,r=client-body-read")
 			}
 			if got := lapiClient.TestDroppedCount(lapi.OriginPluginAppsecFailure, "ipv4", "ban"); got != 0 {
 				t.Fatalf("dropped ban count=%d want 0", got)
@@ -848,8 +848,8 @@ func TestHandleNextServeHTTP_canceledContextReadErrIsDisconnect(t *testing.T) {
 	if rw.wroteStatus {
 		t.Fatalf("must not WriteHeader; got status %d", rw.Code)
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "error:client-disconnected" {
-		t.Fatalf("header=%q want %q", got, "error:client-disconnected")
+	if got := rw.Header().Get("X-Remediation"); got != "a=error,r=client-disconnected" {
+		t.Fatalf("header=%q want %q", got, "a=error,r=client-disconnected")
 	}
 	if got := lapiClient.TestDroppedCount(lapi.OriginPluginAppsecFailure, "ipv4", "ban"); got != 0 {
 		t.Fatalf("dropped ban count=%d want 0", got)

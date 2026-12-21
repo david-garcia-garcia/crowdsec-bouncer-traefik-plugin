@@ -57,7 +57,7 @@ Describe "CrowdSec Bouncer Captcha Remediation Tests" {
             # Find log entry for captcha endpoint with remediation header
             $result = Find-TraefikLogEntry -LogEntries $logResult.LogEntries -Description "captcha log entry with remediation header" -Condition {
                 param($logEntry)
-                return ($logEntry.RequestPath -eq "/captcha" -and $logEntry.'downstream_X-Crowdsec-Remediation' -eq "captcha:lapi:cscli")
+                return ($logEntry.RequestPath -eq "/captcha" -and $logEntry.'downstream_X-Crowdsec-Remediation' -eq "a=captcha,r=lapi,o=cscli")
             }
             
             $result.Found | Should -Be $true -Because "Custom remediation header should appear in Traefik access logs for captcha decisions"
@@ -84,7 +84,7 @@ Describe "CrowdSec Bouncer Captcha Remediation Tests" {
             # Find log entry for whoami endpoint with ban remediation header (fallback)
             $result = Find-TraefikLogEntry -LogEntries $logResult.LogEntries -Description "whoami log entry with ban fallback header" -Condition {
                 param($logEntry)
-                return ($logEntry.RequestPath -eq "/whoami" -and $logEntry.'downstream_X-Crowdsec-Remediation' -eq "ban:captcha-downgrade")
+                return ($logEntry.RequestPath -eq "/whoami" -and $logEntry.'downstream_X-Crowdsec-Remediation' -eq "a=ban,r=captcha-downgrade")
             }
             
             $result.Found | Should -Be $true -Because "Should fallback to ban remediation when captcha is not configured"
@@ -111,7 +111,7 @@ Describe "CrowdSec Bouncer Captcha Remediation Tests" {
             # Find log entry for captcha endpoint with ban remediation header
             $result = Find-TraefikLogEntry -LogEntries $logResult.LogEntries -Description "captcha endpoint log entry with ban header" -Condition {
                 param($logEntry)
-                return ($logEntry.RequestPath -eq "/captcha" -and $logEntry.'downstream_X-Crowdsec-Remediation' -eq "ban:lapi:cscli")
+                return ($logEntry.RequestPath -eq "/captcha" -and $logEntry.'downstream_X-Crowdsec-Remediation' -eq "a=ban,r=lapi,o=cscli")
             }
             
             $result.Found | Should -Be $true -Because "Ban decision should result in ban remediation even on captcha-configured endpoint"
@@ -309,7 +309,7 @@ Describe "CrowdSec Bouncer Captcha Remediation Tests" {
             $page = Test-HttpRequest -Endpoint "/captcha-appsec/verdict" -IP $ip -TraefikUrl $script:TraefikUrl
             $page.StatusCode | Should -Be 200 -Because "the router renders its captcha page; content=$($page.Content)"
             $page.Content | Should -Match "E2E captcha challenge"
-            [string]$page.Headers["X-Crowdsec-Remediation"] | Should -Be "captcha:appsec"
+            [string]$page.Headers["X-Crowdsec-Remediation"] | Should -Be "a=captcha,r=appsec"
 
             # AppSec answers the form POST with captcha again; the gate validates the token.
             $formHeaders = @{ "Content-Type" = "application/x-www-form-urlencoded" }
@@ -318,7 +318,7 @@ Describe "CrowdSec Bouncer Captcha Remediation Tests" {
                 -MaximumRedirection 0
             $solve.StatusCode | Should -Be 302
             [string]$solve.Headers["Set-Cookie"] | Should -Match "crowdsec_captcha_gate="
-            [string]$solve.Headers["X-Crowdsec-Remediation"] | Should -Be "captcha:solved"
+            [string]$solve.Headers["X-Crowdsec-Remediation"] | Should -Be "a=captcha,r=solved"
             $cookieHeaders = @{ Cookie = (([string]$solve.Headers["Set-Cookie"]) -split ';')[0].Trim() }
 
             # AppSec still says captcha; the gate cookie lets the request through.
@@ -334,7 +334,7 @@ Describe "CrowdSec Bouncer Captcha Remediation Tests" {
             $page = Test-HttpRequest -Endpoint "/captcha-appsec/verdict-get" -IP $ip -TraefikUrl $script:TraefikUrl
             $page.StatusCode | Should -Be 200
             $page.Content | Should -Match "E2E captcha challenge"
-            [string]$page.Headers["X-Crowdsec-Remediation"] | Should -Be "captcha:appsec"
+            [string]$page.Headers["X-Crowdsec-Remediation"] | Should -Be "a=captcha,r=appsec"
 
             # The hook asks on GET only: CrowdSec allows this POST, and the challenge marker keeps it off the origin.
             $formHeaders = @{ "Content-Type" = "application/x-www-form-urlencoded" }

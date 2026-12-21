@@ -24,10 +24,10 @@ The sidecar only inspects. After the CRS request phases (headers and body), Apac
 | Sidecar answer | What the plugin does | Verdict header |
 | --- | --- | --- |
 | 2xx | Continues to your application. | none |
-| 3xx or 4xx | Blocks. The visitor gets the sidecar's response: its status, its page, and its headers except hop-by-hop ones and `Server`. When the sidecar sends no `Cache-Control`, the response carries `Cache-Control: no-cache, no-store`, so a cache in front of Traefik does not store the block. Redirects are not followed. | `ban:modsec` |
-| 5xx, timeout, or unreachable | No verdict: applies `bouncerModsecFailureAction`, or `bouncerModsecBackOffAction` while the backoff gate skips the sidecar (see [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff)). | `ban:modsec-failure`, `captcha:modsec-failure`, `ban:modsec-backoff`, `captcha:modsec-backoff`, or none |
+| 3xx or 4xx | Blocks. The visitor gets the sidecar's response: its status, its page, and its headers except hop-by-hop ones and `Server`. When the sidecar sends no `Cache-Control`, the response carries `Cache-Control: no-cache, no-store`, so a cache in front of Traefik does not store the block. Redirects are not followed. | `a=ban,r=modsec` |
+| 5xx, timeout, or unreachable | No verdict: applies `bouncerModsecFailureAction`, or `bouncerModsecBackOffAction` while the backoff gate skips the sidecar (see [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff)). | `a=ban,r=modsec-failure`, `a=captcha,r=modsec-failure`, `a=ban,r=modsec-backoff`, `a=captcha,r=modsec-backoff`, or none |
 | Not called: body over `modsecBodyLimit` | HTTP 413. | none |
-| Not called: a body without `Content-Length` that does not arrive within `modsecBodyReadTimeout` | HTTP 400, whatever `bouncerModsecFailureAction` says. | `error:body-read-timeout` |
+| Not called: a body without `Content-Length` that does not arrive within `modsecBodyReadTimeout` | HTTP 400, whatever `bouncerModsecFailureAction` says. | `a=error,r=body-read-timeout` |
 
 Request bodies:
 
@@ -156,7 +156,7 @@ The ModSec leg works without LAPI or AppSec too: `lapiEnabled: false` with only 
 **4. Check it.**
 
 ```bash
-curl -i "http://localhost:8000/?file=../../etc/passwd"   # 403, X-Crowdsec-Remediation: ban:modsec
+curl -i "http://localhost:8000/?file=../../etc/passwd"   # 403, X-Crowdsec-Remediation: a=ban,r=modsec
 curl -i http://localhost:8000/                          # 200, no header
 ```
 
@@ -175,7 +175,7 @@ SecRule REQUEST_URI "@beginsWith /api/search" \
     "id:1000200,phase:1,pass,nolog,ctl:ruleRemoveById=920170"
 ```
 
-The 400 of the first rule reaches the visitor as a block (`ban:modsec`), like any 4xx from the sidecar. Raise the paranoia level or lower the anomaly threshold only after watching the log for false positives.
+The 400 of the first rule reaches the visitor as a block (`a=ban,r=modsec`), like any 4xx from the sidecar. Raise the paranoia level or lower the anomaly threshold only after watching the log for false positives.
 
 ## Read why a request was blocked
 
