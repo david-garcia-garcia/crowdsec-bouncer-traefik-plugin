@@ -12,5 +12,5 @@ src: 3f71281cacf1903f
 requirement: requirement.md
 comments: none
 explore: explore.md
-change: none
+change: build-trusted-ip-checkers-once
 pr: { id: 254, url: https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/254 }
