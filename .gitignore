@@ -35,3 +35,4 @@ tmp/
 # Documentation site build output
 docs-site/.build/
 docs-site/.site/
+docs-site/__pycache__/
