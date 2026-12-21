@@ -22,7 +22,7 @@ Proof: unit tests cover an unknown AppSec action with a body (exactly `no-cache,
 Ready for review. 0 items remain.
 
 Priority: P2 — a shared cache in front of Traefik can serve one visitor's block page to others; limited to deployments with such a cache and WAF responses that carry no Cache-Control.
-Reviewed head: a5cc42b5
+Reviewed head: 4c23ce6e
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -89,7 +89,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 4 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | a5cc42b5ec349349e8b5e279788bdb7e75a4aac2 | Card must match the branch you measured |
+| Reviewed head | 4c23ce6eb5abb187627c4f31002ee4c71abfe29b | Card must match the branch you measured |
 
 ### Stored data model
 None.
