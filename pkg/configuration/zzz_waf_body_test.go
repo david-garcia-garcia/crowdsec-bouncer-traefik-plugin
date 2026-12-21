@@ -15,11 +15,11 @@ func TestNew_WafBodyDefaults(t *testing.T) {
 	if cfg.AppsecBodyLimit != 10485760 {
 		t.Fatalf("appsecBodyLimit default = %d, want 10485760", cfg.AppsecBodyLimit)
 	}
-	if cfg.AppsecBodyReadTimeoutSeconds != 30 {
-		t.Fatalf("appsecBodyReadTimeoutSeconds default = %d, want 30", cfg.AppsecBodyReadTimeoutSeconds)
+	if cfg.AppsecBodyReadTimeout != "30s" {
+		t.Fatalf("appsecBodyReadTimeout default = %q, want 30s", cfg.AppsecBodyReadTimeout)
 	}
-	if cfg.ModsecBodyReadTimeoutSeconds != 30 {
-		t.Fatalf("modsecBodyReadTimeoutSeconds default = %d, want 30", cfg.ModsecBodyReadTimeoutSeconds)
+	if cfg.ModsecBodyReadTimeout != "30s" {
+		t.Fatalf("modsecBodyReadTimeout default = %q, want 30s", cfg.ModsecBodyReadTimeout)
 	}
 }
 
@@ -41,7 +41,7 @@ func TestEffectiveAppsecBodyLimit(t *testing.T) {
 	}
 }
 
-// TestValidateParams_WafBodyReadTimeouts proves each leg's body read timeout is at least 1.
+// TestValidateParams_WafBodyReadTimeouts proves each leg's body read timeout must be a positive duration.
 func TestValidateParams_WafBodyReadTimeouts(t *testing.T) {
 	log := logger.New("INFO")
 	if err := ValidateParams(getMinimalConfig(), log); err != nil {
@@ -49,17 +49,17 @@ func TestValidateParams_WafBodyReadTimeouts(t *testing.T) {
 	}
 
 	appsecZero := getMinimalConfig()
-	appsecZero.AppsecBodyReadTimeoutSeconds = 0
+	appsecZero.AppsecBodyReadTimeout = "0s"
 	err := ValidateParams(appsecZero, log)
-	if err == nil || !strings.Contains(err.Error(), "AppsecBodyReadTimeoutSeconds: cannot be less than 1") {
-		t.Fatalf("appsecBodyReadTimeoutSeconds 0: %v", err)
+	if err == nil || !strings.HasPrefix(err.Error(), "AppsecBodyReadTimeout: ") {
+		t.Fatalf("appsecBodyReadTimeout 0s: %v", err)
 	}
 
 	modsecZero := getMinimalConfig()
-	modsecZero.ModsecBodyReadTimeoutSeconds = 0
+	modsecZero.ModsecBodyReadTimeout = "0s"
 	err = ValidateParams(modsecZero, log)
-	if err == nil || !strings.Contains(err.Error(), "ModsecBodyReadTimeoutSeconds: cannot be less than 1") {
-		t.Fatalf("modsecBodyReadTimeoutSeconds 0: %v", err)
+	if err == nil || !strings.HasPrefix(err.Error(), "ModsecBodyReadTimeout: ") {
+		t.Fatalf("modsecBodyReadTimeout 0s: %v", err)
 	}
 }
 
@@ -79,10 +79,10 @@ func TestValidateParams_AppsecBodyLimitNotRangeChecked(t *testing.T) {
 // the other leg keeps its default.
 func TestWafBodyReadTimeouts_oneKeyDoesNotMoveTheOther(t *testing.T) {
 	cfg := New()
-	if err := json.Unmarshal([]byte(`{"appsecBodyReadTimeoutSeconds":5}`), cfg); err != nil {
+	if err := json.Unmarshal([]byte(`{"appsecBodyReadTimeout":"5s"}`), cfg); err != nil {
 		t.Fatal(err)
 	}
-	if cfg.AppsecBodyReadTimeoutSeconds != 5 || cfg.ModsecBodyReadTimeoutSeconds != 30 {
-		t.Fatalf("appsec=%d modsec=%d, want 5 and 30", cfg.AppsecBodyReadTimeoutSeconds, cfg.ModsecBodyReadTimeoutSeconds)
+	if cfg.AppsecBodyReadTimeout != "5s" || cfg.ModsecBodyReadTimeout != "30s" {
+		t.Fatalf("appsec=%q modsec=%q, want 5s and 30s", cfg.AppsecBodyReadTimeout, cfg.ModsecBodyReadTimeout)
 	}
 }

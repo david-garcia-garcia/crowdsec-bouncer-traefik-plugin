@@ -47,9 +47,9 @@ func TestOpen_P2KnobChangeSplitsClient(t *testing.T) {
 		{name: "path", mut: func(c *configuration.Config) { c.AppsecPath = "/waf" }},
 		{name: "key", mut: func(c *configuration.Config) { c.AppsecKey = "other" }},
 		{name: "bodyLimit", mut: func(c *configuration.Config) { c.AppsecBodyLimit = 200 }},
-		{name: "bodyReadTimeout", mut: func(c *configuration.Config) { c.AppsecBodyReadTimeoutSeconds = 5 }},
+		{name: "bodyReadTimeout", mut: func(c *configuration.Config) { c.AppsecBodyReadTimeout = "5s" }},
 		{name: "tls", mut: func(c *configuration.Config) { c.AppsecTLSInsecureVerify = false }},
-		{name: "timeout", mut: func(c *configuration.Config) { c.AppsecHTTPTimeoutSeconds = 30 }},
+		{name: "timeout", mut: func(c *configuration.Config) { c.AppsecHTTPTimeout = "30s" }},
 		{name: "backoff", mut: func(c *configuration.Config) { c.AppsecUnhealthyBackOffPeriodSecs = 30 }},
 	}
 	for _, tc := range cases {
@@ -144,8 +144,26 @@ func TestOpen_P4OmittedSchemeFollowsLAPI(t *testing.T) {
 func TestKey_TimeoutKnobsChangeIdentity(t *testing.T) {
 	base := testAppsecConfig("127.0.0.1:1")
 	timeouts := testAppsecConfig("127.0.0.1:1")
-	timeouts.AppsecHTTPTimeoutSeconds = 30
+	timeouts.AppsecHTTPTimeout = "30s"
 	if Key(base, "mw") == Key(timeouts, "mw") {
 		t.Fatal("HTTP timeout knobs must change AppSec Key")
+	}
+	bodyRead := testAppsecConfig("127.0.0.1:1")
+	bodyRead.AppsecBodyReadTimeout = "5s"
+	if Key(base, "mw") == Key(bodyRead, "mw") {
+		t.Fatal("a body read timeout change must change AppSec Key")
+	}
+}
+
+// TestKey_TimeoutsAreParsed proves the identity holds parsed durations: the same value written
+// another way keeps the Key.
+func TestKey_TimeoutsAreParsed(t *testing.T) {
+	base := testAppsecConfig("127.0.0.1:1")
+	base.AppsecHTTPTimeout = "2s"
+	same := testAppsecConfig("127.0.0.1:1")
+	same.AppsecHTTPTimeout = "2000ms"
+	same.AppsecBodyReadTimeout = "0.5m"
+	if Key(base, "mw") != Key(same, "mw") {
+		t.Fatal("2s / 2000ms and 30s / 0.5m must give the same AppSec Key")
 	}
 }

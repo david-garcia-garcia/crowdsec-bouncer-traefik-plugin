@@ -90,6 +90,10 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, m
 		log.Error("New:getTLSConfigCrowdsec fail to get tlsAppsecConfig", "error", err)
 		return nil, err
 	}
+	bodyReadTimeout, err := configuration.AppsecBodyReadTimeoutDuration(config)
+	if err != nil {
+		return nil, err
+	}
 	gate, err := admission.New(admission.Config{
 		Leg:        gateKey,
 		PeriodSecs: config.AppsecUnhealthyBackOffPeriodSecs,
@@ -104,7 +108,7 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, m
 		appsecHost:      config.AppsecHost,
 		appsecPath:      config.AppsecPath,
 		appsecBodyLimit: configuration.EffectiveAppsecBodyLimit(config.AppsecBodyLimit),
-		bodyReadTimeout: time.Duration(config.AppsecBodyReadTimeoutSeconds) * time.Second,
+		bodyReadTimeout: bodyReadTimeout,
 		middlewareName:  middlewareName,
 		instanceName:    config.AppsecInstanceName,
 		sessionKey:      bindKey,
@@ -161,10 +165,10 @@ func (c *Client) Wake() {
 	c.log.Debug(MsgInstanceWaking, "incarnation", c.incarnation, "reason", "waking")
 }
 
-// BodyReadTimeoutSeconds is appsecBodyReadTimeoutSeconds: the total time this Client waits for a
-// body without Content-Length. The bouncer logs it when the deadline blocks a request.
-func (c *Client) BodyReadTimeoutSeconds() int64 {
-	return int64(c.bodyReadTimeout / time.Second)
+// BodyReadTimeout is appsecBodyReadTimeout: the total time this Client waits for a body without
+// Content-Length. The bouncer logs it when the deadline blocks a request.
+func (c *Client) BodyReadTimeout() time.Duration {
+	return c.bodyReadTimeout
 }
 
 // Incarnation is unique per Client create.

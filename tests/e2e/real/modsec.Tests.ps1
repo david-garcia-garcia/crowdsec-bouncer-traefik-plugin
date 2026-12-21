@@ -174,7 +174,7 @@ Describe "CrowdSec Bouncer ModSec CRS sidecar" {
     }
 
     # HTTP/2 (h2c) bodies without Content-Length: read and inspected like any other, under
-    # modsecBodyReadTimeoutSeconds (upstream issue maxlerebourg/crowdsec-bouncer-traefik-plugin#405).
+    # modsecBodyReadTimeout (upstream issue maxlerebourg/crowdsec-bouncer-traefik-plugin#405).
     Context "Bodies without Content-Length over HTTP/2" -Tag "modsec" {
         It "Should let the restic init shape through: an empty POST without Content-Length" {
             $response = Invoke-H2cUnknownLengthRequest -Endpoint "/modsec-allow/restic-repo/?create=true" -IP $script:ClientIP -TraefikUrl $script:TraefikUrl
@@ -200,7 +200,7 @@ Describe "CrowdSec Bouncer ModSec CRS sidecar" {
         It "Should answer 400 error:body-read-timeout at the deadline for a body that stalls" {
             $response = Invoke-H2cUnknownLengthRequest -Endpoint "/modsec-stall/upload" -IP $script:ClientIP -TraefikUrl $script:TraefikUrl `
                 -BodyText "x" -ContentType "application/octet-stream" -StallSeconds 8
-            $response.StatusCode | Should -Be 400 -Because "modsecBodyReadTimeoutSeconds blocks whatever bouncerModsecFailureAction says"
+            $response.StatusCode | Should -Be 400 -Because "modsecBodyReadTimeout blocks whatever bouncerModsecFailureAction says"
             Get-ResponseHeader $response $script:Header | Should -Be "error:body-read-timeout"
             $response.Content | Should -Not -Match "Hostname:" -Because "the origin must not be called"
             $response.ElapsedMs | Should -BeLessThan 6000 -Because "the plugin cuts the read at the 2 s deadline, before the body ends at 8 s"

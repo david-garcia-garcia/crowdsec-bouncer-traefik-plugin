@@ -248,7 +248,7 @@ func (c *Client) Close() {
 	defer c.mu.Unlock()
 	c.gate.Close()
 	if current := c.currentTransport(); current != nil {
-		closeIdle(current.httpClient)
+		closeIdle(current.liveClient)
 	}
 	c.log.Info(MsgConnectionClosed, "incarnation", c.incarnation, "mode", c.crowdsecMode, "host", c.crowdsecHost, "reason", "closed")
 	dropStreamOwner(c.crowdsecHost, c.lapiKey, c.middlewareName)

@@ -58,7 +58,7 @@ func stalledTestRequest(t *testing.T) *http.Request {
 	return unknownLengthTestRequest(t, &stallingTestBody{cut: make(chan struct{})})
 }
 
-// oneSecondReadTimeoutAppsec is an AppSec client with appsecBodyReadTimeoutSeconds 1 that counts its
+// oneSecondReadTimeoutAppsec is an AppSec client with appsecBodyReadTimeout 1s that counts its
 // calls and allows every request.
 func oneSecondReadTimeoutAppsec(t *testing.T, hits *atomic.Int32) *appsec.Client {
 	t.Helper()
@@ -75,7 +75,7 @@ func oneSecondReadTimeoutAppsec(t *testing.T, hits *atomic.Int32) *appsec.Client
 	cfg.AppsecEnabled = true
 	cfg.AppsecHost = u.Host
 	cfg.AppsecScheme = "http"
-	cfg.AppsecBodyReadTimeoutSeconds = 1
+	cfg.AppsecBodyReadTimeout = "1s"
 	cfg.AppsecUnhealthyBackOffPeriodSecs = 0
 	client, err := appsec.New(cfg, logger.New("ERROR"), "test", "n", "k")
 	if err != nil {
@@ -85,7 +85,7 @@ func oneSecondReadTimeoutAppsec(t *testing.T, hits *atomic.Int32) *appsec.Client
 	return client
 }
 
-// oneSecondReadTimeoutModsec is a ModSec client with modsecBodyReadTimeoutSeconds 1 that counts its calls
+// oneSecondReadTimeoutModsec is a ModSec client with modsecBodyReadTimeout 1s that counts its calls
 // and allows every request.
 func oneSecondReadTimeoutModsec(t *testing.T, hits *atomic.Int32) *modsecurity.Client {
 	t.Helper()
@@ -94,7 +94,7 @@ func oneSecondReadTimeoutModsec(t *testing.T, hits *atomic.Int32) *modsecurity.C
 	cfg := configuration.New()
 	cfg.ModsecEnabled = true
 	cfg.ModsecURL = sidecar.URL
-	cfg.ModsecBodyReadTimeoutSeconds = 1
+	cfg.ModsecBodyReadTimeout = "1s"
 	client, err := modsecurity.New(cfg, slog.Default(), "test", "n", "k")
 	if err != nil {
 		t.Fatal(err)
@@ -166,10 +166,13 @@ func assertStalledBodyIs400(t *testing.T, leg, failureAction string) {
 func TestServeHTTP_bodyReadTimeoutWarnsOncePerWindowPerLeg(t *testing.T) {
 	logger.ResetDebounceForTest()
 	t.Cleanup(logger.ResetDebounceForTest)
-	for _, tc := range []struct{ leg, msg string }{
-		{legAppsec, msgAppsecBodyReadTimeout},
-		{legModsec, msgModsecBodyReadTimeout},
+	for _, tc := range []struct{ leg, msg, key string }{
+		{legAppsec, msgAppsecBodyReadTimeout, "appsecBodyReadTimeout;"},
+		{legModsec, msgModsecBodyReadTimeout, "modsecBodyReadTimeout;"},
 	} {
+		if !strings.Contains(tc.msg, " within "+tc.key) {
+			t.Fatalf("%s: WARN text %q must name the config key %s", tc.leg, tc.msg, strings.TrimSuffix(tc.key, ";"))
+		}
 		var hits atomic.Int32
 		b, _ := bodyReadTimeoutTestBouncer(t, tc.leg, configuration.FailureActionBan, nil, &hits)
 		log, sink := newTestLogSink(slog.LevelWarn)
@@ -185,7 +188,7 @@ func TestServeHTTP_bodyReadTimeoutWarnsOncePerWindowPerLeg(t *testing.T) {
 		if got := strings.Count(logged, tc.msg); got != 1 {
 			t.Fatalf("%s: WARN lines=%d want 1\n%s", tc.leg, got, logged)
 		}
-		for _, attr := range []string{`"level":"WARN"`, `"ip":"203.0.113.40"`, `"method":"POST"`, `"host":"example.com"`, `"path":"/upload"`, `"timeoutSeconds":1`} {
+		for _, attr := range []string{`"level":"WARN"`, `"ip":"203.0.113.40"`, `"method":"POST"`, `"host":"example.com"`, `"path":"/upload"`, `"timeout":"1s"`} {
 			if !strings.Contains(logged, attr) {
 				t.Fatalf("%s: WARN missing %s\n%s", tc.leg, attr, logged)
 			}

@@ -39,7 +39,7 @@ var (
 //     wafhop.ErrClientDisconnected, or wafhop.ErrClientBodyRead.
 //
 // Any body is read before admission, with or without Content-Length. ctrl is the inbound request's
-// response controller: a body without Content-Length is read under modsecBodyReadTimeoutSeconds, and
+// response controller: a body without Content-Length is read under modsecBodyReadTimeout, and
 // ctrl cuts that read when the deadline fires (nil falls back to closing the body, which cuts HTTP/2 only).
 func (c *Client) Inspect(req *http.Request, ctrl *http.ResponseController) (*http.Response, error) {
 	var body []byte

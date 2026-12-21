@@ -312,13 +312,14 @@ func testBypassCaptchaLiveBouncer(t *testing.T, remap map[string]map[string]stri
 		t.Fatal(err)
 	}
 	lapiClient, err := lapi.New(&configuration.Config{
-		LapiHTTPTimeoutSeconds: 10,
-		LapiHost:               lapiURL.Host,
-		LapiKey:                "test-key",
-		LapiMode:               configuration.LiveMode,
-		LapiPath:               "/",
-		LapiScheme:             lapiURL.Scheme,
-		LapiTLSInsecureVerify:  true,
+		LapiHTTPTimeout:       "10s",
+		LapiStreamTimeout:     "60s",
+		LapiHost:              lapiURL.Host,
+		LapiKey:               "test-key",
+		LapiMode:              configuration.LiveMode,
+		LapiPath:              "/",
+		LapiScheme:            lapiURL.Scheme,
+		LapiTLSInsecureVerify: true,
 	}, log, "test", decisionstore.NewMemory(log), "bypass-captcha-live", "bypass-captcha-live")
 	if err != nil {
 		t.Fatal(err)

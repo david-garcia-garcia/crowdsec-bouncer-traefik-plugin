@@ -40,14 +40,14 @@ func TestQuery_NilTransportUsesFailureAction(t *testing.T) {
 func TestAdoptTransport_TimeoutChangeIsReportedOnce(t *testing.T) {
 	log := logger.New("ERROR")
 	cfg := testAppsecConfig("appsec.example:7422")
-	cfg.AppsecHTTPTimeoutSeconds = 10
+	cfg.AppsecHTTPTimeout = "10s"
 	client, err := New(cfg, log, "test", "router", "bind")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(client.Close)
 
-	cfg.AppsecHTTPTimeoutSeconds = 3
+	cfg.AppsecHTTPTimeout = "3s"
 	replaced, err := client.AdoptTransport(cfg)
 	if err != nil {
 		t.Fatal(err)

@@ -20,7 +20,7 @@ http:
           appsecBodyLimit: "1048576"
           appsecEnabled: "true"
           appsecHost: crowdsec:7424
-          appsecHttpTimeoutSeconds: "10"
+          appsecHttpTimeout: "10s"
           appsecKey: c51a1c70000000000000000000000005
           appsecUnhealthyBackOffPeriodSecs: "0"
           bouncerEnabled: "true"

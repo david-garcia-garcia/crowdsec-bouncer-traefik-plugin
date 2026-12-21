@@ -159,9 +159,9 @@ func TestOpen_connectionKnobsSplitClient(t *testing.T) {
 	}
 	for name, change := range map[string]func(*configuration.Config){
 		"url":             func(c *configuration.Config) { c.ModsecURL = "http://127.0.0.1:2" },
-		"timeout":         func(c *configuration.Config) { c.ModsecHTTPTimeoutSeconds = 30 },
+		"timeout":         func(c *configuration.Config) { c.ModsecHTTPTimeout = "30s" },
 		"bodyLimit":       func(c *configuration.Config) { c.ModsecBodyLimit = 1024 },
-		"bodyReadTimeout": func(c *configuration.Config) { c.ModsecBodyReadTimeoutSeconds = 5 },
+		"bodyReadTimeout": func(c *configuration.Config) { c.ModsecBodyReadTimeout = "5s" },
 	} {
 		cfg := testModsecConfig("http://127.0.0.1:1")
 		change(cfg)
@@ -175,5 +175,17 @@ func TestOpen_connectionKnobsSplitClient(t *testing.T) {
 		if OwnershipKey(cfg, "same") == OwnershipKey(testModsecConfig("http://127.0.0.1:1"), "same") {
 			t.Fatalf("%s change must change the ownership key", name)
 		}
+	}
+}
+
+// TestOwnershipKey_timeoutsAreParsed proves the identity holds parsed durations: the same values
+// written another way keep the ownership key.
+func TestOwnershipKey_timeoutsAreParsed(t *testing.T) {
+	base := testModsecConfig("http://127.0.0.1:1")
+	same := testModsecConfig("http://127.0.0.1:1")
+	same.ModsecHTTPTimeout = "10000ms"
+	same.ModsecBodyReadTimeout = "0.5m"
+	if OwnershipKey(base, "same") != OwnershipKey(same, "same") {
+		t.Fatal("10s / 10000ms and 30s / 0.5m must give the same ownership key")
 	}
 }

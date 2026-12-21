@@ -192,7 +192,7 @@ func Test_ValidateParams(t *testing.T) { //nolint:maintidx
 		return cfg
 	}
 	cfgModsecTimeoutZero := getMinimalConfig()
-	cfgModsecTimeoutZero.ModsecHTTPTimeoutSeconds = 0
+	cfgModsecTimeoutZero.ModsecHTTPTimeout = "0s"
 	cfgModsecCaptchaOwner := getMinimalConfig()
 	cfgModsecCaptchaOwner.BouncerModsecFailureAction = FailureActionCaptcha
 	cfgModsecCaptchaOwner.CaptchaEnabled = true
@@ -416,7 +416,7 @@ func Test_ValidateParams(t *testing.T) { //nolint:maintidx
 		{name: "Enabled ModSec with a URL query fails", args: args{config: modsecURLCase("http://waf:8080?x=1")}, wantErr: true, wantErrContains: "ModsecURL"},
 		{name: "Enabled ModSec with a URL fragment fails", args: args{config: modsecURLCase("http://waf:8080#x")}, wantErr: true, wantErrContains: "ModsecURL"},
 		{name: "Enabled ModSec with a path prefix passes", args: args{config: modsecURLCase("https://waf:8443/inspect")}, wantErr: false},
-		{name: "ModSec HTTP timeout 0 fails", args: args{config: cfgModsecTimeoutZero}, wantErr: true, wantErrContains: "ModsecHTTPTimeoutSeconds"},
+		{name: "ModSec HTTP timeout 0 fails", args: args{config: cfgModsecTimeoutZero}, wantErr: true, wantErrContains: "ModsecHTTPTimeout: "},
 		{name: "ModSec failure action captcha with a captcha owner passes", args: args{config: cfgModsecCaptchaOwner}, wantErr: false},
 		{name: "Old ModSec failMode value open fails", args: args{config: cfgModsecFailureActionOpen}, wantErr: true, wantErrContains: "BouncerModsecFailureAction"},
 		{name: "ModSec failure action ban passes", args: args{config: cfgModsecFailureActionBan}, wantErr: false},
@@ -1134,8 +1134,8 @@ func TestNew_ModsecAndAppsecBackoffDefaults(t *testing.T) {
 	if cfg.ModsecBodyLimit != DefaultModsecBodyLimit {
 		t.Fatalf("ModsecBodyLimit=%d want %d", cfg.ModsecBodyLimit, DefaultModsecBodyLimit)
 	}
-	if cfg.ModsecHTTPTimeoutSeconds != 10 {
-		t.Fatalf("ModsecHTTPTimeoutSeconds=%d want 10", cfg.ModsecHTTPTimeoutSeconds)
+	if cfg.ModsecHTTPTimeout != "10s" {
+		t.Fatalf("ModsecHTTPTimeout=%q want 10s", cfg.ModsecHTTPTimeout)
 	}
 	if cfg.ModsecUnhealthyBackOffPeriodSecs != 10 {
 		t.Fatalf("Modsec backoff=%d want 10", cfg.ModsecUnhealthyBackOffPeriodSecs)

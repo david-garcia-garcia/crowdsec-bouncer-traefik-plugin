@@ -88,7 +88,7 @@ body() {
   echo "[$SCENARIO] request http1.1 chunked POST with a bad body is blocked (AppSec 403)"
   assert_status "http://127.0.0.1:${WEB_PORT}/foo" 403 -H "X-Forwarded-For: 1.2.3.4" --http1.1 -H "Transfer-Encoding: chunked" -X POST -d "a=0&"
 
-  # Body read deadline (/stream: appsecBodyReadTimeoutSeconds 2, failure action passthrough).
+  # Body read deadline (/stream: appsecBodyReadTimeout 2s, failure action passthrough).
   # curl sends a body without Content-Length from stdin. It only sends the request once stdin yields
   # its first byte, so each body starts at once and then pauses; a 5 s pause is past the deadline.
   # Traefik's access log shows when it answered: at the 2 s deadline on both protocols (Traefik

@@ -108,7 +108,7 @@ func Test_appsecQuery_contentLengthDoesNotChangeForwardedBytes(t *testing.T) {
 }
 
 // Test_appsecQuery_streamHitsTheDeadline proves a body that never ends (gRPC client stream) is
-// ErrBodyReadTimeout after appsecBodyReadTimeoutSeconds, AppSec is not called, and the failure action
+// ErrBodyReadTimeout after appsecBodyReadTimeout, AppSec is not called, and the failure action
 // does not change that.
 func Test_appsecQuery_streamHitsTheDeadline(t *testing.T) {
 	for _, failureAction := range unknownLengthTestFailureActions() {

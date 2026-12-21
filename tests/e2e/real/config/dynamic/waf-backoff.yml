@@ -46,7 +46,7 @@ http:
         bouncer:
           appsecEnabled: "true"
           appsecHost: waf-5xx:80
-          appsecHttpTimeoutSeconds: "2"
+          appsecHttpTimeout: "2s"
           appsecKey: c51a1c70000000000000000000000005
           appsecPath: /waf-backoff-default
           bouncerEnabled: "true"
@@ -63,7 +63,7 @@ http:
         bouncer:
           appsecEnabled: "true"
           appsecHost: appsec-flaky:80
-          appsecHttpTimeoutSeconds: "2"
+          appsecHttpTimeout: "2s"
           appsecInstanceName: appsec-cycle
           appsecKey: c51a1c70000000000000000000000005
           appsecUnhealthyBackOffPeriodSecs: "10"
@@ -77,7 +77,7 @@ http:
           logFormat: json
           logLevel: DEBUG
           modsecEnabled: "true"
-          modsecHttpTimeoutSeconds: "10"
+          modsecHttpTimeout: "10s"
           modsecUrl: http://waf:8080
           reclaimGraceSeconds: "2"
     bouncer-appsec-backoff-ban:
@@ -99,7 +99,7 @@ http:
         bouncer:
           appsecEnabled: "true"
           appsecHost: crowdsec:7424
-          appsecHttpTimeoutSeconds: "10"
+          appsecHttpTimeout: "10s"
           appsecKey: c51a1c70000000000000000000000005
           appsecUnhealthyBackOffPeriodSecs: "0"
           bouncerEnabled: "true"
@@ -112,7 +112,7 @@ http:
           logFormat: json
           logLevel: DEBUG
           modsecEnabled: "true"
-          modsecHttpTimeoutSeconds: "2"
+          modsecHttpTimeout: "2s"
           modsecUnhealthyBackOffPeriodSecs: "10"
           modsecUrl: http://waf-flaky:8080
           reclaimGraceSeconds: "2"

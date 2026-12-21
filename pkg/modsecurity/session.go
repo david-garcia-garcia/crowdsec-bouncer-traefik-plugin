@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/reclaim"
@@ -18,21 +19,24 @@ const ownerKeyPrefix = "modsec:owner:"
 // ownership is the ModSec Open-key payload: middleware name plus sidecar knobs.
 // Slot name, bounce, the per-router failure action, LAPI, AppSec, and captcha stay off it.
 type ownership struct {
-	MiddlewareName             string `json:"middlewareName"`
-	URL                        string `json:"url"`
-	HTTPTimeoutSeconds         int64  `json:"httpTimeoutSeconds"`
-	BodyLimit                  int64  `json:"bodyLimit"`
-	BodyReadTimeoutSeconds     int64  `json:"bodyReadTimeoutSeconds"`
-	UnhealthyBackOffPeriodSecs int64  `json:"unhealthyBackOffPeriodSecs"`
+	MiddlewareName             string        `json:"middlewareName"`
+	URL                        string        `json:"url"`
+	HTTPTimeout                time.Duration `json:"httpTimeout"`
+	BodyLimit                  int64         `json:"bodyLimit"`
+	BodyReadTimeout            time.Duration `json:"bodyReadTimeout"`
+	UnhealthyBackOffPeriodSecs int64         `json:"unhealthyBackOffPeriodSecs"`
 }
 
 func ownershipFrom(cfg *configuration.Config, middlewareName string) ownership {
+	// Parsed durations, so 2s and 2000ms share an instance; ValidateParams already rejected bad values.
+	httpTimeout, _ := configuration.ModsecHTTPTimeoutDuration(cfg)
+	bodyReadTimeout, _ := configuration.ModsecBodyReadTimeoutDuration(cfg)
 	return ownership{
 		MiddlewareName:             middlewareName,
 		URL:                        cfg.ModsecURL,
-		HTTPTimeoutSeconds:         cfg.ModsecHTTPTimeoutSeconds,
+		HTTPTimeout:                httpTimeout,
 		BodyLimit:                  cfg.ModsecBodyLimit,
-		BodyReadTimeoutSeconds:     cfg.ModsecBodyReadTimeoutSeconds,
+		BodyReadTimeout:            bodyReadTimeout,
 		UnhealthyBackOffPeriodSecs: cfg.ModsecUnhealthyBackOffPeriodSecs,
 	}
 }

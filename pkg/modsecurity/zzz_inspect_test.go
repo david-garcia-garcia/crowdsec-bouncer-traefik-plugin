@@ -208,7 +208,7 @@ func TestInspect_inboundCancelIsClientDisconnected(t *testing.T) {
 	}))
 	defer sidecar.Close()
 	cfg := testModsecConfig(sidecar.URL)
-	cfg.ModsecHTTPTimeoutSeconds = 30
+	cfg.ModsecHTTPTimeout = "30s"
 	client := newTestClient(t, cfg)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
@@ -274,7 +274,7 @@ func TestInspect_inboundCancelDoesNotTripGate(t *testing.T) {
 	}))
 	defer sidecar.Close()
 	cfg := testModsecConfig(sidecar.URL)
-	cfg.ModsecHTTPTimeoutSeconds = 30
+	cfg.ModsecHTTPTimeout = "30s"
 	cfg.ModsecUnhealthyBackOffPeriodSecs = 30
 	client := newTestClient(t, cfg)
 	for i := range admission.TripFailures + 1 {
@@ -405,7 +405,7 @@ func TestInspect_emptyUnknownLengthPostIsAllowed(t *testing.T) {
 	}
 }
 
-// A body without Content-Length that never ends is ErrBodyReadTimeout after modsecBodyReadTimeoutSeconds,
+// A body without Content-Length that never ends is ErrBodyReadTimeout after modsecBodyReadTimeout,
 // and the sidecar is not called.
 func TestInspect_stalledUnknownLengthBodyTimesOut(t *testing.T) {
 	sidecarHits := 0
@@ -497,7 +497,7 @@ type errReader struct{ err error }
 func (e *errReader) Read([]byte) (int, error) { return 0, e.err }
 
 // TestInspect_hangHonorsModsecTimeout mirrors TestQuery_HangHonorsAppsecOverride: a sidecar that never
-// answers is ErrUnavailable after modsecHttpTimeoutSeconds, not after a default timeout.
+// answers is ErrUnavailable after modsecHttpTimeout (sub-second here), not after a default timeout.
 func TestInspect_hangHonorsModsecTimeout(t *testing.T) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -505,11 +505,11 @@ func TestInspect_hangHonorsModsecTimeout(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = listener.Close() })
 	cfg := testModsecConfig("http://" + listener.Addr().String())
-	cfg.ModsecHTTPTimeoutSeconds = 1
+	cfg.ModsecHTTPTimeout = "300ms"
 	client := newTestClient(t, cfg)
 	started := time.Now()
 	mustFail(t, client, getRequest("http://example.com/"), ErrUnavailable)
-	if elapsed := time.Since(started); elapsed >= 4*time.Second {
-		t.Fatalf("Inspect took %v, want about the 1s timeout", elapsed)
+	if elapsed := time.Since(started); elapsed >= time.Second {
+		t.Fatalf("Inspect took %v, want about the 300ms timeout", elapsed)
 	}
 }

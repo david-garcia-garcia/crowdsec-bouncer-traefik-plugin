@@ -53,7 +53,7 @@ One interface. Two implementations. The form-versus-JSON choice stays inside the
 - `event.userIpAddress` — only when the client address is non-empty. That address is `GetRemoteIP` / `clientRequest.remoteIP` already passed into `Validate` / `Pass`. Do not parse forwarded headers in captcha.
 - `event.expectedAction` — only when an action is configured (non-empty after trim)
 
-Send the API key as the `X-Goog-Api-Key` header. Do not put the key in the query string. Do not log the key. Use the `net/http` client the captcha client already holds and `captchaSiteverifyHTTPTimeoutSeconds`. No Google client library.
+Send the API key as the `X-Goog-Api-Key` header. Do not put the key in the query string. Do not log the key. Use the `net/http` client the captcha client already holds and `captchaSiteverifyHttpTimeout`. No Google client library.
 
 Pass, in order:
 

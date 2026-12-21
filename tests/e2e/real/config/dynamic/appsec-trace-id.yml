@@ -14,7 +14,7 @@ http:
         bouncer:
           appsecEnabled: "true"
           appsecHost: crowdsec:7422
-          appsecHttpTimeoutSeconds: "30"
+          appsecHttpTimeout: "30s"
           appsecKey: c51a1c70000000000000000000000005
           appsecUnhealthyBackOffPeriodSecs: "0"
           bouncerEnabled: "true"

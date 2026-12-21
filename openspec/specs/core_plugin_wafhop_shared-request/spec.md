@@ -1,6 +1,6 @@
 ## Purpose
 
-`package wafhop` holds the inbound-request rules the WAF legs (AppSec and ModSec) share: how a client body is buffered under a leg's limit and, when it has no `Content-Length`, under the leg's total read deadline; how that deadline, a client that left, and a broken body are told apart; and which headers stay off the WAF copy. Each leg keeps its own settings (`appsecBodyLimit`, `modsecBodyLimit`, `appsecBodyReadTimeoutSeconds`, `modsecBodyReadTimeoutSeconds`, `bouncerAppsecFailureAction`, `bouncerModsecFailureAction`); this package holds no setting.
+`package wafhop` holds the inbound-request rules the WAF legs (AppSec and ModSec) share: how a client body is buffered under a leg's limit and, when it has no `Content-Length`, under the leg's total read deadline; how that deadline, a client that left, and a broken body are told apart; and which headers stay off the WAF copy. Each leg keeps its own settings (`appsecBodyLimit`, `modsecBodyLimit`, `appsecBodyReadTimeout`, `modsecBodyReadTimeout`, `bouncerAppsecFailureAction`, `bouncerModsecFailureAction`); this package holds no setting.
 
 ## Requirements
 
@@ -54,7 +54,7 @@ A read failure while buffering SHALL be `ErrClientDisconnected` when the inbound
 - **AND** the bouncer writes nothing and does not apply `bouncerModsecFailureAction`
 
 #### Scenario: Sidecar timeout is a WAF failure
-- **WHEN** the sidecar does not answer within `modsecHttpTimeoutSeconds`
+- **WHEN** the sidecar does not answer within `modsecHttpTimeout`
 - **THEN** the request follows `bouncerModsecFailureAction`
 - **AND** the gate records a failure
 
@@ -97,7 +97,7 @@ AppSec and ModSec SHALL read every body they forward through `wafhop.ReadBody`. 
 - **AND** a clean verdict lets the request reach `next`
 
 ### Requirement: A body of unknown length is read under the leg's total read deadline
-When `ReadBody` reads a body of unknown length from the client, it SHALL bound that read by the leg's total read deadline (`appsecBodyReadTimeoutSeconds` or `modsecBodyReadTimeoutSeconds`), counted from the start of this read: the time to receive the body, not an idle timeout. On expiry it SHALL cut the read and return `ErrBodyReadTimeout`. A body with a declared length SHALL NOT get this deadline.
+When `ReadBody` reads a body of unknown length from the client, it SHALL bound that read by the leg's total read deadline (`appsecBodyReadTimeout` or `modsecBodyReadTimeout`), counted from the start of this read: the time to receive the body, not an idle timeout. On expiry it SHALL cut the read and return `ErrBodyReadTimeout`. A body with a declared length SHALL NOT get this deadline.
 
 #### Scenario: A stalled HTTP/2 body is cut at the deadline
 - **WHEN** an HTTP/2 POST without Content-Length sends 2 bytes and then nothing

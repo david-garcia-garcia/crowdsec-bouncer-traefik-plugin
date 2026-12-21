@@ -3,7 +3,7 @@
 ## Language
 
 **Ownership key**:
-The Open key for one `lapi.Client`: middleware name plus that client's knobs (mode, scheme, host, path, key, TLS, `lapiHttpTimeoutSeconds`, Redis, `lapiStreamScopes`, CAPI credentials, `lapiUpdateIntervalSeconds`, `lapiMetricsUpdateIntervalSeconds`, `lapiUpdateMaxFailure`, `lapiCapiScenarios`, `lapiDefaultDecisionSeconds`, and `lapiUnhealthyBackOffPeriodSecs` in `live` / `none` only, `0` otherwise). Prefix `lapi:owner:`. Same middleware name and same knobs Wake. A different middleware name is a different Client.
+The Open key for one `lapi.Client`: middleware name plus that client's knobs (mode, scheme, host, path, key, TLS, `lapiHttpTimeout` and `lapiStreamTimeout` (parsed durations), Redis, `lapiStreamScopes`, CAPI credentials, `lapiUpdateIntervalSeconds`, `lapiMetricsUpdateIntervalSeconds`, `lapiUpdateMaxFailure`, `lapiCapiScenarios`, `lapiDefaultDecisionSeconds`, and `lapiUnhealthyBackOffPeriodSecs` in `live` / `none` only, `0` otherwise). Prefix `lapi:owner:`. Same middleware name and same knobs Wake. A different middleware name is a different Client.
 _Avoid_: slot name as the Client key, IdentityHex as the Open suffix, Bouncer, CrowdsecConnection, AppSec host
 
 **SessionHex**:

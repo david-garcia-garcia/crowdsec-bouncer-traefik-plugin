@@ -16,8 +16,8 @@ import (
 // WARN lines for a body without Content-Length that did not arrive within the leg's read timeout.
 // Each is debounced on its own text, so each leg logs at most once per window.
 const (
-	msgAppsecBodyReadTimeout = "AppSec request body not received within appsecBodyReadTimeoutSeconds; request blocked. Exclude streaming routes with a bouncerActionRules bypassAppsec (or bypass) rule"
-	msgModsecBodyReadTimeout = "ModSec request body not received within modsecBodyReadTimeoutSeconds; request blocked. Exclude streaming routes with a bouncerActionRules bypassModsec (or bypass) rule"
+	msgAppsecBodyReadTimeout = "AppSec request body not received within appsecBodyReadTimeout; request blocked. Exclude streaming routes with a bouncerActionRules bypassAppsec (or bypass) rule"
+	msgModsecBodyReadTimeout = "ModSec request body not received within modsecBodyReadTimeout; request blocked. Exclude streaming routes with a bouncerActionRules bypassModsec (or bypass) rule"
 )
 
 // bodyReadTimeoutWarnWindow is the debounce window of the body read deadline WARN.
@@ -43,9 +43,9 @@ func (b *Bouncer) handleClientBodyReadServeHTTP(rw http.ResponseWriter, req clie
 // the leg's read timeout, whatever the leg's failure action says: no ban template, no dropped metrics,
 // no leg fallback, and next is not called. warning is that leg's debounced WARN; it names the request
 // by path only, so a query string never reaches the log.
-func (b *Bouncer) handleBodyReadTimeoutServeHTTP(rw http.ResponseWriter, req clientrequest.Request, leg, warning string, timeoutSeconds int64) {
+func (b *Bouncer) handleBodyReadTimeoutServeHTTP(rw http.ResponseWriter, req clientrequest.Request, leg, warning string, timeout time.Duration) {
 	logger.Debounced(b.log, slog.LevelWarn, bodyReadTimeoutWarnWindow, warning,
-		"ip", req.IPAddrString(), "leg", leg, "method", req.Method, "host", req.Host, "path", req.URL.Path, "timeoutSeconds", timeoutSeconds)
+		"ip", req.IPAddrString(), "leg", leg, "method", req.Method, "host", req.Host, "path", req.URL.Path, "timeout", timeout.String())
 	b.setRemediationHeader(rw, headerKindError, headerReasonBodyReadTimeout, "")
 	http.Error(rw, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
 }

@@ -127,7 +127,7 @@ The Pester suite SHALL include a none-mode route whose `bouncerDecisionScopeHead
 - **THEN** the route is allowed
 
 ### Requirement: Real stack covers LAPI and AppSec failure actions
-The Pester suite SHALL include none-mode routes whose LAPI or AppSec host is unreachable, with `bouncerLapiFailureAction` / `bouncerAppsecFailureAction` set to `ban` and `passthrough`. Those routes SHALL set `lapiHttpTimeoutSeconds` and `appsecHttpTimeoutSeconds` to 60 where the suite previously set `httpTimeoutSeconds: 60`, or to 2 on the unreachable-host routes that previously used a short shared timeout. The suite MUST NOT keep `httpTimeoutSeconds`. The unreachable-LAPI routes SHALL set `lapiUnhealthyBackOffPeriodSecs: 0` and the unreachable-AppSec routes `appsecUnhealthyBackOffPeriodSecs: 0`, so every request exercises the failure action and none is a gate skip.
+The Pester suite SHALL include none-mode routes whose LAPI or AppSec host is unreachable, with `bouncerLapiFailureAction` / `bouncerAppsecFailureAction` set to `ban` and `passthrough`. Those routes SHALL set `lapiHttpTimeout` and `appsecHttpTimeout` to the harness HTTP timeout (`${HTTP_TIMEOUT_SECONDS}s`, 60 seconds in CI), or to `2s` on the unreachable-host routes. Every plugin timeout the suite sets SHALL be a Go duration with a unit. The unreachable-LAPI routes SHALL set `lapiUnhealthyBackOffPeriodSecs: 0` and the unreachable-AppSec routes `appsecUnhealthyBackOffPeriodSecs: 0`, so every request exercises the failure action and none is a gate skip.
 
 #### Scenario: Unreachable LAPI passthrough
 - **WHEN** LAPI is unreachable and `bouncerLapiFailureAction` is `passthrough`

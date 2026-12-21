@@ -115,11 +115,11 @@ The per-router bouncer SHALL handle request policy (trusted IPs, ban/captcha pag
 - **WHEN** `New` succeeds with a `lapiKey` that resolves from a file and a lower-case `logLevel`
 - **THEN** the caller's `*Config` still holds the unresolved key and the original `logLevel`
 
-### Requirement: Captcha siteverify Timeout is the effective captcha seconds
-When an owning middleware constructs the captcha provider `http.Client`, that client’s `Timeout` SHALL be `config.CaptchaSiteverifyHTTPTimeoutSeconds` seconds. It MUST NOT read a shared or inherited timeout. Subscribers SHALL use the published client and MUST NOT construct a second siteverify client from leftover keys. `pkg/captcha` SHALL keep local parameter names (`siteKey`, `secretKey`, `gateSecret`); the owner SHALL pass `CaptchaSiteKey` into those arguments and MUST NOT grow a `bouncer` field on captcha.
+### Requirement: Captcha siteverify Timeout is the captcha duration
+When an owning middleware constructs the captcha provider `http.Client`, that client’s `Timeout` SHALL be the parsed `config.CaptchaSiteverifyHTTPTimeout`. The captcha instance identity SHALL carry that parsed `time.Duration`. It MUST NOT read a shared or inherited timeout. Subscribers SHALL use the published client and MUST NOT construct a second siteverify client from leftover keys. `pkg/captcha` SHALL keep local parameter names (`siteKey`, `secretKey`, `gateSecret`); the owner SHALL pass `CaptchaSiteKey` into those arguments and MUST NOT grow a `bouncer` field on captcha.
 
 #### Scenario: Captcha knob sets siteverify Timeout
-- **WHEN** a captcha owner Opens with a captcha provider set and `CaptchaSiteverifyHTTPTimeoutSeconds` 1
+- **WHEN** a captcha owner Opens with a captcha provider set and `captchaSiteverifyHttpTimeout` `1s`
 - **THEN** the stored captcha siteverify `http.Client` Timeout is 1 second
 
 #### Scenario: Captcha omit uses the captcha default
@@ -295,7 +295,7 @@ Closed reasons never take a third field, except `lapi` (the metrics origin) and 
 | `captcha:solved` | 302 after a successful solve (token pass or second-tab captcha-form POST) |
 | `error:client-disconnected` | Client gone during an AppSec or ModSec body copy |
 | `error:client-body-read` | Client body could not be read whole during an AppSec or ModSec body copy (HTTP 400) |
-| `error:body-read-timeout` | A body of unknown length did not arrive within the leg's `appsecBodyReadTimeoutSeconds` or `modsecBodyReadTimeoutSeconds` (HTTP 400), whatever the leg's failure action |
+| `error:body-read-timeout` | A body of unknown length did not arrive within the leg's `appsecBodyReadTimeout` or `modsecBodyReadTimeout` (HTTP 400), whatever the leg's failure action |
 
 LAPI third field SHALL be the usage-metrics origin already returned by `LookupRemediation` / `LiveLookup` (`MetricsOrigin`), after strip of CR/LF/TAB and rewriting only the prefix `lists:` → `lists_`. Empty origin omits the third field. The plugin MUST NOT globally replace remaining colons. The plugin MUST NOT change `MetricsOrigin` or DecisionStore packing. Plugin origins, including `plugin:rules:<name>`, and AppSec specials are reason tokens, never a third field. A metrics origin that starts with `plugin:rules:` SHALL map to closed reason `rules` (no third field). A metrics origin that starts with `plugin:ratelimit:` SHALL map to reason `ratelimit` with the rest of the origin (the bucket name) as the third field, after the same CR/LF/TAB strip. Bucket names cannot contain `:`, so the value still splits into at most three fields. Origin `plugin:ratelimit_failure` SHALL map to closed reason `ratelimit-failure` (no third field). Origin `plugin:ratelimit` (no bucket) SHALL map to reason `ratelimit` with no third field. A `*-backoff` reason SHALL be passed to the writer by the leg that answered the gate skip, never derived from the metrics origin: a backoff answer shares its leg's failure origin (`plugin:lapi_failure`, `plugin:appsec_failure`, `plugin:modsec_failure`), and that origin SHALL keep mapping to `<leg>-failure`. Client address stays `pkg/ip.GetRemoteIP` on `clientRequest`; this header MUST NOT reconstruct identity.
 
@@ -796,7 +796,7 @@ When AppSec `Query` or ModSec `Inspect` returns `ErrBodyReadTimeout`, the bounce
 
 #### Scenario: Passthrough does not let a stalled AppSec body through
 - **WHEN** `bouncerAppsecFailureAction` is `passthrough`
-- **AND** a POST without `Content-Length` does not arrive within `appsecBodyReadTimeoutSeconds`
+- **AND** a POST without `Content-Length` does not arrive within `appsecBodyReadTimeout`
 - **THEN** the response is HTTP 400
 - **AND** origin is not called
 - **AND** no dropped request is counted
@@ -813,7 +813,7 @@ When AppSec `Query` or ModSec `Inspect` returns `ErrBodyReadTimeout`, the bounce
 - **THEN** that leg does not read the body and starts no deadline
 
 ### Requirement: Body read deadline is logged at WARN once per window per leg
-On `ErrBodyReadTimeout` the bouncer SHALL log WARN through `logger.Debounced` with a 5 second window, keyed by the message text, so each leg logs at most one line per window. AppSec SHALL use `AppSec request body not received within appsecBodyReadTimeoutSeconds; request blocked. Exclude streaming routes with a bouncerActionRules bypassAppsec (or bypass) rule`. ModSec SHALL use the same text with `ModSec`, `modsecBodyReadTimeoutSeconds`, and `bypassModsec`.
+On `ErrBodyReadTimeout` the bouncer SHALL log WARN through `logger.Debounced` with a 5 second window, keyed by the message text, so each leg logs at most one line per window. AppSec SHALL use `AppSec request body not received within appsecBodyReadTimeout; request blocked. Exclude streaming routes with a bouncerActionRules bypassAppsec (or bypass) rule`. ModSec SHALL use the same text with `ModSec`, `modsecBodyReadTimeout`, and `bypassModsec`.
 
 #### Scenario: Two timeouts in one window log once
 - **WHEN** two AppSec body reads hit the deadline within 5 seconds
@@ -822,7 +822,7 @@ On `ErrBodyReadTimeout` the bouncer SHALL log WARN through `logger.Debounced` wi
 
 #### Scenario: The WARN names the request without the query string
 - **WHEN** the AppSec body read deadline expires for `POST https://example.com/upload?token=secret`
-- **THEN** the WARN carries attrs `ip` (the client address chosen by `pkg/ip.GetRemoteIP`), `method`, `host`, `path` `/upload`, and `timeoutSeconds`
+- **THEN** the WARN carries attrs `ip` (the client address chosen by `pkg/ip.GetRemoteIP`), `method`, `host`, `path` `/upload`, and `timeout` (the leg's body read timeout as a Go duration string, for example `30s`)
 - **AND** it does not contain `secret`
 
 ### Requirement: A gate skip answers with that leg's backoff action

@@ -111,10 +111,10 @@ http:
       plugin:
         bouncer:
           appsecBodyLimit: 10485760
-          appsecBodyReadTimeoutSeconds: 30
+          appsecBodyReadTimeout: 30s
           appsecEnabled: false
           appsecHost: crowdsec:7422
-          appsecHttpTimeoutSeconds: 1
+          appsecHttpTimeout: 1s
           appsecInstanceName: ""
           appsecPath: "/"
           appsecScheme: ""
@@ -126,7 +126,7 @@ http:
           captchaProvider: hcaptcha
           captchaSecretKey: FIXME
           captchaSiteKey: FIXME
-          captchaSiteverifyHttpTimeoutSeconds: 10
+          captchaSiteverifyHttpTimeout: 10s
           bouncerClientTrustedIps:
             - 192.168.1.0/24
           bouncerActionRules:
@@ -167,7 +167,7 @@ http:
           lapiDefaultDecisionSeconds: 60
           lapiEnabled: true
           lapiHost: crowdsec:8080
-          lapiHttpTimeoutSeconds: 10
+          lapiHttpTimeout: 2s
           lapiInstanceName: ""
           lapiKey: privateKey-foo
           lapiMetricsUpdateIntervalSeconds: 600
@@ -182,6 +182,7 @@ http:
             - "redis-replica-2:6379"
           lapiScheme: http
           lapiStreamScopes: []
+          lapiStreamTimeout: 60s
           lapiTlsCertificateAuthority: |-
             -----BEGIN CERTIFICATE-----
             MIIEBzCCAu+gAwIBAgICEAAwDQYJKoZIhvcNAQELBQAwgZQxCzAJBgNVBAYTAlVT
@@ -236,6 +237,8 @@ http:
 ## Settings
 
 Names are written as in YAML. In Docker labels, use the same names (`traefik.http.middlewares.<name>.plugin.bouncer.lapiKey=...`).
+
+Timeouts (`appsecHttpTimeout`, `appsecBodyReadTimeout`, `captchaSiteverifyHttpTimeout`, `lapiHttpTimeout`, `lapiStreamTimeout`, `modsecHttpTimeout`, `modsecBodyReadTimeout`) are Go durations: a number with a unit, such as `500ms`, `2s`, `1.5s`, or `1m`. A number without a unit, `0`, or a negative value stops the middleware at startup with an error that names the setting.
 
 Secrets and certificates can also be read from a file: add `File` to the name (`lapiKey` → `lapiKeyFile`). If both are set, the file wins. See [Read a value from a file](#read-a-value-from-a-file).
 
@@ -366,7 +369,7 @@ What to do while the AppSec backoff gate skips AppSec (`appsecUnhealthyBackOffPe
 
 `string` · default `passthrough` (was `ban`)
 
-What to do when AppSec cannot give an answer (unreachable, HTTP 500, an unexpected status, or a response that cannot be read): `passthrough`, `ban`, or `captcha`. It does not cover the client's own body: a body that cannot be read, or that does not arrive within [`appsecBodyReadTimeoutSeconds`](#appsecbodyreadtimeoutseconds), gets HTTP 400 whatever this action says. While the backoff gate skips AppSec, [`bouncerAppsecBackOffAction`](#bouncerappsecbackoffaction) applies instead. Set `ban` to keep the earlier default. See [Choose what happens when CrowdSec is down](how-to/crowdsec-down.md).
+What to do when AppSec cannot give an answer (unreachable, HTTP 500, an unexpected status, or a response that cannot be read): `passthrough`, `ban`, or `captcha`. It does not cover the client's own body: a body that cannot be read, or that does not arrive within [`appsecBodyReadTimeout`](#appsecbodyreadtimeout), gets HTTP 400 whatever this action says. While the backoff gate skips AppSec, [`bouncerAppsecBackOffAction`](#bouncerappsecbackoffaction) applies instead. Set `ban` to keep the earlier default. See [Choose what happens when CrowdSec is down](how-to/crowdsec-down.md).
 
 #### `bouncerBanFilePath`
 
@@ -432,7 +435,7 @@ What to do when the LAPI Redis cache cannot be read: `ban`, `passthrough`, or `c
 
 `string` · default `passthrough`
 
-What to do when the ModSecurity sidecar gives no verdict (5xx, timeout, unreachable, or no connection published yet): `passthrough`, `ban`, or `captcha`, as for AppSec. A body without `Content-Length` is read and inspected like any other, under [`modsecBodyReadTimeoutSeconds`](#modsecbodyreadtimeoutseconds), so leaving out `Content-Length` never skips CRS; a body that does not arrive in time gets HTTP 400, not this action. While the backoff gate skips the sidecar, [`bouncerModsecBackOffAction`](#bouncermodsecbackoffaction) applies instead. A 3xx or 4xx from the sidecar is a block, not a failure. See [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff).
+What to do when the ModSecurity sidecar gives no verdict (5xx, timeout, unreachable, or no connection published yet): `passthrough`, `ban`, or `captcha`, as for AppSec. A body without `Content-Length` is read and inspected like any other, under [`modsecBodyReadTimeout`](#modsecbodyreadtimeout), so leaving out `Content-Length` never skips CRS; a body that does not arrive in time gets HTTP 400, not this action. While the backoff gate skips the sidecar, [`bouncerModsecBackOffAction`](#bouncermodsecbackoffaction) applies instead. A 3xx or 4xx from the sidecar is a block, not a failure. See [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff).
 
 #### `bouncerOriginBasedDecisionRemap`
 
@@ -492,11 +495,17 @@ Path appended to `lapiHost`. Ignored in `alone`.
 
 `http` or `https`. See [Use HTTPS to communicate with LAPI](connect-to-crowdsec.md#use-https-to-communicate-with-lapi).
 
-#### `lapiHttpTimeoutSeconds`
+#### `lapiHttpTimeout`
 
-`int64` · default `10`
+`string` (Go duration) · default `2s`
 
-Timeout in seconds when contacting LAPI. Must be at least `1`.
+Timeout of one LAPI lookup on the request path: the `live` and `none` lookups. A lookup that takes longer fails and gets [`bouncerLapiFailureAction`](#bouncerlapifailureaction). Must be more than `0`. Background calls use [`lapiStreamTimeout`](#lapistreamtimeout).
+
+#### `lapiStreamTimeout`
+
+`string` (Go duration) · default `60s`
+
+Timeout of one LAPI or CAPI call made in the background: each `stream` pull (the first one after startup included), the CAPI login and downloads in `alone`, and the usage-metrics push. Must be more than `0`. Keep it above the time a full stream download takes; request-path lookups use [`lapiHttpTimeout`](#lapihttptimeout).
 
 #### `lapiUpdateIntervalSeconds`
 
@@ -520,7 +529,7 @@ Seconds between decision refreshes in `stream`. Fixed to `7200` in `alone`.
 
 `int64` · default `10`
 
-`live` and `none` only. Cooldown in seconds of the LAPI backoff gate. After 5 live lookups in a row that LAPI does not answer (timeout, refused connection, 5xx, or 429; a 401 or 403 does not count), LAPI is not called for this long and lookups get each router's [`bouncerLapiBackOffAction`](#bouncerlapibackoffaction) (default `ban`) at once, instead of waiting up to `lapiHttpTimeoutSeconds` each. `0` turns the gate off: every lookup calls LAPI, as in earlier versions. Must be `0` or more. Set on the middleware that connects to LAPI; ignored in `stream` and `alone`. See [LAPI](failure-modes.md#lapi).
+`live` and `none` only. Cooldown in seconds of the LAPI backoff gate. After 5 live lookups in a row that LAPI does not answer (timeout, refused connection, 5xx, or 429; a 401 or 403 does not count), LAPI is not called for this long and lookups get each router's [`bouncerLapiBackOffAction`](#bouncerlapibackoffaction) (default `ban`) at once, instead of waiting up to `lapiHttpTimeout` each. `0` turns the gate off: every lookup calls LAPI, as in earlier versions. Must be `0` or more. Set on the middleware that connects to LAPI; ignored in `stream` and `alone`. See [LAPI](failure-modes.md#lapi).
 
 #### `lapiStreamScopes`
 
@@ -640,11 +649,11 @@ Path appended to `appsecHost`.
 
 `http` or `https`. Defaults to `lapiScheme`. See [Use HTTPS to communicate with AppSec](connect-to-crowdsec.md#use-https-to-communicate-with-appsec).
 
-#### `appsecHttpTimeoutSeconds`
+#### `appsecHttpTimeout`
 
-`int64` · default `10`
+`string` (Go duration) · default `2s`
 
-Timeout in seconds when contacting AppSec. Must be at least `1`. For example, `1` with `bouncerAppsecFailureAction: passthrough` lets requests through after one second if AppSec hangs.
+Timeout of one AppSec call. Must be more than `0`. For example, `500ms` with `bouncerAppsecFailureAction: passthrough` lets requests through after half a second if AppSec hangs.
 
 #### `appsecBodyLimit`
 
@@ -652,13 +661,13 @@ Timeout in seconds when contacting AppSec. Must be at least `1`. For example, `1
 
 Send at most this many bytes of the request body to AppSec. `0` or a negative value means the default 10 MB; there is no unlimited value. The bytes past the limit still reach your application, uninspected, also when your application starts its response before it has read the whole body (for example an echo or a streaming upload endpoint). That case is measured over HTTP/1.1 and HTTP/2, not HTTP/3. Only POST, PUT, PATCH, and DELETE bodies are sent, with or without `Content-Length`. `/crowdsec-internal/challenge/submit` must reach AppSec with the full form. The default 10MB is enough. A smaller positive limit cuts the proof short.
 
-#### `appsecBodyReadTimeoutSeconds`
+#### `appsecBodyReadTimeout`
 
-`int64` · default `30`
+`string` (Go duration) · default `30s`
 
-Total time in seconds AppSec waits to receive a request body that has no `Content-Length` (HTTP/1.1 chunked, or HTTP/2 and HTTP/3 without the header), up to [`appsecBodyLimit`](#appsecbodylimit). Must be at least `1`. A body that has not ended, or reached the limit, by then is blocked with HTTP 400 and the verdict header `error:body-read-timeout`, whatever [`bouncerAppsecFailureAction`](#bouncerappsecfailureaction) says, and AppSec is not called. Bodies with a `Content-Length` are not affected. With the defaults, a client must send 10 MB in 30 s, about 2.8 Mbit/s. A body that never ends (gRPC client or bidirectional streaming, Connect streaming, an endless upload) is always blocked: exclude those routes with a `bypassAppsec` rule, see [Run streaming request bodies through the WAF legs](how-to/streaming-request-bodies.md).
+Total time AppSec waits to receive a request body that has no `Content-Length` (HTTP/1.1 chunked, or HTTP/2 and HTTP/3 without the header), up to [`appsecBodyLimit`](#appsecbodylimit). Must be more than `0`. A body that has not ended, or reached the limit, by then is blocked with HTTP 400 and the verdict header `error:body-read-timeout`, whatever [`bouncerAppsecFailureAction`](#bouncerappsecfailureaction) says, and AppSec is not called. Bodies with a `Content-Length` are not affected. With the defaults, a client must send 10 MB in 30 s, about 2.8 Mbit/s. A body that never ends (gRPC client or bidirectional streaming, Connect streaming, an endless upload) is always blocked: exclude those routes with a `bypassAppsec` rule, see [Run streaming request bodies through the WAF legs](how-to/streaming-request-bodies.md).
 
-With ModSec on the same router, a body AppSec read whole is not read again. When [`modsecBodyLimit`](#modsecbodylimit) is larger than `appsecBodyLimit`, ModSec reads the rest under its own [`modsecBodyReadTimeoutSeconds`](#modsecbodyreadtimeoutseconds), so the longest wait is the sum of both timeouts.
+With ModSec on the same router, a body AppSec read whole is not read again. When [`modsecBodyLimit`](#modsecbodylimit) is larger than `appsecBodyLimit`, ModSec reads the rest under its own [`modsecBodyReadTimeout`](#modsecbodyreadtimeout), so the longest wait is the sum of both timeouts.
 
 #### `appsecTlsCertificateAuthority`
 
@@ -700,11 +709,11 @@ How the middleware that connects to the sidecar (`modsecEnabled: true`) reaches 
 
 Absolute `http` or `https` URL of the inspect-only sidecar, for example `http://waf:8080`. Required when `modsecEnabled` is true. The request path and query are appended to it, so it must not have a query or fragment of its own.
 
-#### `modsecHttpTimeoutSeconds`
+#### `modsecHttpTimeout`
 
-`int64` · default `10`
+`string` (Go duration) · default `10s`
 
-Timeout in seconds for one sidecar call. Must be at least `1`. CRS can take seconds on a large body; a timeout is a failure, not an allow.
+Timeout of one sidecar call. Must be more than `0`. CRS can take seconds on a large body; a timeout is a failure, not an allow.
 
 #### `modsecBodyLimit`
 
@@ -712,11 +721,11 @@ Timeout in seconds for one sidecar call. Must be at least `1`. CRS can take seco
 
 Largest request body sent to the ModSecurity sidecar. A larger body gets HTTP 413 and the sidecar is not called. The whole body is held in memory, so there is no unlimited value: it must be at least `1`. Keep it at or below the sidecar's `MODSEC_REQ_BODY_NOFILES_LIMIT` (128 KiB in the image by default), or the sidecar answers 413 itself and the visitor gets that as a block.
 
-#### `modsecBodyReadTimeoutSeconds`
+#### `modsecBodyReadTimeout`
 
-`int64` · default `30`
+`string` (Go duration) · default `30s`
 
-Total time in seconds ModSec waits to receive a request body that has no `Content-Length` (HTTP/1.1 chunked, or HTTP/2 and HTTP/3 without the header), up to [`modsecBodyLimit`](#modsecbodylimit). Must be at least `1`. A body that has not ended, or gone over the limit, by then is blocked with HTTP 400 and the verdict header `error:body-read-timeout`, whatever [`bouncerModsecFailureAction`](#bouncermodsecfailureaction) says, and the sidecar is not called. Bodies with a `Content-Length` are not affected. A body that never ends (gRPC client or bidirectional streaming, Connect streaming, an endless upload) is always blocked: exclude those routes with a `bypassModsec` rule, see [Run streaming request bodies through the WAF legs](how-to/streaming-request-bodies.md). With AppSec on the same router, see the note under [`appsecBodyReadTimeoutSeconds`](#appsecbodyreadtimeoutseconds).
+Total time ModSec waits to receive a request body that has no `Content-Length` (HTTP/1.1 chunked, or HTTP/2 and HTTP/3 without the header), up to [`modsecBodyLimit`](#modsecbodylimit). Must be more than `0`. A body that has not ended, or gone over the limit, by then is blocked with HTTP 400 and the verdict header `error:body-read-timeout`, whatever [`bouncerModsecFailureAction`](#bouncermodsecfailureaction) says, and the sidecar is not called. Bodies with a `Content-Length` are not affected. A body that never ends (gRPC client or bidirectional streaming, Connect streaming, an endless upload) is always blocked: exclude those routes with a `bypassModsec` rule, see [Run streaming request bodies through the WAF legs](how-to/streaming-request-bodies.md). With AppSec on the same router, see the note under [`appsecBodyReadTimeout`](#appsecbodyreadtimeout).
 
 #### `modsecUnhealthyBackOffPeriodSecs`
 
@@ -870,11 +879,11 @@ The stock page also shows codes found in the browser, with no request to the plu
 
 A custom template can show these too: print `{{ .Status }}`, and define `window.crowdsecCaptchaStatus(state, code, detail)` before the provider's script to receive the browser codes (`state` is `busy` or `error`). The stock page's messages are in one `messages` object at the top of `captcha.html`; copy it to translate them.
 
-#### `captchaSiteverifyHttpTimeoutSeconds`
+#### `captchaSiteverifyHttpTimeout`
 
-`int64` · default `10`
+`string` (Go duration) · default `10s`
 
-Timeout in seconds when validating a captcha with the provider. Must be at least `1`.
+Timeout of one captcha validation call to the provider. Must be more than `0`.
 
 #### `captchaCustomJsUrl`
 

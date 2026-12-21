@@ -66,7 +66,7 @@ var ErrClientDisconnected = wafhop.ErrClientDisconnected
 var ErrClientBodyRead = wafhop.ErrClientBodyRead
 
 // ErrBodyReadTimeout is wafhop.ErrBodyReadTimeout: a body without Content-Length did not arrive within
-// appsecBodyReadTimeoutSeconds. Query does not call AppSec and does not apply FailureAction; the bouncer
+// appsecBodyReadTimeout. Query does not call AppSec and does not apply FailureAction; the bouncer
 // answers 400 whatever the failure action says.
 var ErrBodyReadTimeout = wafhop.ErrBodyReadTimeout
 
@@ -121,7 +121,7 @@ func isMethodWithForwardableBody(method string) bool {
 //
 // The body is read before admission, so a client error never holds a ticket the gate waits on.
 // ctrl is the inbound request's response controller: a body without Content-Length is read under
-// appsecBodyReadTimeoutSeconds, and ctrl cuts that read when the deadline fires (nil falls back to
+// appsecBodyReadTimeout, and ctrl cuts that read when the deadline fires (nil falls back to
 // closing the body, which cuts HTTP/2 only).
 func (c *Client) Query(req clientrequest.Request, pol Policy, ctrl *http.ResponseController) (*Response, error) {
 	appsecReq, err := c.newAppsecForwardRequest(req, pol.TransactionID, ctrl)

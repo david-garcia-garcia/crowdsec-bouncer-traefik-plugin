@@ -189,7 +189,8 @@ func TestServeHTTP_lapiBypassSkipsLiveAndNoneLookup(t *testing.T) {
 			log := logger.New("ERROR")
 			store := decisionstore.NewMemory(log)
 			lapiClient, err := lapi.New(&configuration.Config{
-				LapiHTTPTimeoutSeconds:           10,
+				LapiHTTPTimeout:                  "10s",
+				LapiStreamTimeout:                "60s",
 				LapiHost:                         parsed.Host,
 				LapiKey:                          "test-key",
 				LapiMetricsUpdateIntervalSeconds: 0,

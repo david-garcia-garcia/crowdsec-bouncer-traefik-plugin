@@ -19,15 +19,15 @@ import (
 
 func testAppsecConfig(host string) *configuration.Config {
 	return &configuration.Config{
-		AppsecBodyLimit:              10485760,
-		AppsecBodyReadTimeoutSeconds: configuration.DefaultBodyReadTimeoutSeconds,
-		AppsecEnabled:                true,
-		AppsecHost:                   host,
-		AppsecHTTPTimeoutSeconds:     1,
-		AppsecKey:                    "test-key",
-		AppsecPath:                   "/",
-		AppsecScheme:                 "http",
-		AppsecTLSInsecureVerify:      true,
+		AppsecBodyLimit:         10485760,
+		AppsecBodyReadTimeout:   configuration.DefaultBodyReadTimeoutString,
+		AppsecEnabled:           true,
+		AppsecHost:              host,
+		AppsecHTTPTimeout:       "1s",
+		AppsecKey:               "test-key",
+		AppsecPath:              "/",
+		AppsecScheme:            "http",
+		AppsecTLSInsecureVerify: true,
 	}
 }
 

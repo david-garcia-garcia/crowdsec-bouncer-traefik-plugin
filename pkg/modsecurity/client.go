@@ -58,6 +58,14 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, m
 		"leg", "modsec",
 		"sessionKey", bindKey,
 	)
+	bodyReadTimeout, err := configuration.ModsecBodyReadTimeoutDuration(config)
+	if err != nil {
+		return nil, err
+	}
+	httpTimeout, err := configuration.ModsecHTTPTimeoutDuration(config)
+	if err != nil {
+		return nil, err
+	}
 	gate, err := admission.New(admission.Config{
 		Leg:        gateKey,
 		PeriodSecs: config.ModsecUnhealthyBackOffPeriodSecs,
@@ -69,9 +77,9 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, m
 	}
 	client := &Client{
 		bodyLimit:       config.ModsecBodyLimit,
-		bodyReadTimeout: time.Duration(config.ModsecBodyReadTimeoutSeconds) * time.Second,
+		bodyReadTimeout: bodyReadTimeout,
 		gate:            gate,
-		httpClient:      newHTTPClient(config.ModsecHTTPTimeoutSeconds),
+		httpClient:      newHTTPClient(httpTimeout),
 		instanceName:    config.ModsecInstanceName,
 		log:             log,
 		middlewareName:  middlewareName,
@@ -127,10 +135,10 @@ func (c *Client) Wake() {
 	c.log.Debug(MsgInstanceWaking, "incarnation", c.incarnation, "reason", "waking")
 }
 
-// BodyReadTimeoutSeconds is modsecBodyReadTimeoutSeconds: the total time this Client waits for a
-// body without Content-Length. The bouncer logs it when the deadline blocks a request.
-func (c *Client) BodyReadTimeoutSeconds() int64 {
-	return int64(c.bodyReadTimeout / time.Second)
+// BodyReadTimeout is modsecBodyReadTimeout: the total time this Client waits for a body without
+// Content-Length. The bouncer logs it when the deadline blocks a request.
+func (c *Client) BodyReadTimeout() time.Duration {
+	return c.bodyReadTimeout
 }
 
 // Incarnation is unique per Client create.

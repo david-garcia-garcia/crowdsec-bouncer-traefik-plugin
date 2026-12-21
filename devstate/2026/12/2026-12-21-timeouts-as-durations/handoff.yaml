@@ -1,0 +1,16 @@
+issueKey: 2026-12-21-timeouts-as-durations
+jobName: 2026-12-21-timeouts-as-durations
+issueHost: local
+issueRef: none
+prHost: github
+ciHost: github
+repoSlug: crowdsec-bouncer-traefik-plugin
+destBranch: master
+localTests: passed
+qualify: qualified
+src: 890d4723e81f6be0
+requirement: requirement.md
+comments: none
+explore: explore.md
+change: timeouts-as-durations
+pr: { id: 253, url: https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/253 }
