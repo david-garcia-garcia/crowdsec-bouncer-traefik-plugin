@@ -17,7 +17,7 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: b5f886eb
+Reviewed head: 77f2dd48
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -32,14 +32,17 @@ Owner decision: Required. See Explore Decisions.
 | Check | Result | Evidence |
 | --- | --- | --- |
 | Branch | 2026-12-21-appsec-full-duplex-over-limit pushed | `git` |
-| OpenSpec | none | `openspec/` |
+| OpenSpec | forward-whole-body-after-truncated-appsec-read | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/250 | pr-host |
 | CI | not seen | caller omitted CI snapshot |
 | Local tests | none | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
 ## Specs
-None.
+Worktree:
+- [core_plugin_appsec_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-full-duplex-over-limit/openspec/changes/forward-whole-body-after-truncated-appsec-read/proposal.md) — modified
+- [core_plugin_wafhop_shared-request](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-full-duplex-over-limit/openspec/changes/forward-whole-body-after-truncated-appsec-read/proposal.md) — modified
+
 
 ## Deviations from the ask
 None.
@@ -67,9 +70,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | none | Same list as ## Specs |
+| Specs in this PR | 0 added / 2 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | b5f886ebec6bcc2541eb1bac3b3f3f5654b40392 | Card must match the branch you measured |
+| Reviewed head | 77f2dd48f485ba9f4dd9df36dd8bedf59e417f5a | Card must match the branch you measured |
 
 ### Stored data model
 None.
