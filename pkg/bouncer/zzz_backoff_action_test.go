@@ -30,7 +30,7 @@ func newTestBackoffRouter(t *testing.T, cfg *configuration.Config, subscriptions
 	t.Helper()
 	passed := false
 	next := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { passed = true })
-	b, err := New(next, "router", cfg, subscriptions, log)
+	b, err := New(next, "router", cfg, trustedIPCheckers(t, cfg), subscriptions, log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -488,7 +488,7 @@ func TestNew_warnsWhenBackOffActionIsStricter(t *testing.T) {
 			cfg := testBackoffRouterConfig()
 			tc.mutate(cfg)
 			log, sink := newTestLogSink(slog.LevelWarn)
-			if _, err := New(http.NotFoundHandler(), "router", cfg, tc.subscriptions, log); err != nil {
+			if _, err := New(http.NotFoundHandler(), "router", cfg, trustedIPCheckers(t, cfg), tc.subscriptions, log); err != nil {
 				t.Fatalf("New must not fail: %v", err)
 			}
 			logged := sink.String()

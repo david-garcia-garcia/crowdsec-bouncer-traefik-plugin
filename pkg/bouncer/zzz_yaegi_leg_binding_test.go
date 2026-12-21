@@ -153,7 +153,11 @@ func main() {
 	restoreOutput := logger.SetOutputForTest(logFile)
 	routeLog := logger.NewWithFormat("TRACE", "json")
 	restoreOutput()
-	route, err := bouncer.New(next, "yaegi-route", routeConfig, subscriptions, routeLog)
+	trusted, err := configuration.NewTrustedIPCheckers(routeConfig, routeLog)
+	if err != nil {
+		exitWithFailure("configuration.NewTrustedIPCheckers: " + err.Error())
+	}
+	route, err := bouncer.New(next, "yaegi-route", routeConfig, trusted, subscriptions, routeLog)
 	if err != nil {
 		exitWithFailure("bouncer.New: " + err.Error())
 	}

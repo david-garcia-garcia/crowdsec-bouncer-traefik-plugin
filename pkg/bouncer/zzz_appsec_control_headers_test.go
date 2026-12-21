@@ -55,7 +55,7 @@ func newAppsecHeaderTestRouter(t *testing.T, cfg *configuration.Config, subscrip
 	t.Helper()
 	var received http.Header
 	next := http.HandlerFunc(func(_ http.ResponseWriter, req *http.Request) { received = req.Header.Clone() })
-	b, err := New(next, "router", cfg, subscriptions, logger.New("ERROR"))
+	b, err := New(next, "router", cfg, trustedIPCheckers(t, cfg), subscriptions, logger.New("ERROR"))
 	if err != nil {
 		t.Fatal(err)
 	}

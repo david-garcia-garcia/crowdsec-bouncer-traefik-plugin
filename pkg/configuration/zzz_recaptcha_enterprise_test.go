@@ -276,7 +276,7 @@ func TestValidateParams_RecaptchaEnterprise(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := ValidateParams(tt.config, log)
+			_, err := ValidateParams(tt.config, log)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("ValidateParams() error = %v, wantErr %v", err, tt.wantErr)
 			}
@@ -345,7 +345,7 @@ func TestValidateParams_RecaptchaEnterpriseScoreDelay(t *testing.T) {
 		},
 	}
 	for _, tc := range tests {
-		err := ValidateParams(tc.config, log)
+		_, err := ValidateParams(tc.config, log)
 		if tc.wantErr != (err != nil) {
 			t.Fatalf("%s: wantErr=%v, got %v", tc.name, tc.wantErr, err)
 		}

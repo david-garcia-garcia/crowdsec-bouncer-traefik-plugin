@@ -28,7 +28,7 @@ Use `pkg/ip.NewChecker` for trusted hop and trusted client lists. The Checker st
 
 ## How to use
 
-- Build the Checker once in `bouncer.New` from config lists.
+- Build each trusted list once per middleware instance: `configuration.ValidateParams` builds both pools through `configuration.NewTrustedIPCheckers` and returns them as `TrustedIPCheckers`; `plugin.go` passes them to `bouncer.New`, which stores them and builds none. Tests that call `bouncer.New` directly build the pools with `NewTrustedIPCheckers`.
 - Resolve the client address with `GetRemoteIP` (server/trusted-hop pool + custom header). Pass that string and `ipAddr` into `clientrequest.New` (`core_plugin_clientrequest_inbound-request.md`). Keep the name `req`. Then `ContainsIP` on `req.IPAddr()` for the client pool. Do not parse `RemoteAddr` again. Do not parse the chosen string again for trusted-client membership. Do not assign `IPAddrString` after `New`. Do not add scopes or origin to the inbound request.
 - On the request path, call `ContainsIP` on the parsed GetRemoteIP address. `Contains` remains for string callers. Do not walk a CIDR slice beside the helper.
 - Call `HostCIDR` to format a parseable bare address as `/32` or `/128` before `AddCIDR`.
@@ -40,8 +40,9 @@ Use `pkg/ip.NewChecker` for trusted hop and trusted client lists. The Checker st
 ## Pattern snippet
 
 ```go
-checker, err := ip.NewChecker(log, config.BouncerClientTrustedIPs)
-ok := checker.ContainsIP(req.IPAddr())
+trusted, err := configuration.ValidateParams(&config, log) // builds each list once
+route, err := bouncer.New(next, name, &config, trusted, subscriptions, log)
+ok := trusted.Client.ContainsIP(req.IPAddr())
 ```
 
 ## Key files
@@ -50,13 +51,14 @@ ok := checker.ContainsIP(req.IPAddr())
 - `pkg/ip/network.go`
 - `vendor/github.com/david-garcia-garcia/traefik-middleware-utilities/iplookup/`
 - `pkg/bouncer/bouncer.go`
-- `pkg/configuration/configuration.go` (`validateParamsIPs`)
+- `pkg/configuration/configuration.go` (`TrustedIPCheckers`, `NewTrustedIPCheckers`, `ValidateParams`)
 
 ## Gotchas
 
 - `Contains` prefix length is for longest-match callers. Checker is boolean any-match (`AddCIDR(cidr, "")`).
 - Trusted-IP insert leaves metadata empty. Range ban and captcha are two Helpers, not one payload tree. A Range hit reads metadata from the winning prefix; do not re-parse `storedByCIDR`.
-- Invalid CIDR fails `NewChecker` / `AddCIDR`; config validate already constructs a Checker and discards it.
+- Invalid CIDR fails `NewChecker` / `AddCIDR`. The error names the config key and the entry once: `NewChecker` keeps only the wrapped `*net.ParseError`, because the `iplookup` error quotes the CIDR and that parse error names it again.
+- Building the `iplookup` trie under yaegi costs about 10x the compiled build; that cost is per instance (`knowledge/debt/2026-12-21-iplookup-trie-build-under-yaegi.md`).
 - `0.0.0.0/0` is IPv4 only; `::/0` is IPv6 only. A shared radix root would mark `/0` on both families.
 - An IPv4-mapped CIDR (`To4()` non-nil and mask `bits==128`, such as `::ffff:0:0/96`) remaps to IPv4 prefix `ones-96` on the v4 root. Do not walk `ones` from bit 0 on the v6 root. Membership matches `net.IPNet.Contains` (IPv4 and IPv4-mapped hit; native IPv6 miss). `AddCIDR` does not reject a parseable mapped CIDR.
 - On the default path, `BouncerForwardedHeadersTrustedIPs` does double duty: it gates whether `GetRemoteIP` reads the header at all, and it skips hops inside the header. A catch-all pool passes the gate and then makes every hop trusted, so `getIP` returns the empty string and the address falls back to `RemoteAddr` — the named header is silently ignored.

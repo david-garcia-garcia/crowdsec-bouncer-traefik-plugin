@@ -40,7 +40,7 @@ _Avoid_: `GetVariable` as a feature-flag check
 
 ## Overview
 
-`ValidateParams` is `New`'s constructor gate. When it fails, `New` returns a nil handler and that error and does not open LAPI. File-backed secrets go through `GetVariable`, which Stats and reads `<key>File` when that path is non-empty. Gate each `GetVariable` call behind the flag that uses that secret. Captcha site and secret keys are required whenever `captchaEnabled` is true, including `lapiMode: alone` and the default `ban` failure action. AppSec URL, key-file, and HTTPS CA run only when `AppsecEnabled` is true. ModSec URL and body limit run only when `ModsecEnabled` is true. `validateLogging` checks only the log level; it touches no file.
+`ValidateParams` is `New`'s constructor gate. When it fails, `New` returns a nil handler and that error and does not open LAPI. File-backed secrets go through `GetVariable`, which Stats and reads `<key>File` when that path is non-empty. Gate each `GetVariable` call behind the flag that uses that secret. Captcha site and secret keys are required whenever `captchaEnabled` is true, including `lapiMode: alone` and the default `ban` failure action. AppSec URL, key-file, and HTTPS CA run only when `AppsecEnabled` is true. ModSec URL and body limit run only when `ModsecEnabled` is true. `validateLogging` checks only the log level; it touches no file. On success it returns the trusted-IP pools it built (`TrustedIPCheckers`), which `New` hands to `bouncer.New` (`core_plugin_ip.md`).
 
 ## How to use
 

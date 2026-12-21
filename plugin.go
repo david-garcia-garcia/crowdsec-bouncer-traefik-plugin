@@ -219,7 +219,9 @@ func New(ctx context.Context, next http.Handler, rawConfig *configuration.Config
 	config.LogLevel = strings.ToUpper(config.LogLevel)
 	log := logger.NewWithFormat(config.LogLevel, config.LogFormat)
 
-	if err = configuration.ValidateParams(&config, log); err != nil {
+	// ValidateParams builds each trusted-IP list once; bouncer.New reuses those pools.
+	trusted, err := configuration.ValidateParams(&config, log)
+	if err != nil {
 		log.Error("New:validateParams", "error", err)
 		return nil, err
 	}
@@ -258,7 +260,7 @@ func New(ctx context.Context, next http.Handler, rawConfig *configuration.Config
 			leg.subscribe(&subscriptions)
 		}
 	}
-	route, err := bouncer.New(next, name, &config, subscriptions, log)
+	route, err := bouncer.New(next, name, &config, trusted, subscriptions, log)
 	if err != nil {
 		return nil, err
 	}

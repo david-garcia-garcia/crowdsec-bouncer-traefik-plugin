@@ -491,7 +491,7 @@ func Test_ValidateParams(t *testing.T) { //nolint:maintidx
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := ValidateParams(tt.args.config, log)
+			_, err := ValidateParams(tt.args.config, log)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("validateParams() error = %v, wantErr %v", err, tt.wantErr)
 			}
@@ -557,7 +557,7 @@ func Test_ValidateParams_captchaTemplateRequired(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := ValidateParams(tt.config, log)
+			_, err := ValidateParams(tt.config, log)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("ValidateParams() error = %v, wantErr %v", err, tt.wantErr)
 			}
@@ -604,7 +604,7 @@ func Test_ValidateParams_skipsRedisPasswordFileWhenRedisDisabled(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := ValidateParams(tt.config, log)
+			_, err := ValidateParams(tt.config, log)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("ValidateParams() error = %v, wantErr %v", err, tt.wantErr)
 			}
@@ -637,29 +637,33 @@ func Test_validateParamsTLS(t *testing.T) {
 	}
 }
 
-func Test_validateParamsIPs(t *testing.T) {
+func Test_NewTrustedIPCheckers(t *testing.T) {
 	log := logger.New("INFO")
-	type args struct {
-		listIP []string
-		key    string
-	}
 	tests := []struct {
 		name    string
-		args    args
+		listIP  []string
 		wantErr bool
 	}{
-		{name: "Not validate a non ip", args: args{listIP: []string{0: "bad"}}, wantErr: true},
-		{name: "Not validate localhost", args: args{listIP: []string{0: "localhost"}}, wantErr: true},
-		{name: "Not validate a weird ip", args: args{listIP: []string{0: "0.0.0.0/89"}}, wantErr: true},
-		{name: "Not validate a weird ip 2", args: args{listIP: []string{0: "0.0.0.256/12"}}, wantErr: true},
-		{name: "Validate an ip not trimmed", args: args{listIP: []string{0: " 0.0.0.0/0"}}, wantErr: false},
-		{name: "Validate an ip", args: args{listIP: []string{0: "0.0.0.0/12"}}, wantErr: false},
-		{name: "Validate an ip list", args: args{listIP: []string{0: "0.0.0.0/0", 1: "1.1.1.1/1"}}, wantErr: false},
+		{name: "Not validate a non ip", listIP: []string{0: "bad"}, wantErr: true},
+		{name: "Not validate localhost", listIP: []string{0: "localhost"}, wantErr: true},
+		{name: "Not validate a weird ip", listIP: []string{0: "0.0.0.0/89"}, wantErr: true},
+		{name: "Not validate a weird ip 2", listIP: []string{0: "0.0.0.256/12"}, wantErr: true},
+		{name: "Validate an ip not trimmed", listIP: []string{0: " 0.0.0.0/0"}, wantErr: false},
+		{name: "Validate an ip", listIP: []string{0: "0.0.0.0/12"}, wantErr: false},
+		{name: "Validate an ip list", listIP: []string{0: "0.0.0.0/0", 1: "1.1.1.1/1"}, wantErr: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if err := validateParamsIPs(log, tt.args.listIP, tt.args.key); (err != nil) != tt.wantErr {
-				t.Errorf("validateParamsIPs() error = %v, wantErr %v", err, tt.wantErr)
+			for _, forwarded := range []bool{true, false} {
+				cfg := New()
+				if forwarded {
+					cfg.BouncerForwardedHeadersTrustedIPs = tt.listIP
+				} else {
+					cfg.BouncerClientTrustedIPs = tt.listIP
+				}
+				if _, err := NewTrustedIPCheckers(cfg, log); (err != nil) != tt.wantErr {
+					t.Errorf("NewTrustedIPCheckers(forwarded=%v) error = %v, wantErr %v", forwarded, err, tt.wantErr)
+				}
 			}
 		})
 	}
@@ -1086,7 +1090,7 @@ func TestValidateParams_EmptyAppsecHost(t *testing.T) {
 		cfg := getMinimalConfig()
 		cfg.AppsecEnabled = true
 		cfg.AppsecHost = ""
-		if err := ValidateParams(cfg, log); err == nil {
+		if _, err := ValidateParams(cfg, log); err == nil {
 			t.Fatal("ValidateParams = nil want error")
 		}
 	})
@@ -1094,7 +1098,7 @@ func TestValidateParams_EmptyAppsecHost(t *testing.T) {
 		cfg := getMinimalConfig()
 		cfg.AppsecEnabled = false
 		cfg.AppsecHost = ""
-		if err := ValidateParams(cfg, log); err != nil {
+		if _, err := ValidateParams(cfg, log); err != nil {
 			t.Fatalf("ValidateParams = %v want nil", err)
 		}
 	})
@@ -1111,7 +1115,7 @@ func TestForwardedHeadersInsecure(t *testing.T) {
 		cfg := getMinimalConfig()
 		cfg.BouncerForwardedHeadersInsecure = true
 		cfg.BouncerForwardedHeadersTrustedIPs = []string{"10.0.0.0/8"}
-		if err := ValidateParams(cfg, log); err != nil {
+		if _, err := ValidateParams(cfg, log); err != nil {
 			t.Fatalf("ValidateParams = %v want nil", err)
 		}
 	})
@@ -1119,7 +1123,7 @@ func TestForwardedHeadersInsecure(t *testing.T) {
 		cfg := getMinimalConfig()
 		cfg.BouncerForwardedHeadersInsecure = true
 		cfg.BouncerForwardedHeadersTrustedIPs = []string{"not-a-cidr"}
-		if err := ValidateParams(cfg, log); err == nil {
+		if _, err := ValidateParams(cfg, log); err == nil {
 			t.Fatal("ValidateParams = nil want error")
 		}
 	})

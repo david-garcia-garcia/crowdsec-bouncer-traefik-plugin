@@ -64,11 +64,10 @@ type Subscriptions struct {
 }
 
 // New returns a per-router handler. Clients arrive later through ReceiveLAPI, ReceiveAppSec, ReceiveCaptcha,
-// ReceiveModSec, and ReceiveRateLimit.
-func New(next http.Handler, name string, config *configuration.Config, subscriptions Subscriptions, log *slog.Logger) (*Bouncer, error) {
+// ReceiveModSec, and ReceiveRateLimit. trusted are the pools configuration.ValidateParams built from config;
+// New does not build them again.
+func New(next http.Handler, name string, config *configuration.Config, trusted configuration.TrustedIPCheckers, subscriptions Subscriptions, log *slog.Logger) (*Bouncer, error) {
 	log = log.With("traefikName", name)
-	hopChecker, _ := ip.NewChecker(log, config.BouncerForwardedHeadersTrustedIPs)
-	clientChecker, _ := ip.NewChecker(log, config.BouncerClientTrustedIPs)
 	forwardedCustomHeader := config.BouncerForwardedHeadersCustomName
 	if config.BouncerForwardedHeadersInsecure && forwardedCustomHeader == "X-Forwarded-For" {
 		forwardedCustomHeader = "X-Real-Ip"
@@ -107,7 +106,7 @@ func New(next http.Handler, name string, config *configuration.Config, subscript
 		actionRules:              actionRules,
 		banTemplate:              banTemplate,
 		banTemplateContentType:   banTemplateContentType,
-		trustedClients:           &ip.PoolStrategy{Checker: clientChecker},
+		trustedClients:           &ip.PoolStrategy{Checker: trusted.Client},
 		decisionScopeHeaders:     decisionscope.NormalizeDecisionScopeHeaders(config.BouncerDecisionScopeHeaders),
 		enabled:                  config.BouncerEnabled,
 		forwardedCustomHeader:    forwardedCustomHeader,
@@ -123,7 +122,7 @@ func New(next http.Handler, name string, config *configuration.Config, subscript
 		next:                     next,
 		remediationCustomHeader:  config.BouncerRemediationHeadersCustomName,
 		remediationStatusCode:    config.BouncerRemediationStatusCode,
-		trustedHops:              &ip.PoolStrategy{Checker: hopChecker},
+		trustedHops:              &ip.PoolStrategy{Checker: trusted.ForwardedHeaders},
 		traceCustomHeader:        config.BouncerTraceHeadersCustomName,
 		originBasedDecisionRemap: copyOriginBasedDecisionRemap(config.BouncerOriginBasedDecisionRemap),
 	}

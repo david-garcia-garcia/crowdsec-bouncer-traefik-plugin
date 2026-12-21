@@ -6,7 +6,7 @@ prHost: github
 ciHost: github
 repoSlug: crowdsec-bouncer-traefik-plugin
 destBranch: master
-localTests: none
+localTests: passed
 qualify: qualified
 src: 3f71281cacf1903f
 requirement: requirement.md

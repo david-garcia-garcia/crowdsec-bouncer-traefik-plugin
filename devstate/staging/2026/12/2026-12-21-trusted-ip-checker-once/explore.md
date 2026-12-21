@@ -39,3 +39,7 @@ plugin.New ──ValidateParams──> ip.NewChecker x2 (discarded)
   Rank: bounded asked — 1 production caller each plus 48 / 18 test calls enumerated above, all migrated here; Owner decision line 1 "ValidateParams returns/keeps the checkers, or plugin.go builds once and passes them"
   Decision: resolved — yes, `ValidateParams` returns `(TrustedIPCheckers, error)` and `bouncer.New` takes `TrustedIPCheckers`; every caller migrates in this change.
   By: explore
+- Q: Which text names a bad trusted entry once, given that both the `iplookup` wrap and the `net.ParseError` it wraps name it?
+  Rank: additive asked — changes only the wrap inside `ip.NewChecker`; Owner decision line 2 "Fix the cosmetic error message that repeats the invalid entry"
+  Decision: resolved — `NewChecker` keeps only the wrapped `*net.ParseError` (`parsing CIDR trusted IPs: invalid CIDR address: <entry>`), falling back to the whole error when there is none; the key prefix reads `<Key> must be a list of IP/CIDR: `. The double naming inside `iplookup` is noted in the yaegi debt note; the library is not changed.
+  By: implement
