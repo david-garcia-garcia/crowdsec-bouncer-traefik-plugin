@@ -30,14 +30,14 @@ Not breaking: the default `ban` is the behaviour of fork PR #198.
 Ready for review. 0 items remain.
 
 Priority: P2 — operators get no choice for unknown decision types and an unknown-type delete can clear a real ban; the default still fails closed, so the blast radius is limited
-Reviewed head: 6d732908
+Reviewed head: 2db2b673
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
 | Overall readiness | 6/6 | Ready |
-| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/50760870810 |
+| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/205/checks |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -47,7 +47,7 @@ Owner decision: Required. See Explore Decisions.
 | Branch | 2026-11-14-lapi-remediation-fallback pushed | `git` |
 | OpenSpec | lapi-remediation-fallback-allow | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/205 | pr-host |
-| CI | build 6d732908 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/50760870810 | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/50760870810 |
+| CI | build 6d732908 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/205/checks | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/205/checks |
 | Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
@@ -73,7 +73,7 @@ None.
 None.
 
 ## How this fits together
-Ticket 2026-11-14-lapi-remediation-fallback on branch 2026-11-14-lapi-remediation-fallback targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/205; CI build 6d732908 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/50760870810.
+Ticket 2026-11-14-lapi-remediation-fallback on branch 2026-11-14-lapi-remediation-fallback targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/205; CI build 6d732908 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/205/checks.
 
 ## Explore Decisions
 | Question | Rank | Decision | By |
@@ -102,7 +102,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 3 added / 6 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 6d7329080866131bf6d0521e76200afe0d1ce385 | Card must match the branch you measured |
+| Reviewed head | 2db2b673d6e53a34337f0addca183fd9581c81ef | Card must match the branch you measured |
 
 ### Stored data model
 - DecisionStore (memory `ttl_map` and Redis, key prefix `SessionHex`): no new key, table, or field. The stream session payload hashed into `SessionHex` gains `remediationFallback` (`omitempty`, filled only when the effective `lapiRemediationFallback` is not `ban`). Omitted, empty, or `ban` keeps the `SessionHex` and Redis key prefix of a config without the setting; `captcha` or `ignore` forks to a new prefix that refills from LAPI with `startup=true`, and the old keys expire by TTL. No migration needed (derived identity, not a schema).
