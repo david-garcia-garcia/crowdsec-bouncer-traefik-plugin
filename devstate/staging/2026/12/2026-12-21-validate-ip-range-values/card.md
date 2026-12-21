@@ -20,7 +20,7 @@ Validation sits on the two store chokepoints, so every ingest path (stream New a
 Ready for review. 0 items remain.
 
 Priority: P2 — real operator harm (Range and header-scope decisions silently lost or downgraded) with limited blast radius, since it needs LAPI write access
-Reviewed head: 158111a7
+Reviewed head: 29e10261
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -58,7 +58,7 @@ Ticket 2026-12-21-validate-ip-range-values on branch 2026-12-21-validate-ip-rang
 ## Explore Decisions
 | Question | Rank | Decision | By |
 | --- | --- | --- | --- |
-| Should an Ip-scoped wider CIDR (e.g. `10.0.0.0/8`), keyed verbatim today, be skipped too? | bounded asked — changes `IPCacheKey` (1 call path, enumerated above); requirement Owner decision "not an IP (nor a /32 or /128 host CIDR) is skipped" | assumed — skip it with the other non-IP values; a verbatim CIDR slot never matched a client lookup (lookup keys on the client address string), and update the pinned `10.0.0.0/8` row in `zzz_ipcachekey_test.go`. | explore |
+| Is a bare IP in Range scope still accepted? | additive asked — keeps existing behavior; requirement "Range values are validated with net.ParseCIDR" | assumed — yes: it is mapped to its host CIDR first, which then passes `net.ParseCIDR`; spec line on bare IP stays. | explore |
 
 
 ## Findings
@@ -82,7 +82,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 1 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 158111a7ad27561b80c59ae32c48d304820b9aa0 | Card must match the branch you measured |
+| Reviewed head | 29e10261242fb85f7fbecbbd6371c1b46d6838ac | Card must match the branch you measured |
 
 ### Stored data model
 - Redis decision store (and the in-process memory store): no key, field or format change. Ip-scoped values that are not an address (nor a /32 or /128) are no longer written as verbatim keys, and Range values that are not CIDRs are no longer written as `range-index` lines. Leftover verbatim keys expire with their TTL; leftover unparseable `range-index` lines never match and can still be dropped by an identical Range Deleted row. Rollback-compatible.
