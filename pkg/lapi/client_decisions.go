@@ -97,7 +97,7 @@ func (c *Client) streamPutItem(item Decision, duration int64) (decisionstore.Dec
 			return decisionstore.Decision{}, false
 		}
 	}
-	if decisionstore.SlotKey(scope, item.Value) == "" {
+	if !c.storableValue(scope, item.Value) {
 		return decisionstore.Decision{}, false
 	}
 	return decisionstore.Decision{
@@ -123,7 +123,27 @@ func (c *Client) streamDeleteItem(item Decision) (decisionstore.Decision, bool) 
 	if !c.deletedTypeClearsStore(item.Type) {
 		return decisionstore.Decision{}, false
 	}
+	if !c.storableValue(scope, item.Value) {
+		return decisionstore.Decision{}, false
+	}
 	return decisionstore.Decision{Scope: scope, Value: item.Value}, true
+}
+
+// storableValue is whether an Ip or header-scope stream value has a slot key. An Ip value that is
+// not an address (nor a /32 or /128) has none and is skipped at TRACE, like an unknown type.
+func (c *Client) storableValue(scope, value string) bool {
+	if decisionstore.SlotKey(scope, value) != "" {
+		return true
+	}
+	c.traceInvalidValue(scope, value)
+	return false
+}
+
+// traceInvalidValue logs one stream value skipped because it cannot be stored.
+func (c *Client) traceInvalidValue(scope, value string) {
+	if c.log != nil {
+		logger.Trace(c.log, "handleStreamCache:invalidValue", "scope", scope, "value", value)
+	}
 }
 
 // queryLiveDecisions GETs LAPI decisions for rawQuery and returns the strongest kind and origin.

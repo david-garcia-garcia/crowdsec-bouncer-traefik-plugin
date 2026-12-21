@@ -16,7 +16,7 @@ The bouncer SHALL identify the client IP using the existing remote-IP owner (`pk
 - **THEN** Range matching uses that `net.IP` and MUST NOT parse the client string again
 
 ### Requirement: Range decisions match by CIDR containment
-When a decision scope is `Range` (any case), the bouncer SHALL treat `value` as a CIDR and remediate a request whose client IP is inside that network. A parseable bare IP SHALL be stored as that host `/32` (IPv4) or `/128` (IPv6) on range-index upsert and remove so write and delete pair. Membership rebuild SHALL use `ParseCIDR` only; a leftover bare-IP index line SHALL be skipped. Range membership SHALL be stored on one shared Store key `range-index` as `cidr=kind` lines, with origin on the following newline line when present, so Redis replicas that only read can still match. When several containing CIDRs hit, `ban` SHALL win over `captcha`. In stream and alone modes, the request path SHALL match Range from Store membership rebuilt from that blob and MUST NOT read `range-index` on the request. live and none SHALL keep skipping `range-index` and expand Range via LAPI `?ip=`.
+When a decision scope is `Range` (any case), the bouncer SHALL treat `value` as a CIDR and remediate a request whose client IP is inside that network. A parseable bare IP SHALL be stored as that host `/32` (IPv4) or `/128` (IPv6) on range-index upsert and remove so write and delete pair. A Range upsert whose value, after that host mapping, does not parse as a CIDR SHALL NOT be written to `range-index`; stream ingest SHALL log it at TRACE and MUST NOT count it as applied. Membership rebuild SHALL use `ParseCIDR` only; a leftover bare-IP index line SHALL be skipped. Range membership SHALL be stored on one shared Store key `range-index` as `cidr=kind` lines, with origin on the following newline line when present, so Redis replicas that only read can still match. When several containing CIDRs hit, `ban` SHALL win over `captcha`. In stream and alone modes, the request path SHALL match Range from Store membership rebuilt from that blob and MUST NOT read `range-index` on the request. live and none SHALL keep skipping `range-index` and expand Range via LAPI `?ip=`.
 
 #### Scenario: Stream Range contains the client
 - **WHEN** stream or alone mode has a Range ban `10.0.0.0/8` and the client IP is `10.1.2.3`
@@ -29,6 +29,11 @@ When a decision scope is `Range` (any case), the bouncer SHALL treat `value` as 
 #### Scenario: Leftover bare Range line does not remediate
 - **WHEN** `range-index` holds `192.0.2.1=t` and the client IP is `192.0.2.1`
 - **THEN** the request is allowed
+
+#### Scenario: Range value that is not a CIDR is skipped
+- **WHEN** a stream poll carries a Range ban whose value is `not-a-cidr`
+- **THEN** `range-index` does not gain a line for it and the poll does not count it as a new decision
+
 ### Requirement: Header-mapped scopes match configured request headers
 Public config `decisionScopeHeaders` SHALL map a CrowdSec scope name to a request header. Empty (the default) SHALL disable header-scope matching. Keys `Ip` and `Range` (any case) SHALL be rejected at config validate. Country values SHALL be ISO 3166-1 alpha-2; `XX` and `T1` SHALL NOT match. AS values SHALL be decimal digits; a leading `AS`/`as` SHALL be stripped. Any other key SHALL match the trimmed header to the stored scope string exactly (`username` is not `user`). A missing or empty header SHALL skip that scope (MUST NOT fail closed). This plugin MUST NOT geolocate.
 
@@ -60,7 +65,7 @@ The LAPI stream request SHALL include `scopes=ip,range` plus every header scope 
 - **THEN** a later stream query includes `country`
 
 ### Requirement: Ip decisions key on the canonical address
-An `Ip` decision SHALL be cached and looked up under one canonical spelling of the address. The store path SHALL key a decision value that is a `/32` or `/128` CIDR on the host address; a value that parses as a bare address SHALL key on `net.IP.String()` of that address, which collapses expanded, upper-case, and IPv4-mapped spellings; a value that parses as neither SHALL be keyed verbatim. After `GetRemoteIP` yields a parsed address, `clientRequest.remoteIP` SHALL be that address's `net.IP.String()` and the request path SHALL look up the Ip slot under that string. It MUST NOT re-parse the client address and MUST NOT use a second request-path key helper. Until that parse succeeds, `remoteIP` SHALL stay the raw extracted text so extract-fail and unparseable-address remediations can log it. Live-mode memo SHALL write under that same canonical `remoteIP` and MUST NOT re-derive a key from the raw header. Captcha gate bind SHALL compare that same canonical `remoteIP`. The store side and the request side MUST NOT be changed independently: a canonical read against a verbatim write is a permanent cache miss. Non-IP scopes MUST NOT be pushed through address parsing.
+An `Ip` decision SHALL be cached and looked up under one canonical spelling of the address. The store path SHALL key a decision value that is a `/32` or `/128` CIDR on the host address; a value that parses as a bare address SHALL key on `net.IP.String()` of that address, which collapses expanded, upper-case, and IPv4-mapped spellings. A value that is neither a bare address nor a `/32` or `/128` host CIDR SHALL NOT be stored and SHALL NOT delete any slot or the `range-index` blob, on every ingest path (stream New and Deleted, alone-mode CAPI and blocklists, live/none memo); stream ingest SHALL log the skip at TRACE and MUST NOT count it as applied. After `GetRemoteIP` yields a parsed address, `clientRequest.remoteIP` SHALL be that address's `net.IP.String()` and the request path SHALL look up the Ip slot under that string. It MUST NOT re-parse the client address and MUST NOT use a second request-path key helper. Until that parse succeeds, `remoteIP` SHALL stay the raw extracted text so extract-fail and unparseable-address remediations can log it. Live-mode memo SHALL write under that same canonical `remoteIP` and MUST NOT re-derive a key from the raw header. Captcha gate bind SHALL compare that same canonical `remoteIP`. The store side and the request side MUST NOT be changed independently: a canonical read against a verbatim write is a permanent cache miss. Non-IP scopes MUST NOT be pushed through address parsing.
 
 #### Scenario: Bare IP ban still works
 - **WHEN** an Ip ban exists for the client IP
@@ -85,6 +90,18 @@ An `Ip` decision SHALL be cached and looked up under one canonical spelling of t
 #### Scenario: Country value is not an address
 - **WHEN** a Country decision carries the value `fr`
 - **THEN** it is keyed as the normalized header scope `country:FR` and is not parsed as an address
+
+#### Scenario: Ip value range-index leaves the Range index alone
+- **WHEN** `range-index` holds a Range ban `10.0.0.0/8` and an Ip decision whose value is `range-index` is stored and then deleted, on memory or on Redis
+- **THEN** `range-index` still holds `10.0.0.0/8` and a request from `10.1.2.3` is still forbidden
+
+#### Scenario: Ip value that names a header-scope slot does not overwrite it
+- **WHEN** a Country ban `FR` is stored and then an Ip captcha whose value is `country:FR` arrives
+- **THEN** a request with Country `FR` is still banned
+
+#### Scenario: Ip value that is not an address is skipped at stream ingest
+- **WHEN** a stream poll carries an Ip decision whose value is `not-an-address` or `10.0.0.0/8`
+- **THEN** nothing is stored, the poll does not count it, and a TRACE record names the scope and value
 
 #### Scenario: Real CrowdSec Ip ban matches a different request spelling in none mode
 - **WHEN** a live LAPI holds an Ip ban whose value is an expanded IPv6, an upper-case IPv6, or an IPv4-mapped address, and Traefik is hit in none mode with a different spelling of that same address on the forwarded header

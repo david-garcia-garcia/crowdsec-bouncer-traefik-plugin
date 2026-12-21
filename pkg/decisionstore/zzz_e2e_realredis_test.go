@@ -351,15 +351,35 @@ func TestRealRedisDeleteClearsPriorSpellingKey(t *testing.T) {
 	}
 }
 
-// TestRealRedisVerbatimUnparseableValueIsASlot stores a CrowdSec value that is not an address.
-func TestRealRedisVerbatimUnparseableValueIsASlot(t *testing.T) {
-	const weird = "not-an-ip"
+// TestRealRedisIPValueThatIsNotAnAddressIsSkipped writes no key for an Ip value that is not an
+// address, and an Ip value of range-index leaves the stored range-index bytes as they were.
+func TestRealRedisIPValueThatIsNotAnAddressIsSkipped(t *testing.T) {
 	store := openRealRedis(t)
-	store.Put(Decision{
-		Scope: decisionscope.ScopeIP, Value: weird,
-		Kind: decisionscope.BannedValue, Origin: backendOrigin, DurationSec: backendLiveTTLSec,
-	})
-	mustKind(t, store, weird, nil, decisionscope.BannedValue, backendOrigin)
+	if store.red == nil || store.red.writer == nil {
+		t.Fatal("redis writer is nil")
+	}
+	if err := store.ApplyRangeBatch(map[string]string{backendRangeCIDR: decisionscope.BannedValue}, nil); err != nil {
+		t.Fatal(err)
+	}
+	rangeKey := prefixed(store.red.prefix, RangeIndexKey)
+	before, err := store.red.writer.Get(context.Background(), rangeKey)
+	if err != nil || len(before) == 0 {
+		t.Fatalf("range-index before: %q err %v", before, err)
+	}
+	for _, value := range []string{"not-an-ip", backendRangeCIDR, RangeIndexKey} {
+		store.Put(Decision{
+			Scope: decisionscope.ScopeIP, Value: value,
+			Kind: decisionscope.CaptchaValue, Origin: backendOrigin, DurationSec: backendLiveTTLSec,
+		})
+		store.Delete(decisionscope.ScopeIP, value)
+	}
+	if got, getErr := store.red.writer.Get(context.Background(), prefixed(store.red.prefix, "not-an-ip")); getErr == nil && len(got) > 0 {
+		t.Fatalf("not-an-ip key written: %q", got)
+	}
+	after, err := store.red.writer.Get(context.Background(), rangeKey)
+	if err != nil || string(after) != string(before) {
+		t.Fatalf("range-index after: %q err %v, want %q", after, err, before)
+	}
 }
 
 // TestRealRedisEmptyHeaderValueIsSkipped does not write a Country slot for an unusable identifier.
