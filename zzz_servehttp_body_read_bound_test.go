@@ -23,6 +23,7 @@ type countingBody struct {
 	read  int64
 }
 
+// Read copies the next bytes of the body from chunk, counts them, and returns io.EOF after total.
 func (b *countingBody) Read(p []byte) (int, error) {
 	if b.read >= b.total {
 		return 0, io.EOF
@@ -39,6 +40,7 @@ func (b *countingBody) Read(p []byte) (int, error) {
 	return int(n), nil
 }
 
+// Close is a no-op: the body holds no resource.
 func (b *countingBody) Close() error { return nil }
 
 // drainingWAF answers 200 after reading the whole forwarded body, and stores the byte count it got.
@@ -54,6 +56,8 @@ func drainingWAF(t *testing.T, received *int64) *httptest.Server {
 	return srv
 }
 
+// bodyReadBoundCase is one row of TestServeHTTP_BodyReadBound: the legs and body settings, the request
+// shape, and the expected answer.
 type bodyReadBoundCase struct {
 	name string
 	// appsec / modsec turn the leg on; setAppsecLimit sets appsecBodyLimit, otherwise it keeps the
@@ -69,6 +73,7 @@ type bodyReadBoundCase struct {
 	wantNext       bool
 }
 
+// boundTestMax returns the larger of a and b.
 func boundTestMax(a, b int64) int64 {
 	if a > b {
 		return a
@@ -76,6 +81,7 @@ func boundTestMax(a, b int64) int64 {
 	return b
 }
 
+// boundTestMin returns the smaller of a and b.
 func boundTestMin(a, b int64) int64 {
 	if a < b {
 		return a
@@ -113,8 +119,12 @@ func TestServeHTTP_BodyReadBound(t *testing.T) {
 		{name: "appsec-omitted-length", appsec: true, total: boundTestTwoGiB, contentLength: boundTestTwoGiB, protoMajor: 1, wantStatus: http.StatusOK, wantNext: true},
 		{name: "appsec-omitted-http1-chunked", appsec: true, total: boundTestTwoGiB, contentLength: -1, protoMajor: 1, wantStatus: http.StatusOK, wantNext: true},
 		{name: "appsec-omitted-http2", appsec: true, total: boundTestTwoGiB, contentLength: -1, protoMajor: 2, wantStatus: http.StatusOK, wantNext: true},
+		{name: "appsec-zero-length", appsec: true, setAppsecLimit: true, appsecLimit: 0, total: boundTestTwoGiB, contentLength: boundTestTwoGiB, protoMajor: 1, wantStatus: http.StatusOK, wantNext: true},
+		{name: "appsec-zero-http1-chunked", appsec: true, setAppsecLimit: true, appsecLimit: 0, total: boundTestTwoGiB, contentLength: -1, protoMajor: 1, wantStatus: http.StatusOK, wantNext: true},
 		{name: "appsec-zero-http2", appsec: true, setAppsecLimit: true, appsecLimit: 0, total: boundTestTwoGiB, contentLength: -1, protoMajor: 2, wantStatus: http.StatusOK, wantNext: true},
 		{name: "appsec-negative-length", appsec: true, setAppsecLimit: true, appsecLimit: -1, total: boundTestTwoGiB, contentLength: boundTestTwoGiB, protoMajor: 1, wantStatus: http.StatusOK, wantNext: true},
+		{name: "appsec-negative-http1-chunked", appsec: true, setAppsecLimit: true, appsecLimit: -1, total: boundTestTwoGiB, contentLength: -1, protoMajor: 1, wantStatus: http.StatusOK, wantNext: true},
+		{name: "appsec-negative-http2", appsec: true, setAppsecLimit: true, appsecLimit: -1, total: boundTestTwoGiB, contentLength: -1, protoMajor: 2, wantStatus: http.StatusOK, wantNext: true},
 		{name: "modsec-omitted-http2", modsec: true, total: boundTestTwoGiB, contentLength: -1, protoMajor: 2, wantStatus: http.StatusRequestEntityTooLarge},
 		{name: "modsec-omitted-length", modsec: true, total: boundTestTwoGiB, contentLength: boundTestTwoGiB, protoMajor: 1, wantStatus: http.StatusRequestEntityTooLarge},
 		{name: "both-omitted-http2", appsec: true, modsec: true, total: boundTestTwoGiB, contentLength: -1, protoMajor: 2, wantStatus: http.StatusRequestEntityTooLarge},
@@ -123,17 +133,17 @@ func TestServeHTTP_BodyReadBound(t *testing.T) {
 	}
 
 	for i := range cases {
-		tc := cases[i]
-		t.Run(tc.name, func(t *testing.T) {
-			cfg, limit, appsecEffective := boundTestConfig(tc, lapiURL.Host, appsecURL.Host, modsecSrv.URL)
-			body := &countingBody{chunk: chunk, total: tc.total}
+		boundCase := cases[i]
+		t.Run(boundCase.name, func(t *testing.T) {
+			cfg, limit, appsecEffective := boundTestConfig(boundCase, lapiURL.Host, appsecURL.Host, modsecSrv.URL)
+			body := &countingBody{chunk: chunk, total: boundCase.total}
 			atNext := int64(-1)
 			// Named parameters: Yaegi v0.16.1 stores a captured variable in the slot of an unnamed
 			// parameter, and panics assigning the ResponseWriter to atNext.
 			next := http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
 				atNext = body.read
 			})
-			handler, err := New(context.Background(), next, cfg, "bound-"+tc.name)
+			handler, err := New(context.Background(), next, cfg, "bound-"+boundCase.name)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -142,18 +152,18 @@ func TestServeHTTP_BodyReadBound(t *testing.T) {
 			req := reqForIP("203.0.113.61")
 			req.Method = http.MethodPost
 			req.Body = body
-			req.ContentLength = tc.contentLength
-			req.ProtoMajor = tc.protoMajor
+			req.ContentLength = boundCase.contentLength
+			req.ProtoMajor = boundCase.protoMajor
 			req.ProtoMinor = 0
 			rw := httptest.NewRecorder()
 			handler.ServeHTTP(rw, req)
 
-			if rw.Code != tc.wantStatus {
-				t.Fatalf("status=%d X-Remediation=%q, want %d", rw.Code, rw.Header().Get("X-Remediation"), tc.wantStatus)
+			if rw.Code != boundCase.wantStatus {
+				t.Fatalf("status=%d X-Remediation=%q, want %d", rw.Code, rw.Header().Get("X-Remediation"), boundCase.wantStatus)
 			}
-			assertBodyReadBound(t, tc, limit, atNext, body.read)
-			if tc.appsec {
-				want := boundTestMin(appsecEffective, tc.total)
+			assertBodyReadBound(t, boundCase, limit, atNext, body.read)
+			if boundCase.appsec {
+				want := boundTestMin(appsecEffective, boundCase.total)
 				if got := atomic.LoadInt64(&appsecReceived); got != want {
 					t.Fatalf("AppSec received %d bytes, want %d (its effective limit)", got, want)
 				}
@@ -162,9 +172,9 @@ func TestServeHTTP_BodyReadBound(t *testing.T) {
 	}
 }
 
-// boundTestConfig starts from CreateConfig and sets only the keys of tc. It returns the largest
-// effective body limit among the legs tc runs, and the effective AppSec limit.
-func boundTestConfig(tc bodyReadBoundCase, lapiHost, appsecHost, modsecURL string) (cfg *configuration.Config, limit, appsecEffective int64) {
+// boundTestConfig starts from CreateConfig and sets only the keys of boundCase. It returns the largest
+// effective body limit among the legs boundCase runs, and the effective AppSec limit.
+func boundTestConfig(boundCase bodyReadBoundCase, lapiHost, appsecHost, modsecURL string) (cfg *configuration.Config, limit, appsecEffective int64) {
 	cfg = CreateConfig()
 	cfg.BouncerEnabled = true
 	cfg.LapiHost = lapiHost
@@ -179,24 +189,24 @@ func boundTestConfig(tc bodyReadBoundCase, lapiHost, appsecHost, modsecURL strin
 	cfg.BouncerRemediationHeadersCustomName = "X-Remediation"
 
 	appsecEffective = configuration.DefaultAppsecBodyLimit
-	if tc.appsec {
+	if boundCase.appsec {
 		cfg.AppsecEnabled = true
 		cfg.AppsecScheme = "http"
 		cfg.AppsecHost = appsecHost
 		cfg.AppsecPath = "/"
 		cfg.AppsecKey = "test-key"
-		if tc.setAppsecLimit {
-			cfg.AppsecBodyLimit = tc.appsecLimit
-			if tc.appsecLimit > 0 {
-				appsecEffective = tc.appsecLimit
+		if boundCase.setAppsecLimit {
+			cfg.AppsecBodyLimit = boundCase.appsecLimit
+			if boundCase.appsecLimit > 0 {
+				appsecEffective = boundCase.appsecLimit
 			}
 		}
 		limit = boundTestMax(limit, appsecEffective)
 	}
-	if tc.modsec {
+	if boundCase.modsec {
 		cfg.ModsecEnabled = true
 		cfg.ModsecURL = modsecURL
-		cfg.ModsecInstanceName = "bound-" + tc.name
+		cfg.ModsecInstanceName = "bound-" + boundCase.name
 		limit = boundTestMax(limit, configuration.DefaultModsecBodyLimit)
 	}
 	return cfg, limit, appsecEffective
@@ -204,21 +214,21 @@ func boundTestConfig(tc bodyReadBoundCase, lapiHost, appsecHost, modsecURL strin
 
 // assertBodyReadBound checks the counter at next (-1 when next did not run) and after ServeHTTP
 // against limit+1, and that a body no longer than limit is read whole.
-func assertBodyReadBound(t *testing.T, tc bodyReadBoundCase, limit, atNext, read int64) {
+func assertBodyReadBound(t *testing.T, boundCase bodyReadBoundCase, limit, atNext, read int64) {
 	t.Helper()
-	bound := boundTestMin(limit+1, tc.total)
+	bound := boundTestMin(limit+1, boundCase.total)
 	switch {
-	case tc.wantNext && atNext < 0:
+	case boundCase.wantNext && atNext < 0:
 		t.Fatal("next was not called")
-	case tc.wantNext && atNext > bound:
+	case boundCase.wantNext && atNext > bound:
 		t.Fatalf("read %d bytes before next, want at most %d", atNext, bound)
-	case !tc.wantNext && atNext >= 0:
+	case !boundCase.wantNext && atNext >= 0:
 		t.Fatalf("next was called after reading %d bytes, want no call", atNext)
 	}
 	if read > bound {
 		t.Fatalf("read %d bytes by the end of ServeHTTP, want at most %d", read, bound)
 	}
-	if tc.total <= limit && read != tc.total {
-		t.Fatalf("read %d bytes of a %d-byte body under a %d-byte limit, want the whole body", read, tc.total, limit)
+	if boundCase.total <= limit && read != boundCase.total {
+		t.Fatalf("read %d bytes of a %d-byte body under a %d-byte limit, want the whole body", read, boundCase.total, limit)
 	}
 }

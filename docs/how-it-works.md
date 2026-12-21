@@ -64,8 +64,8 @@ Settings of a connection live on the middleware that connects. Settings that dec
 | --- | ------------------------------- | --------------------------- |
 | LAPI | `lapiHost`, `lapiKey`, `lapiMode`, intervals, TLS, `lapiStreamScopes`, the CAPI credentials of `alone`, the [Redis cache](configuration.md#redis-cache), `lapiUnhealthyBackOffPeriodSecs` (and the backoff state, `live` and `none`) | `bouncerLapiFailureAction`, `bouncerLapiBackOffAction`, `bouncerLapiRedisFailureAction`, `bouncerDecisionScopeHeaders`, `bouncerOriginBasedDecisionRemap`, and `lapiDefaultDecisionSeconds` for the answers this router caches in `live` mode |
 | Rate limit | Redis, and the **whole policy**: `rateLimitBuckets`, `rateLimitAlgorithm`, `rateLimitStatusCode`, `rateLimitResponseHeaders`, `rateLimitFailureAction`, `rateLimitSyncRate` | Nothing but the name: each router counts under its own middleware name, and serves its own captcha |
-| AppSec | `appsecHost`, `appsecKey`, timeout, `appsecBodyLimit`, TLS, `appsecUnhealthyBackOffPeriodSecs` (and the backoff state) | `bouncerAppsecFailureAction`, `bouncerAppsecBackOffAction` |
-| ModSec | `modsecUrl`, timeout, `modsecBodyLimit`, `modsecUnhealthyBackOffPeriodSecs` (and the backoff state) | `bouncerModsecFailureAction`, `bouncerModsecBackOffAction` |
+| AppSec | `appsecHost`, `appsecKey`, timeout, `appsecBodyLimit`, `appsecBodyReadTimeoutSeconds`, TLS, `appsecUnhealthyBackOffPeriodSecs` (and the backoff state) | `bouncerAppsecFailureAction`, `bouncerAppsecBackOffAction` |
+| ModSec | `modsecUrl`, timeout, `modsecBodyLimit`, `modsecBodyReadTimeoutSeconds`, `modsecUnhealthyBackOffPeriodSecs` (and the backoff state) | `bouncerModsecFailureAction`, `bouncerModsecBackOffAction` |
 | Captcha | Provider, keys, template, `captchaGracePeriodSeconds`, `captchaGateSecret`, `captchaGateBindIp`, the siteverify timeout | Whether this router has a captcha at all |
 
 On every router, whatever it connects: `bouncerEnabled`, `bouncerActionRules`, `bouncerClientTrustedIps`, the forwarded-header settings, `bouncerBanFilePath`, `bouncerRemediationStatusCode`, `bouncerRemediationHeadersCustomName`, `bouncerTraceHeadersCustomName`.

@@ -1,5 +1,5 @@
 ---
-url: session scratchpad probe (not in tree): scratchpad/probe/main.go (Go) and scratchpad/yprobe/main.go (Yaegi), session 17696c9f-ede9-4585-a730-94aa61621c26
+url: local throw-away probe (not in tree): probe/main.go (Go) and yprobe/main.go (Yaegi)
 title: Request body read deadline probe with timer flag and IsClientGone (Go 1.25.6, Yaegi v0.16.1)
 fetched: 2026-11-23
 authority: inference
