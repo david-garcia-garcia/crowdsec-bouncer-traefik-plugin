@@ -17,8 +17,8 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: f2de323f
-Owner decision: None.
+Reviewed head: 942833f8
+Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
@@ -51,7 +51,10 @@ None.
 Ticket 2026-12-21-trusted-ip-checker-once on branch 2026-12-21-trusted-ip-checker-once targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/254; CI not seen.
 
 ## Explore Decisions
-None.
+| Question | Rank | Decision | By |
+| --- | --- | --- | --- |
+| How does a test observe that each list is built exactly once per instance without a production counter? | additive incidental — adds an unexported package-level builder variable in `pkg/configuration`; no criterion names the seam (criterion 3 names only the outcome) | assumed — `var newChecker = ip.NewChecker` in `pkg/configuration`; the test swaps it for a counting wrapper. `bouncer.New` reuse is proven by pointer identity. Root `plugin.go` wiring is covered by the compiler (the only path to a checker is the `ValidateParams` return) and by the mutation check. | explore |
+
 
 ## Findings
 None.
@@ -66,7 +69,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | none | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | f2de323f6299a98f183ac49605736ebe87f4b165 | Card must match the branch you measured |
+| Reviewed head | 942833f8c13c7aa3a2dbd9e936d8ed0f4696bf54 | Card must match the branch you measured |
 
 ### Stored data model
 None.
