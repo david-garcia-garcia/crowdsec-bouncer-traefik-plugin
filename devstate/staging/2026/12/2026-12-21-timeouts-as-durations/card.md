@@ -39,7 +39,7 @@ A value without a unit, `0`, or a negative value stops the middleware at startup
 Ready for review. 0 items remain.
 
 Priority: P2 — operators had real latency pain on dependency hangs, with a workaround (raise or keep whole-second values) and no data loss.
-Reviewed head: a8a57b52
+Reviewed head: d1ea2270
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -62,19 +62,34 @@ Owner decision: Required. See Explore Decisions.
 
 ## Specs
 Worktree:
-- [build_e2e_pester_crowdsec-stack](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/timeouts-as-durations/proposal.md) — modified
-- [core_plugin_appsec_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/timeouts-as-durations/proposal.md) — modified
-- [core_plugin_appsec_failure-action](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/timeouts-as-durations/proposal.md) — modified
-- [core_plugin_lapi_admission-gate](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/timeouts-as-durations/proposal.md) — modified
-- [core_plugin_lapi_connection](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/timeouts-as-durations/proposal.md) — modified
-- [core_plugin_lapi_reclaim-key](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/timeouts-as-durations/proposal.md) — modified
-- [core_plugin_middleware_bouncer](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/timeouts-as-durations/proposal.md) — modified
-- [core_plugin_middleware_captcha-assessments](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/timeouts-as-durations/proposal.md) — modified
-- [core_plugin_middleware_captcha-eucaptcha-verify](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/timeouts-as-durations/proposal.md) — modified
-- [core_plugin_middleware_config-validation](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/timeouts-as-durations/proposal.md) — modified
-- [core_plugin_modsecurity_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/timeouts-as-durations/proposal.md) — modified
-- [core_plugin_modsecurity_inspect](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/timeouts-as-durations/proposal.md) — modified
-- [core_plugin_wafhop_shared-request](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/timeouts-as-durations/proposal.md) — modified
+- [build_e2e_pester_crowdsec-stack](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/archive/2026-12-21-timeouts-as-durations/proposal.md) — modified
+- [core_plugin_appsec_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/archive/2026-12-21-timeouts-as-durations/proposal.md) — modified
+- [core_plugin_appsec_failure-action](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/archive/2026-12-21-timeouts-as-durations/proposal.md) — modified
+- [core_plugin_lapi_admission-gate](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/archive/2026-12-21-timeouts-as-durations/proposal.md) — modified
+- [core_plugin_lapi_connection](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/archive/2026-12-21-timeouts-as-durations/proposal.md) — modified
+- [core_plugin_lapi_reclaim-key](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/archive/2026-12-21-timeouts-as-durations/proposal.md) — modified
+- [core_plugin_middleware_bouncer](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/archive/2026-12-21-timeouts-as-durations/proposal.md) — modified
+- [core_plugin_middleware_captcha-assessments](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/archive/2026-12-21-timeouts-as-durations/proposal.md) — modified
+- [core_plugin_middleware_captcha-eucaptcha-verify](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/archive/2026-12-21-timeouts-as-durations/proposal.md) — modified
+- [core_plugin_middleware_config-validation](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/archive/2026-12-21-timeouts-as-durations/proposal.md) — modified
+- [core_plugin_modsecurity_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/archive/2026-12-21-timeouts-as-durations/proposal.md) — modified
+- [core_plugin_modsecurity_inspect](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/archive/2026-12-21-timeouts-as-durations/proposal.md) — modified
+- [core_plugin_wafhop_shared-request](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/changes/archive/2026-12-21-timeouts-as-durations/proposal.md) — modified
+
+Completed:
+- [build_e2e_pester_crowdsec-stack](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/specs/build_e2e_pester_crowdsec-stack/spec.md) — modified
+- [core_plugin_appsec_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/specs/core_plugin_appsec_client/spec.md) — modified
+- [core_plugin_appsec_failure-action](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/specs/core_plugin_appsec_failure-action/spec.md) — modified
+- [core_plugin_lapi_admission-gate](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/specs/core_plugin_lapi_admission-gate/spec.md) — modified
+- [core_plugin_lapi_connection](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/specs/core_plugin_lapi_connection/spec.md) — modified
+- [core_plugin_lapi_reclaim-key](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/specs/core_plugin_lapi_reclaim-key/spec.md) — modified
+- [core_plugin_middleware_bouncer](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/specs/core_plugin_middleware_bouncer/spec.md) — modified
+- [core_plugin_middleware_captcha-assessments](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/specs/core_plugin_middleware_captcha-assessments/spec.md) — modified
+- [core_plugin_middleware_captcha-eucaptcha-verify](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/specs/core_plugin_middleware_captcha-eucaptcha-verify/spec.md) — modified
+- [core_plugin_middleware_config-validation](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/specs/core_plugin_middleware_config-validation/spec.md) — modified
+- [core_plugin_modsecurity_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/specs/core_plugin_modsecurity_client/spec.md) — modified
+- [core_plugin_modsecurity_inspect](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/specs/core_plugin_modsecurity_inspect/spec.md) — modified
+- [core_plugin_wafhop_shared-request](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-timeouts-as-durations/openspec/specs/core_plugin_wafhop_shared-request/spec.md) — modified
 
 
 ## Deviations from the ask
@@ -111,9 +126,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | 0 added / 13 modified | Same list as ## Specs |
+| Specs in this PR | 0 added / 26 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | a8a57b52db57a92bc9159733f700411394213714 | Card must match the branch you measured |
+| Reviewed head | d1ea22704fea2198207b418130f0cf869e004f4f | Card must match the branch you measured |
 
 ### Stored data model
 None.
