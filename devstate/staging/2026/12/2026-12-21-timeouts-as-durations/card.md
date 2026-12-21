@@ -39,7 +39,7 @@ A value without a unit, `0`, or a negative value stops the middleware at startup
 Ready for review. 0 items remain.
 
 Priority: P2 — operators had real latency pain on dependency hangs, with a workaround (raise or keep whole-second values) and no data loss.
-Reviewed head: 73b19a2e
+Reviewed head: a8a57b52
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -56,7 +56,7 @@ Owner decision: Required. See Explore Decisions.
 | Branch | 2026-12-21-timeouts-as-durations pushed | `git` |
 | OpenSpec | timeouts-as-durations | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/253 | pr-host |
-| CI | build 73b19a2e1c0266d5fa01f1f615ec93ca0d1966b9 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/253/checks | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/253/checks |
+| CI | build 73b19a2e succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/253/checks | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/253/checks |
 | Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
@@ -84,7 +84,7 @@ None.
 None.
 
 ## How this fits together
-Ticket 2026-12-21-timeouts-as-durations on branch 2026-12-21-timeouts-as-durations targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/253; CI build 73b19a2e1c0266d5fa01f1f615ec93ca0d1966b9 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/253/checks.
+Ticket 2026-12-21-timeouts-as-durations on branch 2026-12-21-timeouts-as-durations targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/253; CI build 73b19a2e succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/253/checks.
 
 ## Explore Decisions
 | Question | Rank | Decision | By |
@@ -113,7 +113,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 13 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 73b19a2e1c0266d5fa01f1f615ec93ca0d1966b9 | Card must match the branch you measured |
+| Reviewed head | a8a57b52db57a92bc9159733f700411394213714 | Card must match the branch you measured |
 
 ### Stored data model
 None.

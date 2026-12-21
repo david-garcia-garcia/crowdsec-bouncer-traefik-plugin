@@ -24,3 +24,8 @@ head: 6fa4a2328c9472e2c0c553f83fc7647e5a87501b
 phase: codereview
 verdict: ready for review
 head: 73b19a2e1c0266d5fa01f1f615ec93ca0d1966b9
+
+## devdocsimpact (2026-12-21)
+phase: devdocsimpact
+verdict: ready for review
+head: a8a57b52db57a92bc9159733f700411394213714
