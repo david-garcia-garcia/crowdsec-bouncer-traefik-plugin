@@ -6,6 +6,14 @@
 LAPI HTTP plus the request header name and the CAPI/LAPI key. Stored on Client as `atomic.Value`.
 _Avoid_: `atomic.Pointer[T]`, a write-once Client `httpClient` field, CrowdsecConnection
 
+**request-path call**:
+A LAPI call made while a request waits: a `live` or `none` lookup (`queryLiveDecisions`, `pathLive`). Uses `liveClient`, timeout `lapiHttpTimeout`.
+_Avoid_: foreground call, lookup timeout
+
+**background call**:
+A LAPI or CAPI call no request waits on: stream pulls (the first one after startup included), the alone CAPI login and downloads, and the metrics push (`pathBackground`). Uses `backgroundClient`, timeout `lapiStreamTimeout`.
+_Avoid_: stream call, async call, ticker call
+
 ## Overview
 
 `package lapi` keeps construct/close in `client.go` and LAPI/CAPI HTTP in `client_http.go`. HTTP+auth lives as unexported `transport`. After `Open` bind, `AdoptTransport` last-wins TLS/timeout on the same Client. Specs: `core_plugin_lapi_connection` (concurrent `AdoptTransport` last-write). Open key: `core_plugin_lapi_reclaim-key.md`.
