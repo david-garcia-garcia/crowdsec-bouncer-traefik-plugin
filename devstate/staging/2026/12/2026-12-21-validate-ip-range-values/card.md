@@ -20,7 +20,7 @@ Validation sits on the two store chokepoints, so every ingest path (stream New a
 Ready for review. 0 items remain.
 
 Priority: P2 — real operator harm (Range and header-scope decisions silently lost or downgraded) with limited blast radius, since it needs LAPI write access
-Reviewed head: 29e10261
+Reviewed head: c742363b
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -43,7 +43,10 @@ Owner decision: Required. See Explore Decisions.
 
 ## Specs
 Worktree:
-- [core_plugin_decisions_scopes](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-validate-ip-range-values/openspec/changes/skip-invalid-ip-and-range-values/proposal.md) — modified
+- [core_plugin_decisions_scopes](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-validate-ip-range-values/openspec/changes/archive/2026-12-21-skip-invalid-ip-and-range-values/proposal.md) — modified
+
+Completed:
+- [core_plugin_decisions_scopes](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-validate-ip-range-values/openspec/specs/core_plugin_decisions_scopes/spec.md) — modified
 
 
 ## Deviations from the ask
@@ -80,9 +83,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | 0 added / 1 modified | Same list as ## Specs |
+| Specs in this PR | 0 added / 2 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 29e10261242fb85f7fbecbbd6371c1b46d6838ac | Card must match the branch you measured |
+| Reviewed head | c742363b25a1e759f051c7b37af9f77fe007851a | Card must match the branch you measured |
 
 ### Stored data model
 - Redis decision store (and the in-process memory store): no key, field or format change. Ip-scoped values that are not an address (nor a /32 or /128) are no longer written as verbatim keys, and Range values that are not CIDRs are no longer written as `range-index` lines. Leftover verbatim keys expire with their TTL; leftover unparseable `range-index` lines never match and can still be dropped by an identical Range Deleted row. Rollback-compatible.

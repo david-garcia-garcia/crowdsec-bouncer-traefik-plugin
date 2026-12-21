@@ -29,3 +29,8 @@ head: 158111a7ad27561b80c59ae32c48d304820b9aa0
 phase: devdocsimpact
 verdict: ready for review
 head: 29e10261242fb85f7fbecbbd6371c1b46d6838ac
+
+## archive (2026-12-21)
+phase: archive
+verdict: ready for review
+head: c742363b25a1e759f051c7b37af9f77fe007851a
