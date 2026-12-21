@@ -157,6 +157,21 @@ func cutBodyRead(ctrl *http.ResponseController, body io.Closer) {
 	}
 }
 
+// ReplayHasUnreadClientBody reports that httpReq.Body is a replay a leg left after reading only the
+// first limit bytes, so whoever reads it next streams the unread client body after the buffered bytes.
+// It is false for any other body: nil, http.NoBody, a body no leg buffered, or a body buffered whole.
+// The bouncer asks it right before next, because only the owner of the response can keep the server
+// from discarding the unread client body once the response starts.
+func ReplayHasUnreadClientBody(httpReq *http.Request) bool {
+	// HasBody first: under Yaegi v0.16, asserting http.NoBody to *bufferedBody reports ok, and reading
+	// complete then panics.
+	if !HasBody(httpReq) {
+		return false
+	}
+	replay, ok := httpReq.Body.(*bufferedBody)
+	return ok && !replay.complete
+}
+
 // bufferedBody is the client body after a leg buffered it: data, then the unread rest.
 // data is never written after creation, so a later leg may return it without copying.
 type bufferedBody struct {

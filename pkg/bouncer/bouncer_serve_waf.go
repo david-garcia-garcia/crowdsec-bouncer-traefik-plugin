@@ -7,6 +7,7 @@ import (
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/wafhop"
 )
 
 // Answers shared by the WAF legs (AppSec, ModSec) when the client body could not be buffered.
@@ -47,4 +48,18 @@ func (b *Bouncer) handleBodyReadTimeoutServeHTTP(rw http.ResponseWriter, req cli
 		"ip", req.IPAddrString(), "leg", leg, "method", req.Method, "host", req.Host, "path", req.URL.Path, "timeoutSeconds", timeoutSeconds)
 	b.setRemediationHeader(rw, headerKindError, headerReasonBodyReadTimeout, "")
 	http.Error(rw, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
+}
+
+// enableFullDuplexForUnreadClientBody switches the response to full duplex when the request body still
+// ends in the unread client body (AppSec truncated it at its limit and no later leg read the rest), so
+// next streams every client byte even when origin answers while it still reads. Without it, the HTTP/1
+// server discards up to 256 KiB of the unread body once the response starts. A body the legs buffered
+// whole leaves the response as it is. When the writer cannot switch, next still runs as before.
+func (b *Bouncer) enableFullDuplexForUnreadClientBody(rw http.ResponseWriter, req clientrequest.Request) {
+	if !wafhop.ReplayHasUnreadClientBody(req.Request) {
+		return
+	}
+	if err := http.NewResponseController(rw).EnableFullDuplex(); err != nil {
+		b.log.Debug("ServeHTTP:enableFullDuplex", "ip", req.IPAddrString(), "error", err)
+	}
 }

@@ -5,7 +5,8 @@
 # lifecycle: instance severance (late bind, reclaim, name collisions).
 # modsec: the WAF legs. ModSec alone (CRS block, body, failure actions, WebSocket, skip), AppSec and
 #   ModSec on one router (order, per-leg bypass, shared body), and the backoff gate of both legs
-#   through a real outage and recovery (stops and starts appsec-flaky-test and waf-flaky-test).
+#   through a real outage and recovery (stops and starts appsec-flaky-test and waf-flaky-test), and a
+#   body over appsecBodyLimit reaching an origin that answers while it reads (stream-echo-test).
 # Local `make e2e_pester` still runs every file. Each CI job runs one domain.
 
 $script:PesterDomainFiles = @{
@@ -40,6 +41,7 @@ $script:PesterDomainFiles = @{
         'modsec.Tests.ps1'
         'waf_dual.Tests.ps1'
         'waf_backoff.Tests.ps1'
+        'appsec_full_duplex.Tests.ps1'
     )
 }
 

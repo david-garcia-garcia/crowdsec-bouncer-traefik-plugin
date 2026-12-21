@@ -117,8 +117,8 @@ Measured differences from the spec table: behind a request clone (as in Traefik)
 
 - Q: What shape keeps the permanent unit test deterministic?
   Rank: additive asked — new test file; owner decision 2
-  Decision: resolved — owner accepted: the echo backend enables full duplex itself (without it, a chunked body loses 256 KiB + 1 at the backend's own Go server, measured with and without the plugin); no no-plugin baseline row; drive it through `New` + `ServeHTTP` so it covers the bouncer call, not only wafhop. limit + 100 KiB fails reliably without the fix (10/10, Content-Length and chunked); 3x limit with `Content-Length` passes without the fix when the request is cloned, so it stays a size in the table, not the red case. Owner accepted the shape; root file `zzz_servehttp_appsec_full_duplex_test.go`, Yaegi-safe closures, plus an AppSec + ModSec row and a recorder-writer row for the debug log.
-  By: propose
+  Decision: resolved — owner accepted: the echo backend enables full duplex itself (without it, a chunked body loses 256 KiB + 1 at the backend's own Go server, measured with and without the plugin); no no-plugin baseline row; drive it through `New` + `ServeHTTP` so it covers the bouncer call, not only wafhop. limit + 100 KiB fails reliably without the fix (10/10, Content-Length and chunked); 3x limit with `Content-Length` passes without the fix when the request is cloned, so it stays a size in the table, not the red case. Owner accepted the shape; root file `zzz_servehttp_appsec_full_duplex_test.go`, Yaegi-safe closures, plus an AppSec + ModSec row and a recorder-writer row for the debug log. Implement: the httptest front hands the plugin its own request (no Traefik-like clone), so without the call all four over-limit rows fail (limit + 100 KiB and 3x limit, `Content-Length` and chunked), 3/3 runs natively and under Yaegi v0.16.1; under/at limit and AppSec + ModSec pass without it (regression guards). Real Traefik keeps limit + 100 KiB as the proving size in the e2e.
+  By: implement
 
 - Q: Does this need to be a PR separate from #237?
   Rank: additive asked — no structure changes; owner decision 4
