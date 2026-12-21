@@ -34,4 +34,4 @@
 ## 6. Integration checks
 
 - [x] 6.1 `go test ./...`, `go vet ./...`, `golangci-lint run` if available; Yaegi job via CI. Verify: all pass.
-- [ ] 6.2 CI on the PR: mock e2e and the four Pester domains green.
+- [x] 6.2 CI on the PR: mock e2e and the four Pester domains green.
