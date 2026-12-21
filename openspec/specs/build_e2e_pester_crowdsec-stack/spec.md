@@ -52,7 +52,7 @@ The repository SHALL keep `tests/e2e/mock/` and `make e2e_mock` as the mock suit
 - **THEN** a benign `/appsec` request is allowed and a SQL-injection query string is forbidden
 
 ### Requirement: CI runs Pester and mock as separate jobs
-GitHub Actions on pull requests SHALL run `make e2e_mock` in one job and `tests/e2e/real/Test-Integration.ps1` as a matrix of Pester domains `lapi`, `appsec`, `lifecycle`, and `modsec`. Traefik and Crowdsec image tags SHALL match this tree's examples (`traefik:v3.7.11`, `crowdsecurity/crowdsec:v1.8.3`). Each Pester job SHALL boot its own stack. `Assert-PesterDomainPartition` SHALL fail the job when a `*.Tests.ps1` is missing from the partition.
+GitHub Actions on pull requests SHALL run `make e2e_mock` in one job and `tests/e2e/real/Test-Integration.ps1` as a matrix of Pester domains `lapi`, `appsec`, `lifecycle`, and `modsec`. `tests/e2e/real/config/docker-compose.test.yml` SHALL pin the stack's Traefik and Crowdsec image tags (`traefik:v3.8.3`, `crowdsecurity/crowdsec:v1.8.3`), and the mock suite SHALL default to the same Traefik version (`TRAEFIK_VERSION` in `tests/e2e/mock/lib/common.sh`). The examples under `examples/` pin their own tags, which this requirement does not tie to the e2e pins. Each Pester job SHALL boot its own stack. `Assert-PesterDomainPartition` SHALL fail the job when a `*.Tests.ps1` is missing from the partition.
 
 #### Scenario: Pull request runs mock and four Pester domains
 - **WHEN** a pull request is opened against this repository

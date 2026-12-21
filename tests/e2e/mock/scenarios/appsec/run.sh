@@ -92,7 +92,7 @@ body() {
   # curl sends a body without Content-Length from stdin. It only sends the request once stdin yields
   # its first byte, so each body starts at once and then pauses; a 5 s pause is past the deadline.
   # Traefik's access log shows when it answered: at the 2 s deadline on both protocols (Traefik
-  # v3.7.19, measured), not when the body ends at 5 s.
+  # v3.8.3, measured), not when the body ends at 5 s.
   echo "[$SCENARIO] request http1.1 chunked body that ends in time is inspected and allowed (AppSec 200)"
   (printf 'x'; sleep 1; printf 'y') | assert_status "http://127.0.0.1:${WEB_PORT}/stream/h1-in-time" 200 -H "X-Forwarded-For: 1.2.3.4" --http1.1 -H "Expect:" -X POST -T - --max-time 10
 
