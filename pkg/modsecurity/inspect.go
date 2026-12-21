@@ -100,10 +100,12 @@ func (c *Client) Inspect(req *http.Request, ctrl *http.ResponseController) (*htt
 
 // WriteBlock copies a sidecar block to the visitor and closes it: end-to-end headers except Server,
 // the status, then the page ModSecurity produced. A header already on rw keeps its value unless the
-// sidecar sends the same name.
+// sidecar sends the same name. Cache-Control defaults to no-cache, no-store, so a cache in front of
+// Traefik does not store the block; a Cache-Control the sidecar sends replaces it.
 func WriteBlock(rw http.ResponseWriter, resp *http.Response) {
 	defer func() { _ = resp.Body.Close() }()
 	dst := rw.Header()
+	dst.Set("Cache-Control", "no-cache, no-store")
 	for name := range resp.Header {
 		dst.Del(name)
 	}

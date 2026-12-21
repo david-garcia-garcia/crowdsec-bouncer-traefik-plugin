@@ -320,6 +320,29 @@ func TestAppsecUnknownAction_withBodyIsRelayed(t *testing.T) {
 	if got := rw.Header().Get("X-Remediation"); got != "tarpit:appsec" {
 		t.Fatalf("X-Remediation=%q want tarpit:appsec", got)
 	}
+	if got := rw.Header().Values("Cache-Control"); len(got) != 1 || got[0] != "no-cache, no-store" {
+		t.Fatalf("Cache-Control=%q want exactly no-cache, no-store", got)
+	}
+}
+
+// TestAppsecChallengeScript_keepsAppsecCacheControl relays a challenge script whose user_headers
+// make it cacheable: the AppSec value replaces the no-store default.
+func TestAppsecChallengeScript_keepsAppsecCacheControl(t *testing.T) {
+	b, next, _ := testAppsecVerdictBouncer(t, appsecAnswers(http.StatusOK, `{"action":"challenge","http_status":200,"user_body_content":"var fp=1;","user_headers":{"Content-Type":["application/javascript"],"Cache-Control":["public, max-age=3600"]}}`), nil)
+
+	rw := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "http://example.com/crowdsec-internal/challenge/fpscanner.js", nil)
+	continueAfterLAPIForTest(b, rw, testClientRequest(req, testCaptchaRemoteIP))
+
+	if next.called {
+		t.Fatal("a relayed challenge script must not reach the backend")
+	}
+	if rw.Code != http.StatusOK || rw.Body.String() != "var fp=1;" {
+		t.Fatalf("want the relayed script, got %d %q", rw.Code, rw.Body.String())
+	}
+	if got := rw.Header().Values("Cache-Control"); len(got) != 1 || got[0] != "public, max-age=3600" {
+		t.Fatalf("Cache-Control=%q want exactly public, max-age=3600", got)
+	}
 }
 
 func TestAppsecCaptchaVerdict_markerPostWithUnusableCaptchaReachesOrigin(t *testing.T) {

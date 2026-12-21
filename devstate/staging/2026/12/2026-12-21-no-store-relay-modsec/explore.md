@@ -19,14 +19,14 @@
 - Tests: unit tests in `pkg/bouncer` and `pkg/modsecurity`. Cheap e2e assertions fit existing `It` blocks in `tests/e2e/real/appsec.Tests.ps1` (challenge page `no-store`, scripts `max-age=3600`) and `tests/e2e/real/modsec.Tests.ps1` (CRS 403 Cache-Control).
 
 ## Open questions
-- Q: Does the CRS sidecar image (`owasp/modsecurity-crs:4.3.0-apache-alpine`) send its own Cache-Control on a 403 block?
-  Rank: additive asked — adds one assertion to an existing e2e test; requirement Tests line "ModSec 404 without Cache-Control gets no-store"
-  Decision: assumed — Apache error pages normally carry no Cache-Control, so the e2e asserts `no-cache, no-store` on the CRS 403. If the real image sends one, implement asserts that the sidecar value is kept instead; the unit tests carry both cases either way.
-  By: explore
 - Q: Should plugin-written non-ban answers (404 on an unanswered challenge path, 413, body-read timeout) also get no-store?
   Rank: additive incidental — would add headers to answers no criterion names; requirement lists them under Out of scope
   Decision: assumed — not taken. A 404 is heuristically cacheable, so this is a possible follow-up for the owner, not part of this change.
   By: explore
+- Q: Does the CRS sidecar image (`owasp/modsecurity-crs:4.3.0-apache-alpine`) send its own Cache-Control on a 403 block?
+  Rank: additive asked — adds one assertion to an existing e2e test; requirement Tests line "ModSec 404 without Cache-Control gets no-store"
+  Decision: resolved — measured on the real e2e stack: the CRS 403 reaches the client with exactly `Cache-Control: no-cache, no-store`, the plugin default, so the image sends none. `modsec.Tests.ps1` asserts that value (directives compared sorted, because .NET reorders them when it parses the response).
+  By: implement
 - Q: Who owns the Cache-Control value: the plugin default or the responder?
   Rank: additive asked — new default on two existing writers, existing callers unchanged; Owner decision line "so the responder's own Cache-Control wins"
   Decision: resolved — the responder (AppSec `user_headers`, sidecar headers) wins; the plugin sets only the default. Spec deltas carry it as a scenario on each relay.
