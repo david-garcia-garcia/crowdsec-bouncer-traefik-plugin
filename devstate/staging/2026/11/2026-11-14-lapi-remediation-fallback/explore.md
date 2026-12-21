@@ -110,8 +110,8 @@ Round 1:
 
 - Q: Is a new OpenSpec change needed for round 2?
   Rank: additive asked — scenarios added to a spec this ticket created; requirement Round 2 Desired 3 and 4
-  Decision: assumed — yes, a small change that only adds `allow` scenarios to `core_plugin_lapi_remediation-fallback` (the round-1 change is archived and folded). `core_plugin_lapi_reclaim-key` needs no delta: the merge already folded master's timeout/backoff fields next to the fallback.
-  By: explore
+  Decision: assumed — yes, a small change that only adds `allow` scenarios to `core_plugin_lapi_remediation-fallback` (the round-1 change is archived and folded). `core_plugin_lapi_reclaim-key` needs no delta: the merge already folded master's timeout/backoff fields next to the fallback. Propose created `openspec/changes/lapi-remediation-fallback-allow` (MODIFIED "Only types other than ban and captcha follow the fallback": five `allow` scenarios; tasks add `allow` tests, an identity test with the new timeouts, and two mutation checks).
+  By: propose
 
 - Q: Where does the fallback sit in the LAPI identity after master's timeout split?
   Rank: additive asked — one field kept on a payload master changed; requirement Round 2 Desired 2
