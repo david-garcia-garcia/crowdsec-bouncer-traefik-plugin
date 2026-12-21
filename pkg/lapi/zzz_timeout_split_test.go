@@ -2,9 +2,11 @@ package lapi
 
 import (
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -103,5 +105,35 @@ func TestTimeoutSplit_metricsPushUsesLapiStreamTimeout(t *testing.T) {
 	client.IncProcessed("ipv4")
 	if err := client.reportMetrics(); err != nil {
 		t.Fatalf("a metrics push within lapiStreamTimeout must succeed: %v", err)
+	}
+}
+
+// TestAdoptTransport_streamTimeoutChangeIsReplacedAndLogged proves a lapiStreamTimeout-only change is a
+// transport replace, and the INFO line carries both timeouts as Go duration strings.
+func TestAdoptTransport_streamTimeoutChangeIsReplacedAndLogged(t *testing.T) {
+	log, sink := newTestLogSink(slog.LevelInfo)
+	client, _ := NewTestClient(log)
+	first := testStreamConfig("lapi.example:8080", 0)
+	first.LapiHTTPTimeout = "2s"
+	built, err := newTransport(first, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.transport.Store(built)
+	second := testStreamConfig("lapi.example:8080", 0)
+	second.LapiHTTPTimeout = "2s"
+	second.LapiStreamTimeout = "90s"
+	replaced, err := client.AdoptTransport(second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !replaced {
+		t.Fatal("a lapiStreamTimeout change must replace the transport")
+	}
+	logged := sink.String()
+	for _, attr := range []string{`"msg":"lapi transport replaced"`, `"httpTimeout":"2s"`, `"streamTimeout":"1m30s"`} {
+		if !strings.Contains(logged, attr) {
+			t.Fatalf("transport replaced log missing %s\n%s", attr, logged)
+		}
 	}
 }
