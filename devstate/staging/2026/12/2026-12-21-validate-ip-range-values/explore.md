@@ -25,18 +25,18 @@ live/none ---------------------------------> memoLive --> Store.Put --> slotKeys
 - Live contract: `openspec/specs/core_plugin_decisions_scopes/spec.md` (Ip canonical key says "parses as neither SHALL be keyed verbatim"; Range requirement; unparseable remove scenario) and `openspec/specs/core_plugin_lapi_stream-apply/spec.md`.
 
 ## Open questions
-- Q: Should an Ip-scoped wider CIDR (e.g. `10.0.0.0/8`), keyed verbatim today, be skipped too?
-  Rank: bounded asked — changes `IPCacheKey` (1 call path, enumerated above); requirement Owner decision "not an IP (nor a /32 or /128 host CIDR) is skipped"
-  Decision: assumed — skip it with the other non-IP values; a verbatim CIDR slot never matched a client lookup (lookup keys on the client address string), and update the pinned `10.0.0.0/8` row in `zzz_ipcachekey_test.go`.
-  By: explore
-- Q: Should leftover invalid lines already in a shared `range-index` blob, or verbatim Ip slots already in Redis, be cleaned?
-  Rank: additive incidental — would add a sweep nobody asked for; requirement Out of scope lists no key-format change
-  Decision: assumed — no sweep; legacy slots expire with their TTL. Range removals keep today's raw-text match (only upserts are gated), so a leftover unparseable index line can still be dropped by its own Deleted row; it never matches a client (membership rebuild uses `ParseCIDR`).
-  By: propose
 - Q: Is a bare IP in Range scope still accepted?
   Rank: additive asked — keeps existing behavior; requirement "Range values are validated with net.ParseCIDR"
   Decision: assumed — yes: it is mapped to its host CIDR first, which then passes `net.ParseCIDR`; spec line on bare IP stays.
   By: explore
+- Q: Should an Ip-scoped wider CIDR (e.g. `10.0.0.0/8`), keyed verbatim today, be skipped too?
+  Rank: bounded asked — changes `IPCacheKey` (1 call path, enumerated above); requirement Owner decision "not an IP (nor a /32 or /128 host CIDR) is skipped"
+  Decision: resolved — conductor: skip it with the other non-IP values; a verbatim CIDR slot never matched a client lookup (lookup keys on the client address string). The pinned `10.0.0.0/8` row in `zzz_ipcachekey_test.go` expects an empty key.
+  By: conductor
+- Q: Should leftover invalid lines already in a shared `range-index` blob, or verbatim Ip slots already in Redis, be cleaned?
+  Rank: additive incidental — would add a sweep nobody asked for; requirement Out of scope lists no key-format change
+  Decision: resolved — conductor: no sweep; legacy slots expire with their TTL. Range removals keep today's raw-text match (only upserts are gated), so a leftover unparseable index line can still be dropped by its own Deleted row; it never matches a client (membership rebuild uses `ParseCIDR`).
+  By: conductor
 - Q: TRACE or DEBUG for the skip log (unknown scopes log at DEBUG)?
   Rank: additive asked — new log line; requirement Owner decision "skipped with a TRACE log"
   Decision: resolved — TRACE, per owner decision; the unknown-scope DEBUG line is not changed.
@@ -45,3 +45,7 @@ live/none ---------------------------------> memoLive --> Store.Put --> slotKeys
   Rank: additive asked — reuses an existing owner; requirement Facts name `IPCacheKey`
   Decision: resolved — `pkg/decisionstore.IPCacheKey` stays the single owner; the request path keeps `clientRequest.remoteIP`; no second helper.
   By: explore
+- Q: Should the TRACE `handleStreamCache:invalidValue` line also fire for a header-scope stream value that has no slot key (for example an empty value)?
+  Rank: additive incidental — same skip path as Ip (`storableValue` asks `SlotKey` for both); requirement names Ip and Range only
+  Decision: resolved — conductor: keep it; a header-scope row with no slot key was already skipped, and the TRACE line makes that skip visible like the Ip one.
+  By: conductor
