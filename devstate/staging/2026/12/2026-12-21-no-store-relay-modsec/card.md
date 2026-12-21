@@ -17,14 +17,14 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: a411701d
+Reviewed head: 6d61d194
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
-| Overall readiness | 1/6 | Not ready |
-| CI proof | 1/6 | not seen |
+| Overall readiness | 3/6 | Limited confidence |
+| CI proof | 3/6 | in progress |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -34,8 +34,8 @@ Owner decision: Required. See Explore Decisions.
 | Branch | 2026-12-21-no-store-relay-modsec pushed | `git` |
 | OpenSpec | default-no-store-on-relayed-waf-responses | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/252 | pr-host |
-| CI | not seen | caller omitted CI snapshot |
-| Local tests | none | handoff.yaml localTests |
+| CI | build cb84a920 in progress | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/252/checks |
+| Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
 ## Specs
@@ -51,12 +51,12 @@ None.
 None.
 
 ## How this fits together
-Ticket 2026-12-21-no-store-relay-modsec on branch 2026-12-21-no-store-relay-modsec targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/252; CI not seen.
+Ticket 2026-12-21-no-store-relay-modsec on branch 2026-12-21-no-store-relay-modsec targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/252; CI build cb84a920 in progress.
 
 ## Explore Decisions
 | Question | Rank | Decision | By |
 | --- | --- | --- | --- |
-| Does the CRS sidecar image (`owasp/modsecurity-crs:4.3.0-apache-alpine`) send its own Cache-Control on a 403 block? | additive asked — adds one assertion to an existing e2e test; requirement Tests line "ModSec 404 without Cache-Control gets no-store" | assumed — Apache error pages normally carry no Cache-Control, so the e2e asserts `no-cache, no-store` on the CRS 403. If the real image sends one, implement asserts that the sidecar value is kept instead; the unit tests carry both cases either way. | explore |
+| Should plugin-written non-ban answers (404 on an unanswered challenge path, 413, body-read timeout) also get no-store? | additive incidental — would add headers to answers no criterion names; requirement lists them under Out of scope | assumed — not taken. A 404 is heuristically cacheable, so this is a possible follow-up for the owner, not part of this change. | explore |
 
 
 ## Findings
@@ -72,7 +72,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 2 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | a411701db7152c2543ef9a4ef079929aaa08c6fa | Card must match the branch you measured |
+| Reviewed head | 6d61d19469841b35719f3355b3e53f3e01581961 | Card must match the branch you measured |
 
 ### Stored data model
 None.
