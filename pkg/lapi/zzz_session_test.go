@@ -600,6 +600,22 @@ func waitClientSleeping(t *testing.T, client *Client) {
 	t.Fatal("Client never Sleep'd")
 }
 
+// waitStoreAsleep waits until the decision store under storeKey Peeks Asleep (last holder gone,
+// grace running). A Peek during the store's own Sleep transition reports ok=false, so poll.
+func waitStoreAsleep(t *testing.T, storeKey string) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	ok, state := false, reclaim.Awake
+	for time.Now().Before(deadline) {
+		_, state, ok = reclaim.Peek(storeKey)
+		if ok && state == reclaim.Asleep {
+			return
+		}
+		time.Sleep(time.Millisecond)
+	}
+	t.Fatalf("store must Peek Asleep during grace: ok=%v state=%v", ok, state)
+}
+
 func TestOpenStream_DifferentNameFailsBeforeStoreOpen(t *testing.T) {
 	reclaim.ResetForTestWith(0)
 	t.Cleanup(func() { reclaim.ResetForTest() })
@@ -680,10 +696,10 @@ func TestOpenStream_SameNameDuringGraceWakesStore(t *testing.T) {
 	store := first.decisionStore
 	cancel()
 	waitClientSleeping(t, first)
-	_, state, ok := reclaim.Peek(StoreKey(testStreamConfig(parsed.Host, 1)))
-	if !ok || state != reclaim.Asleep {
-		t.Fatalf("store must Peek Asleep during grace: ok=%v state=%v", ok, state)
-	}
+	// The Client and its store are two reclaim holders on the same ctx. Each one's drop runs on
+	// its own context.AfterFunc goroutine, in no fixed order, so the Client can be asleep while
+	// the store is still awake: wait for the store too instead of peeking once.
+	waitStoreAsleep(t, StoreKey(testStreamConfig(parsed.Host, 1)))
 	second, err := Open(context.Background(), testStreamConfig(parsed.Host, 1), log, "foo", "test")
 	if err != nil {
 		t.Fatal(err)
