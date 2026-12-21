@@ -5,6 +5,20 @@
 
 # Crowdsec Bouncer Traefik plugin
 
+<!-- docs-site:skip -->
+<p align="center">
+  <a href="https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/"><img src=".assets/docs-banner.svg" alt="Read the documentation" width="880"></a>
+</p>
+
+<p align="center">
+  <a href="https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/introduction/#quick-start"><b>Quick start</b></a> ·
+  <a href="https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/how-it-works/"><b>How it works</b></a> ·
+  <a href="https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/configuration/"><b>Configuration</b></a> ·
+  <a href="https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/how-to/"><b>How-to guides</b></a> ·
+  <a href="https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/overview/#examples"><b>Examples</b></a>
+</p>
+<!-- /docs-site:skip -->
+
 ## What this plugin is
 
 A CrowdSec bouncer for Traefik. For every request it decides, based on CrowdSec, whether to let the visitor through, ban them, or show them a captcha. Decisions come from community blocklists, your own CrowdSec detections, and (optionally) the CrowdSec AppSec WAF. It can also inspect the same request with an OWASP ModSecurity CRS sidecar (`modsecEnabled`).
@@ -166,7 +180,9 @@ To add the WAF, set `appsecEnabled: true`. To add OWASP CRS, see [ModSecurity (O
 
 <a name="usage"></a><a name="variables"></a><a name="configuration"></a><a name="what-you-can-do"></a><a name="decisions"></a><a name="remediation"></a><a name="appsec"></a><a name="lapi-modes"></a><a name="cache"></a><a name="middleware-architecture"></a><a name="order-of-the-checks"></a><a name="modsecurity-owasp-crs"></a><a name="when-a-waf-is-down-failure-action-and-backoff"></a><a name="limit-how-often-a-client-calls-a-route"></a><a name="connections-on-a-router-with-no-backend"></a>
 
-The full documentation is in [docs/](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/README.md).
+<!-- docs-site:skip -->
+The full documentation is on the [documentation site](https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/), and its sources in [docs/](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/README.md).
+<!-- /docs-site:skip -->
 
 | I want to… | Read |
 | ---------- | ---- |

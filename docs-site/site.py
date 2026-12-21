@@ -11,7 +11,9 @@ for Zensical, adapted to a site:
 - links to anything outside docs/ (examples, sources) point to GitHub;
 - the "Documentation › Page" breadcrumb line at the top of a page is dropped,
   the site has its own navigation;
-- GitHub alerts (> [!WARNING]) become admonitions.
+- GitHub alerts (> [!WARNING]) become admonitions;
+- lines between <!-- docs-site:skip --> and <!-- /docs-site:skip --> are
+  left out, for content that only makes sense on GitHub.
 
 Files under docs-site/ other than the build tooling (home.md, stylesheets/)
 are site-only and copied as they are.
@@ -68,6 +70,8 @@ HTML_SRC_RE = re.compile(r"((?:src|href)=\")([^\"]+)(\")")
 BREADCRUMB_RE = re.compile(r"^\[[^\]]+\]\([^)]+\).*›")
 ALERT_RE = re.compile(r"^>\s*\[!(\w+)\]\s*$")
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
+SKIP_START = "<!-- docs-site:skip -->"
+SKIP_END = "<!-- /docs-site:skip -->"
 
 
 def source_files() -> list[Path]:
@@ -140,6 +144,16 @@ def convert_alerts(lines: list[str]) -> list[str]:
 
 def transform(text: str, src_repo_path: str) -> str:
     lines = text.splitlines()
+    kept: list[str] = []
+    skipping = False
+    for line in lines:
+        if line.strip() == SKIP_START:
+            skipping = True
+        elif line.strip() == SKIP_END:
+            skipping = False
+        elif not skipping:
+            kept.append(line)
+    lines = kept
     if src_repo_path == "README.md":
         # Drop the badges above the title.
         title = next((n for n, line in enumerate(lines) if line.startswith("# ")), 0)

@@ -62,7 +62,7 @@ make run_local
 
 ## Documentation site
 
-The pages under `docs/` and the root `README.md` are also published as a site on GitHub Pages, built with [Zensical](https://zensical.org/). Write them for GitHub as usual: `docs-site/site.py` stages a copy for the site, turns the root README into the home page, rewrites links (anything outside `docs/` points to GitHub), drops the breadcrumb line and turns GitHub alerts into admonitions. A new page also goes in the `nav` of `docs-site/mkdocs.yml`.
+The pages under `docs/` and the root `README.md` are also published as a site on GitHub Pages, built with [Zensical](https://zensical.org/). Write them for GitHub as usual: `docs-site/site.py` stages a copy for the site, turns the root README into the Introduction page, rewrites links (anything outside `docs/` points to GitHub), drops the breadcrumb line, turns GitHub alerts into admonitions, and leaves out anything between `<!-- docs-site:skip -->` and `<!-- /docs-site:skip -->` (such as the documentation banner in the README). A new page also goes in the `nav` of `docs-site/mkdocs.yml`.
 
 Preview it with live reload on <http://localhost:8000> (needs [uv](https://docs.astral.sh/uv/)):
 
