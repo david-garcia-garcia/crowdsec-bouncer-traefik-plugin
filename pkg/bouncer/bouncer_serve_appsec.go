@@ -63,7 +63,7 @@ func (b *Bouncer) applyAppsecServeHTTP(rw http.ResponseWriter, req clientrequest
 	if appsecClient == nil {
 		return b.applyAppsecFailureAction(rw, req, match)
 	}
-	decision, err := appsecClient.Query(req, appsec.Policy{FailureAction: b.appsecFailureAction}, http.NewResponseController(rw))
+	decision, err := appsecClient.Query(req, appsec.Policy{FailureAction: b.appsecFailureAction, TransactionID: b.traceID(req)}, http.NewResponseController(rw))
 	if err != nil {
 		return b.answerAppsecQueryError(rw, req, match, err, appsecClient.BodyReadTimeoutSeconds())
 	}

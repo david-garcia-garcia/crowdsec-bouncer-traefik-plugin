@@ -548,6 +548,11 @@ func ValidateParams(config *Config, log *slog.Logger) error {
 		return err
 	}
 
+	// After the action-rule compile (validateParamsRequired) and the scope-header checks.
+	if err := validateAppsecHeaderNames(config); err != nil {
+		return err
+	}
+
 	if err := validateOriginBasedDecisionRemap(config); err != nil {
 		return err
 	}

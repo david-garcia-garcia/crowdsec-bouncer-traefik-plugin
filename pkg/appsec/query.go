@@ -27,6 +27,7 @@ const (
 	crowdsecAppsecHeader            = "X-Crowdsec-Appsec-Api-Key"
 	crowdsecAppsecUserAgent         = "X-Crowdsec-Appsec-User-Agent"
 	crowdsecAppsecHTTPVersionHeader = "X-Crowdsec-Appsec-Http-Version"
+	crowdsecAppsecTransactionHeader = "X-Crowdsec-Appsec-Transaction-Id"
 	appsecResponseBodyLimit         = 1 << 20 // 1 MiB
 )
 
@@ -44,9 +45,13 @@ const (
 	ActionChallenge = "challenge"
 )
 
-// Policy is per-route AppSec fallback when the listener does not return a usable verdict.
+// Policy is the per-request AppSec input the bouncer chooses for this router.
+// FailureAction is the fallback when the listener does not return a usable verdict.
+// TransactionID is an already sanitized id sent as X-Crowdsec-Appsec-Transaction-Id; empty sends nothing,
+// and CrowdSec then generates its own request_uuid.
 type Policy struct {
 	FailureAction string
+	TransactionID string
 }
 
 // ErrFailureCaptcha tells the bouncer to run pkg/captcha instead of ban or next.
@@ -119,7 +124,7 @@ func isMethodWithForwardableBody(method string) bool {
 // appsecBodyReadTimeoutSeconds, and ctrl cuts that read when the deadline fires (nil falls back to
 // closing the body, which cuts HTTP/2 only).
 func (c *Client) Query(req clientrequest.Request, pol Policy, ctrl *http.ResponseController) (*Response, error) {
-	appsecReq, err := c.newAppsecForwardRequest(req, ctrl)
+	appsecReq, err := c.newAppsecForwardRequest(req, pol.TransactionID, ctrl)
 	if err != nil {
 		return nil, err
 	}
@@ -216,8 +221,25 @@ func (c *Client) admitAppsecHop(req clientrequest.Request) (admission.Ticket, er
 	return ticket, nil
 }
 
+// DropClientAppsecHeaders removes every header in the AppSec control namespace (configuration.AppsecHeaderPrefix)
+// from header, whatever the casing of its key, so only headers the plugin sets can carry AppSec protocol fields.
+func DropClientAppsecHeaders(header http.Header) {
+	// Collect first, then delete, so the map is not changed while it is ranged.
+	var namespaced []string
+	for name := range header {
+		if configuration.IsAppsecHeaderName(name) {
+			namespaced = append(namespaced, name)
+		}
+	}
+	for _, name := range namespaced {
+		delete(header, name)
+	}
+}
+
 // newAppsecForwardRequest builds the AppSec listener request, copying client headers and identity.
-func (c *Client) newAppsecForwardRequest(req clientrequest.Request, ctrl *http.ResponseController) (*http.Request, error) {
+// Client headers in the AppSec namespace are dropped; transactionID, when non-empty, becomes the
+// AppSec transaction id (CrowdSec's request_uuid).
+func (c *Client) newAppsecForwardRequest(req clientrequest.Request, transactionID string, ctrl *http.ResponseController) (*http.Request, error) {
 	routeURL := url.URL{
 		Scheme: c.appsecScheme,
 		Host:   c.appsecHost,
@@ -230,6 +252,8 @@ func (c *Client) newAppsecForwardRequest(req clientrequest.Request, ctrl *http.R
 	// Omit hop-by-hop headers (Transfer-Encoding among them) and the client Content-Length;
 	// the length is rebuilt below from the bytes actually forwarded.
 	wafhop.CopyEndToEndHeaders(appsecReq.Header, req.Header, "Content-Length")
+	// Only the AppSec headers set below reach the listener; a client cannot choose any of them.
+	DropClientAppsecHeaders(appsecReq.Header)
 	// POST is the only outbound method that carries bytes; a bodyless GET gets no length header.
 	if appsecReq.Method == http.MethodPost {
 		appsecReq.Header.Set("Content-Length", strconv.FormatInt(appsecReq.ContentLength, 10))
@@ -249,6 +273,10 @@ func (c *Client) newAppsecForwardRequest(req clientrequest.Request, ctrl *http.R
 	// Two ASCII digits, major then minor, so AppSec can populate r.Proto. Skip 0 so AppSec keeps the listener proto.
 	if req.ProtoMajor > 0 {
 		appsecReq.Header.Set(crowdsecAppsecHTTPVersionHeader, fmt.Sprintf("%d%d", req.ProtoMajor, req.ProtoMinor))
+	}
+	// The bouncer's sanitized trace id; empty lets CrowdSec generate its request_uuid.
+	if transactionID != "" {
+		appsecReq.Header.Set(crowdsecAppsecTransactionHeader, transactionID)
 	}
 	return appsecReq, nil
 }

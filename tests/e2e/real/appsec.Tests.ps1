@@ -189,6 +189,60 @@ Describe "CrowdSec Bouncer Real AppSec Tests" {
         }
     }
 
+    # bouncerTraceHeadersCustomName on an AppSec router (config/dynamic/appsec-trace-id.yml): the sanitized
+    # X-Request-Id value reaches CrowdSec as X-Crowdsec-Appsec-Transaction-Id, which CrowdSec v1.8.3 logs as
+    # request_uuid=<value> (debug lines; the compose file sets LEVEL_DEBUG). Client X-Crowdsec-Appsec-* headers
+    # reach neither AppSec nor whoami. The positive control runs in the same log window as the negatives, so a
+    # change in the log format fails the test instead of letting the negatives pass.
+    Context "AppSec transaction id from the trace header" -Tag "appsec" {
+        BeforeEach {
+            Clear-TraefikAccessLogs
+            Remove-AllTestDecisions
+        }
+
+        It "Should send a valid trace id as request_uuid and drop client and invalid ids" {
+            $since = Get-LogSince
+            $runToken = [guid]::NewGuid().ToString("N")
+            $validId = "e2e-trace-$runToken"
+            $clientId = "e2e-client-$runToken"
+            $invalidToken = "e2e-invalid-$runToken"
+
+            $valid = Test-HttpRequest -Endpoint "/trace-id-appsec" -IP $script:ClientIP -TraefikUrl $script:TraefikUrl `
+                -ExtraHeaders @{ "X-Request-Id" = $validId }
+            $valid.StatusCode | Should -Be 200
+            $spoofed = Test-HttpRequest -Endpoint "/trace-id-appsec" -IP $script:ClientIP -TraefikUrl $script:TraefikUrl `
+                -ExtraHeaders @{ "X-Crowdsec-Appsec-Transaction-Id" = $clientId }
+            $spoofed.StatusCode | Should -Be 200
+            $invalid = Test-HttpRequest -Endpoint "/trace-id-appsec" -IP $script:ClientIP -TraefikUrl $script:TraefikUrl `
+                -ExtraHeaders @{ "X-Request-Id" = "$invalidToken/x" }
+            $invalid.StatusCode | Should -Be 200
+
+            # Positive control: CrowdSec logged the valid id as request_uuid.
+            $logged = Wait-ForCondition -Description "CrowdSec AppSec to log request_uuid=$validId" -TimeoutSeconds 30 -RetryIntervalSeconds 1 -Condition {
+                @(Get-ContainerLogLines -Container "crowdsec-test" -Since $since -Contains @("request_uuid=$validId")).Count -gt 0
+            }
+            $logged.Success | Should -BeTrue -Because "the trace header value must be the AppSec request_uuid"
+
+            # Negatives in the same window: neither the client id nor the invalid value became a request_uuid.
+            @(Get-ContainerLogLines -Container "crowdsec-test" -Since $since -Contains @("request_uuid=$clientId")).Count |
+                Should -Be 0 -Because "a client X-Crowdsec-Appsec-Transaction-Id must not reach AppSec"
+            @(Get-ContainerLogLines -Container "crowdsec-test" -Since $since -Contains @("request_uuid=", $invalidToken)).Count |
+                Should -Be 0 -Because "an X-Request-Id value outside the sanitizer must not reach AppSec"
+        }
+
+        It "Should not forward client X-Crowdsec-Appsec-* headers to the backend" {
+            $response = Test-HttpRequest -Endpoint "/trace-id-appsec" -IP $script:ClientIP -TraefikUrl $script:TraefikUrl `
+                -ExtraHeaders @{
+                "X-Request-Id"                     = "e2e-backend-check"
+                "X-Crowdsec-Appsec-Foo"            = "bar"
+                "X-Crowdsec-Appsec-Transaction-Id" = "client-chosen"
+            }
+            $response.StatusCode | Should -Be 200
+            $response.Content | Should -Match "(?im)^X-Request-Id: e2e-backend-check" -Because "whoami echoes the request headers it received"
+            $response.Content | Should -Not -Match "(?im)^X-Crowdsec-Appsec-" -Because "a router with AppSec removes client headers in that namespace"
+        }
+    }
+
     # CrowdSec AppSec RateLimit() (config/appsec-configs/e2e-rate-limit.yaml, 2/m per client IP).
     # Upstream maxlerebourg/crowdsec-bouncer-traefik-plugin#421: the client must see 429, not 403.
     Context "AppSec RateLimit()" -Tag "appsec" {

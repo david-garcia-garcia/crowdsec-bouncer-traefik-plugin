@@ -50,8 +50,7 @@ func (b *Bouncer) handleBanStatusServeHTTP(rw http.ResponseWriter, req clientreq
 	}
 
 	if b.traceCustomHeader != "" {
-		headerValue := req.Header.Get(b.traceCustomHeader)
-		templateData["TraceID"] = trustedTraceID(headerValue)
+		templateData["TraceID"] = b.traceID(req)
 	}
 
 	err := b.banTemplate.Execute(rw, templateData)

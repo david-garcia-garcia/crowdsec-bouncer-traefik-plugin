@@ -7,6 +7,7 @@ import (
 	"sync"
 	"text/template"
 
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/appsec"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	configuration "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionscope"
@@ -157,6 +158,11 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 	if !b.enabled {
 		b.next.ServeHTTP(rw, httpReq)
 		return
+	}
+
+	// On a router with AppSec, no client header in the AppSec namespace reaches any check, leg, or the backend.
+	if b.appsecLeg.subscribed {
+		appsec.DropClientAppsecHeaders(httpReq.Header)
 	}
 
 	// prepare client request
