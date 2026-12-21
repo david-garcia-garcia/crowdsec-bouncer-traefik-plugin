@@ -12,7 +12,7 @@ See proposal.md - Why. Every Ip and header-scope write and delete, on memory and
 
 - D1 `IPCacheKey` returns `""` when the trimmed value is neither `net.ParseIP` nor a `net.ParseCIDR` host prefix (`ones == bits`). Alternative rejected: a separate validator in `pkg/lapi` only, which would leave `Store.Put` callers open.
 - D2 Range: a new `rangeUpsertCIDR` (host mapping from `rangeIndexCIDR`, then `net.ParseCIDR`) gates the upsert loop of `ApplyRangeIndex`; removals keep `rangeIndexCIDR`, so an unparseable removal still drops only an identical raw line (the "Identical unparseable text still matches" contract stays). Alternative rejected: gate removals too, which would leave pre-existing junk lines with no way out.
-- D3 `pkg/lapi`: `streamPutItem` and `streamDeleteItem` log `handleStreamCache:invalidValue` at TRACE with `scope` and `value` when `decisionstore.SlotKey` is empty and return false (not counted). The Range New branch of `fetchAndApplyStreamDecisions` does the same with a new exported `decisionstore.RangeUpsertCIDR` check. TRACE per the owner decision.
+- D3 `pkg/lapi`: `streamPutItem` and `streamDeleteItem` log `handleStreamCache:invalidValue` at TRACE with `scope` and `value` when `decisionstore.SlotKey` is empty and return false (not counted). The Range New branch (`addRangeUpsert`, called from `fetchAndApplyStreamDecisions`) does the same with a new exported `decisionstore.RangeUpsertCIDR` check. TRACE per the owner decision.
 
 ## Risks / Trade-offs
 
