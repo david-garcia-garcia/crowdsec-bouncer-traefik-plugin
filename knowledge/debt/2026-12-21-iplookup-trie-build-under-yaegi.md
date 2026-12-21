@@ -21,4 +21,4 @@ The owner limited this ticket to removing the double build per instance, with no
 Reloads with many routers and long trusted lists stay slow under yaegi (issue #440 reports 20-70 s config apply with about 2,000 routers in production). A library change touches every `iplookup` caller, so it needs its own benchmarks under yaegi.
 
 ## Context
-`pkg/ip/checker.go` (`NewChecker`), `vendor/github.com/david-garcia-garcia/traefik-middleware-utilities/iplookup/` (`AddCIDR`, radix insert). The library's `AddCIDR` error also names the CIDR twice (quoted, then inside the wrapped `net.ParseError`); the plugin works around it in `NewChecker`.
+`pkg/ip/checker.go` (`NewChecker`), `vendor/github.com/david-garcia-garcia/traefik-middleware-utilities/iplookup/` (`AddCIDR`, radix insert). The library's `AddCIDR` error also names the CIDR twice (quoted, then inside the wrapped `net.ParseError`); the plugin works around it in `NewChecker`. Fix that message in `traefik-middleware-utilities` when this item is taken, then drop the workaround.

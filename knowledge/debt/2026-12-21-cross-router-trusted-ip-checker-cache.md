@@ -1,7 +1,7 @@
 # Share trusted-IP checkers across routers with the same list
 
 IssueKey: 2026-12-21-trusted-ip-checker-once
-Size: medium
+Size: large
 Action: note
 
 ## Why this follow-up

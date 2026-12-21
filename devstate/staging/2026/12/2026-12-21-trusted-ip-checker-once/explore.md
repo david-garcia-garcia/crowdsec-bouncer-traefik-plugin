@@ -29,7 +29,7 @@ plugin.New ──ValidateParams──> ip.NewChecker x2 (discarded)
 ## Open questions
 - Q: How does a test observe that each list is built exactly once per instance without a production counter?
   Rank: additive incidental — adds an unexported package-level builder variable in `pkg/configuration`; no criterion names the seam (criterion 3 names only the outcome)
-  Decision: assumed — `var newChecker = ip.NewChecker` in `pkg/configuration`; the test swaps it for a counting wrapper. `bouncer.New` reuse is proven by pointer identity. Root `plugin.go` wiring is covered by the compiler (the only path to a checker is the `ValidateParams` return) and by the mutation check.
+  Decision: assumed — `var newChecker = ip.NewChecker` in `pkg/configuration`; the test swaps it for a counting wrapper. `bouncer.New` reuse is proven by pointer identity. Root `plugin.go` wiring is covered by the compiler (the only path to a checker is the `ValidateParams` return) and by the mutation check. The conductor accepted this seam at devdocsimpact.
   By: explore
 - Q: Who owns the trusted-hop and trusted-client pools (trust-hop identity)?
   Rank: additive asked — no new identity source; Owner decision line 1 "build each configured trusted list once per instance and reuse it in bouncer.New"
@@ -43,3 +43,7 @@ plugin.New ──ValidateParams──> ip.NewChecker x2 (discarded)
   Rank: additive asked — changes only the wrap inside `ip.NewChecker`; Owner decision line 2 "Fix the cosmetic error message that repeats the invalid entry"
   Decision: resolved — `NewChecker` keeps only the wrapped `*net.ParseError` (`parsing CIDR trusted IPs: invalid CIDR address: <entry>`), falling back to the whole error when there is none; the key prefix reads `<Key> must be a list of IP/CIDR: `. The double naming inside `iplookup` is noted in the yaegi debt note; the library is not changed.
   By: implement
+- Q: Where is the double-named CIDR inside the vendored `iplookup` error fixed?
+  Rank: additive asked — no plugin code change; library follow-up only
+  Decision: resolved — in `traefik-middleware-utilities`, when the yaegi trie debt item (`knowledge/debt/2026-12-21-iplookup-trie-build-under-yaegi.md`) is taken; the plugin then drops the `NewChecker` workaround. Recorded in that debt note.
+  By: conductor
