@@ -56,17 +56,17 @@ Proof:
 **End users.** A client that sends a body without `Content-Length`, such as `restic init` over HTTP/2, now reaches the application after inspection instead of getting a silent 403 (AppSec `ban`) or skipping inspection (`passthrough`), and a request body that never ends within the timeout gets HTTP 400.
 
 ## Merge readiness
-In progress. 1 items remain.
+Ready for review. 1 items remain.
 
 Priority: P1 — production is unsafe today: with ModSec's default failure action, any HTTP/2 or HTTP/3 client can skip body inspection by leaving out `Content-Length`.
-Reviewed head: d2385143
+Reviewed head: 31d075f5
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
-| Overall readiness | 1/6 | Not ready |
-| CI proof | 1/6 | not seen |
+| Overall readiness | 6/6 | Ready |
+| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/50701335509 |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -76,7 +76,7 @@ Owner decision: Required. See Explore Decisions.
 | Branch | 2026-11-23-waf-unknown-length-body pushed | `git` |
 | OpenSpec | waf-body-read-bound-by-default | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/237 | pr-host |
-| CI | not seen | caller omitted CI snapshot |
+| CI | build 50701335509 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/50701335509 | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/50701335509 |
 | Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
@@ -110,12 +110,12 @@ Completed:
 
 
 ## How this fits together
-Ticket 2026-11-23-waf-unknown-length-body on branch 2026-11-23-waf-unknown-length-body targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/237; CI not seen.
+Ticket 2026-11-23-waf-unknown-length-body on branch 2026-11-23-waf-unknown-length-body targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/237; CI build 50701335509 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/50701335509.
 
 ## Explore Decisions
 | Question | Rank | Decision | By |
 | --- | --- | --- | --- |
-| How is the "never reads a body without bound by omission of configuration" test built, which cases does it cover, and what does it assert? | additive asked — one new test file, no production change; round 2 requirement 2 "NEW TEST REQUIRED: prove that, by omission of configuration, the plugin never reads a request body without bound. Through real `New()` + `ServeHTTP`, send a ~2 GB body generated lazily … assert the plugin consumes at most `limit + 1` bytes before handing off to next" | assumed — one root-package file (e.g. `zzz_servehttp_body_read_bound_test.go`). Config starts from `CreateConfig()` (what Traefik decodes YAML onto, so "omitted" = its default) with only the keys of each case set; LAPI off (`LapiEnabled=false`, `LapiKey=""`, as `cfgModsecOwnerAt` does) or the `liveLAPI` stub. AppSec and ModSec are one `httptest.Server` each (or shared) that drains the body (`io.Copy(io.Discard, r.Body)`) and answers 200; a stub that does not drain can fail the 10 MiB forward and turn the case into a failure-action pass, so AppSec's stub also records the bytes it received and the test asserts it got exactly the leg's limit. The body is a type with `Read` copying from a fixed 64 KiB chunk (builtin `copy`, no per-byte loop, so Yaegi stays fast), a running counter, a 2 GiB total, `Close` no-op; it never allocates the total. `next` stores the counter on entry and does not read the body. Cases (all measured, Concepts › Round 2: bound test probe): AppSec `appsecBodyLimit` omitted / `0` / `-1`, each with `ContentLength = 2 GiB` and with `ContentLength = -1` at `ProtoMajor` 1 (chunked) and 2; ModSec `modsecBodyLimit` omitted, with and without length → 413, `next` not called; both legs with defaults → 413, and both legs with `appsecBodyLimit: 1048576` (ModSec limit larger) → 413; control `appsecBodyLimit: 67108864` with a 32 MiB body → 200 and the whole body read. Asserts: counter at `next` (when called) and after `ServeHTTP` ≤ `limit + 1` (AppSec 10485761, ModSec 8388609), both legs ≤ `max(appsecLimit, modsecLimit) + 1`; status 200 / 413; `next` called or not; control counter = 32 MiB. Runtime measured natively: 0.12 s for 10 cases. `math.MaxInt64` is not a case (already unit-tested, `pkg/wafhop/zzz_body_test.go:186-200`). Yaegi: the root package runs under `yaegi test -v .` in CI, so the test runs there with no extra harness; close `httptest` servers through a closure (`zzz_modsec_plugin_test.go:23`), no `select`, no `sync/atomic` generic types; implement relies on this branch's CI for the Yaegi measurement (local `yaegi test` needs the CI GOPATH layout). Propose (round 2): the bound is a live promise, specified as ADDED "A request body is read to at most the largest WAF limit plus one byte" in `core_plugin_wafhop_shared-request` (change `openspec/changes/waf-body-read-bound-by-default/`, design D1–D8, tasks group 1); file name `zzz_servehttp_body_read_bound_test.go`; expected values come from `configuration.DefaultAppsecBodyLimit` / `DefaultModsecBodyLimit`; task 1.3 proves the test fails when the cap is removed. | propose |
+| How is the "never reads a body without bound by omission of configuration" test built, which cases does it cover, and what does it assert? | additive asked — one new test file, no production change; round 2 requirement 2 "NEW TEST REQUIRED: prove that, by omission of configuration, the plugin never reads a request body without bound. Through real `New()` + `ServeHTTP`, send a ~2 GB body generated lazily … assert the plugin consumes at most `limit + 1` bytes before handing off to next" | assumed — one root-package file (e.g. `zzz_servehttp_body_read_bound_test.go`). Config starts from `CreateConfig()` (what Traefik decodes YAML onto, so "omitted" = its default) with only the keys of each case set; LAPI off (`LapiEnabled=false`, `LapiKey=""`, as `cfgModsecOwnerAt` does) or the `liveLAPI` stub. AppSec and ModSec are one `httptest.Server` each (or shared) that drains the body (`io.Copy(io.Discard, r.Body)`) and answers 200; a stub that does not drain can fail the 10 MiB forward and turn the case into a failure-action pass, so AppSec's stub also records the bytes it received and the test asserts it got exactly the leg's limit. The body is a type with `Read` copying from a fixed 64 KiB chunk (builtin `copy`, no per-byte loop, so Yaegi stays fast), a running counter, a 2 GiB total, `Close` no-op; it never allocates the total. `next` stores the counter on entry and does not read the body. Cases (all measured, Concepts › Round 2: bound test probe): AppSec `appsecBodyLimit` omitted / `0` / `-1`, each with `ContentLength = 2 GiB` and with `ContentLength = -1` at `ProtoMajor` 1 (chunked) and 2; ModSec `modsecBodyLimit` omitted, with and without length → 413, `next` not called; both legs with defaults → 413, and both legs with `appsecBodyLimit: 1048576` (ModSec limit larger) → 413; control `appsecBodyLimit: 67108864` with a 32 MiB body → 200 and the whole body read. Asserts: counter at `next` (when called) and after `ServeHTTP` ≤ `limit + 1` (AppSec 10485761, ModSec 8388609), both legs ≤ `max(appsecLimit, modsecLimit) + 1`; status 200 / 413; `next` called or not; control counter = 32 MiB. Runtime measured natively: 0.12 s for 10 cases. `math.MaxInt64` is not a case (already unit-tested, `pkg/wafhop/zzz_body_test.go:186-200`). Yaegi: the root package runs under `yaegi test -v .` in CI, so the test runs there with no extra harness; close `httptest` servers through a closure (`zzz_modsec_plugin_test.go:23`), no `select`, no `sync/atomic` generic types; implement relies on this branch's CI for the Yaegi measurement (local `yaegi test` needs the CI GOPATH layout). Propose (round 2): the bound is a live promise, specified as ADDED "A request body is read to at most the largest WAF limit plus one byte" in `core_plugin_wafhop_shared-request` (change `openspec/changes/waf-body-read-bound-by-default/`, design D1–D8, tasks group 1); file name `zzz_servehttp_body_read_bound_test.go`; expected values come from `configuration.DefaultAppsecBodyLimit` / `DefaultModsecBodyLimit`; task 1.3 proves the test fails when the cap is removed. Implement (round 2): landed as `zzz_servehttp_body_read_bound_test.go` `TestServeHTTP_BodyReadBound`, 10 `t.Run` cases from D7, config from `CreateConfig()` with only each case's keys, separate draining AppSec and ModSec stubs, expected values from `configuration.DefaultAppsecBodyLimit` / `DefaultModsecBodyLimit`; native run 0.12 s for all 10 cases, every counter equal to the probe's. Mutation check (task 1.3): `io.LimitReader(src, limit+1)` in `pkg/wafhop/body.go` was widened to `io.LimitReader(src, 4*limit+1)` instead of removing the cap, so a broken bound shows without buffering 2 GiB in memory; 9 of 10 cases failed, for example `appsec-omitted-length: read 41943041 bytes before next, want at most 10485761` and `modsec-omitted-http2: read 33554433 bytes by the end of ServeHTTP, want at most 8388609` (the control case passes, its 32 MiB body is under any cap); reverted, `git diff -- pkg/` empty. Yaegi (task 1.4): the first CI run (head `9c734d65`) failed in "Run tests with Yaegi" with `panic: reflect.Set: value of type http.ResponseWriter is not assignable to type int64` in the `next` closure: Yaegi v0.16.1 mishandles a closure with unnamed parameters (`func(http.ResponseWriter, *http.Request)`) that captures a variable. Named `_` parameters fix it (comment in the test). Reproduced and fixed locally with the yaegi v0.16.1 interpreter in the CI GOPATH layout (`GOPATH=<tmp> yaegi test -v github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin`, utilities copied from `vendor/` as the CI step does): the bound test passes in 0.17 s and the whole root package in 38 s. CI on head `7ac4d236`: step "Run tests with Yaegi" green in 37 s for the whole root package (job 156450657948); all 8 checks green. | implement |
 
 
 ## Findings
@@ -139,7 +139,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 15 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | d2385143c0e57dcf95f64ca12b01a570eab47fd7 | Card must match the branch you measured |
+| Reviewed head | 31d075f523e5c8c905c66bb92f1d875966d8d18a | Card must match the branch you measured |
 
 ### Stored data model
 None.
