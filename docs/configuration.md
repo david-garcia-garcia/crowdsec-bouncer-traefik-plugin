@@ -514,7 +514,7 @@ Timeout of one LAPI or CAPI call made in the background: each `stream` pull (the
 
 `int64` · default `60`
 
-Seconds between decision refreshes in `stream`. Fixed to `7200` in `alone`.
+Seconds between decision refreshes in `stream`. Fixed to `7200` in `alone`. After a failed refresh, the next one is 60 seconds later, or one interval if that is shorter.
 
 #### `lapiUpdateMaxFailure`
 

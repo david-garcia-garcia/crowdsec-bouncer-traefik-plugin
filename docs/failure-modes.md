@@ -23,7 +23,7 @@ With the default settings:
 | ------------ | --------------------- | ---------- | -------------- |
 | LAPI, `stream` mode | Decisions already downloaded keep applying. Other clients pass until a refresh fails, then get the failure action. | [`bouncerLapiFailureAction`](configuration.md#bouncerlapifailureaction), [`lapiUpdateMaxFailure`](configuration.md#lapiupdatemaxfailure) | Ban clients without a known decision, from the first failed refresh. |
 | LAPI, `live` / `none` mode | Each lookup LAPI does not answer gets the failure action. After repeated failures, LAPI is not called for a cooldown and lookups get the backoff action. In `live`, answers already cached keep applying until they expire. | `bouncerLapiFailureAction`, [`bouncerLapiBackOffAction`](configuration.md#bouncerlapibackoffaction), [`lapiUnhealthyBackOffPeriodSecs`](configuration.md#lapiunhealthybackoffperiodsecs) | Ban the first failures, then ban at once, without waiting for LAPI, for 10 seconds at a time. |
-| CAPI, `alone` mode | At startup: the middleware does not load. Later: as `stream`, and the next try is 2 hours later. | `bouncerLapiFailureAction`, `lapiUpdateMaxFailure` | Ban clients without a known decision. |
+| CAPI, `alone` mode | As `stream`, also at startup. A failed refresh is retried after 60 seconds, not at the 2-hour interval. | `bouncerLapiFailureAction`, `lapiUpdateMaxFailure` | Ban clients without a known decision. |
 | Redis cache of LAPI (`lapiRedisEnabled`) | No fallback to memory or to LAPI. Every failed read counts: down, slower than about 1 second, or an error answer (TLS, password). | [`bouncerLapiRedisFailureAction`](configuration.md#bouncerlapiredisfailureaction) | Ban (`a=ban,r=cache-fail`). |
 | AppSec | The failure action; after repeated failures, AppSec is skipped for a cooldown and requests get the backoff action. | [`bouncerAppsecFailureAction`](configuration.md#bouncerappsecfailureaction), [`bouncerAppsecBackOffAction`](configuration.md#bouncerappsecbackoffaction), [`appsecUnhealthyBackOffPeriodSecs`](configuration.md#appsecunhealthybackoffperiodsecs) | Let requests through without AppSec, and stop calling it for 10 seconds at a time. |
 | ModSecurity sidecar | The failure action; after repeated failures, the sidecar is skipped for a cooldown and requests get the backoff action. | [`bouncerModsecFailureAction`](configuration.md#bouncermodsecfailureaction), [`bouncerModsecBackOffAction`](configuration.md#bouncermodsecbackoffaction), [`modsecUnhealthyBackOffPeriodSecs`](configuration.md#modsecunhealthybackoffperiodsecs) | Let the request through without CRS, and stop calling the sidecar for 10 seconds at a time. |
@@ -71,7 +71,7 @@ How LAPI's outage reaches a request depends on [`lapiMode`](concepts.md#lapi-mod
 
 **`stream`.** Requests never call LAPI; they are checked against the decisions in memory.
 
-- The plugin refreshes the decisions every [`lapiUpdateIntervalSeconds`](configuration.md#lapiupdateintervalseconds) (default 60), counted from the end of the previous refresh.
+- The plugin refreshes the decisions every [`lapiUpdateIntervalSeconds`](configuration.md#lapiupdateintervalseconds) (default 60), counted from the end of the previous refresh. After a failed refresh, the next one is 60 seconds later, or one interval if that is shorter.
 - A failed refresh changes nothing in memory. Decisions already downloaded keep applying until each one expires.
 - After `lapiUpdateMaxFailure` + 1 failed refreshes in a row (the first one, with the default `0`), the stream is **unhealthy**: a client with no known decision gets `bouncerLapiFailureAction`, with the verdict header `stream-unhealthy` (`a=ban,r=stream-unhealthy`, `a=captcha,r=stream-unhealthy`). `-1` never marks the stream unhealthy, so unknown clients keep passing.
 - The first refresh that succeeds marks the stream healthy again and downloads the full decision list.
@@ -90,8 +90,9 @@ How LAPI's outage reaches a request depends on [`lapiMode`](concepts.md#lapi-mod
 
 **`alone`.** The decisions come from CAPI, without a local CrowdSec.
 
-- The plugin logs in to CAPI when the middleware loads. If CAPI cannot be reached then, the middleware fails to load (ERROR `startStream:getToken`), and Traefik does not run it.
-- After that, CAPI outages behave as in `stream`. The refresh interval is fixed at 2 hours in this mode, so after a failed refresh the next try is 2 hours later.
+- The plugin logs in to CAPI when the middleware loads. If CAPI cannot be reached then, it logs ERROR `startStream:getToken` and the middleware still loads. Each refresh logs in first while it has no token.
+- CAPI outages, at startup or later, behave as in `stream`: from the first failed refresh (with the default `lapiUpdateMaxFailure`), clients without a known decision get `bouncerLapiFailureAction` (`stream-unhealthy`).
+- The refresh interval is fixed at 2 hours in this mode. After a failed refresh the next try is 60 seconds later, and the first refresh that succeeds goes back to 2 hours.
 
 `stream` and `alone` build no backoff gate and ignore `lapiUnhealthyBackOffPeriodSecs` and `bouncerLapiBackOffAction`: requests never call LAPI there, and `lapiUpdateMaxFailure` already decides when the stream is unhealthy.
 

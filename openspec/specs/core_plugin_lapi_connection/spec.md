@@ -88,8 +88,17 @@ After the CAPI `watchers/login` exchange returns HTTP 2xx, `getToken` SHALL stor
 - **WHEN** CAPI login answers HTTP 2xx with a non-empty `token` and a JSON `code` that is not 200
 - **THEN** `getToken` stores that token on the stored transport
 
+### Requirement: A failed CAPI login at startup does not fail New
+In `alone` mode, `startStream` SHALL log a failed CAPI login at ERROR `startStream:getToken` and SHALL still start the stream poll timer; `New` MUST NOT return that error. While the stored transport has no CAPI token, each stream poll SHALL log in before its stream GET and SHALL count a failed login as a failed poll, so `lapiUpdateMaxFailure` and `bouncerLapiFailureAction` apply as for any failed poll. A token that later expires SHALL keep being renewed by the `401` replay (`core_plugin_lapi_query-round-trip`).
+
+#### Scenario: CAPI down at startup, then back
+- **WHEN** `New` runs in `alone` mode while the CAPI login fails
+- **THEN** `New` returns a Client and no error
+- **AND** the first poll sends no stream GET and marks the stream unhealthy (default `lapiUpdateMaxFailure`)
+- **AND** once the CAPI login succeeds, a later poll stores the token, GETs the stream, and marks the stream healthy
+
 ### Requirement: LAPI request-path and background calls have their own timeouts
-LAPI HTTP construct SHALL build one `http.Transport` (one connection pool, one TLS config) and two `http.Client` values over it: the request-path client with `Timeout` from `config.LapiHTTPTimeout` and the background client with `Timeout` from `config.LapiStreamTimeout`. It MUST NOT read a shared or inherited timeout. Inside `pkg/lapi` the stored fields SHALL be `httpTimeout` and `streamTimeout` (`time.Duration`, prefix dropped). Live and none lookups (`queryLiveDecisions`) SHALL use the request-path client. Stream pulls (stream and alone, including the first pull after startup), the CAPI login (`getToken`, at alone startup and on a 401 replay) and the usage-metrics push SHALL use the background client. `AdoptTransport` MAY last-write TLS or other replaceable transport fields on the same Client when the ownership key is unchanged; its `lapi transport replaced` INFO line SHALL carry both timeouts as Go duration strings. A later `New` that changes `lapiHttpTimeout` or `lapiStreamTimeout` SHALL Open a new Client because both knobs are on the LAPI ownership key (`core_plugin_lapi_reclaim-key`).
+LAPI HTTP construct SHALL build one `http.Transport` (one connection pool, one TLS config) and two `http.Client` values over it: the request-path client with `Timeout` from `config.LapiHTTPTimeout` and the background client with `Timeout` from `config.LapiStreamTimeout`. It MUST NOT read a shared or inherited timeout. Inside `pkg/lapi` the stored fields SHALL be `httpTimeout` and `streamTimeout` (`time.Duration`, prefix dropped). Live and none lookups (`queryLiveDecisions`) SHALL use the request-path client. Stream pulls (stream and alone, including the first pull after startup), the CAPI login (`getToken`, at alone startup, on a stream poll while there is no CAPI token, and on a 401 replay) and the usage-metrics push SHALL use the background client. `AdoptTransport` MAY last-write TLS or other replaceable transport fields on the same Client when the ownership key is unchanged; its `lapi transport replaced` INFO line SHALL carry both timeouts as Go duration strings. A later `New` that changes `lapiHttpTimeout` or `lapiStreamTimeout` SHALL Open a new Client because both knobs are on the LAPI ownership key (`core_plugin_lapi_reclaim-key`).
 
 #### Scenario: LAPI timeout change Opens a new Client
 - **WHEN** a live Client exists with `lapiHttpTimeout` `10s`
