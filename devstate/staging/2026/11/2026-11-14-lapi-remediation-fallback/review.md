@@ -54,3 +54,8 @@ head: 1731b4a5d959ff5cf13a524b6042b047b321a15c
 phase: pullrequest
 verdict: ready for review
 head: fb1056c3b6ca9166ff5e458b4b6757214b1ed0d1
+
+## prepare (2026-12-21)
+phase: prepare
+verdict: in progress
+head: acaf52139410a8e103b9f5a96b6487223524260f
