@@ -249,7 +249,7 @@ func TestNew_RateLimitSharesOneCounter(t *testing.T) {
 
 // TestNew_RateLimitTokenBucketDeadRedisAppliesFailureAction proves a tokenBucket owner has no buffered
 // local count: with the default sync rate an unreachable Redis answers the first request with the failure
-// action (ban:ratelimit-failure), where the sliding window would keep counting locally.
+// action (a=ban,r=ratelimit-failure), where the sliding window would keep counting locally.
 func TestNew_RateLimitTokenBucketDeadRedisAppliesFailureAction(t *testing.T) {
 	reclaim.ResetForTestWith(0)
 	t.Cleanup(func() { reclaim.ResetForTest() })
@@ -263,8 +263,8 @@ func TestNew_RateLimitTokenBucketDeadRedisAppliesFailureAction(t *testing.T) {
 	}
 	rw := httptest.NewRecorder()
 	handler.ServeHTTP(rw, reqForIP("203.0.113.47"))
-	if rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "ban:ratelimit-failure" {
-		t.Fatalf("status %d header %q, want 403 ban:ratelimit-failure", rw.Code, rw.Header().Get("X-Remediation"))
+	if rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "a=ban,r=ratelimit-failure" {
+		t.Fatalf("status %d header %q, want 403 a=ban,r=ratelimit-failure", rw.Code, rw.Header().Get("X-Remediation"))
 	}
 }
 
@@ -290,7 +290,7 @@ func TestNew_RateLimitReleasedWhenNewFailsAfterOpen(t *testing.T) {
 
 // TestNew_RateLimitDeadRedisFailureAction proves an unreachable Redis does not fail New, and that in exact
 // mode (rateLimitSyncRate 0) the returned handler applies the failure action: passthrough reaches the
-// backend, ban answers ban:ratelimit-failure.
+// backend, ban answers a=ban,r=ratelimit-failure.
 func TestNew_RateLimitDeadRedisFailureAction(t *testing.T) {
 	reclaim.ResetForTestWith(0)
 	t.Cleanup(func() { reclaim.ResetForTest() })
@@ -316,8 +316,8 @@ func TestNew_RateLimitDeadRedisFailureAction(t *testing.T) {
 	}
 	rw = httptest.NewRecorder()
 	ban.ServeHTTP(rw, reqForIP("203.0.113.42"))
-	if rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "ban:ratelimit-failure" {
-		t.Fatalf("ban: status %d header %q, want 403 ban:ratelimit-failure", rw.Code, rw.Header().Get("X-Remediation"))
+	if rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "a=ban,r=ratelimit-failure" {
+		t.Fatalf("ban: status %d header %q, want 403 a=ban,r=ratelimit-failure", rw.Code, rw.Header().Get("X-Remediation"))
 	}
 }
 
@@ -342,8 +342,8 @@ func TestNew_RateLimitDeadRedisBufferedKeepsTheLocalLimit(t *testing.T) {
 	}
 	rw := httptest.NewRecorder()
 	handler.ServeHTTP(rw, reqForIP("203.0.113.43"))
-	if rw.Code != http.StatusTooManyRequests || rw.Header().Get("X-Remediation") != "ban:ratelimit:per-ip" {
-		t.Fatalf("hit 6: status %d header %q, want 429 ban:ratelimit:per-ip", rw.Code, rw.Header().Get("X-Remediation"))
+	if rw.Code != http.StatusTooManyRequests || rw.Header().Get("X-Remediation") != "a=ban,r=ratelimit,b=per-ip" {
+		t.Fatalf("hit 6: status %d header %q, want 429 a=ban,r=ratelimit,b=per-ip", rw.Code, rw.Header().Get("X-Remediation"))
 	}
 }
 

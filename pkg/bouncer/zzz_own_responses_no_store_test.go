@@ -54,7 +54,7 @@ func TestServeHTTP_modsecBodyOverLimit413IsNoStore(t *testing.T) {
 	assertNoStore(t, rw, http.StatusRequestEntityTooLarge)
 }
 
-// TestServeHTTP_bodyReadTimeout400IsNoStore proves the 400 error:body-read-timeout is not cacheable on each leg.
+// TestServeHTTP_bodyReadTimeout400IsNoStore proves the 400 a=error,r=body-read-timeout is not cacheable on each leg.
 func TestServeHTTP_bodyReadTimeout400IsNoStore(t *testing.T) {
 	for _, leg := range []string{legAppsec, legModsec} {
 		t.Run(leg, func(t *testing.T) {
@@ -62,15 +62,15 @@ func TestServeHTTP_bodyReadTimeout400IsNoStore(t *testing.T) {
 			b, _ := bodyReadTimeoutTestBouncer(t, leg, configuration.FailureActionPassthrough, nil, &hits)
 			rw := httptest.NewRecorder()
 			continueAfterLAPIForTest(b, rw, testClientRequest(stalledTestRequest(t), "203.0.113.40"))
-			if got := rw.Header().Get("X-Remediation"); got != "error:body-read-timeout" {
-				t.Fatalf("X-Remediation=%q want error:body-read-timeout", got)
+			if got := rw.Header().Get("X-Remediation"); got != "a=error,r=body-read-timeout" {
+				t.Fatalf("X-Remediation=%q want a=error,r=body-read-timeout", got)
 			}
 			assertNoStore(t, rw, http.StatusBadRequest)
 		})
 	}
 }
 
-// TestServeHTTP_clientBodyRead400IsNoStore proves the 400 error:client-body-read is not cacheable.
+// TestServeHTTP_clientBodyRead400IsNoStore proves the 400 a=error,r=client-body-read is not cacheable.
 func TestServeHTTP_clientBodyRead400IsNoStore(t *testing.T) {
 	b, _, nextCalled, _ := newBodyReadTestBouncer(t, configuration.FailureActionPassthrough)
 	req := httptest.NewRequest(http.MethodPost, "http://example.com/upload", failingBodyForDisconnectTest{err: errors.New("i/o timeout")})
@@ -80,8 +80,8 @@ func TestServeHTTP_clientBodyRead400IsNoStore(t *testing.T) {
 	if *nextCalled {
 		t.Fatal("an unreadable body must not reach origin")
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "error:client-body-read" {
-		t.Fatalf("X-Remediation=%q want error:client-body-read", got)
+	if got := rw.Header().Get("X-Remediation"); got != "a=error,r=client-body-read" {
+		t.Fatalf("X-Remediation=%q want a=error,r=client-body-read", got)
 	}
 	assertNoStore(t, rw, http.StatusBadRequest)
 }

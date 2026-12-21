@@ -75,7 +75,7 @@ func TestServeHTTP_ZonedIPv6RemoteAddr(t *testing.T) {
 	if banned.Code != http.StatusForbidden {
 		t.Fatalf("banned zoned client status=%d body=%q, want 403", banned.Code, banned.Body.String())
 	}
-	if got := banned.Header().Get("X-Remediation"); !strings.HasPrefix(got, "ban:lapi") {
+	if got := banned.Header().Get("X-Remediation"); !strings.HasPrefix(got, "a=ban,r=lapi") {
 		t.Fatalf("banned zoned client X-Remediation=%q, want a LAPI ban", got)
 	}
 	if got := queriedSnapshot(); len(got) != 1 || got[0] != "fe80::1" {

@@ -16,8 +16,8 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 )
 
-// remediationHeaderCaptchaSolved is the Pass 302 and WriteSolvedRedirect header value. No third field.
-const remediationHeaderCaptchaSolved = "captcha:solved"
+// remediationHeaderCaptchaSolved is the Pass 302 and WriteSolvedRedirect header value (same dictionary format as the bouncer).
+const remediationHeaderCaptchaSolved = "a=captcha,r=solved"
 
 // msgValidateFailed is the debounced WARN when the provider cannot decide a submitted token.
 const msgValidateFailed = "captcha:ServeHTTP:validate"

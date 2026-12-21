@@ -2,7 +2,7 @@
 
 # Run streaming request bodies through the WAF legs
 
-AppSec and ModSec read the request body before they judge a request. A body without `Content-Length` (HTTP/1.1 chunked, or HTTP/2 and HTTP/3 without the header) is read like any other, under a total deadline per WAF: [`appsecBodyReadTimeout`](../configuration.md#appsecbodyreadtimeout) and [`modsecBodyReadTimeout`](../configuration.md#modsecbodyreadtimeout), `30s` by default. The body must end, or reach that WAF's body limit, within the timeout. Otherwise the request is blocked with HTTP 400 and the verdict header `error:body-read-timeout`, whatever the failure action says, and Traefik logs a WARN line that names the request (at most one line every 5 seconds per WAF).
+AppSec and ModSec read the request body before they judge a request. A body without `Content-Length` (HTTP/1.1 chunked, or HTTP/2 and HTTP/3 without the header) is read like any other, under a total deadline per WAF: [`appsecBodyReadTimeout`](../configuration.md#appsecbodyreadtimeout) and [`modsecBodyReadTimeout`](../configuration.md#modsecbodyreadtimeout), `30s` by default. The body must end, or reach that WAF's body limit, within the timeout. Otherwise the request is blocked with HTTP 400 and the verdict header `a=error,r=body-read-timeout`, whatever the failure action says, and Traefik logs a WARN line that names the request (at most one line every 5 seconds per WAF).
 
 Leaving out `Content-Length` therefore does not skip inspection, on either WAF. A request body that never ends is blocked on every route where that WAF runs.
 
@@ -95,4 +95,4 @@ The timeout is the total time to receive the body up to the WAF's limit, not the
 
 The plugin cuts the read when the timeout fires and answers at once, without waiting for the client to end its body. Measured with Traefik v3.8.3 in this repository's end-to-end tests: with a 2 s timeout, a stalled HTTP/1.1 chunked body and a stalled HTTP/2 body are both answered HTTP 400 after 2.0 s, while the client only ends its body after 5 s. HTTP/3 is expected to behave the same way, but is not measured.
 
-Use Traefik v3.7.17 or later for the HTTP/1.1 cut. With the same 2 s `appsecBodyReadTimeout` test, Traefik v3.7.17, v3.7.19 and v3.8.3 answer the stalled HTTP/1.1 body after 2.0 s. Traefik v3.7.11 and v3.7.16 also answer HTTP 400 with `error:body-read-timeout`, but only after 5.0 s, when the client ends its body. ModSec reads the body with the same code under `modsecBodyReadTimeout`.
+Use Traefik v3.7.17 or later for the HTTP/1.1 cut. With the same 2 s `appsecBodyReadTimeout` test, Traefik v3.7.17, v3.7.19 and v3.8.3 answer the stalled HTTP/1.1 body after 2.0 s. Traefik v3.7.11 and v3.7.16 also answer HTTP 400 with `a=error,r=body-read-timeout`, but only after 5.0 s, when the client ends its body. ModSec reads the body with the same code under `modsecBodyReadTimeout`.

@@ -101,12 +101,12 @@ body() {
 
   echo "[$SCENARIO] request http1.1 chunked body that stalls past the deadline is blocked 400 with passthrough"
   ( (printf 'x'; sleep 5; printf 'y') | curl -s -o /dev/null -D "$WORKDIR/h1-stall.headers" -H "X-Forwarded-For: 1.2.3.4" --http1.1 -H "Expect:" -X POST -T - --max-time 10 "http://127.0.0.1:${WEB_PORT}/stream/h1-stall" ) || true
-  assert_saved_header "$WORKDIR/h1-stall.headers" "x-remediation: error:body-read-timeout"
+  assert_saved_header "$WORKDIR/h1-stall.headers" "x-remediation: a=error,r=body-read-timeout"
   assert_access_log_answered_within '"POST /stream/h1-stall HTTP/1.1" 400 ' 1500 3500
 
   echo "[$SCENARIO] request http2 body without Content-Length that stalls past the deadline is blocked 400 with passthrough"
   ( (printf 'x'; sleep 5; printf 'y') | curl -s -o /dev/null -D "$WORKDIR/h2-stall.headers" -H "X-Forwarded-For: 1.2.3.4" --http2-prior-knowledge -H "Content-Length:" -H "Expect:" -X POST -T - --max-time 10 "http://127.0.0.1:${WEB_PORT}/stream/h2-stall" ) || true
-  assert_saved_header "$WORKDIR/h2-stall.headers" "x-remediation: error:body-read-timeout"
+  assert_saved_header "$WORKDIR/h2-stall.headers" "x-remediation: a=error,r=body-read-timeout"
   assert_access_log_answered_within '"POST /stream/h2-stall HTTP/2.0" 400 ' 1500 3500
 }
 

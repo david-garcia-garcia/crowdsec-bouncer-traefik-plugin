@@ -1,7 +1,7 @@
 #!/usr/bin/env pwsh
 
 # ModSec leg alone (dynamic/modsec.yml): inspect-only Apache CRS sidecar waf-modsec-test.
-# A CRS block is proven twice: the client sees ban:modsec, and the sidecar error log names the
+# A CRS block is proven twice: the client sees a=ban,r=modsec, and the sidecar error log names the
 # rule for a URI only this test sent. Client identity is X-Forwarded-For only.
 
 BeforeAll {
@@ -42,7 +42,7 @@ Describe "CrowdSec Bouncer ModSec CRS sidecar" {
             $uri = "/modsec-crs/lfi-$(Get-Random)"
             $response = Test-HttpRequest -Endpoint "$($uri)?test=../etc" -IP $script:ClientIP -TraefikUrl $script:TraefikUrl
             $response.StatusCode | Should -Be 403
-            Get-ResponseHeader $response $script:Header | Should -Be "ban:modsec"
+            Get-ResponseHeader $response $script:Header | Should -Be "a=ban,r=modsec"
             $response.Content | Should -Match "Forbidden" -Because "the visitor gets the page ModSecurity produced"
             $response.Content | Should -Not -Match "Hostname:" -Because "the origin must not be called"
             # .NET reorders Cache-Control directives when it parses the response, so compare them sorted.
@@ -63,7 +63,7 @@ Describe "CrowdSec Bouncer ModSec CRS sidecar" {
             $response = Test-HttpRequest -Endpoint $uri -IP $script:ClientIP -TraefikUrl $script:TraefikUrl `
                 -Method GET -Body "x" -ExtraHeaders @{ "Content-Type" = "text/plain" }
             $response.StatusCode | Should -Be 403
-            Get-ResponseHeader $response $script:Header | Should -Be "ban:modsec"
+            Get-ResponseHeader $response $script:Header | Should -Be "a=ban,r=modsec"
             $wait = Wait-ForCondition -Description "CRS rule 920170 in the sidecar log" -TimeoutSeconds 10 -Silent -Condition {
                 $script:Rules = Get-CrsRuleIds -Since $since -Uri $uri
                 return ($script:Rules -contains "920170")
@@ -84,7 +84,7 @@ Describe "CrowdSec Bouncer ModSec CRS sidecar" {
                 -Method POST -Body "q=%3Cscript%3Ealert(1)%3C%2Fscript%3E" `
                 -ExtraHeaders @{ "Content-Type" = "application/x-www-form-urlencoded" }
             $response.StatusCode | Should -Be 403
-            Get-ResponseHeader $response $script:Header | Should -Be "ban:modsec"
+            Get-ResponseHeader $response $script:Header | Should -Be "a=ban,r=modsec"
             $wait = Wait-ForCondition -Description "CRS XSS rule in the sidecar log" -TimeoutSeconds 10 -Silent -Condition {
                 $script:Rules = Get-CrsRuleIds -Since $since -Uri $uri
                 return (@($script:Rules | Where-Object { $_ -like "941*" }).Count -gt 0)
@@ -124,7 +124,7 @@ Describe "CrowdSec Bouncer ModSec CRS sidecar" {
         It "Should serve the ban page with ban" {
             $response = Test-HttpRequest -Endpoint "/modsec-fail-ban" -IP $script:ClientIP -TraefikUrl $script:TraefikUrl
             $response.StatusCode | Should -Be 403
-            Get-ResponseHeader $response $script:Header | Should -Be "ban:modsec-failure"
+            Get-ResponseHeader $response $script:Header | Should -Be "a=ban,r=modsec-failure"
             $response.Content | Should -Match "E2E_CUSTOM_BAN_PAGE_MARKER"
             $response.Content | Should -Match "reason: MODSEC"
         }
@@ -132,7 +132,7 @@ Describe "CrowdSec Bouncer ModSec CRS sidecar" {
         It "Should serve the captcha page with captcha" {
             $response = Test-HttpRequest -Endpoint "/modsec-fail-captcha" -IP $script:ClientIP -TraefikUrl $script:TraefikUrl
             $response.StatusCode | Should -Be 200
-            Get-ResponseHeader $response $script:Header | Should -Be "captcha:modsec-failure"
+            Get-ResponseHeader $response $script:Header | Should -Be "a=captcha,r=modsec-failure"
             $response.Content | Should -Match "E2E captcha challenge"
         }
     }
@@ -169,7 +169,7 @@ Describe "CrowdSec Bouncer ModSec CRS sidecar" {
             $skipped.StatusCode | Should -Be 200
             $blocked = Test-HttpRequest -Endpoint "/modsec-skip/hit?test=../etc" -IP $script:ClientIP -TraefikUrl $script:TraefikUrl
             $blocked.StatusCode | Should -Be 403
-            Get-ResponseHeader $blocked $script:Header | Should -Be "ban:modsec"
+            Get-ResponseHeader $blocked $script:Header | Should -Be "a=ban,r=modsec"
         }
     }
 
@@ -189,7 +189,7 @@ Describe "CrowdSec Bouncer ModSec CRS sidecar" {
             $response = Invoke-H2cUnknownLengthRequest -Endpoint $uri -IP $script:ClientIP -TraefikUrl $script:TraefikUrl `
                 -BodyText "q=%3Cscript%3Ealert(1)%3C%2Fscript%3E" -ContentType "application/x-www-form-urlencoded"
             $response.StatusCode | Should -Be 403 -Because "leaving out Content-Length must not skip CRS"
-            Get-ResponseHeader $response $script:Header | Should -Be "ban:modsec"
+            Get-ResponseHeader $response $script:Header | Should -Be "a=ban,r=modsec"
             $wait = Wait-ForCondition -Description "CRS XSS rule in the sidecar log" -TimeoutSeconds 10 -Silent -Condition {
                 $script:Rules = Get-CrsRuleIds -Since $since -Uri $uri
                 return (@($script:Rules | Where-Object { $_ -like "941*" }).Count -gt 0)
@@ -197,11 +197,11 @@ Describe "CrowdSec Bouncer ModSec CRS sidecar" {
             $wait.Success | Should -Be $true -Because "the body must reach CRS; rule ids logged: $($script:Rules -join ',')"
         }
 
-        It "Should answer 400 error:body-read-timeout at the deadline for a body that stalls" {
+        It "Should answer 400 a=error,r=body-read-timeout at the deadline for a body that stalls" {
             $response = Invoke-H2cUnknownLengthRequest -Endpoint "/modsec-stall/upload" -IP $script:ClientIP -TraefikUrl $script:TraefikUrl `
                 -BodyText "x" -ContentType "application/octet-stream" -StallSeconds 8
             $response.StatusCode | Should -Be 400 -Because "modsecBodyReadTimeout blocks whatever bouncerModsecFailureAction says"
-            Get-ResponseHeader $response $script:Header | Should -Be "error:body-read-timeout"
+            Get-ResponseHeader $response $script:Header | Should -Be "a=error,r=body-read-timeout"
             $response.Content | Should -Not -Match "Hostname:" -Because "the origin must not be called"
             $response.ElapsedMs | Should -BeLessThan 6000 -Because "the plugin cuts the read at the 2 s deadline, before the body ends at 8 s"
         }

@@ -167,13 +167,13 @@ When the AppSec gate denies Allow, AppSec SHALL NOT be called and `bouncerAppsec
 #### Scenario: Backoff action ban forbids the skip
 - **WHEN** the AppSec Gate denies Allow
 - **AND** `bouncerAppsecBackOffAction` is `ban`
-- **THEN** the client is forbidden with RemediationReason `APPSEC` and header `ban:appsec-backoff`
+- **THEN** the client is forbidden with RemediationReason `APPSEC` and header `a=ban,r=appsec-backoff`
 - **AND** AppSec is not called
 
 #### Scenario: Backoff action captcha serves the router's captcha
 - **WHEN** the AppSec Gate denies Allow
 - **AND** `bouncerAppsecBackOffAction` is `captcha` and the router has a usable captcha client
-- **THEN** the router's captcha challenge is served with header `captcha:appsec-backoff`
+- **THEN** the router's captcha challenge is served with header `a=captcha,r=appsec-backoff`
 
 #### Scenario: A stalled body while backing off is still blocked
 - **WHEN** the AppSec Gate is backing off
@@ -188,4 +188,4 @@ FailureAction SHALL still apply to an admitted miss (HTTP 500, unreachable, resp
 - **WHEN** the Gate admits the request
 - **AND** AppSec returns HTTP 500
 - **AND** `bouncerAppsecFailureAction` is `ban`
-- **THEN** the client is forbidden with header `ban:appsec-failure`
+- **THEN** the client is forbidden with header `a=ban,r=appsec-failure`

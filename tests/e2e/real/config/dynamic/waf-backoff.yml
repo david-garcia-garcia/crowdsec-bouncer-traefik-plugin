@@ -10,14 +10,14 @@
 #   The AppSec connection is published as instance appsec-cycle.
 #
 # appsec-backoff-ban: a second router on the appsec-cycle AppSec instance (shared gate) with
-#   bouncerAppsecBackOffAction: ban. While the gate backs off it answers ban:appsec-backoff,
+#   bouncerAppsecBackOffAction: ban. While the gate backs off it answers a=ban,r=appsec-backoff,
 #   while appsec-cycle (default backoff action passthrough) lets the request through.
 #
 # modsec-cycle: ModSec through waf-flaky (second CRS sidecar) plus the healthy AppSec
 #   listener 7424 (no CRS, drops "appsec-drop" paths). The test stops and starts waf-flaky-test.
 #
 # Both cycle routes use a 10 s cooldown and the ban failure action, so each admitted failure
-# shows as ban:<leg>-failure until the gate trips.
+# shows as a=ban,r=<leg>-failure until the gate trips.
 http:
   routers:
     waf-backoff-default:

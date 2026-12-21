@@ -26,7 +26,7 @@ _Avoid_: `(bool, error)` as the `Validate` result, `(None, err)`
 - `Validate` takes `clientrequest.Request` and calls `Pass(token, req.IPAddrString(), req.UserAgent())`. Siteverify and assessments ignore `userAgent`. Do not put User-Agent on the inbound request.
 - `Verifier.Pass` stays `(bool, error)` as the return.
 - Eucaptcha: script `https://cdn.eu-captcha.eu/verify.js`, class `eu-captcha`, field `eu-captcha-response`, retry true. Pair the eucaptcha verifier. Do not put `eucaptcha` in `infoProviders`. Verify HTTP stays on `core_plugin_middleware_captcha-eucaptcha-verify`.
-- On `Pass`: mint `crowdsec_captcha_gate`, set `captcha:solved` when configured (no third field), set `Cache-Control: no-cache, no-store`, 302 to the request URL.
+- On `Pass`: mint `crowdsec_captcha_gate`, set `a=captcha,r=solved` when configured, set `Cache-Control: no-cache, no-store`, 302 to the request URL.
 - On `None` or error: set `Cache-Control: no-cache, no-store` next to `Content-Type` before `WriteHeader(200)`, write the caller-supplied challenge-page header value when configured, then render the challenge with the stored boot script.
 - On `Reject` with `RetryAfterReject`: same 200 headers (including the caller-supplied challenge-page value) and render with boot. On `Reject` without retry: same 200 headers, render, omit boot.
 - Enterprise checkbox: `enterprise.js` with no `render=`, class `g-recaptcha`, field `g-recaptcha-response`, retry true.

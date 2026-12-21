@@ -8,46 +8,63 @@ Set `bouncerRemediationHeadersCustomName` to a header name, and the plugin adds 
 bouncerRemediationHeadersCustomName: cs-remediation
 ```
 
-The value is `what:why` or `what:why:origin`, separated by colons with no spaces:
+The value is a list of `key=value` pairs separated by commas with no spaces, in the [Structured Fields](https://www.rfc-editor.org/rfc/rfc9651.html) dictionary syntax, so any Structured Fields parser reads it:
+
+| Key | Meaning | Present |
+| --- | ------- | ------- |
+| `a` | What was done: `ban`, `captcha`, `error`, or another action returned by AppSec. | Always |
+| `r` | Why: one of the reasons in the table below. | Always |
+| `o` | The CrowdSec decision origin: `crowdsec`, `cscli`, `CAPI`, or `lists:<name>` for a blocklist. | With `r=lapi`, when the decision has an origin |
+| `b` | The rate-limit bucket name. | With `r=ratelimit`, when a bucket answered |
+
+A value that is not a plain word (for example a bucket name that starts with a digit) is written in double quotes: `b="10rps"`. Keys may be added later, so read them by name, not by position.
+
+```text
+a=ban,r=lapi,o=CAPI
+a=ban,r=lapi,o=lists:firehol_level1
+a=captcha,r=ratelimit,b=per-ip-soft
+a=ban,r=appsec-failure
+```
+
 
 | Value | Meaning |
 | ----- | ------- |
-| `ban:rules` | Banned by a `bouncerActionRules` rule. |
-| `ban:lapi` / `ban:lapi:<origin>` | Banned by a CrowdSec decision. The third field is the decision origin (`crowdsec`, `cscli`, `CAPI`, or `lists_<name>` for a blocklist). |
-| `ban:lapi-failure` | LAPI was unreachable, and the failure action is `ban`. |
-| `ban:lapi-backoff` | LAPI kept failing, so the backoff gate did not call it (`live` and `none`), and the backoff action is `ban`. |
-| `ban:stream-unhealthy` | Decisions could not be refreshed for too long, and the failure action is `ban`. |
-| `ban:cache-fail` | The LAPI Redis cache could not be read (see [The LAPI Redis cache](../failure-modes.md#the-lapi-redis-cache)), and `bouncerLapiRedisFailureAction` is `ban`. |
-| `ban:appsec` | Blocked by AppSec. |
-| `ban:appsec-challenge-empty` | AppSec asked for a bot challenge but sent no page, so a ban was served instead. |
-| `ban:appsec-action-empty` | AppSec returned an action this plugin cannot show (for example a custom `SetRemediation("tarpit")`) and sent no page, so a ban was served instead. |
-| `ban:appsec-failure` | AppSec was unreachable, and the failure action is `ban`. |
-| `ban:appsec-backoff` | AppSec kept failing, so the backoff gate did not call it, and the backoff action is `ban`. |
-| `ban:modsec` | Blocked by the ModSecurity CRS sidecar. The visitor got the sidecar's response. |
-| `ban:modsec-failure` | The ModSecurity sidecar gave no verdict, and the failure action is `ban`. |
-| `ban:modsec-backoff` | The ModSecurity sidecar kept failing, so the backoff gate did not call it, and the backoff action is `ban`. |
-| `ban:ratelimit:<bucket>` | A rate-limit bucket with `action: ratelimit` is over its limit, or a bucket with `action: captcha` is and this router has no captcha or a `bypassCaptcha` rule matched. The third field is the bucket name. |
-| `ban:ratelimit-failure` | The rate-limit Redis could not answer (see [When Redis is down](../rate-limit.md)), and `rateLimitFailureAction` is `ban`. |
-| `ban:captcha-downgrade` | A captcha was due, but this router has no captcha configured, so a ban was served. |
-| `captcha:rules` | Captcha from a `bouncerActionRules` rule. |
-| `captcha:lapi` / `captcha:lapi:<origin>` | Captcha from a CrowdSec decision. |
-| `captcha:lapi-failure` | LAPI was unreachable, and the failure action is `captcha`. |
-| `captcha:lapi-backoff` | The LAPI backoff gate did not call LAPI, and the backoff action is `captcha`. |
-| `captcha:stream-unhealthy` | Decisions could not be refreshed for too long, and the failure action is `captcha`. |
-| `captcha:cache-fail` | The LAPI Redis cache could not be read, and `bouncerLapiRedisFailureAction` is `captcha`. |
-| `captcha:appsec-failure` | AppSec was unreachable, and the failure action is `captcha`. |
-| `captcha:appsec-backoff` | The AppSec backoff gate did not call AppSec, and the backoff action is `captcha`. |
-| `captcha:modsec-failure` | The ModSecurity sidecar gave no verdict, and the failure action is `captcha`. |
-| `captcha:modsec-backoff` | The ModSec backoff gate did not call the sidecar, and the backoff action is `captcha`. |
-| `captcha:ratelimit:<bucket>` | A rate-limit bucket with `action: captcha` is over its limit, and this router served its captcha page. The third field is the bucket name. |
-| `captcha:ratelimit` | The rate limit checked a captcha form posted on this router, the answer was wrong, and the captcha page was served again. |
-| `captcha:ratelimit-failure` | The rate-limit Redis could not answer (see [When Redis is down](../rate-limit.md)), and `rateLimitFailureAction` is `captcha`. |
-| `captcha:appsec` | AppSec asked for a captcha, and this router served its own captcha page. |
-| `captcha:challenge` | AppSec served a bot-detection challenge. |
-| `captcha:solved` | The visitor just solved the captcha and is being redirected back. |
-| `error:client-disconnected` | The client disconnected while AppSec or ModSec was reading the request body. Not a ban. |
-| `error:client-body-read` | The request body could not be read whole for AppSec or ModSec while the client was still connected (for example an upload slower than the entry point read timeout). Answered HTTP 400 `Bad Request`. Not a ban. |
-| `error:body-read-timeout` | A request body without `Content-Length` did not arrive within `appsecBodyReadTimeout` or `modsecBodyReadTimeout`. Answered HTTP 400 `Bad Request` whatever the failure action. Not a ban. A gRPC stream or another body that never ends gets this: see [Run streaming request bodies through the WAF legs](streaming-request-bodies.md). |
-| `<action>:appsec` | Any other action returned by AppSec. |
+| `a=ban,r=rules` | Banned by a `bouncerActionRules` rule. |
+| `a=ban,r=lapi` / `a=ban,r=lapi,o=<origin>` | Banned by a CrowdSec decision. `o` is the decision origin. |
+| `a=ban,r=lapi-failure` | LAPI was unreachable, and the failure action is `ban`. |
+| `a=ban,r=lapi-backoff` | LAPI kept failing, so the backoff gate did not call it (`live` and `none`), and the backoff action is `ban`. |
+| `a=ban,r=stream-unhealthy` | Decisions could not be refreshed for too long, and the failure action is `ban`. |
+| `a=ban,r=cache-fail` | The LAPI Redis cache could not be read (see [The LAPI Redis cache](../failure-modes.md#the-lapi-redis-cache)), and `bouncerLapiRedisFailureAction` is `ban`. |
+| `a=ban,r=appsec` | Blocked by AppSec. |
+| `a=ban,r=appsec-challenge-empty` | AppSec asked for a bot challenge but sent no page, so a ban was served instead. |
+| `a=ban,r=appsec-action-empty` | AppSec returned an action this plugin cannot show (for example a custom `SetRemediation("tarpit")`) and sent no page, so a ban was served instead. |
+| `a=ban,r=appsec-failure` | AppSec was unreachable, and the failure action is `ban`. |
+| `a=ban,r=appsec-backoff` | AppSec kept failing, so the backoff gate did not call it, and the backoff action is `ban`. |
+| `a=ban,r=modsec` | Blocked by the ModSecurity CRS sidecar. The visitor got the sidecar's response. |
+| `a=ban,r=modsec-failure` | The ModSecurity sidecar gave no verdict, and the failure action is `ban`. |
+| `a=ban,r=modsec-backoff` | The ModSecurity sidecar kept failing, so the backoff gate did not call it, and the backoff action is `ban`. |
+| `a=ban,r=ratelimit,b=<bucket>` | A rate-limit bucket with `action: ratelimit` is over its limit, or a bucket with `action: captcha` is and this router has no captcha or a `bypassCaptcha` rule matched. `b` is the bucket name. |
+| `a=ban,r=ratelimit-failure` | The rate-limit Redis could not answer (see [When Redis is down](../rate-limit.md)), and `rateLimitFailureAction` is `ban`. |
+| `a=ban,r=captcha-downgrade` | A captcha was due, but this router has no captcha configured, so a ban was served. |
+| `a=captcha,r=rules` | Captcha from a `bouncerActionRules` rule. |
+| `a=captcha,r=lapi` / `a=captcha,r=lapi,o=<origin>` | Captcha from a CrowdSec decision. |
+| `a=captcha,r=lapi-failure` | LAPI was unreachable, and the failure action is `captcha`. |
+| `a=captcha,r=lapi-backoff` | The LAPI backoff gate did not call LAPI, and the backoff action is `captcha`. |
+| `a=captcha,r=stream-unhealthy` | Decisions could not be refreshed for too long, and the failure action is `captcha`. |
+| `a=captcha,r=cache-fail` | The LAPI Redis cache could not be read, and `bouncerLapiRedisFailureAction` is `captcha`. |
+| `a=captcha,r=appsec-failure` | AppSec was unreachable, and the failure action is `captcha`. |
+| `a=captcha,r=appsec-backoff` | The AppSec backoff gate did not call AppSec, and the backoff action is `captcha`. |
+| `a=captcha,r=modsec-failure` | The ModSecurity sidecar gave no verdict, and the failure action is `captcha`. |
+| `a=captcha,r=modsec-backoff` | The ModSec backoff gate did not call the sidecar, and the backoff action is `captcha`. |
+| `a=captcha,r=ratelimit,b=<bucket>` | A rate-limit bucket with `action: captcha` is over its limit, and this router served its captcha page. `b` is the bucket name. |
+| `a=captcha,r=ratelimit` | The rate limit checked a captcha form posted on this router, the answer was wrong, and the captcha page was served again. |
+| `a=captcha,r=ratelimit-failure` | The rate-limit Redis could not answer (see [When Redis is down](../rate-limit.md)), and `rateLimitFailureAction` is `captcha`. |
+| `a=captcha,r=appsec` | AppSec asked for a captcha, and this router served its own captcha page. |
+| `a=captcha,r=challenge` | AppSec served a bot-detection challenge. |
+| `a=captcha,r=solved` | The visitor just solved the captcha and is being redirected back. |
+| `a=error,r=client-disconnected` | The client disconnected while AppSec or ModSec was reading the request body. Not a ban. |
+| `a=error,r=client-body-read` | The request body could not be read whole for AppSec or ModSec while the client was still connected (for example an upload slower than the entry point read timeout). Answered HTTP 400 `Bad Request`. Not a ban. |
+| `a=error,r=body-read-timeout` | A request body without `Content-Length` did not arrive within `appsecBodyReadTimeout` or `modsecBodyReadTimeout`. Answered HTTP 400 `Bad Request` whatever the failure action. Not a ban. A gRPC stream or another body that never ends gets this: see [Run streaming request bodies through the WAF legs](streaming-request-bodies.md). |
+| `a=<action>,r=appsec` | Any other action returned by AppSec. |
 
 Requests that are let through get no header. A client address that cannot be read (`RemoteAddr` is not `host:port`, or the chosen text is not an IP) is HTTP 502 `Bad Gateway`, also with no header.

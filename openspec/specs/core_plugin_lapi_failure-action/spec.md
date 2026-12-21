@@ -125,13 +125,13 @@ When a live or none-mode lookup returns `lapi.ErrGateSkip`, the router SHALL app
 - **THEN** they reclaim the same Client
 
 ### Requirement: A LAPI backoff answer is labelled as backoff
-A LAPI backoff `ban` or `captcha` SHALL set the remediation header reason `lapi-backoff` (`ban:lapi-backoff`, `captcha:lapi-backoff`) and SHALL count the drop under usage-metrics origin `plugin:lapi_failure`. A `ban` SHALL use RemediationReason `LAPI`. A backoff `passthrough` SHALL set no remediation header and SHALL record no drop.
+A LAPI backoff `ban` or `captcha` SHALL set the remediation header reason `lapi-backoff` (`a=ban,r=lapi-backoff`, `a=captcha,r=lapi-backoff`) and SHALL count the drop under usage-metrics origin `plugin:lapi_failure`. A `ban` SHALL use RemediationReason `LAPI`. A backoff `passthrough` SHALL set no remediation header and SHALL record no drop.
 
 #### Scenario: Backoff ban header and origin
 - **WHEN** `bouncerRemediationHeadersCustomName` is set and the LAPI gate skip answers `ban`
-- **THEN** the header value is `ban:lapi-backoff`
+- **THEN** the header value is `a=ban,r=lapi-backoff`
 - **AND** the dropped request counts under origin `plugin:lapi_failure`
 
 #### Scenario: Real failure keeps its own reason
 - **WHEN** the LAPI gate admits the GET and LAPI times out with `bouncerLapiFailureAction` `ban`
-- **THEN** the header value is `ban:lapi-failure`
+- **THEN** the header value is `a=ban,r=lapi-failure`

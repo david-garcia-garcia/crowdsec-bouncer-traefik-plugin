@@ -397,8 +397,8 @@ func Test_WriteSolvedRedirect_noCookieRemint(t *testing.T) {
 	if got := rw.Header().Get("Location"); got != "http://example.com/protected?x=1" {
 		t.Fatalf("want same URL, got %q", got)
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "captcha:solved" {
-		t.Fatalf("want captcha:solved header, got %q", got)
+	if got := rw.Header().Get("X-Remediation"); got != "a=captcha,r=solved" {
+		t.Fatalf("want a=captcha,r=solved header, got %q", got)
 	}
 	if got := rw.Header().Get("Set-Cookie"); got != "" {
 		t.Fatalf("must not remint gate cookie, got %q", got)

@@ -39,8 +39,8 @@ func TestServeHTTP_UnboundLAPIUsesFailureAction(t *testing.T) {
 		if *passed || rw.Code != http.StatusForbidden {
 			t.Fatalf("unbound LAPI ban passed=%v status=%d", *passed, rw.Code)
 		}
-		if got := rw.Header().Get("X-Remediation"); got != "ban:lapi-failure" {
-			t.Fatalf("remediation %q want ban:lapi-failure", got)
+		if got := rw.Header().Get("X-Remediation"); got != "a=ban,r=lapi-failure" {
+			t.Fatalf("remediation %q want a=ban,r=lapi-failure", got)
 		}
 	})
 	t.Run("passthrough", func(t *testing.T) {
@@ -67,8 +67,8 @@ func TestServeHTTP_StreamUnhealthyUsesFailureAction(t *testing.T) {
 		if *passed || rw.Code != http.StatusForbidden {
 			t.Fatalf("unhealthy stream ban passed=%v status=%d", *passed, rw.Code)
 		}
-		if got := rw.Header().Get("X-Remediation"); got != "ban:stream-unhealthy" {
-			t.Fatalf("remediation %q want ban:stream-unhealthy", got)
+		if got := rw.Header().Get("X-Remediation"); got != "a=ban,r=stream-unhealthy" {
+			t.Fatalf("remediation %q want a=ban,r=stream-unhealthy", got)
 		}
 	})
 	t.Run("passthrough", func(t *testing.T) {

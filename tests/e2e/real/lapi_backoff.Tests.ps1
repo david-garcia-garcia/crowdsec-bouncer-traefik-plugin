@@ -5,8 +5,8 @@
 # /lapi-cycle is a live LAPI connection through lapi-flaky (nginx proxy to crowdsec:8080) with a
 # 10 s cooldown, a 2 s LAPI timeout, and the default actions: bouncerLapiFailureAction ban and
 # bouncerLapiBackOffAction ban. Stopping lapi-flaky-test makes every lookup fail: the first 5
-# get the failure action (ban:lapi-failure) and trip the gate, then lookups get the backoff
-# action (ban:lapi-backoff) at once, without a GET. Once lapi-flaky-test is back and the
+# get the failure action (a=ban,r=lapi-failure) and trip the gate, then lookups get the backoff
+# action (a=ban,r=lapi-backoff) at once, without a GET. Once lapi-flaky-test is back and the
 # cooldown ends, a probe reopens LAPI. Each transition is logged once: "crowdsec lapi backoff
 # started" (WARN) and "crowdsec lapi backoff ended" (INFO).
 #
@@ -77,7 +77,7 @@ Describe "LAPI live admission gate" {
             foreach ($i in 1..$script:TripFailures) {
                 $response = Invoke-LapiCycle -Path "/lapi-cycle/fail"
                 $response.StatusCode | Should -Be 403 -Because "failure $i of $($script:TripFailures) applies the failure action"
-                Get-ResponseHeader $response $script:Header | Should -Be "ban:lapi-failure"
+                Get-ResponseHeader $response $script:Header | Should -Be "a=ban,r=lapi-failure"
             }
 
             # 2. Tripped: LAPI is not called and the default backoff action ban answers at once.
@@ -85,10 +85,10 @@ Describe "LAPI live admission gate" {
             $skipped = Invoke-LapiCycle -Path "/lapi-cycle/skip"
             $clock.Stop()
             $skipped.StatusCode | Should -Be 403 -Because "the default bouncerLapiBackOffAction is ban"
-            Get-ResponseHeader $skipped $script:Header | Should -Be "ban:lapi-backoff" -Because "a gate skip is not a failure"
+            Get-ResponseHeader $skipped $script:Header | Should -Be "a=ban,r=lapi-backoff" -Because "a gate skip is not a failure"
             $clock.Elapsed.TotalMilliseconds | Should -BeLessThan 1500 -Because "a skipped lookup does not wait for the 2 s LAPI timeout"
             $again = Invoke-LapiCycle -Path "/lapi-cycle/skip"
-            Get-ResponseHeader $again $script:Header | Should -Be "ban:lapi-backoff"
+            Get-ResponseHeader $again $script:Header | Should -Be "a=ban,r=lapi-backoff"
 
             $started = Wait-ForCondition -Description "lapi backoff started log" -TimeoutSeconds 10 -Silent -Condition {
                 (Get-GateLines -Since $since -Message "crowdsec lapi backoff started").Count -ge 1

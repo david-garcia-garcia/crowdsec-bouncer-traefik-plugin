@@ -37,7 +37,7 @@ curl -D - -H "X-Crowdsec-Decision: c" https://app.example/
 | `c` | A captcha, unless CrowdSec bans the client anyway (a ban always wins). Use `action: [captcha, bypass]` to skip the CrowdSec checks and always get the captcha. |
 | anything else | No rule matches; the request is checked normally. |
 
-If `c` returns a ban (`ban:captcha-downgrade` in the verdict header) instead of the captcha page, check the startup log for `crowdsec captcha template unavailable`. At ERROR (`reason` `unloadable`), `captchaFilePath` names a file the plugin cannot read or parse; at WARN (`reason` `empty`), it is set to an empty value. Likewise, a ban with an empty body while `bouncerBanFilePath` is set comes with `crowdsec bouncer ban template unavailable` at ERROR.
+If `c` returns a ban (`a=ban,r=captcha-downgrade` in the verdict header) instead of the captcha page, check the startup log for `crowdsec captcha template unavailable`. At ERROR (`reason` `unloadable`), `captchaFilePath` names a file the plugin cannot read or parse; at WARN (`reason` `empty`), it is set to an empty value. Likewise, a ban with an empty body while `bouncerBanFilePath` is set comes with `crowdsec bouncer ban template unavailable` at ERROR.
 
 Once you solve the captcha, you will not see it again until the grace period ends. Delete the `crowdsec_captcha_gate` cookie to get challenged again.
 

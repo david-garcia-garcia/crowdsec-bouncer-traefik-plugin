@@ -364,7 +364,7 @@ To try the rules out, see [Test a ban or a captcha](how-to/test-ban-or-captcha.m
 
 `string` · default `passthrough`
 
-What to do while the AppSec backoff gate skips AppSec (`appsecUnhealthyBackOffPeriodSecs`): `passthrough`, `ban`, or `captcha`. AppSec is not called. Per router: two routers on the same AppSec connection share the gate and can answer differently. Verdict header `ban:appsec-backoff` or `captcha:appsec-backoff`. `captcha` needs a captcha instance on this router. See [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff).
+What to do while the AppSec backoff gate skips AppSec (`appsecUnhealthyBackOffPeriodSecs`): `passthrough`, `ban`, or `captcha`. AppSec is not called. Per router: two routers on the same AppSec connection share the gate and can answer differently. Verdict header `a=ban,r=appsec-backoff` or `a=captcha,r=appsec-backoff`. `captcha` needs a captcha instance on this router. See [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff).
 
 #### `bouncerAppsecFailureAction`
 
@@ -412,7 +412,7 @@ IPs or ranges of the proxies in front of Traefik (for example Cloudflare's range
 
 `string` · default `ban`
 
-What to do in `live` and `none` while the LAPI backoff gate skips LAPI (`lapiUnhealthyBackOffPeriodSecs`): `ban`, `passthrough`, or `captcha`. LAPI is not called and nothing is cached. Per router. Verdict header `ban:lapi-backoff` or `captcha:lapi-backoff`. Ignored in `stream` and `alone`. A router with `bouncerLapiFailureAction: passthrough` and this default logs a WARN at startup: set this to `passthrough` too to let requests through for the whole outage. See [LAPI](failure-modes.md#lapi).
+What to do in `live` and `none` while the LAPI backoff gate skips LAPI (`lapiUnhealthyBackOffPeriodSecs`): `ban`, `passthrough`, or `captcha`. LAPI is not called and nothing is cached. Per router. Verdict header `a=ban,r=lapi-backoff` or `a=captcha,r=lapi-backoff`. Ignored in `stream` and `alone`. A router with `bouncerLapiFailureAction: passthrough` and this default logs a WARN at startup: set this to `passthrough` too to let requests through for the whole outage. See [LAPI](failure-modes.md#lapi).
 
 #### `bouncerLapiFailureAction`
 
@@ -424,7 +424,7 @@ What to do when LAPI cannot give an answer: `ban`, `passthrough`, or `captcha`. 
 
 `string` · default `passthrough`
 
-What to do while the ModSec backoff gate skips the sidecar (`modsecUnhealthyBackOffPeriodSecs`): `passthrough`, `ban`, or `captcha`, as for AppSec. The sidecar is not called. Per router. Verdict header `ban:modsec-backoff` or `captcha:modsec-backoff`. See [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff).
+What to do while the ModSec backoff gate skips the sidecar (`modsecUnhealthyBackOffPeriodSecs`): `passthrough`, `ban`, or `captcha`, as for AppSec. The sidecar is not called. Per router. Verdict header `a=ban,r=modsec-backoff` or `a=captcha,r=modsec-backoff`. See [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff).
 
 #### `bouncerLapiRedisFailureAction`
 
@@ -672,7 +672,7 @@ Send at most this many bytes of the request body to AppSec. `0` or a negative va
 
 `string` (Go duration) · default `30s`
 
-Total time AppSec waits to receive a request body that has no `Content-Length` (HTTP/1.1 chunked, or HTTP/2 and HTTP/3 without the header), up to [`appsecBodyLimit`](#appsecbodylimit). Must be more than `0`. A body that has not ended, or reached the limit, by then is blocked with HTTP 400 and the verdict header `error:body-read-timeout`, whatever [`bouncerAppsecFailureAction`](#bouncerappsecfailureaction) says, and AppSec is not called. Bodies with a `Content-Length` are not affected. With the defaults, a client must send 10 MB in 30 s, about 2.8 Mbit/s. A body that never ends (gRPC client or bidirectional streaming, Connect streaming, an endless upload) is always blocked: exclude those routes with a `bypassAppsec` rule, see [Run streaming request bodies through the WAF legs](how-to/streaming-request-bodies.md).
+Total time AppSec waits to receive a request body that has no `Content-Length` (HTTP/1.1 chunked, or HTTP/2 and HTTP/3 without the header), up to [`appsecBodyLimit`](#appsecbodylimit). Must be more than `0`. A body that has not ended, or reached the limit, by then is blocked with HTTP 400 and the verdict header `a=error,r=body-read-timeout`, whatever [`bouncerAppsecFailureAction`](#bouncerappsecfailureaction) says, and AppSec is not called. Bodies with a `Content-Length` are not affected. With the defaults, a client must send 10 MB in 30 s, about 2.8 Mbit/s. A body that never ends (gRPC client or bidirectional streaming, Connect streaming, an endless upload) is always blocked: exclude those routes with a `bypassAppsec` rule, see [Run streaming request bodies through the WAF legs](how-to/streaming-request-bodies.md).
 
 With ModSec on the same router, a body AppSec read whole is not read again. When [`modsecBodyLimit`](#modsecbodylimit) is larger than `appsecBodyLimit`, ModSec reads the rest under its own [`modsecBodyReadTimeout`](#modsecbodyreadtimeout), so the longest wait is the sum of both timeouts.
 
@@ -734,7 +734,7 @@ Largest request body sent to the ModSecurity sidecar. A larger body gets HTTP 41
 
 `string` (Go duration) · default `30s`
 
-Total time ModSec waits to receive a request body that has no `Content-Length` (HTTP/1.1 chunked, or HTTP/2 and HTTP/3 without the header), up to [`modsecBodyLimit`](#modsecbodylimit). Must be more than `0`. A body that has not ended, or gone over the limit, by then is blocked with HTTP 400 and the verdict header `error:body-read-timeout`, whatever [`bouncerModsecFailureAction`](#bouncermodsecfailureaction) says, and the sidecar is not called. Bodies with a `Content-Length` are not affected. A body that never ends (gRPC client or bidirectional streaming, Connect streaming, an endless upload) is always blocked: exclude those routes with a `bypassModsec` rule, see [Run streaming request bodies through the WAF legs](how-to/streaming-request-bodies.md). With AppSec on the same router, see the note under [`appsecBodyReadTimeout`](#appsecbodyreadtimeout).
+Total time ModSec waits to receive a request body that has no `Content-Length` (HTTP/1.1 chunked, or HTTP/2 and HTTP/3 without the header), up to [`modsecBodyLimit`](#modsecbodylimit). Must be more than `0`. A body that has not ended, or gone over the limit, by then is blocked with HTTP 400 and the verdict header `a=error,r=body-read-timeout`, whatever [`bouncerModsecFailureAction`](#bouncermodsecfailureaction) says, and the sidecar is not called. Bodies with a `Content-Length` are not affected. A body that never ends (gRPC client or bidirectional streaming, Connect streaming, an endless upload) is always blocked: exclude those routes with a `bypassModsec` rule, see [Run streaming request bodies through the WAF legs](how-to/streaming-request-bodies.md). With AppSec on the same router, see the note under [`appsecBodyReadTimeout`](#appsecbodyreadtimeout).
 
 #### `modsecUnhealthyBackOffPeriodSecs`
 
@@ -762,7 +762,7 @@ How every bucket of the policy counts: `slidingWindow` (`requests` per rolling `
 
 `string` · default `passthrough`
 
-What to do when the rate-limit Redis cannot answer: `passthrough`, `ban`, or `captcha` (the captcha of each router that applies the policy; a router without one serves `ban:captcha-downgrade`). Read only on the middleware with `rateLimitEnabled`. With the sliding window and the default buffered `rateLimitSyncRate`, an unreachable Redis does not trigger it: each replica keeps its own count. It applies with `rateLimitSyncRate: 0`, always with `rateLimitAlgorithm: tokenBucket`, and in every mode to a bucket reached after the 250ms the rate limit may spend on Redis.
+What to do when the rate-limit Redis cannot answer: `passthrough`, `ban`, or `captcha` (the captcha of each router that applies the policy; a router without one serves `a=ban,r=captcha-downgrade`). Read only on the middleware with `rateLimitEnabled`. With the sliding window and the default buffered `rateLimitSyncRate`, an unreachable Redis does not trigger it: each replica keeps its own count. It applies with `rateLimitSyncRate: 0`, always with `rateLimitAlgorithm: tokenBucket`, and in every mode to a bucket reached after the 250ms the rate limit may spend on Redis.
 
 #### `rateLimitStatusCode`
 
@@ -852,7 +852,7 @@ How long a solved captcha is valid. After that, the visitor is challenged again 
 
 Path to the captcha page template. Content-Type is inferred from the extension.
 
-The middleware with `captchaEnabled` loads the template at startup. When the file cannot be read or is not a valid template, the plugin still starts and logs `crowdsec captcha template unavailable` at ERROR with `reason` `unloadable`. An empty value logs the same message at WARN with `reason` `empty`. In both cases the captcha is unavailable: each captcha a router should serve becomes a ban (`ban:captcha-downgrade`).
+The middleware with `captchaEnabled` loads the template at startup. When the file cannot be read or is not a valid template, the plugin still starts and logs `crowdsec captcha template unavailable` at ERROR with `reason` `unloadable`. An empty value logs the same message at WARN with `reason` `empty`. In both cases the captcha is unavailable: each captcha a router should serve becomes a ban (`a=ban,r=captcha-downgrade`).
 
 A custom template must put this hidden field inside its challenge form:
 
