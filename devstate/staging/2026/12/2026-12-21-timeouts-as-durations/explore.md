@@ -42,28 +42,33 @@
 ## Decisions
 - Config: the seven keys are `string` fields holding Go durations; one parser (trim, `time.ParseDuration`, then `> 0`) used by `ValidateParams` and by the accessors the legs call, as `RateLimitSyncRateDuration` does. Errors start with the Go field name (`AppsecHTTPTimeout: ...`), like every other `ValidateParams` error. A bare number (`"2"`) fails with the parser's "missing unit" error.
 - Defaults: `appsecHttpTimeout` `2s`, `modsecHttpTimeout` `10s`, `lapiHttpTimeout` `2s`, `lapiStreamTimeout` `60s`, `captchaSiteverifyHttpTimeout` `10s`, `appsecBodyReadTimeout` / `modsecBodyReadTimeout` `30s` (owner table).
-- Removed keys: `Config` gains one `mapstructure:",remain"` map (json `-`, not part of any identity); `ValidateParams` fails when it holds any of the six removed keys (case-insensitive), with an error that names the key as configured and its replacement. Other leftover keys keep today's behaviour (see Open questions).
+- Removed keys: ignored silently, like any other unknown key (owner decision 2026-12-21). No catch-all field, no removed-key check; operators migrate with the table in the PR body and release notes (see Open questions).
 - LAPI split by call site: `lapiHttpTimeout` covers `queryLiveDecisions` (live and none lookups on the request path). `lapiStreamTimeout` covers every background call: stream pulls (stream and alone, the first pull after startup included), CAPI login (`getToken`, at alone startup and on a 401 replay), and the metrics push.
 - LAPI mechanism: `transport` keeps one `*http.Transport` (one connection pool, one TLS config) and two `*http.Client` values over it, one per timeout; `sendQuery` takes the client to use, live lookups pass the request-path client, the stream, login and metrics paths pass the background client. `fieldsDiffer`, `closeIdle` and the `lapi transport replaced` log carry both timeouts.
 - Identity: each leg identity stores the parsed `time.Duration` (not the string), so `2s` and `2000ms` share an instance. LAPI ownership carries both `httpTimeout` and `streamTimeout`; `SessionHex` keeps excluding timeouts.
 - Logs and messages print durations as Go duration strings and name the new keys (body-read WARN text, `lapi transport replaced`, AppSec transport log).
-- e2e: labels become `${HTTP_TIMEOUT_SECONDS:-30}s`; the harness parameter keeps its name. One real e2e case proves the removed-key failure end to end on Traefik (router not served, Traefik logs the error naming the key).
+- e2e: labels become `${HTTP_TIMEOUT_SECONDS:-30}s`; the harness parameter keeps its name. No removed-key case (owner decision 2026-12-21).
 - Rejected: aliases or a fallback from the old keys (owner decision: none).
 - Rejected: per-request `context.WithTimeout` for the LAPI split (needs a cancel after the body read on every path; two clients over one transport keep `http.Client.Timeout` semantics, which already cover the body read).
 - Rejected: two separate `http.Transport` values (would split the connection pool and duplicate TLS setup for one LAPI host).
 - Rejected: `time.Duration` config fields (Traefik's decoder has no string-to-duration hook).
 - Rejected: failing on every leftover key (broader than this change; any stale or misspelled key from earlier releases would stop routers).
+- Rejected: failing on the six removed keys through a `mapstructure:",remain"` field (owner decision 2026-12-21: ignore silently).
 - Live contract: `core_plugin_middleware_config-validation`, `core_plugin_lapi_connection`, `core_plugin_lapi_reclaim-key`, `core_plugin_lapi_admission-gate`, `core_plugin_appsec_client`, `core_plugin_appsec_failure-action`, `core_plugin_modsecurity_client`, `core_plugin_modsecurity_inspect`, `core_plugin_wafhop_shared-request`, `core_plugin_middleware_bouncer`, `core_plugin_middleware_captcha-assessments`, `core_plugin_middleware_captcha-eucaptcha-verify`, `build_e2e_pester_crowdsec-stack`.
 
 ## Open questions
-- Q: Should the plugin itself fail at startup when a removed timeout key is present, given Traefik silently ignores it?
-  Rank: additive incidental — adds one `,remain` field and one check in `ValidateParams`; no requirement line asks for a failure (the spec only asks for the migration table when Traefik ignores the key)
-  Decision: assumed — yes, for the six keys this change removes only: the router fails with an error naming the configured key and its replacement (measured: Traefik v3.7.19 ignores unknown keys silently, and a `,remain` field lets `New` see them). A silent fallback to the new `2s` defaults after an upgrade is the failure this prevents. The PR body still carries the migration table. Owner may prefer silent ignore plus the table only.
+- Q: Two `http.Client` values over one transport, or per-request deadlines?
+  Rank: bounded asked — same 4 call sites; Owner table row `lapiStreamTimeout`
+  Decision: assumed — two clients sharing one `*http.Transport`; the leg stays one shared instance and both timeouts join its Open key.
   By: explore
+- Q: Should the plugin itself fail at startup when a removed timeout key is present, given Traefik silently ignores it?
+  Rank: additive incidental — would add one `,remain` field and one check in `ValidateParams`; no requirement line asks for a failure (the spec only asks for the migration table when Traefik ignores the key)
+  Decision: resolved — owner (2026-12-21): no. Removed `*Seconds` keys are ignored silently, like any unknown key; no `,remain` field, no removed-key validation, no removed-key e2e case. The migration table goes into the PR body and release notes, with a sentence that Traefik ignores the old keys.
+  By: implement
 - Q: Should leftover keys other than the six removed ones (typos, keys removed in earlier releases) also be reported?
   Rank: additive incidental — would add a log line or an error on keys no criterion names
-  Decision: assumed — not taken; they stay silently ignored as today. A WARN listing them is a cheap follow-up the owner can ask for.
-  By: explore
+  Decision: resolved — owner (2026-12-21): do nothing; they stay silently ignored (no WARN).
+  By: implement
 - Q: Does Traefik v3.7.19 report or silently ignore a removed plugin key?
   Rank: additive asked — decides the migration path; Owner decision line "Verify in explore whether Traefik reports or silently ignores a removed key"
   Decision: resolved — silently ignored (measured on `traefik:v3.7.19`, and `createConfig` sets no `ErrorUnused`). Evidence in Concepts and `knowledge/research/ext_traefik_plugins_config-decode`.
@@ -71,10 +76,6 @@
 - Q: Which LAPI calls use `lapiHttpTimeout` and which use `lapiStreamTimeout`?
   Rank: bounded asked — changes the LAPI transport used by 4 enumerated `sendQuery` call sites (roots: `pkg/lapi` non-test), all migrated here; Owner table row `lapiStreamTimeout` ("decide in explore, proposal: background group")
   Decision: resolved — live/none lookups use `lapiHttpTimeout`; stream pulls (incl. startup), CAPI downloads and login in alone mode, and the metrics push use `lapiStreamTimeout`, as the owner proposed.
-  By: explore
-- Q: Two `http.Client` values over one transport, or per-request deadlines?
-  Rank: bounded asked — same 4 call sites; Owner table row `lapiStreamTimeout`
-  Decision: assumed — two clients sharing one `*http.Transport`; the leg stays one shared instance and both timeouts join its Open key.
   By: explore
 - Q: Should equal durations written differently (`2s`, `2000ms`) share a leg instance?
   Rank: additive asked — identity payload fields this change rewrites; Owner decision line "every leg timeout join the shared-instance identity of their leg"

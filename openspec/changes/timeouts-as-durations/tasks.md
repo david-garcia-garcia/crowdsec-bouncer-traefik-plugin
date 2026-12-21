@@ -3,8 +3,7 @@
 ## 1. Configuration
 
 - [ ] 1.1 `pkg/configuration/configuration.go`: replace the six `*Seconds` timeout fields with the seven string fields of design D1 (alphabetical by json tag), defaults in `New()` (`2s`, `10s`, `2s`, `60s`, `10s`, `30s`, `30s`), `DefaultBodyReadTimeout` as a `time.Duration`; add the `positiveDuration` parser, the validation table in `ValidateParams` (remove the six entries from `requiredInt1`), and one accessor per key. Verify: `go build ./...` fails only at the consumers fixed in 2-5.
-- [ ] 1.2 `pkg/configuration/configuration.go`: add `Unknown map[string]interface{}` (`json:"-" mapstructure:",remain"`) and the removed-key check of design D2 in `ValidateParams`.
-- [ ] 1.3 `pkg/configuration` tests (`zzz_http_timeout_test.go`, `zzz_waf_body_test.go`, `zzz_configuration_test.go`): defaults for all seven keys; `500ms` / `1.5s` accepted; `0s`, `-1s`, `2`, `soon` rejected with an error starting with the field name, one case per key; one knob does not move another; each removed key (and a mixed-case spelling) in `Unknown` fails with the configured key and its replacement in the message; another unknown key passes. Verify: `go test ./pkg/configuration/`; mutation: drop one key from the validation table, its case fails; make the removed-key match case-sensitive, the mixed-case case fails.
+- [ ] 1.2 `pkg/configuration` tests (`zzz_http_timeout_test.go`, `zzz_waf_body_test.go`, `zzz_configuration_test.go`): defaults for all seven keys; `500ms` / `1.5s` accepted; `0s`, `-1s`, `2`, `soon` rejected with an error starting with the field name, one case per key; one knob does not move another. Verify: `go test ./pkg/configuration/`; mutation: drop one key from the validation table, its case fails.
 
 ## 2. LAPI
 
@@ -29,9 +28,8 @@
 
 ## 6. e2e configs
 
-- [ ] 6.1 Real stack: `tests/e2e/real/config/docker-compose.test.yml` labels `...HttpTimeout=${HTTP_TIMEOUT_SECONDS:-30}s`; `tests/e2e/real/config/dynamic/*.yml` and the configs rendered in `tests/e2e/real/instance_severance.Tests.ps1` use the new keys with units (`"2"` -> `2s`, `10` -> `10s`, `20` -> `20s`); comments and `-Because` texts in `modsec.Tests.ps1`. The harness parameter `-HttpTimeoutSeconds` / `HTTP_TIMEOUT_SECONDS` stays. Verify: `git grep -n -i -E "HttpTimeoutSeconds|BodyReadTimeoutSeconds" -- tests` lists only the harness parameter and the removed-key router of 6.3.
+- [ ] 6.1 Real stack: `tests/e2e/real/config/docker-compose.test.yml` labels `...HttpTimeout=${HTTP_TIMEOUT_SECONDS:-30}s`; `tests/e2e/real/config/dynamic/*.yml` and the configs rendered in `tests/e2e/real/instance_severance.Tests.ps1` use the new keys with units (`"2"` -> `2s`, `10` -> `10s`, `20` -> `20s`); comments and `-Because` texts in `modsec.Tests.ps1`. The harness parameter `-HttpTimeoutSeconds` / `HTTP_TIMEOUT_SECONDS` stays. Verify: `git grep -n -i -E "HttpTimeoutSeconds|BodyReadTimeoutSeconds" -- tests` lists only the harness parameter.
 - [ ] 6.2 Mock: `tests/e2e/mock/scenarios/appsec/dynamic.yml` (`appsecBodyReadTimeout: 2s`) and the comment in `run.sh`. Verify: diff review (the mock harness runs on Linux CI).
-- [ ] 6.3 New real e2e case: a router in an existing dynamic file of the appsec Pester domain whose bouncer middleware sets `appsecHttpTimeoutSeconds: "2"`, and an `It` in `tests/e2e/real/appsec.Tests.ps1` modelled on `rate_limit.Tests.ps1` "Should not serve a router whose bucket sets algorithm": 404, and `Get-ContainerLogLines` finds the router name plus `appsecHttpTimeoutSeconds` and `appsecHttpTimeout`. Verify: ports 8080 and subnet 172.28.0.0/16 free, `pwsh -File tests/e2e/real/Test-Integration.ps1 -HttpTimeoutSeconds 60 -SkipDockerCleanup -TestPath tests/e2e/real/appsec.Tests.ps1,tests/e2e/real/instance_severance.Tests.ps1` green, then `docker compose -f tests/e2e/real/config/docker-compose.test.yml -p crowdsec-bouncer-e2e down -v --remove-orphans`.
 
 ## 7. Docs and devdocs
 

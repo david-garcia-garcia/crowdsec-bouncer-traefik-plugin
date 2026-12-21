@@ -50,19 +50,3 @@
 #### Scenario: One body read knob does not move the other
 - **WHEN** `appsecBodyReadTimeout` is `5s` and `modsecBodyReadTimeout` is omitted
 - **THEN** the AppSec body read timeout is 5 seconds and the ModSec one stays 30 seconds
-
-### Requirement: Removed timeout keys stop the router
-`Config` SHALL collect every configuration key that matches no field in one map tagged `mapstructure:",remain"` (json `-`), which Traefik's plugin decoder fills. That map MUST NOT enter any leg identity, log or config echo. `ValidateParams` SHALL return an error when the map holds, compared case-insensitively, any of `appsecHttpTimeoutSeconds`, `modsecHttpTimeoutSeconds`, `lapiHttpTimeoutSeconds`, `captchaSiteverifyHttpTimeoutSeconds`, `appsecBodyReadTimeoutSeconds`, or `modsecBodyReadTimeoutSeconds`. The error SHALL name the key as configured and its replacement key, and say that the replacement takes a Go duration (for example `lapiHttpTimeoutSeconds: removed, use lapiHttpTimeout with a Go duration such as 2s`). Other leftover keys SHALL NOT fail validation.
-
-#### Scenario: A removed key fails with its replacement
-- **WHEN** the middleware config sets `appsecHttpTimeoutSeconds: 2`
-- **THEN** `ValidateParams` returns an error that names `appsecHttpTimeoutSeconds` and `appsecHttpTimeout`
-- **AND** Traefik does not serve the router that uses this middleware
-
-#### Scenario: Key case does not matter
-- **WHEN** the middleware config sets `LapiHttpTimeoutSeconds: 10`
-- **THEN** `ValidateParams` returns an error that names `LapiHttpTimeoutSeconds` and `lapiHttpTimeout`
-
-#### Scenario: Other unknown keys are ignored
-- **WHEN** the middleware config sets a key that matches no field and is not a removed timeout key
-- **THEN** `ValidateParams` returns no error for it

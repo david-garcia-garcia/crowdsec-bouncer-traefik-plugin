@@ -8,7 +8,7 @@ Every HTTP and body-read timeout of the plugin is an integer number of seconds w
 - **BREAKING**: AppSec and LAPI request-path calls default to `2s` instead of 10 seconds, so with default settings a hanging AppSec or LAPI applies the leg's failure action after 2 seconds.
 - New `lapiStreamTimeout` (default `60s`) for LAPI background calls: stream pulls (the first pull after startup included), CAPI downloads and login in alone mode, and the usage-metrics push. `lapiHttpTimeout` covers live and none lookups only.
 - A value that does not parse (a bare number without a unit included), 0 or a negative value fails startup with an error naming the key.
-- A removed `*Seconds` timeout key fails startup with an error naming the key and its replacement. Traefik v3.7.19 silently drops unknown plugin keys (measured), so without this check an upgraded config would fall back to the new defaults unnoticed. Other unknown keys stay ignored.
+- A removed `*Seconds` timeout key is ignored like any other unknown key: Traefik v3.7.19 silently drops unknown plugin keys (measured), so a config that still sets one runs on the new defaults. Configs must be migrated; the migration table below goes into the PR body and the release notes.
 - Each leg's shared-instance identity holds the parsed durations, so `2s` and `2000ms` share an instance; both LAPI timeouts are on the LAPI Open key.
 
 ### Migration
@@ -33,18 +33,18 @@ None.
 
 ### Modified Capabilities
 
-- `core_plugin_middleware_config-validation`: REMOVED "Independent HTTP timeout knobs" and "WAF body read timeouts are per leg and at least 1"; ADDED "HTTP timeouts are per-leg Go durations", "WAF body read timeouts are per leg and positive durations", "Removed timeout keys stop the router".
+- `core_plugin_middleware_config-validation`: REMOVED "Independent HTTP timeout knobs" and "WAF body read timeouts are per leg and at least 1"; ADDED "HTTP timeouts are per-leg Go durations", "WAF body read timeouts are per leg and positive durations".
 - `core_plugin_lapi_connection`: RENAMED and MODIFIED "LAPI request-path and background calls have their own timeouts".
 - `core_plugin_lapi_reclaim-key`: MODIFIED "Stream session is LAPI URL plus bouncer key", "Inherit HTTP timeout knobs stay out of LAPI store identity" (both LAPI timeouts on the Open key, parsed).
 - `core_plugin_appsec_client`: RENAMED "AppSec transport Timeout is the AppSec duration"; MODIFIED identity, LAPI-key fallback and body requirements (key names, durations).
 - `core_plugin_modsecurity_client`: MODIFIED "ModSecurity is reclaimed by sidecar identity".
 - `core_plugin_middleware_bouncer`: RENAMED "Captcha siteverify Timeout is the captcha duration"; MODIFIED remediation header table, body-read 400 and WARN requirements (key names; WARN attr `timeout`).
 - Key-name updates only: `core_plugin_appsec_failure-action`, `core_plugin_lapi_admission-gate`, `core_plugin_middleware_captcha-assessments`, `core_plugin_middleware_captcha-eucaptcha-verify`, `core_plugin_modsecurity_inspect`, `core_plugin_wafhop_shared-request`.
-- `build_e2e_pester_crowdsec-stack`: MODIFIED "Real stack covers LAPI and AppSec failure actions"; ADDED "Real stack proves a removed timeout key stops the router".
+- `build_e2e_pester_crowdsec-stack`: MODIFIED "Real stack covers LAPI and AppSec failure actions".
 
 ## Impact
 
 - Code: `pkg/configuration`, `pkg/lapi` (transport split), `pkg/appsec`, `pkg/modsecurity`, `pkg/captcha`, `pkg/bouncer` (body-read answer and WARN).
-- Tests: unit tests in those packages and two root-package tests; real e2e configs (`docker-compose.test.yml` labels, `config/dynamic/*.yml`, rendered configs in `instance_severance.Tests.ps1`), mock `appsec` scenario, one new real e2e case. The harness parameter `-HttpTimeoutSeconds` keeps its name (not a plugin key).
+- Tests: unit tests in those packages and two root-package tests; real e2e configs (`docker-compose.test.yml` labels, `config/dynamic/*.yml`, rendered configs in `instance_severance.Tests.ps1`), mock `appsec` scenario. The harness parameter `-HttpTimeoutSeconds` keeps its name (not a plugin key).
 - Docs: `README.md`, `docs/configuration.md`, `docs/failure-modes.md`, `docs/how-it-works.md`, `docs/modsecurity.md`, `docs/how-to/streaming-request-bodies.md`, `docs/how-to/verdict-in-access-logs.md`, `docs/recaptcha-enterprise.md`; devdocs under `knowledge/devdocs/`.
-- Operators: every config that sets a `*Seconds` timeout key must be rewritten before upgrading (the router fails otherwise); configs that set none get `2s` AppSec and LAPI request-path timeouts.
+- Operators: every config that sets a `*Seconds` timeout key must be rewritten before upgrading (Traefik ignores the old keys silently, so the leg would run on the new default); configs that set none get `2s` AppSec and LAPI request-path timeouts.
