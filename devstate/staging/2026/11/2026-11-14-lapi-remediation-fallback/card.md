@@ -30,7 +30,7 @@ Not breaking: the default `ban` is the behaviour of fork PR #198.
 Ready for review. 0 items remain.
 
 Priority: P2 — operators get no choice for unknown decision types and an unknown-type delete can clear a real ban; the default still fails closed, so the blast radius is limited
-Reviewed head: 14aa06f3
+Reviewed head: 3e743062
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -102,7 +102,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 3 added / 6 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 14aa06f325d8b389565810ce2debf3202364987d | Card must match the branch you measured |
+| Reviewed head | 3e7430628390e38343e57118b5dc5d8e73c81e6d | Card must match the branch you measured |
 
 ### Stored data model
 - DecisionStore (memory `ttl_map` and Redis, key prefix `SessionHex`): no new key, table, or field. The stream session payload hashed into `SessionHex` gains `remediationFallback` (`omitempty`, filled only when the effective `lapiRemediationFallback` is not `ban`). Omitted, empty, or `ban` keeps the `SessionHex` and Redis key prefix of a config without the setting; `captcha` or `ignore` forks to a new prefix that refills from LAPI with `startup=true`, and the old keys expire by TTL. No migration needed (derived identity, not a schema).
