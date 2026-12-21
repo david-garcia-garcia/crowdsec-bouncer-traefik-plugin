@@ -17,14 +17,14 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: 6c4bc58d
+Reviewed head: 46d98d8a
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
-| Overall readiness | 1/6 | Not ready |
-| CI proof | 1/6 | not seen |
+| Overall readiness | 3/6 | Limited confidence |
+| CI proof | 3/6 | in progress |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -34,8 +34,8 @@ Owner decision: Required. See Explore Decisions.
 | Branch | 2026-12-21-validate-ip-range-values pushed | `git` |
 | OpenSpec | skip-invalid-ip-and-range-values | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/256 | pr-host |
-| CI | not seen | caller omitted CI snapshot |
-| Local tests | none | handoff.yaml localTests |
+| CI | build 46d98d8a in progress | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/256/checks |
+| Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
 ## Specs
@@ -50,7 +50,7 @@ None.
 None.
 
 ## How this fits together
-Ticket 2026-12-21-validate-ip-range-values on branch 2026-12-21-validate-ip-range-values targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/256; CI not seen.
+Ticket 2026-12-21-validate-ip-range-values on branch 2026-12-21-validate-ip-range-values targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/256; CI build 46d98d8a in progress.
 
 ## Explore Decisions
 | Question | Rank | Decision | By |
@@ -71,7 +71,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 1 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 6c4bc58d14c2d85ac4a71ebc8589a5ed0e0669d0 | Card must match the branch you measured |
+| Reviewed head | 46d98d8a00fa858311fe29cb0797959948ecfbe0 | Card must match the branch you measured |
 
 ### Stored data model
 None.
