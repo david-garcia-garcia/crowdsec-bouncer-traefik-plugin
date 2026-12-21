@@ -456,6 +456,8 @@ Response header that tells why a request was blocked or challenged. Empty disabl
 
 HTTP status for a ban from the LAPI, a failure action, or an action rule. It does not set the status of an AppSec ban. An AppSec ban is answered with the `http_status` of the AppSec response when it is between 200 and 599. CrowdSec sets that value to 403 unless `user_blocked_http_code` or [SetReturnCode()](https://docs.crowdsec.net/docs/appsec/hooks/#on_match) changes it, and to 429 for a `RateLimit()` block (CrowdSec 1.8.2+). To change the status of AppSec bans, set `user_blocked_http_code` in the CrowdSec appsec-config. This value applies only when the AppSec response has no valid `http_status`. A 204 or 304 status is sent without the ban page.
 
+A ban never carries `Retry-After`, not even with 429: the time left on a CrowdSec decision is not a retry time (another decision can outlast it, and an operator can delete it early). Only a rate-limit bucket answer sends `Retry-After` (`rateLimitResponseHeaders`).
+
 #### `bouncerTraceHeadersCustomName`
 
 `string` · default `""`

@@ -479,6 +479,9 @@ func TestHandleNextServeHTTPAppsecBanStatus(t *testing.T) {
 			if got := recorder.Header().Get("Cache-Control"); got != "no-cache, no-store" {
 				t.Fatalf("expected the ban Cache-Control, got %q", got)
 			}
+			if got := recorder.Header().Values("Retry-After"); len(got) != 0 {
+				t.Fatalf("expected no Retry-After on an AppSec ban (AppSec sends no end time), got %q", got)
+			}
 		})
 	}
 }
