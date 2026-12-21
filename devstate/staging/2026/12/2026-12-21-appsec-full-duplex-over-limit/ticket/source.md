@@ -13,7 +13,7 @@ Reproduction (Go 1.25.6, throwaway test, not committed; net/http HTTP/1.1 server
 | no plugin | 6/10 truncated | 0/10 | 0/10 | 0/10 |
 | fork AppSec read | 0/10 | 0/10 | 10/10 truncated | 10/10 truncated |
 | fork read + EnableFullDuplex | 0/10 | 0/10 | 0/10 | 0/10 |
-The probe source is at C:\Users\DavidGarcíaGarcía\AppData\Local\Temp\claude\s\846894067106\scratchpad\zzz_probe_fullbody_test.go (adapt it into a permanent test).
+The probe source was a throwaway local test, not committed (adapt it into a permanent test).
 Under/at the limit the fork already serves only from its buffer (better than upstream before #467). ModSec is not affected (RejectOverLimit answers 413 over its limit).
 
 ## Owner decision (2026-12-20)

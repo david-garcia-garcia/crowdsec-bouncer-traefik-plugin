@@ -22,7 +22,7 @@ Reproduction (Go 1.25.6, throwaway test, not committed; net/http HTTP/1.1 server
 | no plugin | 6/10 truncated | 0/10 | 0/10 | 0/10 |
 | fork AppSec read | 0/10 | 0/10 | 10/10 truncated | 10/10 truncated |
 | fork read + EnableFullDuplex | 0/10 | 0/10 | 0/10 | 0/10 |
-The probe source is at C:\Users\DavidGarcíaGarcía\AppData\Local\Temp\claude\s\846894067106\scratchpad\zzz_probe_fullbody_test.go (adapt it into a permanent test).
+The probe source was a throwaway local test, not committed (adapt it into a permanent test).
 Under/at the limit the fork already serves only from its buffer (better than upstream before #467). ModSec is not affected (RejectOverLimit answers 413 over its limit).
 
 ## Owner decision (2026-12-20)
@@ -50,7 +50,7 @@ Measured on origin/master 7f6338e5 (#237 already merged).
 - AppSec limit default: `pkg/configuration/configuration.go:66-67` (`DefaultAppsecBodyLimit` 10485760) and `:279-283` (`EffectiveAppsecBodyLimit`: 0 or negative means 10 MiB).
 - Existing unit tests of truncation: `pkg/wafhop/zzz_body_test.go:27` (`TestReadBody_truncateKeepsTheRestForNext`) reads the replay directly, with no HTTP server, proxy, or response written while the body is unread.
 - Yaegi test harness for wafhop: `pkg/wafhop/zzz_yaegi_body_read_deadline_test.go:14`.
-- Throwaway reproduction named by the spec: `C:\Users\DavidGarcíaGarcía\AppData\Local\Temp\claude\s\846894067106\scratchpad\zzz_probe_fullbody_test.go` (outside the tree; not committed).
+- Throwaway reproduction named by the spec: a local `zzz_probe_fullbody_test.go` (outside the tree; not committed).
 - Spec contract that next reads every client byte: `openspec/specs/core_plugin_wafhop_shared-request/spec.md:8` (scenario "AppSec truncation keeps the rest for origin", :10-13) and `openspec/specs/core_plugin_appsec_client/spec.md:230` ("A body longer than the limit SHALL still be forwarded to origin whole").
 - Devdocs for the shared read: `knowledge/devdocs/core_plugin_wafhop_shared-request.md:20` (`ctrl` is `http.NewResponseController(rw)` built by the bouncer, the only owner of `rw`).
 - README note on the AppSec limit: `README.md:160`.
