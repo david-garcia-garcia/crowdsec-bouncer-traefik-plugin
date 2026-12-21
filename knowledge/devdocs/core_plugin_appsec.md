@@ -33,6 +33,14 @@ _Avoid_: GetBody ban, unreadable body, FailureAction passthrough
 A forwardable body without `Content-Length` that did not end, or reach `appsecBodyLimit`, within `appsecBodyReadTimeoutSeconds` (`ErrBodyReadTimeout` = `wafhop.ErrBodyReadTimeout`; `core_plugin_wafhop_shared-request.md`). Not an AppSec verdict, not `bouncerAppsecFailureAction`, not a gate skip. The bouncer answers 400 without origin, ban template, or dropped metrics, logs a debounced WARN, and may set `error:body-read-timeout`.
 _Avoid_: unreadable body, FailureAction, streaming drop
 
+**AppSec header namespace**:
+Header names that start with `X-Crowdsec-Appsec-`, in any casing (`configuration.AppsecHeaderPrefix`, `configuration.IsAppsecHeaderName`). A router that runs AppSec removes every client header in it (`DropClientAppsecHeaders`), and the AppSec request carries only the ones `newAppsecForwardRequest` sets. The whole prefix, not a list of CrowdSec field names.
+_Avoid_: control-header list, stripping only the CrowdSec-read names, a prefix filter in `wafhop.CopyEndToEndHeaders`
+
+**AppSec transaction id**:
+The per-request id sent as `X-Crowdsec-Appsec-Transaction-Id` from `Policy.TransactionID`, which the bouncer fills with `b.traceID(req)`. CrowdSec uses it as the request's `request_uuid`. Empty sends no header and CrowdSec generates its own. Never read from a client header in the AppSec namespace, and not part of the AppSec Client identity.
+_Avoid_: request UUID from the client, trace id on the leg key
+
 ## Overview
 
 `appsec.Client.Query` owns the AppSec HTTP round-trip and JSON parse. When backoff is on, Query admits then Reports. `Bouncer` owns writing the client response or the operator ban template. Client IP is `pkg/ip.GetRemoteIP` only; AppSec handlers take `clientrequest.Request` still named `req`.
