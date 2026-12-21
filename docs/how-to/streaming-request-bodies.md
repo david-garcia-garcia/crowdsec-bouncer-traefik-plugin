@@ -4,7 +4,7 @@
 
 AppSec and ModSec read the request body before they judge a request. A body without `Content-Length` (HTTP/1.1 chunked, or HTTP/2 and HTTP/3 without the header) is read like any other, under a total deadline per WAF: [`appsecBodyReadTimeoutSeconds`](../configuration.md#appsecbodyreadtimeoutseconds) and [`modsecBodyReadTimeoutSeconds`](../configuration.md#modsecbodyreadtimeoutseconds), 30 seconds by default. The body must end, or reach that WAF's body limit, within the timeout. Otherwise the request is blocked with HTTP 400 and the verdict header `error:body-read-timeout`, whatever the failure action says, and Traefik logs a WARN line that names the request.
 
-Leaving out `Content-Length` therefore no longer skips inspection, on either WAF. A request body that never ends is blocked on every route where that WAF runs.
+Leaving out `Content-Length` therefore does not skip inspection, on either WAF. A request body that never ends is blocked on every route where that WAF runs.
 
 ## What passes, what is blocked
 

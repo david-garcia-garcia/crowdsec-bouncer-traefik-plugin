@@ -1,0 +1,222 @@
+package crowdsec_bouncer_traefik_plugin //nolint:revive,stylecheck
+
+import (
+	"context"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"sync/atomic"
+	"testing"
+
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/reclaim"
+)
+
+const boundTestTwoGiB = int64(2) << 30
+
+// countingBody hands out total bytes lazily from one fixed chunk and counts what was read. It never
+// allocates the total, so a 2 GiB body costs no memory and only the bytes the plugin reads cost time.
+type countingBody struct {
+	chunk []byte
+	total int64
+	read  int64
+}
+
+func (b *countingBody) Read(p []byte) (int, error) {
+	if b.read >= b.total {
+		return 0, io.EOF
+	}
+	n := int64(len(p))
+	if rem := b.total - b.read; n > rem {
+		n = rem
+	}
+	if n > int64(len(b.chunk)) {
+		n = int64(len(b.chunk))
+	}
+	copy(p[:n], b.chunk[:n])
+	b.read += n
+	return int(n), nil
+}
+
+func (b *countingBody) Close() error { return nil }
+
+// drainingWAF answers 200 after reading the whole forwarded body, and stores the byte count it got.
+func drainingWAF(t *testing.T, received *int64) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n, _ := io.Copy(io.Discard, r.Body)
+		atomic.StoreInt64(received, n)
+		w.WriteHeader(http.StatusOK)
+	}))
+	// Closure: Yaegi v0.16 types httptest.Server.Close as a method value with a receiver.
+	t.Cleanup(func() { srv.Close() })
+	return srv
+}
+
+type bodyReadBoundCase struct {
+	name string
+	// appsec / modsec turn the leg on; setAppsecLimit sets appsecBodyLimit, otherwise it keeps the
+	// CreateConfig value, which is what Traefik decodes an omitted key onto.
+	appsec         bool
+	setAppsecLimit bool
+	appsecLimit    int64
+	modsec         bool
+	total          int64
+	contentLength  int64
+	protoMajor     int
+	wantStatus     int
+	wantNext       bool
+}
+
+func boundTestMax(a, b int64) int64 {
+	if a > b {
+		return a
+	}
+	return b
+}
+
+func boundTestMin(a, b int64) int64 {
+	if a < b {
+		return a
+	}
+	return b
+}
+
+// TestServeHTTP_BodyReadBound proves through CreateConfig, New and ServeHTTP, natively and under
+// Yaegi, that the plugin reads at most the largest effective WAF body limit plus one byte of a client
+// body, whatever the Content-Length, transfer encoding or HTTP version, when no body setting widens it.
+func TestServeHTTP_BodyReadBound(t *testing.T) {
+	reclaim.ResetForTestWith(0)
+	t.Cleanup(func() { reclaim.ResetForTest() })
+
+	var lapiHits int64
+	lapiSrv := liveLAPI(t, map[string]bool{}, &lapiHits)
+	t.Cleanup(func() { lapiSrv.Close() })
+	lapiURL, err := url.Parse(lapiSrv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var appsecReceived, modsecReceived int64
+	appsecSrv := drainingWAF(t, &appsecReceived)
+	appsecURL, err := url.Parse(appsecSrv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	modsecSrv := drainingWAF(t, &modsecReceived)
+
+	chunk := make([]byte, 64<<10)
+	for i := range chunk {
+		chunk[i] = 'a'
+	}
+	cases := []bodyReadBoundCase{
+		{name: "appsec-omitted-length", appsec: true, total: boundTestTwoGiB, contentLength: boundTestTwoGiB, protoMajor: 1, wantStatus: http.StatusOK, wantNext: true},
+		{name: "appsec-omitted-http1-chunked", appsec: true, total: boundTestTwoGiB, contentLength: -1, protoMajor: 1, wantStatus: http.StatusOK, wantNext: true},
+		{name: "appsec-omitted-http2", appsec: true, total: boundTestTwoGiB, contentLength: -1, protoMajor: 2, wantStatus: http.StatusOK, wantNext: true},
+		{name: "appsec-zero-http2", appsec: true, setAppsecLimit: true, appsecLimit: 0, total: boundTestTwoGiB, contentLength: -1, protoMajor: 2, wantStatus: http.StatusOK, wantNext: true},
+		{name: "appsec-negative-length", appsec: true, setAppsecLimit: true, appsecLimit: -1, total: boundTestTwoGiB, contentLength: boundTestTwoGiB, protoMajor: 1, wantStatus: http.StatusOK, wantNext: true},
+		{name: "modsec-omitted-http2", modsec: true, total: boundTestTwoGiB, contentLength: -1, protoMajor: 2, wantStatus: http.StatusRequestEntityTooLarge},
+		{name: "modsec-omitted-length", modsec: true, total: boundTestTwoGiB, contentLength: boundTestTwoGiB, protoMajor: 1, wantStatus: http.StatusRequestEntityTooLarge},
+		{name: "both-omitted-http2", appsec: true, modsec: true, total: boundTestTwoGiB, contentLength: -1, protoMajor: 2, wantStatus: http.StatusRequestEntityTooLarge},
+		{name: "both-appsec-1mib-http2", appsec: true, setAppsecLimit: true, appsecLimit: 1 << 20, modsec: true, total: boundTestTwoGiB, contentLength: -1, protoMajor: 2, wantStatus: http.StatusRequestEntityTooLarge},
+		{name: "control-appsec-64mib-body-32mib", appsec: true, setAppsecLimit: true, appsecLimit: 64 << 20, total: 32 << 20, contentLength: 32 << 20, protoMajor: 1, wantStatus: http.StatusOK, wantNext: true},
+	}
+
+	for i := range cases {
+		tc := cases[i]
+		t.Run(tc.name, func(t *testing.T) {
+			cfg, limit, appsecEffective := boundTestConfig(tc, lapiURL.Host, appsecURL.Host, modsecSrv.URL)
+			body := &countingBody{chunk: chunk, total: tc.total}
+			atNext := int64(-1)
+			next := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+				atNext = body.read
+			})
+			handler, err := New(context.Background(), next, cfg, "bound-"+tc.name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			atomic.StoreInt64(&appsecReceived, -1)
+
+			req := reqForIP("203.0.113.61")
+			req.Method = http.MethodPost
+			req.Body = body
+			req.ContentLength = tc.contentLength
+			req.ProtoMajor = tc.protoMajor
+			req.ProtoMinor = 0
+			rw := httptest.NewRecorder()
+			handler.ServeHTTP(rw, req)
+
+			if rw.Code != tc.wantStatus {
+				t.Fatalf("status=%d X-Remediation=%q, want %d", rw.Code, rw.Header().Get("X-Remediation"), tc.wantStatus)
+			}
+			assertBodyReadBound(t, tc, limit, atNext, body.read)
+			if tc.appsec {
+				want := boundTestMin(appsecEffective, tc.total)
+				if got := atomic.LoadInt64(&appsecReceived); got != want {
+					t.Fatalf("AppSec received %d bytes, want %d (its effective limit)", got, want)
+				}
+			}
+		})
+	}
+}
+
+// boundTestConfig starts from CreateConfig and sets only the keys of tc. It returns the largest
+// effective body limit among the legs tc runs, and the effective AppSec limit.
+func boundTestConfig(tc bodyReadBoundCase, lapiHost, appsecHost, modsecURL string) (cfg *configuration.Config, limit, appsecEffective int64) {
+	cfg = CreateConfig()
+	cfg.BouncerEnabled = true
+	cfg.LapiHost = lapiHost
+	cfg.LapiScheme = "http"
+	cfg.LapiPath = "/"
+	cfg.LapiKey = "test-key"
+	cfg.LapiMode = "live"
+	cfg.LapiMetricsUpdateIntervalSeconds = 0
+	cfg.LogLevel = "ERROR"
+	cfg.BouncerForwardedHeadersTrustedIPs = []string{"127.0.0.1/32"}
+	cfg.BouncerForwardedHeadersCustomName = "X-Forwarded-For"
+	cfg.BouncerRemediationHeadersCustomName = "X-Remediation"
+
+	appsecEffective = configuration.DefaultAppsecBodyLimit
+	if tc.appsec {
+		cfg.AppsecEnabled = true
+		cfg.AppsecScheme = "http"
+		cfg.AppsecHost = appsecHost
+		cfg.AppsecPath = "/"
+		cfg.AppsecKey = "test-key"
+		if tc.setAppsecLimit {
+			cfg.AppsecBodyLimit = tc.appsecLimit
+			if tc.appsecLimit > 0 {
+				appsecEffective = tc.appsecLimit
+			}
+		}
+		limit = boundTestMax(limit, appsecEffective)
+	}
+	if tc.modsec {
+		cfg.ModsecEnabled = true
+		cfg.ModsecURL = modsecURL
+		cfg.ModsecInstanceName = "bound-" + tc.name
+		limit = boundTestMax(limit, configuration.DefaultModsecBodyLimit)
+	}
+	return cfg, limit, appsecEffective
+}
+
+// assertBodyReadBound checks the counter at next (-1 when next did not run) and after ServeHTTP
+// against limit+1, and that a body no longer than limit is read whole.
+func assertBodyReadBound(t *testing.T, tc bodyReadBoundCase, limit, atNext, read int64) {
+	t.Helper()
+	bound := boundTestMin(limit+1, tc.total)
+	switch {
+	case tc.wantNext && atNext < 0:
+		t.Fatal("next was not called")
+	case tc.wantNext && atNext > bound:
+		t.Fatalf("read %d bytes before next, want at most %d", atNext, bound)
+	case !tc.wantNext && atNext >= 0:
+		t.Fatalf("next was called after reading %d bytes, want no call", atNext)
+	}
+	if read > bound {
+		t.Fatalf("read %d bytes by the end of ServeHTTP, want at most %d", read, bound)
+	}
+	if tc.total <= limit && read != tc.total {
+		t.Fatalf("read %d bytes of a %d-byte body under a %d-byte limit, want the whole body", read, tc.total, limit)
+	}
+}
