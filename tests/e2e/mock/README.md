@@ -27,7 +27,7 @@ complete solve → `crowdsec_captcha_gate` cookie → backend without a real wid
 
 | Component | How |
 |-----------|-----|
-| Traefik   | Binary `v3.7.19` (`TRAEFIK_VERSION` in `lib/common.sh`), downloaded into `.cache/` (reused across local runs; re-downloaded on fresh CI runners) |
+| Traefik   | Binary `v3.8.3` (`TRAEFIK_VERSION` in `lib/common.sh`), downloaded into `.cache/` (reused across local runs; re-downloaded on fresh CI runners) |
 | Plugin    | Loaded via `experimental.localPlugins` from the repo root (symlinked into `plugins-local/`) |
 | LAPI      | `mocklapi` — a stdlib-only Go command (its own nested module), compiled and cached under `.cache/`, driven through `/admin` endpoints instead of `cscli`. Serves plain HTTP, or HTTPS when `--lapi-tls-cert/--lapi-tls-key` are passed (the `tls-system-ca` scenario) |
 | AppSec    | WAF stand-in built into the mock — blocks URIs containing `rpc2`, allows the rest |

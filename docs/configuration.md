@@ -676,6 +676,8 @@ Total time AppSec waits to receive a request body that has no `Content-Length` (
 
 With ModSec on the same router, a body AppSec read whole is not read again. When [`modsecBodyLimit`](#modsecbodylimit) is larger than `appsecBodyLimit`, ModSec reads the rest under its own [`modsecBodyReadTimeout`](#modsecbodyreadtimeout), so the longest wait is the sum of both timeouts.
 
+Use Traefik v3.7.17 or later for the HTTP/1.1 cut: from v3.7.17 a stalled HTTP/1.1 body is blocked when the timeout fires, while on Traefik v3.7.11 and v3.7.16 the block only arrives when the client ends its body (measured). This applies to `modsecBodyReadTimeout` as well. See [How fast the block arrives](how-to/streaming-request-bodies.md#how-fast-the-block-arrives).
+
 #### `appsecTlsCertificateAuthority`
 
 `string` · default `""`

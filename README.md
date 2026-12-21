@@ -140,6 +140,8 @@ experimental:
       version: vX.Y.Z # a tag from https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/releases
 ```
 
+Tested with Traefik v3.8.3, the version the end-to-end tests run. The body read timeouts cut a stalled HTTP/1.1 body from Traefik v3.7.17: see [How fast the block arrives](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/how-to/streaming-request-bodies.md#how-fast-the-block-arrives).
+
 Then add a middleware to your routers in the dynamic configuration. `stream` is the recommended mode:
 
 ```yaml

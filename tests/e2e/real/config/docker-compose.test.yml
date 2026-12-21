@@ -2,7 +2,7 @@ name: crowdsec-bouncer-e2e
 
 services:
   traefik:
-    image: "traefik:v3.7.19"
+    image: "traefik:v3.8.3"
     container_name: "traefik-test"
     restart: unless-stopped
     command:
