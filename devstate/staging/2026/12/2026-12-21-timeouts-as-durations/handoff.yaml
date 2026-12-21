@@ -7,8 +7,10 @@ ciHost: github
 repoSlug: crowdsec-bouncer-traefik-plugin
 destBranch: master
 localTests: none
+qualify: qualified
+src: 890d4723e81f6be0
 requirement: requirement.md
 comments: none
 explore: none
 change: none
-pr: none
+pr: { id: 253, url: https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/253 }
