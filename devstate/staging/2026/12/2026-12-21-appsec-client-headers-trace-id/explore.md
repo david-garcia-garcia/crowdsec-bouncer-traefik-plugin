@@ -75,8 +75,8 @@ Reproduced, both sides.
 
 - Q: Should the docs warning also mention CRS sampling?
   Rank: additive asked — one sentence in docs this change writes; requirement "Owner decision 3" names the trusted-proxy warning
-  Decision: assumed — yes, one sentence: when CRS sampling is below 100 %, whoever picks the transaction id also picks whether CRS inspects the request (CRS rule 901410 hashes `UNIQUE_ID`). This is one more reason the header must come from a trusted proxy or CDN.
-  By: explore
+  Decision: resolved — owner (2026-12-21) accepted the docs row as written: yes, one sentence: when CRS sampling is below 100 %, whoever picks the transaction id also picks whether CRS inspects the request (CRS rule 901410 hashes `UNIQUE_ID`). This is one more reason the header must come from a trusted proxy or CDN.
+  By: pullrequest
 - Q: Drop the whole `X-Crowdsec-Appsec-` namespace from the client copy, or only the eight names CrowdSec reads?
   Rank: additive asked — adds a filter step in the outbound copy and one step at the top of `ServeHTTP`; requirement "Owner decision 1" names dropping every client header in the namespace, and the owner's 2026-12-21 answer on this row extends it to the request forwarded to the backend
   Decision: resolved — owner (2026-12-21): drop every client header in the namespace, compared case-insensitively, from BOTH the request sent to AppSec and the request forwarded to the backend. No client can spoof a CrowdSec control header, and nothing reaches the backend that AppSec did not see. The backend no longer receives client headers in that namespace on a router that runs AppSec; README and `docs/configuration.md` say so (present tense), and the card's Operators line carries the behaviour change.
