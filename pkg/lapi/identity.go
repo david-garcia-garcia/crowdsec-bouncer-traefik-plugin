@@ -53,6 +53,7 @@ type ownership struct {
 	CapiScenarios                []string      `json:"capiScenarios"`
 	DefaultDecisionSeconds       int64         `json:"defaultDecisionSeconds"`
 	UnhealthyBackOffPeriodSecs   int64         `json:"unhealthyBackOffPeriodSecs"` // live/none gate cooldown; 0 in stream/alone
+	RemediationFallback          string        `json:"remediationFallback,omitempty"`
 }
 
 func identityFrom(cfg *configuration.Config) identity {
@@ -111,7 +112,18 @@ func ownershipFrom(cfg *configuration.Config, middlewareName string) ownership {
 		CapiScenarios:                append([]string(nil), cfg.LapiCapiScenarios...),
 		DefaultDecisionSeconds:       cfg.LapiDefaultDecisionSeconds,
 		UnhealthyBackOffPeriodSecs:   liveGatePeriodSecs(cfg),
+		RemediationFallback:          nonDefaultRemediationFallback(cfg),
 	}
+}
+
+// nonDefaultRemediationFallback is the effective lapiRemediationFallback for the store SessionHex and the
+// LAPI Open key, or empty when it is the default ban so a config without the setting keeps both.
+func nonDefaultRemediationFallback(cfg *configuration.Config) string {
+	fallback := configuration.EffectiveLapiRemediationFallback(cfg.LapiRemediationFallback)
+	if fallback == configuration.LapiRemediationFallbackBan {
+		return ""
+	}
+	return fallback
 }
 
 // liveGatePeriodSecs is the cooldown of the gate lapi.New builds: the configured value in live and

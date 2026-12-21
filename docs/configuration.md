@@ -180,6 +180,7 @@ http:
           lapiRedisReadHosts:
             - "redis-replica-1:6379"
             - "redis-replica-2:6379"
+          lapiRemediationFallback: ban
           lapiScheme: http
           lapiStreamScopes: []
           lapiStreamTimeout: 60s
@@ -524,6 +525,12 @@ Seconds between decision refreshes in `stream`. Fixed to `7200` in `alone`.
 `int64` · default `60`
 
 `live` only. How long a LAPI answer is cached, at most.
+
+#### `lapiRemediationFallback`
+
+`string` · default `ban`
+
+What to do with a LAPI decision whose type is neither `ban` nor `captcha` (for example `throttle`): `ban` stores it as a ban, `captcha` stores it as a captcha, `ignore` neither stores it nor lets a deleted decision of that type remove anything. `ban` and `captcha` decisions are not affected. Set it on the middleware that connects to LAPI. A captcha on a router without captcha serves the ban page, as for any captcha decision. This is not [`bouncerLapiFailureAction`](#bouncerlapifailureaction), which decides what to do when LAPI cannot answer. See [Decisions](concepts.md#decisions).
 
 #### `lapiUnhealthyBackOffPeriodSecs`
 

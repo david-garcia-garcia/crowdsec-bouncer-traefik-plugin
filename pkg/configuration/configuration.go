@@ -61,6 +61,12 @@ const (
 	FailureActionBan = "ban"
 	// FailureActionCaptcha remediates with pkg/captcha when LAPI or AppSec is down.
 	FailureActionCaptcha = "captcha"
+	// LapiRemediationFallbackBan stores a LAPI decision type that is neither ban nor captcha as a ban.
+	LapiRemediationFallbackBan = "ban"
+	// LapiRemediationFallbackCaptcha stores a LAPI decision type that is neither ban nor captcha as a captcha.
+	LapiRemediationFallbackCaptcha = "captcha"
+	// LapiRemediationFallbackIgnore neither stores nor deletes for a LAPI decision type that is neither ban nor captcha.
+	LapiRemediationFallbackIgnore = "ignore"
 	// DefaultModsecBodyLimit is 8 MiB when modsecBodyLimit is omitted.
 	DefaultModsecBodyLimit int64 = 8 * 1024 * 1024
 	// DefaultAppsecBodyLimit is 10 MiB when appsecBodyLimit is omitted, 0, or negative.
@@ -187,6 +193,7 @@ type Config struct {
 	LapiRedisPassword                   string                       `json:"lapiRedisPassword,omitempty"`
 	LapiRedisPasswordFile               string                       `json:"lapiRedisPasswordFile,omitempty"`
 	LapiRedisReadHosts                  []string                     `json:"lapiRedisReadHosts,omitempty"`
+	LapiRemediationFallback             string                       `json:"lapiRemediationFallback,omitempty"`
 	LapiScheme                          string                       `json:"lapiScheme,omitempty"`
 	LapiStreamScopes                    []string                     `json:"lapiStreamScopes,omitempty"`
 	LapiStreamTimeout                   string                       `json:"lapiStreamTimeout,omitempty"`
@@ -291,6 +298,14 @@ func EffectiveLapiFailureAction(action string) string {
 		return FailureActionBan
 	}
 	return action
+}
+
+// EffectiveLapiRemediationFallback maps empty config to ban (plugin default).
+func EffectiveLapiRemediationFallback(fallback string) string {
+	if fallback == "" {
+		return LapiRemediationFallbackBan
+	}
+	return fallback
 }
 
 // EffectiveAppsecBodyLimit is the AppSec body cap: appsecBodyLimit 0 or negative means the
@@ -432,6 +447,7 @@ func New() *Config {
 		LapiRedisHost:                    "redis:6379",
 		LapiRedisPassword:                "",
 		LapiRedisReadHosts:               []string{},
+		LapiRemediationFallback:          LapiRemediationFallbackBan,
 		LapiScheme:                       HTTP,
 		LapiStreamScopes:                 []string{},
 		LapiStreamTimeout:                DefaultLapiStreamTimeout,
@@ -1184,6 +1200,9 @@ func validateParamsRequired(config *Config) error {
 
 	if !contains([]string{NoneMode, LiveMode, StreamMode, AloneMode}, config.LapiMode) {
 		return errors.New("LapiMode: must be one of 'none', 'live', 'stream' or 'alone'")
+	}
+	if !contains([]string{"", LapiRemediationFallbackBan, LapiRemediationFallbackCaptcha, LapiRemediationFallbackIgnore}, config.LapiRemediationFallback) {
+		return errors.New("LapiRemediationFallback: must be one of 'ban', 'captcha' or 'ignore'")
 	}
 	if !contains([]string{HTTP, HTTPS}, config.LapiScheme) {
 		return errors.New("LapiScheme: must be one of 'http' or 'https'")
