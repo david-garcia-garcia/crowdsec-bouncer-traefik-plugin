@@ -22,7 +22,7 @@ Proof: unit tests cover an unknown AppSec action with a body (exactly `no-cache,
 Ready for review. 0 items remain.
 
 Priority: P2 — a shared cache in front of Traefik can serve one visitor's block page to others; limited to deployments with such a cache and WAF responses that carry no Cache-Control.
-Reviewed head: b149a7e2
+Reviewed head: a5cc42b5
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -45,8 +45,12 @@ Owner decision: Required. See Explore Decisions.
 
 ## Specs
 Worktree:
-- [core_plugin_appsec_bot-detection](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-no-store-relay-modsec/openspec/changes/default-no-store-on-relayed-waf-responses/proposal.md) — modified
-- [core_plugin_modsecurity_inspect](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-no-store-relay-modsec/openspec/changes/default-no-store-on-relayed-waf-responses/proposal.md) — modified
+- [core_plugin_appsec_bot-detection](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-no-store-relay-modsec/openspec/changes/archive/2026-12-21-default-no-store-on-relayed-waf-responses/proposal.md) — modified
+- [core_plugin_modsecurity_inspect](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-no-store-relay-modsec/openspec/changes/archive/2026-12-21-default-no-store-on-relayed-waf-responses/proposal.md) — modified
+
+Completed:
+- [core_plugin_appsec_bot-detection](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-no-store-relay-modsec/openspec/specs/core_plugin_appsec_bot-detection/spec.md) — modified
+- [core_plugin_modsecurity_inspect](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-no-store-relay-modsec/openspec/specs/core_plugin_modsecurity_inspect/spec.md) — modified
 
 
 ## Deviations from the ask
@@ -83,9 +87,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | 0 added / 2 modified | Same list as ## Specs |
+| Specs in this PR | 0 added / 4 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | b149a7e2cb36bf31131576255670bb9eadde6b3a | Card must match the branch you measured |
+| Reviewed head | a5cc42b5ec349349e8b5e279788bdb7e75a4aac2 | Card must match the branch you measured |
 
 ### Stored data model
 None.
