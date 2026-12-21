@@ -34,7 +34,7 @@ func (b *Bouncer) serveAppSec(rw http.ResponseWriter, req clientrequest.Request,
 	// Nothing answered (allow, failure- or backoff-action passthrough, or a cleared captcha gate):
 	// the challenge prefix still must not reach origin.
 	if !match.SkipAppsec && b.appsecLeg.subscribed && isCrowdsecChallengeCallbackPath(req.URL.Path) {
-		http.NotFound(rw, req.Request)
+		writeNoStoreError(rw, "404 page not found", http.StatusNotFound)
 		return true
 	}
 	return false

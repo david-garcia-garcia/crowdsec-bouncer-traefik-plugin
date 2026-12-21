@@ -26,8 +26,8 @@ The sidecar only inspects. After the CRS request phases (headers and body), Apac
 | 2xx | Continues to your application. | none |
 | 3xx or 4xx | Blocks. The visitor gets the sidecar's response: its status, its page, and its headers except hop-by-hop ones and `Server`. When the sidecar sends no `Cache-Control`, the response carries `Cache-Control: no-cache, no-store`, so a cache in front of Traefik does not store the block. Redirects are not followed. | `ban:modsec` |
 | 5xx, timeout, or unreachable | No verdict: applies `bouncerModsecFailureAction`, or `bouncerModsecBackOffAction` while the backoff gate skips the sidecar (see [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff)). | `ban:modsec-failure`, `captcha:modsec-failure`, `ban:modsec-backoff`, `captcha:modsec-backoff`, or none |
-| Not called: body over `modsecBodyLimit` | HTTP 413. | none |
-| Not called: a body without `Content-Length` that does not arrive within `modsecBodyReadTimeout` | HTTP 400, whatever `bouncerModsecFailureAction` says. | `error:body-read-timeout` |
+| Not called: body over `modsecBodyLimit` | HTTP 413 with `Cache-Control: no-cache, no-store`. | none |
+| Not called: a body without `Content-Length` that does not arrive within `modsecBodyReadTimeout` | HTTP 400 with `Cache-Control: no-cache, no-store`, whatever `bouncerModsecFailureAction` says. | `error:body-read-timeout` |
 
 Request bodies:
 
