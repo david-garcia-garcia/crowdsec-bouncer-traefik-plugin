@@ -2,6 +2,18 @@
 
 ## Concepts
 
+### Round 2 (2026-12-21, after merging `origin/master` 0beefa0a; merge commit ddc6127d)
+
+- Units unchanged in job since round 1: `pkg/configuration/configuration.go` (`LapiRemediationFallback`, `EffectiveLapiRemediationFallback`, enum check in `validateParamsRequired`), `pkg/lapi/client_decisions.go` (`ingestRemediationKind`, `deletedTypeClearsStore`, `streamPutItem`, `streamDeleteItem`, `strongestLiveDecision`), `pkg/lapi/client_stream.go` (Range New/Deleted), `pkg/lapi/client.go` (`remediationFallback` on `Client`), `pkg/lapi/session.go` (`streamSession.RemediationFallback`).
+- Changed by master: `pkg/lapi/identity.go` `ownership` now carries `HTTPTimeout` and `StreamTimeout` (parsed `lapiHttpTimeout` / `lapiStreamTimeout`, two `http.Client`s on one transport) and `UnhealthyBackOffPeriodSecs` (live/none only). The merge keeps `RemediationFallback` (`nonDefaultRemediationFallback`, `omitempty`) next to them. `ValidateParams` returns `(TrustedIPCheckers, error)` and `logger.New` takes one argument; the round-1 tests are adapted.
+- User docs moved by master from `README.md` to `docs/`. The round-1 text now sits in `docs/concepts.md` (Decisions: unknown-type paragraph) and `docs/configuration.md` (`lapiRemediationFallback` entry in the LAPI section, key in the full YAML example).
+- `allow` audit (roots: `pkg/`, repo-root `*.go`, `docs/`, `README.md`, `knowledge/devdocs/`, `openspec/specs/`; `vendor/`, `devstate/` excluded): no `allow` branch in LAPI production code (`pkg/lapi` matches only a comment in `client_live.go` l.64 about caching an unverified pass). `pkg/appsec` `ActionAllow` is the AppSec verdict and is not on the LAPI path. Tests: `pkg/lapi/zzz_unknown_decision_type_test.go` `TestStreamPutItemUnknownTypeStoresBan` stores `challenge`, `throttle`, `allow` as ban (default fallback); `TestStreamNewBanIgnoresFallback` uses `whitelist`. No test pins `allow` under `captcha` or `ignore`, nor an `allow` Deleted row. Specs/devdocs (`core_plugin_lapi_remediation-fallback` spec l.24; devdocs `core_plugin_lapi_remediation-fallback.md` l.44, `core_plugin_lapi_stream-apply.md` l.56, `core_plugin_lapi_origin-based-decision-remap.md` l.51) already say `allow` follows the fallback. Nothing to remove.
+- Round-1 OpenSpec change `2026-11-14-lapi-remediation-fallback` is archived and folded into `openspec/specs/` (`core_plugin_lapi_remediation-fallback` added; `core_plugin_decisions_scopes`, `core_plugin_lapi_origin-based-decision-remap`, `core_plugin_lapi_reclaim-key` modified). On today's master those specs still match the code; the merge folded master's timeout and backoff fields into `core_plugin_lapi_reclaim-key` next to the fallback.
+- Reproduce: no failure is claimed in round 2 (rebase plus owner policy). Measured on the merge: `go test ./pkg/lapi/ ./pkg/configuration/` PASS; root `go test -run RemediationFallback .` PASS (2 tests run).
+- Outside facts: upstream PR #447 (https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/pull/447), squash commit 292ab34d read with `git show` from the `upstream` remote. `bouncer.go` `remediationValue`: type `allow` returns "" before any fallback (never cached; its Deleted row deletes nothing); `captcha` without a valid captcha client goes to the fallback; unknown types log at INFO `remediationValue:unknownType`; stream Deleted skips any row whose `remediationValue` is ""; unknown AppSec actions also follow the fallback. Setting name `remediationFallback`, one Bouncer, no shared-connection identity.
+
+### Round 1
+
 Units this change touches (all paths in the worktree):
 
 - `pkg/configuration/configuration.go` `Config` (Lapi* block l.121-152), `New` (l.201), `validateParamsRequired` (l.772; enum checks such as `validateFailureAction` l.170 and `LapiMode` l.826 live here). Job: public Traefik config, defaults, validation. The new field `LapiRemediationFallback` sorts between `LapiRedisReadHosts` and `LapiScheme`.
@@ -61,6 +73,15 @@ Outside facts used:
 
 ## Decisions
 
+Round 2:
+- Keep round-1 behaviour as is; the merge only adapts it to master (identity next to the new timeout fields, docs in `docs/`, test signatures). Owner decision 1.
+- `allow` is an ordinary unknown type and follows `lapiRemediationFallback`; no code change needed, add tests and spec scenarios that pin it under all three values (stream New, stream Deleted, live). Owner decision 2.
+- Rejected: upstream #447's `allow` short-circuit (always "" before the fallback). Owner decision 2.
+- Rejected: `allow` as a temporary whitelist (one decision per slot; a Deleted row clears the whole slot, so the underlying ban would be lost). Owner decision 3.
+- Rejected: upstream #447's captcha-without-provider fallback and AppSec unknown-action fallback. The fork stores a `captcha` decision as captcha and the router serves the ban page without captcha (`ban:captcha-downgrade`); AppSec unknown actions stay `ban:appsec-action-empty`. Out of scope (requirement Round 2 Out of scope: no rework beyond what master requires).
+- Live contract: `core_plugin_lapi_remediation-fallback` (add `allow` scenarios), `core_plugin_lapi_reclaim-key` (already updated by the merge).
+
+Round 1:
 - Background (keep on the card): fork PR #198 (https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/198) made every LAPI type other than `ban` / `captcha` ingest as ban, following upstream issue #402 point 1 (https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/issues/402) and upstream PR #403 point 1 (https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/pull/403). Upstream PR #433 (https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/pull/433) proposes treating `whitelist` decisions as an allow; this change rejects that model.
 - Position (keep on the card, README and devdocs): `whitelist` and `allow` are not valid CrowdSec decision types, and using decisions to allow traffic is an inadequate way to manage whitelists. The LAPI stream says WHAT TO BLOCK, not WHAT TO ALLOW. Allowing traffic belongs to parser whitelists and LAPI allowlists (`cscli allowlists`), which stop or expire decisions at the source (see the wording correction under Concepts). Source: requirement.md "What CrowdSec documents"; `ext_crowdsec_allowlists`; human, chat 2026-11-14.
 - Seam: one knob `lapiRemediationFallback` (`ban` | `captcha` | `ignore`, default `ban`) on the LAPI connection config, read by `lapi.New` from the connecting middleware and held on `lapi.Client`. Human, chat 2026-11-14.
@@ -76,6 +97,26 @@ Outside facts used:
 - Live contract: `core_plugin_lapi_origin-based-decision-remap` (unknown type is ban, l.16, scenarios l.44-54, l.87-89), `core_plugin_decisions_scopes` (l.122, scenario l.126), `core_plugin_lapi_reclaim-key` (SessionHex and ownership field lists, l.8), `core_plugin_middleware_config-validation` (enum validation), and possibly `core_plugin_lapi_stream-apply` (Deleted under `ignore`). Propose picks the host for the new requirement and writes the deltas.
 
 ## Open questions
+
+- Q: How does this fork differ from upstream #447, and what does the card say?
+  Rank: additive asked — card text only; requirement Round 2 Desired 5 ("Card cites upstream #447 and fork #205, and says how this differs")
+  Decision: assumed — Motivation cites upstream PR #447 (https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/pull/447) and fork PR #205 (https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/205). Differences: (1) no special `allow`: upstream returns "" for type `allow` before the fallback, here `allow` follows `lapiRemediationFallback` like `throttle`; (2) `ignore` never clears another decision on the slot (Ip, header scope and Range Deleted rows of an unknown type are no-ops), same intent as upstream but also on Range and header scopes; (3) the fallback is part of the shared LAPI identity (Open key, and `SessionHex` when not `ban`), next to `lapiHttpTimeout` / `lapiStreamTimeout`; (4) setting name `lapiRemediationFallback` (fork `lapi*` prefix) instead of `remediationFallback`; (5) unknown types log at TRACE, not INFO; (6) captcha-without-provider and AppSec unknown actions are not routed through the fallback. Not breaking: default `ban` is today's behaviour. Codereview writes this into `codereview_delivery.md` `## Motivation`.
+  By: explore
+
+- Q: Does round 1 special-case `allow` anywhere, and what must be removed?
+  Rank: additive asked — audit only; requirement Round 2 Desired 3, owner decision 2
+  Decision: resolved — nothing to remove (audit under Concepts › Round 2). Add tests that pin `allow` under `ban`, `captcha` and `ignore` on stream New and Deleted and in the live pick, and spec scenarios for it. Source: owner decision 2 (2026-12-20); measured in tree.
+  By: explore
+
+- Q: Is a new OpenSpec change needed for round 2?
+  Rank: additive asked — scenarios added to a spec this ticket created; requirement Round 2 Desired 3 and 4
+  Decision: assumed — yes, a small change that only adds `allow` scenarios to `core_plugin_lapi_remediation-fallback` (the round-1 change is archived and folded). `core_plugin_lapi_reclaim-key` needs no delta: the merge already folded master's timeout/backoff fields next to the fallback.
+  By: explore
+
+- Q: Where does the fallback sit in the LAPI identity after master's timeout split?
+  Rank: additive asked — one field kept on a payload master changed; requirement Round 2 Desired 2
+  Decision: resolved — `ownership.RemediationFallback` next to `HTTPTimeout`, `StreamTimeout`, `UnhealthyBackOffPeriodSecs`; `streamSession.RemediationFallback` unchanged; both `omitempty` via `nonDefaultRemediationFallback`, so default `ban` keeps the Open key and `SessionHex`. Implement adds a test that changing only the fallback changes the Open key while the timeouts are set, and mutation-checks it.
+  By: explore
 
 - Q: Where do README, devdocs and the delivery card state the position on `whitelist` / `allow` decisions, and with which references?
   Rank: additive asked — new documentation text; requirement Desired 5 and "Delivery card (must)"
