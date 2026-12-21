@@ -30,7 +30,7 @@ Proof: unit tests in `pkg/appsec`, `pkg/bouncer`, `pkg/configuration` and the ro
 Ready for review. 0 items remain.
 
 Priority: P2 — a client can spoof the AppSec request id and log correlation today, with limited blast radius (no verdict bypass at the CRS default of 100 % sampling).
-Reviewed head: a6045a23
+Reviewed head: 73653750
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -53,9 +53,14 @@ Owner decision: Required. See Explore Decisions.
 
 ## Specs
 Worktree:
-- [core_plugin_appsec_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-client-headers-trace-id/openspec/changes/drop-appsec-client-headers-and-forward-trace-id/proposal.md) — modified
-- [core_plugin_middleware_bouncer](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-client-headers-trace-id/openspec/changes/drop-appsec-client-headers-and-forward-trace-id/proposal.md) — modified
-- [core_plugin_middleware_config-validation](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-client-headers-trace-id/openspec/changes/drop-appsec-client-headers-and-forward-trace-id/proposal.md) — modified
+- [core_plugin_appsec_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-client-headers-trace-id/openspec/changes/archive/2026-12-21-drop-appsec-client-headers-and-forward-trace-id/proposal.md) — modified
+- [core_plugin_middleware_bouncer](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-client-headers-trace-id/openspec/changes/archive/2026-12-21-drop-appsec-client-headers-and-forward-trace-id/proposal.md) — modified
+- [core_plugin_middleware_config-validation](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-client-headers-trace-id/openspec/changes/archive/2026-12-21-drop-appsec-client-headers-and-forward-trace-id/proposal.md) — modified
+
+Completed:
+- [core_plugin_appsec_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-client-headers-trace-id/openspec/specs/core_plugin_appsec_client/spec.md) — modified
+- [core_plugin_middleware_bouncer](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-client-headers-trace-id/openspec/specs/core_plugin_middleware_bouncer/spec.md) — modified
+- [core_plugin_middleware_config-validation](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-21-appsec-client-headers-trace-id/openspec/specs/core_plugin_middleware_config-validation/spec.md) — modified
 
 
 ## Deviations from the ask
@@ -92,9 +97,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | 0 added / 3 modified | Same list as ## Specs |
+| Specs in this PR | 0 added / 6 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | a6045a23efbaef575eb1a9b9413f3f3bed7c7ecd | Card must match the branch you measured |
+| Reviewed head | 736537508c23d2b2f4704c68de1aa6acf779fd50 | Card must match the branch you measured |
 
 ### Stored data model
 None.
