@@ -979,7 +979,7 @@ func TestNewForwardedHeadersInsecureHeaderName(t *testing.T) {
 		cfg := configuration.New()
 		cfg.LapiMode = configuration.StreamMode
 		cfg.BouncerForwardedHeadersInsecure = true
-		b, err := New(next, "test", cfg, Subscriptions{AppSec: true}, log)
+		b, err := New(next, "test", cfg, trustedIPCheckers(t, cfg), Subscriptions{AppSec: true}, log)
 		if err != nil {
 			t.Fatalf("New = %v", err)
 		}
@@ -992,7 +992,7 @@ func TestNewForwardedHeadersInsecureHeaderName(t *testing.T) {
 		cfg.LapiMode = configuration.StreamMode
 		cfg.BouncerForwardedHeadersInsecure = true
 		cfg.BouncerForwardedHeadersCustomName = "CF-Connecting-IP"
-		b, err := New(next, "test", cfg, Subscriptions{AppSec: true}, log)
+		b, err := New(next, "test", cfg, trustedIPCheckers(t, cfg), Subscriptions{AppSec: true}, log)
 		if err != nil {
 			t.Fatalf("New = %v", err)
 		}

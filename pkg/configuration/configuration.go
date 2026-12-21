@@ -556,8 +556,48 @@ func CustomCaptchaResourcePath(rawURL string) string {
 	return parsed.Path
 }
 
-// ValidateParams validate all the param gave by user.
-func ValidateParams(config *Config, log *slog.Logger) error {
+// TrustedIPCheckers are the trusted-IP pools of one middleware instance: forwarded-header hops and trusted clients.
+type TrustedIPCheckers struct {
+	ForwardedHeaders *ip.Checker
+	Client           *ip.Checker
+}
+
+// newChecker builds one trusted-IP pool; tests swap it to count builds.
+//
+//nolint:gochecknoglobals // test seam: the build-once test counts calls
+var newChecker = ip.NewChecker
+
+// NewTrustedIPCheckers builds each trusted-IP list of config once. An empty list gives an empty pool.
+func NewTrustedIPCheckers(config *Config, log *slog.Logger) (TrustedIPCheckers, error) {
+	forwardedHeaders, err := newChecker(log, config.BouncerForwardedHeadersTrustedIPs)
+	if err != nil {
+		return TrustedIPCheckers{}, fmt.Errorf("BouncerForwardedHeadersTrustedIPs must be a list of IP/CIDR: %w", err)
+	}
+	client, err := newChecker(log, config.BouncerClientTrustedIPs)
+	if err != nil {
+		return TrustedIPCheckers{}, fmt.Errorf("BouncerClientTrustedIPs must be a list of IP/CIDR: %w", err)
+	}
+	return TrustedIPCheckers{ForwardedHeaders: forwardedHeaders, Client: client}, nil
+}
+
+// ValidateParams validates every param and returns the trusted-IP pools it built, so the
+// constructor hands them to bouncer.New instead of building them again.
+func ValidateParams(config *Config, log *slog.Logger) (TrustedIPCheckers, error) {
+	if err := validateParamsBeforeTrustedIPs(config); err != nil {
+		return TrustedIPCheckers{}, err
+	}
+	trusted, err := NewTrustedIPCheckers(config, log)
+	if err != nil {
+		return TrustedIPCheckers{}, err
+	}
+	if err := validateParamsAfterTrustedIPs(config); err != nil {
+		return TrustedIPCheckers{}, err
+	}
+	return trusted, nil
+}
+
+// validateParamsBeforeTrustedIPs runs the checks ValidateParams makes before it builds the trusted-IP pools.
+func validateParamsBeforeTrustedIPs(config *Config) error {
 	if err := validateParamsRequired(config); err != nil {
 		return err
 	}
@@ -575,17 +615,11 @@ func ValidateParams(config *Config, log *slog.Logger) error {
 		return err
 	}
 
-	if err := validateCaptcha(config); err != nil {
-		return err
-	}
+	return validateCaptcha(config)
+}
 
-	if err := validateParamsIPs(log, config.BouncerForwardedHeadersTrustedIPs, "BouncerForwardedHeadersTrustedIPs"); err != nil {
-		return err
-	}
-	if err := validateParamsIPs(log, config.BouncerClientTrustedIPs, "BouncerClientTrustedIPs"); err != nil {
-		return err
-	}
-
+// validateParamsAfterTrustedIPs runs the checks ValidateParams makes after it builds the trusted-IP pools.
+func validateParamsAfterTrustedIPs(config *Config) error {
 	// Redis password file is unused when Redis is off; skip Stat/read so leftovers do not fail startup.
 	if config.LapiRedisEnabled {
 		if _, err := GetVariable(config, "LapiRedisPassword"); err != nil {
@@ -1022,15 +1056,6 @@ func validateParamsTLS(config *Config, prefix string) error {
 	tlsConfig.RootCAs = x509.NewCertPool()
 	if !tlsConfig.RootCAs.AppendCertsFromPEM([]byte(certAuth)) {
 		return errors.New("failed parsing pem file")
-	}
-	return nil
-}
-
-func validateParamsIPs(log *slog.Logger, listIP []string, key string) error {
-	if len(listIP) > 0 {
-		if _, err := ip.NewChecker(log, listIP); err != nil {
-			return fmt.Errorf("%s must be a list of IP/CIDR :%w", key, err)
-		}
 	}
 	return nil
 }

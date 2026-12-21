@@ -95,7 +95,7 @@ func TestValidateParams_AppsecHeaderNamesRejectedOnAppsecRouter(t *testing.T) {
 			t.Run(label, func(t *testing.T) {
 				cfg := appsecRouterConfigForTest(byInstanceName)
 				tt.mutate(cfg)
-				err := ValidateParams(cfg, nil)
+				_, err := ValidateParams(cfg, nil)
 				if err == nil {
 					t.Fatal("ValidateParams must fail")
 				}
@@ -124,7 +124,7 @@ func TestValidateParams_AppsecHeaderNamesAcceptedOtherwise(t *testing.T) {
 		cfg := getMinimalConfig()
 		cfg.BouncerEnabled = true
 		inNamespace(cfg)
-		if err := ValidateParams(cfg, nil); err != nil {
+		if _, err := ValidateParams(cfg, nil); err != nil {
 			t.Fatalf("router without AppSec must accept the names: %v", err)
 		}
 	})
@@ -132,7 +132,7 @@ func TestValidateParams_AppsecHeaderNamesAcceptedOtherwise(t *testing.T) {
 		cfg := appsecRouterConfigForTest(false)
 		cfg.BouncerEnabled = false
 		inNamespace(cfg)
-		if err := ValidateParams(cfg, nil); err != nil {
+		if _, err := ValidateParams(cfg, nil); err != nil {
 			t.Fatalf("owner-only AppSec router must accept the names: %v", err)
 		}
 	})
@@ -140,7 +140,7 @@ func TestValidateParams_AppsecHeaderNamesAcceptedOtherwise(t *testing.T) {
 		cfg := appsecRouterConfigForTest(false)
 		cfg.BouncerTraceHeadersCustomName = "X-Request-Id"
 		cfg.BouncerDecisionScopeHeaders = map[string]string{"Country": "X-Country"}
-		if err := ValidateParams(cfg, nil); err != nil {
+		if _, err := ValidateParams(cfg, nil); err != nil {
 			t.Fatalf("names outside the namespace must pass: %v", err)
 		}
 	})

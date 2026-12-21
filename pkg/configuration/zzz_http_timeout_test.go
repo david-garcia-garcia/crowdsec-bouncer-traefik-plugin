@@ -49,7 +49,7 @@ func TestNew_TimeoutDefaults(t *testing.T) {
 			t.Errorf("%s default is written %q, want %q", tc.name, tc.raw, tc.written)
 		}
 	}
-	if err := ValidateParams(getMinimalConfig(), logger.New("INFO")); err != nil {
+	if _, err := ValidateParams(getMinimalConfig(), logger.New("INFO")); err != nil {
 		t.Fatalf("defaults must validate: %v", err)
 	}
 }
@@ -60,7 +60,7 @@ func TestValidateParams_TimeoutsAcceptSubSecond(t *testing.T) {
 	cfg := getMinimalConfig()
 	cfg.AppsecHTTPTimeout = "500ms"
 	cfg.LapiHTTPTimeout = " 1.5s "
-	if err := ValidateParams(cfg, logger.New("INFO")); err != nil {
+	if _, err := ValidateParams(cfg, logger.New("INFO")); err != nil {
 		t.Fatalf("500ms / 1.5s must be valid: %v", err)
 	}
 	if got, _ := AppsecHTTPTimeoutDuration(cfg); got != 500*time.Millisecond {
@@ -79,7 +79,7 @@ func TestValidateParams_TimeoutsRejectBadValues(t *testing.T) {
 		for _, raw := range []string{"0s", "0", "-1s", "2", "soon", ""} {
 			cfg := getMinimalConfig()
 			set(cfg, raw)
-			err := ValidateParams(cfg, log)
+			_, err := ValidateParams(cfg, log)
 			if err == nil || !strings.HasPrefix(err.Error(), field+": ") {
 				t.Errorf("%s=%q: got %v, want an error starting with %q", field, raw, err, field+": ")
 			}

@@ -92,7 +92,7 @@ func newTestRateLimitClient(t *testing.T, cfg *configuration.Config, counter rat
 // newTestRateLimitRoute builds router name through New, subscribed to the rate limit, with a ban template.
 func newTestRateLimitRoute(t *testing.T, name string, cfg *configuration.Config, next *recordedNextRequest) *Bouncer {
 	t.Helper()
-	b, err := New(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { next.called = true }), name, cfg, Subscriptions{RateLimit: true}, logger.New("ERROR"))
+	b, err := New(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { next.called = true }), name, cfg, trustedIPCheckers(t, cfg), Subscriptions{RateLimit: true}, logger.New("ERROR"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -591,7 +591,7 @@ func newTestRateLimitSubscriber(t *testing.T, traefikName, instanceName string, 
 		cfg.RateLimitEnabled = false
 		cfg.RateLimitInstanceName = instanceName
 	})
-	b, err := New(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}), traefikName, cfg, Subscriptions{RateLimit: true}, log)
+	b, err := New(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}), traefikName, cfg, trustedIPCheckers(t, cfg), Subscriptions{RateLimit: true}, log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -670,7 +670,7 @@ func TestRateLimit_ownerWarningIsPendingPerRouterName(t *testing.T) {
 
 	// app-a warns again, then a reload builds it without the rate limit: the WARN is dropped, so no INFO later.
 	backOnShared.ReceiveRateLimit(empty)
-	if _, err := New(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}), "app-a", configuration.New(), Subscriptions{}, log); err != nil {
+	if _, err := New(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}), "app-a", configuration.New(), trustedIPCheckers(t, configuration.New()), Subscriptions{}, log); err != nil {
 		t.Fatal(err)
 	}
 	resubscribed := newTestRateLimitSubscriber(t, "app-a", "shared", log)

@@ -55,11 +55,16 @@ The bouncer SHALL decide whether a client address is in `ForwardedHeadersTrusted
 - **THEN** no client IP is trusted by that list
 
 ### Requirement: Invalid trusted CIDR fails construction
-Building the trusted-IP pool SHALL fail when an entry is neither a parseable IP nor a parseable CIDR. Public config key names SHALL stay `forwardedHeadersTrustedIps` and `clientTrustedIps`.
+Building the trusted-IP pool SHALL fail when an entry is neither a parseable IP nor a parseable CIDR. The validation error SHALL name the config key and SHALL name the bad entry exactly once. Public config key names SHALL stay `forwardedHeadersTrustedIps` and `clientTrustedIps`.
 
 #### Scenario: Bad CIDR at validate
 - **WHEN** config validate runs with `ClientTrustedIPs` containing `192.168.1.0/33`
 - **THEN** validation returns an error
+
+#### Scenario: Error names the bad entry once
+- **WHEN** config validate runs with `ForwardedHeadersTrustedIPs` containing `not-a-cidr`
+- **THEN** the error names `BouncerForwardedHeadersTrustedIPs`
+- **AND** the text `not-a-cidr` appears exactly once in the error
 
 ### Requirement: Range membership may reuse boolean CIDR prefix lookup
 Stream and alone Range matching MAY use the same CIDR prefix membership as the trusted-IP pool (`github.com/david-garcia-garcia/traefik-middleware-utilities/iplookup`). A Range helper MAY store the blob remediation string (letter, optional unit-separator origin) as Helper metadata of that CIDR. The trusted-IP pool MUST stay boolean (`AddCIDR(cidr, "")`). Ban and captcha SHALL be separate sets so longest-prefix-wins cannot hide a containing ban behind a longer captcha. Range membership MUST NOT live in the trusted-IP Checker. Public trusted-IP config keys SHALL stay `forwardedHeadersTrustedIps` and `clientTrustedIps`. When two Range CIDRs of the same kind occupy the same remapped prefix endpoint, the last successful insert SHALL win.
@@ -212,3 +217,15 @@ The parse that `Contains` and `GetRemoteIP` already share SHALL strip an RFC 400
 #### Scenario: Bracketed hop stays fail-closed
 - **WHEN** the trusted-hop pool contains `10.0.0.1`, `RemoteAddr` is `10.0.0.1:443`, and the custom header is `[fe80::1%eth0]`
 - **THEN** `GetRemoteIP` returns `[fe80::1%eth0]`, a nil `net.IP`, and `ErrUnparseableClient`
+
+### Requirement: Each trusted list is built once per middleware instance
+The plugin constructor SHALL build the trusted-IP pool of `ForwardedHeadersTrustedIPs` and of `ClientTrustedIPs` exactly once per middleware instance. Config validate SHALL return the pools it built, and the per-router bouncer SHALL use those pools; the bouncer MUST NOT build a trusted-IP pool of its own. An empty list SHALL give an empty pool that matches nothing.
+
+#### Scenario: Validate builds each list once
+- **WHEN** config validate runs with a non-empty `ForwardedHeadersTrustedIPs` and a non-empty `ClientTrustedIPs`
+- **THEN** each list is built into a pool exactly once
+- **AND** validate returns those two pools
+
+#### Scenario: Bouncer reuses the validated pools
+- **WHEN** the per-router bouncer is constructed with the pools validate returned
+- **THEN** it checks trusted hops and trusted clients against those same pools

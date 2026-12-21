@@ -65,7 +65,7 @@ Traefik Yaegi loads `CreateConfig` and `New` from the module-root package. `New`
 - Snapshot first: `config := *rawConfig`, then work on `&config` for the rest of `New`. Never write through Traefik's pointer.
 - After the snapshot, do not copy leftover YAML keys or peer aliases into `BouncerBanFilePath` / `CaptchaFilePath`. Traefik’s decode of those two fields is the only owner.
 - Derive `bindCtx, releaseHolders := context.WithCancel(ctx)` before the first `Open`, and release it from a `defer` that fires only when the named `err` is non-nil.
-- Walk the `publishedLegs()` table (LAPI, AppSec, captcha, ModSec, rate limit) for every per-leg step; do not wire a leg by hand (`core_plugin_middleware_instance-slots.md`). Call each `prepare` (`lapi.Prepare`, `appsec.Prepare`, `captcha.Prepare`, `modsecurity.Prepare`, `prepareRateLimit`: each fills an omitted instance name when that leg is owned; AppSec key/scheme copy only when AppSec is enabled; `prepareRateLimit` also resolves the Redis password and parses the sync rate). Then each enabled leg's `open` (`lapi.Open` does not read `lapiMode` to pick an entry point; mode stays on `Config`). Then `reclaim.SetAlias` with group `lapi`/`appsec`/`captcha`/`modsec`/`ratelimit`. A later claim failure `ClearPublisher`s the enabled legs before it in table order. When this `New` did not Open a leg, `reclaim.ClearPublisher(name, group)`. `bouncer.New` takes one `bouncer.Subscriptions` value, not client pointers. `Watch` after New. Open key: `core_plugin_lapi_reclaim-key.md`. Stream `scopes=`: `core_plugin_lapi_scope-union.md`. Slots: `core_plugin_middleware_instance-slots.md`.
+- Walk the `publishedLegs()` table (LAPI, AppSec, captcha, ModSec, rate limit) for every per-leg step; do not wire a leg by hand (`core_plugin_middleware_instance-slots.md`). Call each `prepare` (`lapi.Prepare`, `appsec.Prepare`, `captcha.Prepare`, `modsecurity.Prepare`, `prepareRateLimit`: each fills an omitted instance name when that leg is owned; AppSec key/scheme copy only when AppSec is enabled; `prepareRateLimit` also resolves the Redis password and parses the sync rate). Then each enabled leg's `open` (`lapi.Open` does not read `lapiMode` to pick an entry point; mode stays on `Config`). Then `reclaim.SetAlias` with group `lapi`/`appsec`/`captcha`/`modsec`/`ratelimit`. A later claim failure `ClearPublisher`s the enabled legs before it in table order. When this `New` did not Open a leg, `reclaim.ClearPublisher(name, group)`. `bouncer.New` takes the `configuration.TrustedIPCheckers` that `ValidateParams` returned and one `bouncer.Subscriptions` value, not client pointers. `Watch` after New. Open key: `core_plugin_lapi_reclaim-key.md`. Stream `scopes=`: `core_plugin_lapi_scope-union.md`. Slots: `core_plugin_middleware_instance-slots.md`.
 - `ServeHTTP` Loads `atomic.Value` only, the rate-limit Client included. Order after trusted-IP and action-rule ban: LAPI, rate limit (`serveRateLimit`), AppSec, ModSec, `enableFullDuplexForUnreadClientBody`, `next` (`core_plugin_wafhop_shared-request.md`). A missing subscribed LAPI or AppSec client uses that leg's failure action. A missing subscribed captcha client bans a captcha verdict. A missing subscribed ModSec client uses that router's `bouncerModsecFailureAction` (`core_plugin_modsecurity_inspect.md`). Do not block `New`. Do not put a startup flag on the client.
 - When a captcha owner Opens the captcha `http.Client`, set `Timeout` from the parsed `captchaSiteverifyHttpTimeout` (`configuration.CaptchaSiteverifyHTTPTimeoutDuration`). Siteverify and assessments share that client. Publish it. Do not construct captcha on bounce-only.
 - The rate limit is the last published leg: `rateLimitEnabled` Opens the rate-limit Client (Redis counter, buckets, policy) and publishes it under `rateLimitInstanceName`; `bouncerEnabled` plus that name Watches it (`core_plugin_ratelimit.md`).
@@ -87,6 +87,7 @@ Traefik Yaegi loads `CreateConfig` and `New` from the module-root package. `New`
 ```go
 func New(ctx context.Context, next http.Handler, rawConfig *configuration.Config, name string) (handler http.Handler, err error) {
 	config := *rawConfig
+	trusted, err := configuration.ValidateParams(&config, log) // builds each trusted-IP list once
 	legs := publishedLegs()
 	for _, leg := range legs {
 		_ = leg.prepare(&config, log, name)
@@ -105,7 +106,7 @@ func New(ctx context.Context, next http.Handler, rawConfig *configuration.Config
 			leg.subscribe(&subscriptions)
 		}
 	}
-	route, err := bouncer.New(next, name, &config, subscriptions, log)
+	route, err := bouncer.New(next, name, &config, trusted, subscriptions, log)
 	return route, err
 }
 ```
