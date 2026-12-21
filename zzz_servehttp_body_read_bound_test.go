@@ -128,7 +128,9 @@ func TestServeHTTP_BodyReadBound(t *testing.T) {
 			cfg, limit, appsecEffective := boundTestConfig(tc, lapiURL.Host, appsecURL.Host, modsecSrv.URL)
 			body := &countingBody{chunk: chunk, total: tc.total}
 			atNext := int64(-1)
-			next := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+			// Named parameters: Yaegi v0.16.1 stores a captured variable in the slot of an unnamed
+			// parameter, and panics assigning the ResponseWriter to atNext.
+			next := http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {
 				atNext = body.read
 			})
 			handler, err := New(context.Background(), next, cfg, "bound-"+tc.name)
