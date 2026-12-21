@@ -376,7 +376,7 @@ What to do when AppSec cannot give an answer (unreachable, HTTP 500, an unexpect
 
 `string` · default `""`
 
-Path to the ban page. Empty means no page (status code only). Content-Type is inferred from the extension. See [Put a request id on the ban page](how-to/request-id-on-ban-page.md) for the template fields.
+Path to the ban page. Empty means no page (status code only), and the plugin logs `crowdsec bouncer ban template unavailable` at WARN with `reason` `empty` at startup. Content-Type is inferred from the extension. When the path is set but the file cannot be read or is not a valid template, the plugin still starts, logs the same message at ERROR with `reason` `unloadable`, and serves each ban as the status code with an empty body. See [Put a request id on the ban page](how-to/request-id-on-ban-page.md) for the template fields.
 
 #### `bouncerClientTrustedIps`
 
@@ -849,6 +849,8 @@ How long a solved captcha is valid. After that, the visitor is challenged again 
 `string` · default `/captcha.html`
 
 Path to the captcha page template. Content-Type is inferred from the extension.
+
+The middleware with `captchaEnabled` loads the template at startup. When the file cannot be read or is not a valid template, the plugin still starts and logs `crowdsec captcha template unavailable` at ERROR with `reason` `unloadable`. An empty value logs the same message at WARN with `reason` `empty`. In both cases the captcha is unavailable: each captcha a router should serve becomes a ban (`ban:captcha-downgrade`).
 
 A custom template must put this hidden field inside its challenge form:
 
