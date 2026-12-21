@@ -1,19 +1,18 @@
 # Devdocs impact
-change: lapi-remediation-fallback
+change: lapi-remediation-fallback-allow
 
-Pin: fixedPoint `origin/master`, head `3ef90d4e`, 49 reviewable paths.
+Pin: fixedPoint `origin/master` (0beefa0a), head `ae848d5a`, 62 reviewable paths. Round 2: the change adds `allow` scenarios and tests only; the check covers the whole branch after the merge with master.
 
 ## Units
 - Remediation fallback — pattern — `pkg/lapi/client_decisions.go` `ingestRemediationKind` / `deletedTypeClearsStore`; spec `core_plugin_lapi_remediation-fallback`
-- Stream apply — subsystem — `pkg/lapi/client_stream.go` `fetchAndApplyStreamDecisions`
-- OriginBasedDecisionRemap (live strongest pick) — subsystem — `pkg/lapi/client_decisions.go` `strongestLiveDecision`; spec `core_plugin_lapi_origin-based-decision-remap`
 - LAPI reclaim key — subsystem — `pkg/lapi/identity.go`, `pkg/lapi/session.go`; spec `core_plugin_lapi_reclaim-key`
-- Config validation — subsystem — `pkg/configuration/configuration.go` `validateParamsRequired` (`lapiRemediationFallback` enum)
+- Connection-owned LAPI settings — pattern — `docs/how-it-works.md` "What lives where", `core_plugin_middleware` ownership key list
 
 ## Findings
-- [x] wrong-fold  Remediation fallback — no packet (`core_plugin_lapi_remediation-fallback`); its Language term and knob gotchas were folded into `core_plugin_lapi_stream-apply`, which is stream-only, and the live leg sat in the `core_plugin_lapi_origin-based-decision-remap` Overview
-  Produced: new `knowledge/devdocs/core_plugin_lapi_remediation-fallback.md` (Language term moved from stream-apply, created this run; How to use, snippet, Key files, Gotchas incl. the whitelist/allow position); row in `index_core_plugin.md`; stream-apply keeps stream usage plus a pointer and the short whitelist/allow line; origin-remap pointer retargeted.
-- [x] stale-usage  Config validation — `core_plugin_middleware_config-validation` had no line for the `LapiRemediationFallback` enum, and its captcha-instance rule for failure actions reads as if it applied to the new `captcha` value
-  Produced: one How-to bullet (accepted values, error text, captcha needs no instance).
+- [x] stale-usage  Connection-owned LAPI settings — `docs/how-it-works.md` "What lives where" listed the LAPI settings that live on the connecting middleware without `lapiRemediationFallback`
+  Produced: `lapiRemediationFallback` added to the LAPI row, connecting-middleware column.
+- [x] stale-usage  LAPI reclaim key — `core_plugin_middleware` Gotchas listed the LAPI ownership key knobs without the effective `lapiRemediationFallback`
+  Produced: the list now names it ("when not `ban`"), matching `core_plugin_lapi_reclaim-key`.
 
-Stream apply, OriginBasedDecisionRemap, and LAPI reclaim key: none (implement already updated them; checked against the code at head).
+Remediation fallback: none. `core_plugin_lapi_remediation-fallback` already says no type name is special-cased and that `allow` follows the fallback; `docs/concepts.md#decisions` and `docs/configuration.md#lapiremediationfallback` match the code at head. `core_plugin_lapi_reclaim-key` already lists the fallback next to master's `lapiHttpTimeout`, `lapiStreamTimeout` and `lapiUnhealthyBackOffPeriodSecs`.
+README feature list: no change. It lists differences from the original plugin; upstream PR #447 ships a configurable fallback too, so the knob is not a fork-only feature.
