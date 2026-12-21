@@ -13,3 +13,6 @@
 - updated knowledge/devdocs/core_plugin_middleware_config-validation.md
 - updated knowledge/devdocs/core_plugin_middleware.md
 - created knowledge/debt/2026-11-23-admission-gate-backingoff-unused.md
+- updated knowledge/devdocs/build_e2e_real.md
+- updated knowledge/devdocs/build_e2e_mock.md
+- updated knowledge/research/std_go_net-http_body-read-deadline/notes.md

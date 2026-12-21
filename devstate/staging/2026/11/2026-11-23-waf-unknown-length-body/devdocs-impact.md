@@ -1,10 +1,11 @@
 # Devdocs impact
-change: waf-inspect-unknown-length-body
+change: waf-body-read-bound-by-default
 
-Pin: `origin/master...3a89060c` (71 reviewable paths). Skipped as units: tests, e2e compose and Pester fixtures, `knowledge/research/` (research store, not devdocs), operator `docs/`. Removed unit with no production surface: the unreadable-body class (`IsBodyUnreadable`, `IsMethodWithBody`, `errUnreadableBody`); no packet for it, stale mentions dropped below.
+Round 2. Pin: `origin/master...09f64f1d` (94 reviewable paths, 24 under `devstate/` left out), the whole PR: round 1 (`waf-inspect-unknown-length-body`, archived), the master merge (#231, #236, #238, #248, #249), and round 2. `git_sync` with master: already up to date. Skipped as units: tests, compose fixtures, `knowledge/research/` (research store), archived change folders. Operator docs (`README.md`, `docs/`) checked for coherence with the merged master and for present-tense wording; no change needed there.
 
 ## Units
 - Body read deadline (shared WAF body read) — pattern — `pkg/wafhop/body.go` (`ReadBody`, `ErrBodyReadTimeout`, `cutBodyRead`); spec `core_plugin_wafhop_shared-request`
+- Body read bound (at most the largest leg limit plus one byte) — pattern — `zzz_servehttp_body_read_bound_test.go` (`TestServeHTTP_BodyReadBound`); change spec `openspec/changes/waf-body-read-bound-by-default/specs/core_plugin_wafhop_shared-request`
 - WAF client-body answers — pattern — `pkg/bouncer/bouncer_serve_waf.go` (`handleBodyReadTimeoutServeHTTP`, `error:body-read-timeout`); spec `core_plugin_middleware_bouncer`
 - AppSec Client (Query body path, identity, body limit) — subsystem — `pkg/appsec/query.go`, `client.go`, `session.go`; specs `core_plugin_appsec_client`, `core_plugin_appsec_failure-action`
 - ModSec inspect — subsystem — `pkg/modsecurity/inspect.go`; spec `core_plugin_modsecurity_inspect`
@@ -12,24 +13,19 @@ Pin: `origin/master...3a89060c` (71 reviewable paths). Skipped as units: tests, 
 - Config validation (two read-timeout keys, `appsecBodyLimit`) — subsystem — `pkg/configuration/configuration.go`; spec `core_plugin_middleware_config-validation`
 
 ## Findings
-- [x] language-gap  Body read deadline — `core_plugin_wafhop_shared-request` had the removed term "Unreadable body" and no term for the deadline
-  Produced: "Unreadable body" replaced by **Body read deadline** (definition + `_Avoid_`).
-- [x] stale-usage  Body read deadline — `core_plugin_wafhop_shared-request` How to use told legs to check `IsBodyUnreadable` and apply the failure action; `ReadBody(req, limit, mode)` signature; Gotcha "ReadBody treats 0 as no cap"
-  Produced: How to use (no length check, `ReadBody(req, limit, mode, ctrl, timeout)`, three client-body sentinels before admission); Gotchas (non-positive limit is a caller bug, deadline classified before disconnect, success path never sets a deadline, concrete `*http.ResponseController` under Yaegi); Overview names the per-leg timeout keys; domain-index description in `index_core_plugin.md`.
-- [x] stale-usage  WAF client-body answers — `core_plugin_wafhop_shared-request` listed only the disconnect and body-read handlers
-  Produced: `handleBodyReadTimeoutServeHTTP` (400, `error:body-read-timeout`, debounced WARN per leg) in How to use.
-- [x] stale-usage  AppSec Client — `core_plugin_appsec` failure-action list included an unreadable HTTP/2+ body; `appsecBodyLimit` `0` is unlimited; `Gate.BackingOff()` gate-skip of an unreadable body; Gotcha "Two method predicates … Do not collapse them"; client-body shapes; `Query(req, pol)` snippet; identity without `appsecBodyReadTimeoutSeconds`
-  Produced: all corrected (one predicate `isMethodWithForwardableBody`; 10 MiB default via `EffectiveAppsecBodyLimit`; `ErrBodyReadTimeout` shape and switch order; `Query(req, pol, ctrl)` snippet; identity and ownership-key lists).
-- [x] language-gap  AppSec Client — `core_plugin_appsec` had Client disconnected / Client body read error but no term for the deadline outcome
-  Produced: **Body read timeout** term (`ErrBodyReadTimeout`).
-- [x] stale-usage  ModSec inspect — `core_plugin_modsecurity_inspect` Language "WAF failure" included a streamed body; `Inspect(req, failureAction)`; unreadable-body rule with `Gate.BackingOff()`; snippet without the deadline case
-  Produced: "WAF failure" no longer covers a client body; `Inspect(req, ctrl)`; body bullet reads every body under `modsecBodyReadTimeoutSeconds`; snippet and Gotcha add `wafhop.ErrBodyReadTimeout`.
-- [x] stale-usage  ModSec Client — `core_plugin_modsecurity_client` ownership key lacked `modsecBodyReadTimeoutSeconds`
-  Produced: Language and How to use name the new key.
-- [x] stale-usage  Config validation — `core_plugin_middleware_config-validation` kept `AppsecBodyLimit` in `requiredInt0`; no mention of the two `requiredInt1` read-timeout keys
-  Produced: both keys in `requiredInt1` (default 30); `AppsecBodyLimit` not range-checked, `<= 0` = 10 MiB.
-- [x] stale-usage  AppSec / ModSec ownership keys — `core_plugin_middleware` constructor bullet listed the leg key knobs without the read timeouts
-  Produced: both keys added.
+- [x] stale-usage  Body read bound — `core_plugin_wafhop_shared-request` had no pointer to the end-to-end bound test added in round 2
+  Produced: Gotcha (one request reads at most the largest leg limit plus one byte, also with every limit omitted and with `appsecBodyLimit` `0` or negative; keep `TestServeHTTP_BodyReadBound` green) and the test file under Key files.
+- [x] stale-usage  ModSec inspect — `core_plugin_modsecurity_inspect` said `modsecUnhealthyBackOffPeriodSecs` defaults to 0 and that AppSec's failure-action default is `ban`; both changed with #236 (default 10; AppSec `passthrough`)
+  Produced: the debounce line now names period `0` as the no-gate case; the Gotcha reads "`passthrough`, as for AppSec and unlike LAPI (`ban`)".
+- [x] stale-usage  ModSec Client — `core_plugin_modsecurity_client` described a removed setting ("`modsecDenyVerbsWithBody` is gone")
+  Produced: "There is no method list and no deny-verbs setting for bodies."
+- [x] stale-usage  `build_e2e_real` (harness packet, not a runtime unit; measured because the diff adds cases to it) — the `modsec.Tests.ps1` bullet lacked the HTTP/2 unknown-length cases and `/modsec-stall`, and the packet did not name `Invoke-H2cUnknownLengthRequest`
+  Produced: cases and route in the `modsec.Tests.ps1` bullet; Gotcha for `Invoke-H2cUnknownLengthRequest` (h2c through .NET `HttpClient`, `-StallSeconds`, `ElapsedMs`; the curl shipped on Windows has no HTTP/2).
+- [x] stale-usage  `build_e2e_mock` (harness packet) — the mocklapi AppSec verdict list missed the `a=0` body block the new unknown-length cases rely on; no note on timing a stalled body
+  Produced: `a=0` body → 403 in the verdict bullet; Gotcha for piping a stalled body into curl from stdin and asserting the access-log elapsed ms (`assert_access_log_answered_within`); `tests/e2e/mock/scenarios/appsec/` under Key files.
+
+Round 1 findings (Body read deadline and Body read timeout Language, AppSec / ModSec / config-validation / middleware usage) re-checked against the code at `09f64f1d`: every named symbol and signature exists (`ReadBody(req, limit, mode, ctrl, timeout)`, `Query(req, pol, ctrl)`, `Inspect(req, ctrl)`, `answerAppsecQueryError(..., bodyReadTimeoutSeconds)`, `BodyReadTimeoutSeconds()`, `EffectiveAppsecBodyLimit`, `DefaultBodyReadTimeoutSeconds`). No new finding.
 
 ## Notes
-- `admission.Gate.BackingOff()` lost its last production caller in this diff (both callers were the removed drop paths). Not a devdocs finding; noted as `knowledge/debt/2026-11-23-admission-gate-backingoff-unused.md` (`issues.md`, note large) because the gate belongs to `2026-11-23-backoff-action-per-leg`.
+- Local-path scrub over the whole PR diff (code, docs, knowledge, openspec, devstate, commit messages): removed a local Go install path from `knowledge/research/std_go_net-http_body-read-deadline/notes.md` and two "session scratchpad" mentions from `explore.md` (now "kept outside the repository" and "local throw-away probe"). No user folder, session id, or tool attribution remains. Repository URLs (`github.com/<owner>/<repo>`) are public and stay.
+- Out of scope, pre-existing on master: `openspec/specs/core_plugin_appsec_failure-action/spec.md` requirement "Three AppSec block booleans are removed" and `docs/configuration.md` "(was …)" defaults describe history. Not changed here (spec librarian / docs owner call).

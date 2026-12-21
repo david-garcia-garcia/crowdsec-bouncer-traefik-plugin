@@ -2,7 +2,7 @@
 
 How a Go `net/http` handler can stop an in-flight read of the inbound request body at a deadline, per protocol, and what error that read returns.
 
-Fetched: 2026-11-14. Revised: 2026-11-23 (ported from the superseded PR #204 branch; 2026-11-23 probe added). Pin: Go 1.25.6 (`golang/go@go1.25.6`, local `C:\Program Files\Go\src\net\http`). Permalinks: `https://github.com/golang/go/blob/go1.25.6/src/net/http/<file>`.
+Fetched: 2026-11-14. Revised: 2026-11-23 (ported from the superseded PR #204 branch; 2026-11-23 probe added). Pin: Go 1.25.6 (`golang/go@go1.25.6`, read from the local Go 1.25.6 `src/net/http` tree). Permalinks: `https://github.com/golang/go/blob/go1.25.6/src/net/http/<file>`.
 
 ## Which abort works on which protocol
 

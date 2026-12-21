@@ -30,6 +30,7 @@ _Avoid_: unreadable body, streaming drop, idle timeout, a per-leg private timer
 - `pkg/appsec/query.go` (`newAppsecBodyRequest`)
 - `pkg/modsecurity/inspect.go` (`Inspect`)
 - `pkg/bouncer/bouncer_serve_waf.go`
+- `zzz_servehttp_body_read_bound_test.go` (`TestServeHTTP_BodyReadBound`)
 
 ## Gotchas
 
@@ -38,5 +39,6 @@ _Avoid_: unreadable body, streaming drop, idle timeout, a per-leg private timer
 - Classify the deadline before the disconnect: on HTTP/1.1 `SetReadDeadline` also cancels the request context, which `IsClientGone` would read as a client that left. `bufferBody` reports `timedOut` from `!timer.Stop()` and `ReadBody` checks it first.
 - The deadline only cuts. The timer callback (`cutBodyRead`) sets the connection read deadline to now, or closes the body when `ctrl` is nil or `SetReadDeadline` fails (that cuts HTTP/2 only). The success path never touches the read deadline, so Traefik's `readTimeout` still bounds the rest of an oversize body. A body with a declared `Content-Length` starts no timer.
 - Keep `ctrl` the concrete `*http.ResponseController`. Under Yaegi an interface holding it panics in the `time.AfterFunc` callback (`pkg/wafhop/zzz_yaegi_body_read_deadline_test.go`). No `select` and no goroutine of our own on this path.
+- One request reads at most the largest leg limit plus one byte, also with every limit omitted and with `appsecBodyLimit` `0` or negative. `TestServeHTTP_BodyReadBound` proves it through `New` + `ServeHTTP` with a lazily generated 2 GiB body; keep it green when a leg or a limit default changes.
 - A reused body still goes through this leg's limit: AppSec may buffer 10 MiB whole and ModSec must still answer 413 over 8 MiB.
 - There is no method list for bodies. ModSec forwards any readable body to the sidecar and CRS decides (rules 920170/920171 block a body on GET/HEAD). Do not add a deny-verbs check to a leg or to this package.

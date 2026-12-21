@@ -20,7 +20,7 @@ The round-1 design is on the branch and merged with current `master` (`git merge
 
 ### Round 2: bound test probe (reproduce)
 
-Probe: a throw-away test in the package root (saved at the session scratchpad, removed from the tree; `git status` clean afterwards), Go 1.25 native. Real `CreateConfig()` + `New()` + `ServeHTTP` with `httptest.NewRecorder()`; LAPI live stub (`liveLAPI`, `zzz_plugin_test.go:40`); one `httptest.Server` as AppSec and ModSec stub that drains the body and answers 200; a request body that generates 2 GiB lazily (copies from a fixed 64 KiB chunk, counts bytes handed out, never allocates the total); `next` records the counter on entry and does not read. Only the listed keys are set; everything else is the `CreateConfig` default.
+Probe: a throw-away test in the package root (kept outside the repository, removed from the tree; `git status` clean afterwards), Go 1.25 native. Real `CreateConfig()` + `New()` + `ServeHTTP` with `httptest.NewRecorder()`; LAPI live stub (`liveLAPI`, `zzz_plugin_test.go:40`); one `httptest.Server` as AppSec and ModSec stub that drains the body and answers 200; a request body that generates 2 GiB lazily (copies from a fixed 64 KiB chunk, counts bytes handed out, never allocates the total); `next` records the counter on entry and does not read. Only the listed keys are set; everything else is the `CreateConfig` default.
 
 | Case | Keys set | `ContentLength` / `ProtoMajor` | Status | Counter at `next` | Counter after `ServeHTTP` | Time |
 |---|---|---|---|---|---|---|
@@ -113,7 +113,7 @@ Two legs on one request: AppSec runs first. A body AppSec buffered whole is reus
 ### Round 1: reproduce
 
 - Unit, HEAD `f8a7a4ad`: `go test ./pkg/wafhop/ ./pkg/appsec/ ./pkg/modsecurity/ -run 'TestIsBodyUnreadable|TestIsMethodWithBody|unreadableBody|streamingDoesNotBlock|dropUnreadableBody|zeroBodyLimitForwardsPost' -count=1` → all 11 tests PASS: the tree asserts today's drop on AppSec, the passthrough bypass on ModSec, and the gate skip.
-- Restic shape and deadline cut, Go 1.25.6 plain `net/http` (probe in session scratchpad, not in tree; recorded in `knowledge/research/std_go_net-http_body-read-deadline/`). Handler: `time.AfterFunc(300ms)` → `http.NewResponseController(w).SetReadDeadline(time.Now())` (fallback `Body.Close`), capped `io.ReadAll`, `fired := !timer.Stop()`, then 400:
+- Restic shape and deadline cut, Go 1.25.6 plain `net/http` (local throw-away probe, not in tree; recorded in `knowledge/research/std_go_net-http_body-read-deadline/`). Handler: `time.AfterFunc(300ms)` → `http.NewResponseController(w).SetReadDeadline(time.Now())` (fallback `Body.Close`), capped `io.ReadAll`, `fired := !timer.Stop()`, then 400:
 
 | Request | Read result | `fired` | `ctx.Err()` | today's `IsClientGone` | Client saw |
 |---|---|---|---|---|---|
