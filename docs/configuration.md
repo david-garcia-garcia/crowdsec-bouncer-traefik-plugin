@@ -331,6 +331,7 @@ Rules that, for matching requests, skip checks or force a ban or captcha. Each r
 - A `bypass`, `bypassLapi`, `bypassAppsec`, `bypassModsec` or `bypassRateLimit` rule with a `path` only skips checks when the path can be read one way. If the request path has percent-encoding (`%2F`, `%20`...), `;`, `\`, `*`, or `.`, `..` or empty segments, the rule still applies its `captcha` but skips nothing. Some backends read such paths differently: Java servers read `/health/..;/admin` as `/admin`. Anchoring the pattern does not prevent this; this check does.
 - `bypass*` rules never skip AppSec under `/crowdsec-internal/challenge/` (see [bot detection](concepts.md#appsec)).
 - `bypassCaptcha` skips no check. Where a captcha would be served, the request goes through; bans still apply. It wins over a `captcha` action of another matching rule. Its `path` is matched as written, without the check of the previous point. See [Keep captchas off API routes](how-to/captcha-off-api-routes.md) for where it applies and where it does not.
+- On a router that runs AppSec, a `headers` key in the `X-Crowdsec-Appsec-` namespace is rejected at startup: that router removes those headers from every request before rules are matched (see [AppSec](#appsec)).
 
 ```yaml
 bouncerActionRules:
@@ -383,13 +384,13 @@ Client IPs or ranges that skip all checks, the rate limit, AppSec, and ModSec in
 
 `map[string]string` · default `{}`
 
-Maps a CrowdSec scope (country, AS, or any custom one) to the request header holding its value. See [Decisions](concepts.md#decisions).
+Maps a CrowdSec scope (country, AS, or any custom one) to the request header holding its value. See [Decisions](concepts.md#decisions). On a router that runs AppSec, no header name in the `X-Crowdsec-Appsec-` namespace is accepted here (startup fails), because that router removes those headers from every request (see [AppSec](#appsec)).
 
 #### `bouncerForwardedHeadersCustomName`
 
 `string` · default `"X-Forwarded-For"`
 
-Header holding the real client IP. Only read when the connection comes from an IP in `bouncerForwardedHeadersTrustedIps`. For `X-Forwarded-For`, trusted proxy IPs are skipped from right to left and the first other address is used. Use `X-Real-Ip` only if your front proxy (e.g. nginx or HAProxy) sets it: Traefik fills it in with the connecting IP when missing, so behind Cloudflare it would hold Cloudflare's address. Behind Cloudflare, use `CF-Connecting-IP`.
+Header holding the real client IP. Only read when the connection comes from an IP in `bouncerForwardedHeadersTrustedIps`. For `X-Forwarded-For`, trusted proxy IPs are skipped from right to left and the first other address is used. Use `X-Real-Ip` only if your front proxy (e.g. nginx or HAProxy) sets it: Traefik fills it in with the connecting IP when missing, so behind Cloudflare it would hold Cloudflare's address. Behind Cloudflare, use `CF-Connecting-IP`. On a router that runs AppSec, no header name in the `X-Crowdsec-Appsec-` namespace is accepted here (startup fails), because that router removes those headers from every request (see [AppSec](#appsec)).
 
 #### `bouncerForwardedHeadersInsecure`
 
@@ -455,7 +456,7 @@ HTTP status for a ban from the LAPI, a failure action, or an action rule. It doe
 
 `string` · default `""`
 
-Request header copied into the ban page as `{{ .TraceID }}`. See [Put a request id on the ban page](how-to/request-id-on-ban-page.md).
+Request header that carries a request id. Its first value, when it is 1 to 200 letters, digits, `_`, `.`, `:`, or `-`, is copied into the ban page as `{{ .TraceID }}` and, on a router that runs AppSec, sent to AppSec as `X-Crowdsec-Appsec-Transaction-Id`, which CrowdSec logs as the request's `request_uuid`. Any other value is left out of both, and CrowdSec generates its own id. The header must be set by a trusted proxy or CDN: a client that can send it chooses the `request_uuid`. On a router that runs AppSec, no header name in the `X-Crowdsec-Appsec-` namespace is accepted here (startup fails), because that router removes those headers from every request (see [AppSec](#appsec)). See [Put a request id on the ban page](how-to/request-id-on-ban-page.md).
 
 ### LAPI
 
@@ -613,6 +614,8 @@ Redis database.
 
 How the middleware that connects to AppSec (`appsecEnabled: true`) reaches it. See [AppSec](concepts.md#appsec).
 
+A router that runs AppSec (`bouncerEnabled` with `appsecEnabled` or `appsecInstanceName`) removes every client header whose name starts with `X-Crowdsec-Appsec-` (any casing) from each request, before any check. Neither AppSec nor ModSec nor the backend receives such a header, so a client cannot choose a CrowdSec AppSec field such as the transaction id. The only `X-Crowdsec-Appsec-*` headers AppSec receives are the ones the plugin sets. Routers without AppSec pass those headers through.
+
 #### `appsecHost`
 
 `string` · default `"crowdsec:7422"`
@@ -729,7 +732,7 @@ The rate-limit policy and its Redis connection. Every setting below is read only
 
 `[]object` · default `[]`
 
-The rate-limit buckets, checked in list order. Required when `rateLimitEnabled` is `true`. Each bucket has a unique `name` (no `:`), optional conditions (`method`, `path`, `host`, `headers`, `cookies`, as in `bouncerActionRules`; none means every request), `key` (list of `from`: `ip`, `header`, `cookie`, `query`, `host`, `path`, `method`, with `name` for `header`/`cookie`/`query`, optional `pattern` with a capture group, and `ipv4Prefix` / `ipv6Prefix` for `ip`), `requests` (at least 1), `window` (a duration in whole seconds, at least `1s`), `burst` (only with `rateLimitAlgorithm: tokenBucket`, at least 1, default `requests`), `action` (`ratelimit` by default, `captcha`, or `log`; `deny` fails at startup), and `final` (default `false`). `algorithm` on a bucket fails at startup: use `rateLimitAlgorithm`. Read only on the middleware with `rateLimitEnabled`. See [Limit how often a client calls a route](rate-limit.md).
+The rate-limit buckets, checked in list order. Required when `rateLimitEnabled` is `true`. Each bucket has a unique `name` (no `:`), optional conditions (`method`, `path`, `host`, `headers`, `cookies`, as in `bouncerActionRules`; none means every request), `key` (list of `from`: `ip`, `header`, `cookie`, `query`, `host`, `path`, `method`, with `name` for `header`/`cookie`/`query`, optional `pattern` with a capture group, and `ipv4Prefix` / `ipv6Prefix` for `ip`), `requests` (at least 1), `window` (a duration in whole seconds, at least `1s`), `burst` (only with `rateLimitAlgorithm: tokenBucket`, at least 1, default `requests`), `action` (`ratelimit` by default, `captcha`, or `log`; `deny` fails at startup), and `final` (default `false`). `algorithm` on a bucket fails at startup: use `rateLimitAlgorithm`. Read only on the middleware with `rateLimitEnabled`. On a router that runs AppSec, client headers named `X-Crowdsec-Appsec-*` are removed before buckets read headers (see [AppSec](#appsec)), so there a bucket keyed on such a header is skipped and a `headers` condition on it sees the header as absent. See [Limit how often a client calls a route](rate-limit.md).
 
 #### `rateLimitAlgorithm`
 

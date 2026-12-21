@@ -1,0 +1,16 @@
+issueKey: 2026-12-21-appsec-client-headers-trace-id
+jobName: 2026-12-21-appsec-client-headers-trace-id
+issueHost: local
+issueRef: none
+prHost: github
+ciHost: github
+repoSlug: crowdsec-bouncer-traefik-plugin
+destBranch: master
+qualify: qualified
+src: 54b0e397f322a123
+localTests: passed
+requirement: requirement.md
+comments: none
+explore: explore.md
+change: drop-appsec-client-headers-and-forward-trace-id
+pr: { id: 251, url: https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/251 }

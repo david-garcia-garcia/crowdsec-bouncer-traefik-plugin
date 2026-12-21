@@ -458,3 +458,123 @@ func Test_appsecQuery_oversizedForbiddenResponseBlocks(t *testing.T) {
 		t.Fatalf("Query() returned decision: %#v", decision)
 	}
 }
+
+// appsecNamespaceValuesForTest returns every header in the AppSec namespace on header, keyed as stored.
+func appsecNamespaceValuesForTest(header http.Header) map[string][]string {
+	namespaced := map[string][]string{}
+	for name, values := range header {
+		if configuration.IsAppsecHeaderName(name) {
+			namespaced[name] = values
+		}
+	}
+	return namespaced
+}
+
+// Test_appsecQuery_dropsClientAppsecHeaders proves Query forwards no client header in the AppSec namespace,
+// whatever its casing, and that the plugin's own AppSec headers carry one value each.
+func Test_appsecQuery_dropsClientAppsecHeaders(t *testing.T) {
+	capture := &forwardCaptureRoundTripper{}
+	req := httptest.NewRequest(http.MethodGet, "http://localhost/path", nil)
+	req.ProtoMajor = 0
+	req.ProtoMinor = 9
+	req.Header.Set(crowdsecAppsecTransactionHeader, "client-chosen")
+	req.Header["x-crowdsec-appsec-transaction-id"] = []string{"noncanonical"}
+	req.Header.Set(crowdsecAppsecHTTPVersionHeader, "09")
+	req.Header.Set("X-Crowdsec-Appsec-Foo", "bar")
+	req.Header.Set(crowdsecAppsecIPHeader, "9.9.9.9")
+	req.Header.Set(crowdsecAppsecHostHeader, "spoofed.example")
+	req.Header.Set(crowdsecAppsecHeader, "client-key")
+	req.Header.Set("X-Custom", "1")
+	if _, err := newForwardCaptureClient(capture).Query(withTestAddress(req), Policy{}, nil); err != nil {
+		t.Fatalf("Query() returned error: %v", err)
+	}
+	// Only the headers the plugin sets remain in the namespace, one plugin value each (the test client has an empty key).
+	want := map[string]string{
+		crowdsecAppsecHeader:     "",
+		crowdsecAppsecIPHeader:   "1.2.3.4",
+		crowdsecAppsecVerbHeader: http.MethodGet,
+		crowdsecAppsecHostHeader: "localhost",
+		crowdsecAppsecURIHeader:  "/path",
+		crowdsecAppsecUserAgent:  "",
+	}
+	namespaced := appsecNamespaceValuesForTest(capture.header)
+	if len(namespaced) != len(want) {
+		t.Errorf("AppSec namespace on the AppSec request = %q, want only %v", namespaced, want)
+	}
+	for name, values := range namespaced {
+		wantValue, kept := want[name]
+		if !kept {
+			t.Errorf("client header %s reached AppSec with %q", name, values)
+			continue
+		}
+		if len(values) != 1 || values[0] != wantValue {
+			t.Errorf("%s = %q, want exactly [%q]", name, values, wantValue)
+		}
+	}
+	if got := capture.header.Get("X-Custom"); got != "1" {
+		t.Errorf("X-Custom %q want %q", got, "1")
+	}
+}
+
+// Test_appsecQuery_sendsPolicyTransactionID proves Query sets X-Crowdsec-Appsec-Transaction-Id from the
+// policy, once and over a client value, and sends none when the policy id is empty.
+func Test_appsecQuery_sendsPolicyTransactionID(t *testing.T) {
+	tests := []struct {
+		name          string
+		clientValue   string
+		transactionID string
+		want          []string
+	}{
+		{name: "policy id sent", transactionID: "req-42", want: []string{"req-42"}},
+		{name: "policy id wins over a client value", clientValue: "client-chosen", transactionID: "req-42", want: []string{"req-42"}},
+		{name: "empty policy id sends nothing", want: nil},
+		{name: "empty policy id drops a client value", clientValue: "client-chosen", want: nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			capture := &forwardCaptureRoundTripper{}
+			req := httptest.NewRequest(http.MethodGet, "http://localhost/", nil)
+			if tt.clientValue != "" {
+				req.Header.Set(crowdsecAppsecTransactionHeader, tt.clientValue)
+			}
+			if _, err := newForwardCaptureClient(capture).Query(withTestAddress(req), Policy{TransactionID: tt.transactionID}, nil); err != nil {
+				t.Fatalf("Query() returned error: %v", err)
+			}
+			got := capture.header.Values(crowdsecAppsecTransactionHeader)
+			if len(got) != len(tt.want) || (len(got) == 1 && got[0] != tt.want[0]) {
+				t.Errorf("%s = %q, want %q", crowdsecAppsecTransactionHeader, got, tt.want)
+			}
+		})
+	}
+}
+
+// Test_DropClientAppsecHeaders proves the helper removes every key in the namespace, in any casing,
+// and keeps every other key.
+func Test_DropClientAppsecHeaders(t *testing.T) {
+	tests := []struct {
+		name     string
+		header   http.Header
+		wantKeys []string
+	}{
+		{name: "canonical key", header: http.Header{"X-Crowdsec-Appsec-Transaction-Id": {"a"}}, wantKeys: nil},
+		{name: "lower-case key", header: http.Header{"x-crowdsec-appsec-transaction-id": {"a"}}, wantKeys: nil},
+		{name: "upper-case key", header: http.Header{"X-CROWDSEC-APPSEC-FOO": {"a"}}, wantKeys: nil},
+		{name: "prefix alone is in the namespace", header: http.Header{"X-Crowdsec-Appsec-": {"a"}}, wantKeys: nil},
+		{name: "similar names stay", header: http.Header{"X-Crowdsec-Appsec": {"a"}, "X-Crowdsec-Appsecfoo": {"b"}, "X-Request-Id": {"c"}}, wantKeys: []string{"X-Crowdsec-Appsec", "X-Crowdsec-Appsecfoo", "X-Request-Id"}},
+		{name: "mixed", header: http.Header{"X-Crowdsec-Appsec-Ip": {"a"}, "X-Custom": {"1"}}, wantKeys: []string{"X-Custom"}},
+		{name: "empty", header: http.Header{}, wantKeys: nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			DropClientAppsecHeaders(tt.header)
+			if len(tt.header) != len(tt.wantKeys) {
+				t.Fatalf("keys after drop = %v, want %v", tt.header, tt.wantKeys)
+			}
+			for _, key := range tt.wantKeys {
+				if _, kept := tt.header[key]; !kept {
+					t.Errorf("key %s removed, want kept", key)
+				}
+			}
+		})
+	}
+}

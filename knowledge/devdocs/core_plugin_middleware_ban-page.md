@@ -19,6 +19,7 @@ Ban kind (and captcha fallbacks that ban) share one writer. Pass `headerReason` 
 - The rate-limit `ratelimit` answer (`answerRateLimit`, also for a `captcha` bucket answered as `ratelimit`) is the other direct caller: `handleBanStatusServeHTTP` with `rateLimitStatusCode` (default 429, independent of `remediationStatusCode`), after `Retry-After` is set on `rw` (`core_plugin_ratelimit.md`). The rate-limit failure action `ban` goes through `handleBanServeHTTP`.
 - Do not emit Cache-Control from AppSec relay; copy `user_headers` as they arrive (`core_plugin_appsec`).
 - Pass an explicit `headerReason` into `handleBanServeHTTP` next to template `reason` and metrics `origin`. When `remediationCustomHeader` is set, write `formatRemediationHeader("ban", headerReason, origin)`. Closed reasons never take a third field; `lapi` plus a non-empty origin appends the encoded origin, and `ratelimit` appends the bucket name (`ban:ratelimit:<bucket>`). Do not infer captcha-downgrade / `appsec` / `appsec-challenge-empty` / `appsec-action-empty` from origin alone.
+- `{{ .TraceID }}` is set only when `bouncerTraceHeadersCustomName` is non-empty, from `b.traceID(req)` (`pkg/bouncer/trustedtraceid.go`): the first value of that header when it passes `trustedTraceID` (`^[A-Za-z0-9_.:-]{1,200}$`), else empty. `applyAppsecServeHTTP` passes the same `b.traceID(req)` as `appsec.Policy.TransactionID`, so the ban page and the AppSec `request_uuid` always match. Do not read the header or call `trustedTraceID` anywhere else.
 - Do not share a helper package with captcha `ServeHTTP`. Captcha does not import the closed table; the bouncer formats the challenge-page value.
 
 ## Pattern snippet
@@ -39,6 +40,7 @@ rw.WriteHeader(statusCode)
 - `pkg/bouncer/bouncer_serve_remediation.go` (`handleBanServeHTTP`, `handleBanStatusServeHTTP`)
 - `pkg/bouncer/bouncer_serve_appsec_verdict.go` (`appsecBanStatusCode`)
 - `pkg/bouncer/remediation_header.go`
+- `pkg/bouncer/trustedtraceid.go` (`traceID`, `trustedTraceID`)
 
 ## Gotchas
 

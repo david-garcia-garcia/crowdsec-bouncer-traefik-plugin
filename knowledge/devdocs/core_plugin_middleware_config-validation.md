@@ -69,6 +69,7 @@ _Avoid_: `GetVariable` as a feature-flag check
 - `LapiEnabled` and `CaptchaEnabled` default false. Tests and compose that Open LAPI or own captcha must set the flag true. A set `captchaProvider` does not own captcha.
 - `captcha` on any of the four failure actions (LAPI, LAPI Redis, AppSec, ModSec) or the three backoff actions is legal only when this router has a captcha instance name after owner-fill (`captchaEnabled` omit fills to the Traefik name). Error text names `captcha requires a captcha instance name`.
 - Call `httprule.NewActionSet` on `BouncerActionRules`. An omitted or empty list passes (that setting is off). A fully empty rule (path, host, headers, and cookies absent AND method any) fails `ValidateParams`; a method-only or host-only rule passes. Empty name, colon in name, duplicate name, empty/unknown/duplicate action, or `ban` mixed with other tokens fail. `!!` and a leading `!` with an empty pattern fail. Invalid RE2 fails. Error text names `BouncerActionRules`. `plugin.New` returns a nil handler and that error without opening LAPI. Do not ignore an invalid pattern. Do not fail because captcha is unusable. `ValidateParams` discards the compiled set; `bouncer.New` compiles again to store it.
+- `validateAppsecHeaderNames` runs right after `validateDecisionScopeHeaders` (so after the action-rule compile in `validateParamsRequired`), only on a router that runs AppSec: `BouncerEnabled && (AppsecEnabled || AppsecInstanceName set)` (`routerRunsAppsec`, the condition `plugin.go` `subscribes` sees once `appsec.Prepare` fills an owner's empty name). It rejects a name in the `X-Crowdsec-Appsec-` namespace (`IsAppsecHeaderName`, case-insensitive prefix) in `BouncerTraceHeadersCustomName`, `BouncerForwardedHeadersCustomName`, each `BouncerDecisionScopeHeaders` header, and each `BouncerActionRules[i].Headers` key, because that router strips the namespace from every request before it reads them. Error stems: `BouncerTraceHeadersCustomName: "…" is in the X-Crowdsec-Appsec- namespace, which a router with AppSec removes from every request`, `BouncerDecisionScopeHeaders: header for "<scope>": …`, `BouncerActionRules: rule <i>: headers: …`. A router without AppSec, or with `bouncerEnabled: false`, accepts those names.
 - Own-axis captcha keys are `captchaEnabled` and `captchaInstanceName`. Owner-read settings are `captcha*` / `Captcha*`.
 - Keep the helper's empty-key pass and explicit-`https` CA parse. Do not fail an empty AppSec key at `ValidateParams`.
 - When the knob is false, skip AppSec host, URL, key, and CA even if leftover fields are set.
@@ -112,6 +113,7 @@ if siteKey == "" {
 
 ## Key files
 
+- `pkg/configuration/appsec_header_namespace.go` (`AppsecHeaderPrefix`, `IsAppsecHeaderName`, `validateAppsecHeaderNames`)
 - `pkg/configuration/configuration.go` (`ValidateParams`, `validateEnabledCaptchaSettings`, `validateCaptchaCredentialsAndTemplates`, `GetTemplate`, `TemplateUnavailableReason`, `GetVariable`, `validateLogging`, `validateModsecURL`, `validateFailureAction`, `validateRateLimit`, `RateLimitSyncRateDuration`)
 - `pkg/ratelimit` (`NewBucketSet`)
 - `pkg/httprule` (`New`, `NewActionSet`)

@@ -1,0 +1,29 @@
+# AppSec on the CRS listener 7422 with bouncerTraceHeadersCustomName: the sanitized X-Request-Id value is the
+# AppSec transaction id (CrowdSec request_uuid), and client X-Crowdsec-Appsec-* headers reach neither AppSec nor
+# whoami. Its own router, so the other AppSec cases keep their configuration.
+http:
+  routers:
+    trace-id-appsec:
+      rule: PathPrefix(`/trace-id-appsec`)
+      entryPoints: [web]
+      middlewares: [bouncer-trace-id-appsec]
+      service: whoami@docker
+  middlewares:
+    bouncer-trace-id-appsec:
+      plugin:
+        bouncer:
+          appsecEnabled: "true"
+          appsecHost: crowdsec:7422
+          appsecHttpTimeoutSeconds: "30"
+          appsecKey: c51a1c70000000000000000000000005
+          appsecUnhealthyBackOffPeriodSecs: "0"
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          bouncerTraceHeadersCustomName: X-Request-Id
+          lapiEnabled: "false"
+          logFormat: json
+          logLevel: DEBUG
+          reclaimGraceSeconds: "2"

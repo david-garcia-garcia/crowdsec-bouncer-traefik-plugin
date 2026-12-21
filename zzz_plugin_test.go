@@ -149,6 +149,17 @@ func TestNew_RejectsBeforeOpeningLAPI(t *testing.T) {
 			},
 			want: "BouncerActionRules",
 		},
+		{
+			name:       "trace header in the AppSec namespace on an AppSec router",
+			middleware: "invalid-appsec-trace-header",
+			mutate: func(cfg *configuration.Config) {
+				cfg.BouncerEnabled = true
+				cfg.AppsecEnabled = true
+				cfg.AppsecHost = "crowdsec:7422"
+				cfg.BouncerTraceHeadersCustomName = "X-Crowdsec-Appsec-Request-Id"
+			},
+			want: "BouncerTraceHeadersCustomName",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

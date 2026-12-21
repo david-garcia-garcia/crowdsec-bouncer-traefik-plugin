@@ -69,3 +69,8 @@ description: What CrowdSec CAPI accepts on POST /watchers/login and which fields
 priority: normal
 local: ext_crowdsec_appsec_request-uri/
 description: How CrowdSec v1.8.3 AppSec parses X-Crowdsec-Appsec-Uri, drops a URI with a scheme, and decides the challenge cookie Secure flag.
+
+## AppSec transaction id
+priority: normal
+local: ext_crowdsec_appsec_transaction-id/
+description: How CrowdSec v1.8.3 AppSec uses X-Crowdsec-Appsec-Transaction-Id as request_uuid and Coraza UNIQUE_ID, and which X-Crowdsec-Appsec-* headers it reads and strips.
