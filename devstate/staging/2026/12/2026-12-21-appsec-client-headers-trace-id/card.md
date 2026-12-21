@@ -30,8 +30,8 @@ Proof: unit tests in `pkg/appsec`, `pkg/bouncer`, `pkg/configuration` and the ro
 Ready for review. 0 items remain.
 
 Priority: P2 — a client can spoof the AppSec request id and log correlation today, with limited blast radius (no verdict bypass at the CRS default of 100 % sampling).
-Reviewed head: 73653750
-Owner decision: Required. See Explore Decisions.
+Reviewed head: 8dc73e17
+Owner decision: None.
 
 ## Review scores
 | Measure | Result | What it means |
@@ -73,10 +73,7 @@ None.
 Ticket 2026-12-21-appsec-client-headers-trace-id on branch 2026-12-21-appsec-client-headers-trace-id targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/251; CI build 3ac28cbc succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/251/checks.
 
 ## Explore Decisions
-| Question | Rank | Decision | By |
-| --- | --- | --- | --- |
-| Should the docs warning also mention CRS sampling? | additive asked — one sentence in docs this change writes; requirement "Owner decision 3" names the trusted-proxy warning | assumed — yes, one sentence: when CRS sampling is below 100 %, whoever picks the transaction id also picks whether CRS inspects the request (CRS rule 901410 hashes `UNIQUE_ID`). This is one more reason the header must come from a trusted proxy or CDN. | explore |
-
+None.
 
 ## Findings
 None.
@@ -99,7 +96,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 6 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 736537508c23d2b2f4704c68de1aa6acf779fd50 | Card must match the branch you measured |
+| Reviewed head | 8dc73e170684f71aebc3cf4ede197c799b987aed | Card must match the branch you measured |
 
 ### Stored data model
 None.
