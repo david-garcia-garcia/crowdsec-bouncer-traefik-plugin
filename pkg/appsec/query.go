@@ -2,7 +2,6 @@ package appsec
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,12 +10,13 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
-	"strings"
 	"time"
 
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/admission"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	configuration "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/wafhop"
 )
 
 const (
@@ -27,6 +27,7 @@ const (
 	crowdsecAppsecHeader            = "X-Crowdsec-Appsec-Api-Key"
 	crowdsecAppsecUserAgent         = "X-Crowdsec-Appsec-User-Agent"
 	crowdsecAppsecHTTPVersionHeader = "X-Crowdsec-Appsec-Http-Version"
+	crowdsecAppsecTransactionHeader = "X-Crowdsec-Appsec-Transaction-Id"
 	appsecResponseBodyLimit         = 1 << 20 // 1 MiB
 )
 
@@ -44,24 +45,41 @@ const (
 	ActionChallenge = "challenge"
 )
 
-// Policy is per-route AppSec fallback when the listener does not return a usable verdict.
+// Policy is the per-request AppSec input the bouncer chooses for this router.
+// FailureAction is the fallback when the listener does not return a usable verdict.
+// TransactionID is an already sanitized id sent as X-Crowdsec-Appsec-Transaction-Id; empty sends nothing,
+// and CrowdSec then generates its own request_uuid.
 type Policy struct {
 	FailureAction string
+	TransactionID string
 }
 
 // ErrFailureCaptcha tells the bouncer to run pkg/captcha instead of ban or next.
 var ErrFailureCaptcha = errors.New("failureAction captcha")
 
-// ErrClientDisconnected is a classified client disconnect while buffering a readable body.
+// ErrClientDisconnected is wafhop.ErrClientDisconnected: the client left while its body was buffered.
 // Query MUST NOT call AppSec or apply FailureAction; the bouncer stops without a ban.
-var ErrClientDisconnected = errors.New("appsecQuery:clientDisconnected")
+var ErrClientDisconnected = wafhop.ErrClientDisconnected
+
+// ErrClientBodyRead is wafhop.ErrClientBodyRead: any other failure reading the client body.
+// Query does not call AppSec and does not apply FailureAction; the bouncer answers 400 without a ban.
+var ErrClientBodyRead = wafhop.ErrClientBodyRead
+
+// ErrBodyReadTimeout is wafhop.ErrBodyReadTimeout: a body without Content-Length did not arrive within
+// appsecBodyReadTimeout. Query does not call AppSec and does not apply FailureAction; the bouncer
+// answers 400 whatever the failure action says.
+var ErrBodyReadTimeout = wafhop.ErrBodyReadTimeout
+
+// ErrGateSkip is a denied AppSec admission. Query MUST NOT call AppSec or apply FailureAction;
+// the bouncer answers it with bouncerAppsecBackOffAction.
+var ErrGateSkip = errors.New("appsecQuery:unhealthySkip")
 
 // errAppsecReadBody is the io failure from readCappedAppsecBody (not an oversized body).
 var errAppsecReadBody = errors.New("appsecQuery:readBody")
 
 // resultForFailureAction maps a configured fallback to allow, captcha, or an error ban.
 func resultForFailureAction(action, errMsg string) (*Response, error) {
-	switch configuration.EffectiveFailureAction(action) {
+	switch configuration.EffectiveAppsecFailureAction(action) {
 	case configuration.FailureActionPassthrough:
 		return appsecAllow(), nil
 	case configuration.FailureActionCaptcha:
@@ -69,12 +87,6 @@ func resultForFailureAction(action, errMsg string) (*Response, error) {
 	default:
 		return nil, errors.New(errMsg)
 	}
-}
-
-// resultForFailureActionErr is resultForFailureAction when only an error is needed (request build).
-func resultForFailureActionErr(action, errMsg string) error {
-	_, err := resultForFailureAction(action, errMsg)
-	return err
 }
 
 // Response is the structured AppSec JSON envelope CrowdSec 1.8 returns for a remediation.
@@ -94,30 +106,7 @@ func appsecAllow() *Response {
 	return &Response{Action: ActionAllow}
 }
 
-func isBodyUnreadable(httpReq *http.Request) bool {
-	return httpReq.Body != nil && httpReq.Body != http.NoBody && httpReq.ProtoMajor >= 2 && httpReq.ContentLength < 0
-}
-
-// isClientGoneBodyReadErr reports disconnect or cancel while buffering a readable client body.
-func isClientGoneBodyReadErr(err error) bool {
-	return errors.Is(err, context.Canceled) ||
-		errors.Is(err, context.DeadlineExceeded) ||
-		errors.Is(err, io.ErrUnexpectedEOF)
-}
-
-// isMethodWithBody reports whether an unreadable body on this method is a drop candidate.
-func isMethodWithBody(method string) bool {
-	switch method {
-	case http.MethodPost, http.MethodPut, http.MethodPatch:
-		return true
-	default:
-		return false
-	}
-}
-
-// isMethodWithForwardableBody reports whether a readable body on this method is copied to AppSec.
-// Deliberately wider than isMethodWithBody: a DELETE body is worth inspecting, but an unreadable
-// DELETE body is not a drop candidate. Keep the two sets separate.
+// isMethodWithForwardableBody reports whether a client body on this method is copied to AppSec.
 func isMethodWithForwardableBody(method string) bool {
 	switch method {
 	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
@@ -127,35 +116,43 @@ func isMethodWithForwardableBody(method string) bool {
 	}
 }
 
-// isHopByHopHeader reports whether a header is connection-scoped (RFC 7230 section 6.1, errata 4522)
-// and therefore must not be forwarded to the AppSec listener.
-func isHopByHopHeader(name string) bool {
-	switch strings.ToLower(name) {
-	case "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
-		"te", "trailer", "transfer-encoding", "upgrade":
-		return true
-	default:
-		return false
-	}
-}
-
 // Query forwards the request to this AppSec HTTP client.
 // The status table in the body is the CrowdSec AppSec protocol this method follows.
-func (c *Client) Query(req clientrequest.Request, pol Policy) (*Response, error) {
-	appsecReq, err := c.newAppsecForwardRequest(req, pol)
+//
+// The body is read before admission, so a client error never holds a ticket the gate waits on.
+// ctrl is the inbound request's response controller: a body without Content-Length is read under
+// appsecBodyReadTimeout, and ctrl cuts that read when the deadline fires (nil falls back to
+// closing the body, which cuts HTTP/2 only).
+func (c *Client) Query(req clientrequest.Request, pol Policy, ctrl *http.ResponseController) (*Response, error) {
+	appsecReq, err := c.newAppsecForwardRequest(req, pol.TransactionID, ctrl)
 	if err != nil {
 		return nil, err
+	}
+	ticket, admitErr := c.admitAppsecHop(req)
+	if errors.Is(admitErr, ErrClientDisconnected) {
+		return nil, admitErr
+	}
+	if admitErr != nil {
+		return resultForFailureAction(pol.FailureAction, "appsecQuery:admission")
+	}
+	if !ticket.Admitted {
+		return nil, ErrGateSkip
 	}
 
 	current := c.currentTransport()
 	if current == nil || current.httpClient == nil {
 		c.log.Error("appsecQuery:unreachable")
+		c.gate.Record(ticket, false)
 		return resultForFailureAction(pol.FailureAction, "appsecQuery:unreachable")
 	}
 	res, err := current.httpClient.Do(appsecReq)
 	if err != nil {
-		c.log.Error("appsecQuery:unreachable")
-		return resultForFailureAction(pol.FailureAction, "appsecQuery:unreachable")
+		if wafhop.IsInboundCanceled(req.Request, err) {
+			return nil, ErrClientDisconnected
+		}
+		c.log.Error("appsecQuery:unreachable", "error", err)
+		c.gate.Record(ticket, false)
+		return resultForFailureAction(pol.FailureAction, "appsecQuery:unreachable: "+err.Error())
 	}
 	// Drain every live response, including unexpected statuses, so keep-alive can reuse the slot.
 	defer c.drainResponse(res)
@@ -175,15 +172,20 @@ func (c *Client) Query(req clientrequest.Request, pol Policy) (*Response, error)
 	// and does not use FailureAction. 500 uses FailureAction. 401 uses FailureAction and logs the
 	// protocol sentence. Any other code uses FailureAction and logs a WARN debounced on that message text.
 	if res.StatusCode == http.StatusInternalServerError {
-		logger.Debounced(c.log, slog.LevelInfo, 5*time.Second, "appsecQuery:failure")
+		logger.Debounced(c.log, slog.LevelInfo, 5*time.Second, "appsecQuery:failure", "statusCode", res.StatusCode)
+		c.gate.Record(ticket, false)
 		return resultForFailureAction(pol.FailureAction, "appsecQuery statusCode:500")
 	}
 	if res.StatusCode == http.StatusUnauthorized {
 		logger.Debounced(c.log, slog.LevelWarn, 5*time.Second, msgUnauthenticated)
+		// The listener answered: a wrong key is a configuration error, not an outage, so it does
+		// not spend the gate budget and FailureAction keeps applying on every request.
+		c.gate.Record(ticket, true)
 		return resultForFailureAction(pol.FailureAction, "appsecQuery statusCode:401")
 	}
 	if res.StatusCode != http.StatusOK && res.StatusCode != http.StatusForbidden {
 		logger.Debounced(c.log, slog.LevelWarn, 5*time.Second, msgUnexpectedListenerStatus, "statusCode", res.StatusCode)
+		c.gate.Record(ticket, false)
 		return resultForFailureAction(pol.FailureAction, fmt.Sprintf("appsecQuery statusCode:%d", res.StatusCode))
 	}
 
@@ -191,11 +193,13 @@ func (c *Client) Query(req clientrequest.Request, pol Policy) (*Response, error)
 	if err != nil {
 		// Io errors use FailureAction; oversized bodies stay as dest (allow 200 / error otherwise).
 		if errors.Is(err, errAppsecReadBody) {
-			c.log.Info("appsecQuery:failure")
+			c.log.Info("appsecQuery:failure", "error", err)
+			c.gate.Record(ticket, false)
 			return resultForFailureAction(pol.FailureAction, err.Error())
 		}
 		return nil, err
 	}
+	c.gate.Record(ticket, true)
 	// Only 200 and 403 reach here. interpretAppsecBody turns a missing action into allow or a ban.
 	decision, err := interpretAppsecBody(res.StatusCode, body, c.log)
 	if err != nil {
@@ -204,27 +208,52 @@ func (c *Client) Query(req clientrequest.Request, pol Policy) (*Response, error)
 	return decision, nil
 }
 
+// admitAppsecHop consults the Gate. An unadmitted ticket is a skip. Cancel does not Report.
+func (c *Client) admitAppsecHop(req clientrequest.Request) (admission.Ticket, error) {
+	ticket, allowErr := c.gate.Admit(req.Context())
+	if allowErr != nil {
+		if wafhop.IsInboundCanceled(req.Request, allowErr) {
+			return admission.Ticket{}, ErrClientDisconnected
+		}
+		c.log.Error("fail to admit AppSec request", "error", allowErr)
+		return admission.Ticket{}, allowErr
+	}
+	return ticket, nil
+}
+
+// DropClientAppsecHeaders removes every header in the AppSec control namespace (configuration.AppsecHeaderPrefix)
+// from header, whatever the casing of its key, so only headers the plugin sets can carry AppSec protocol fields.
+func DropClientAppsecHeaders(header http.Header) {
+	// Collect first, then delete, so the map is not changed while it is ranged.
+	var namespaced []string
+	for name := range header {
+		if configuration.IsAppsecHeaderName(name) {
+			namespaced = append(namespaced, name)
+		}
+	}
+	for _, name := range namespaced {
+		delete(header, name)
+	}
+}
+
 // newAppsecForwardRequest builds the AppSec listener request, copying client headers and identity.
-func (c *Client) newAppsecForwardRequest(req clientrequest.Request, pol Policy) (*http.Request, error) {
+// Client headers in the AppSec namespace are dropped; transactionID, when non-empty, becomes the
+// AppSec transaction id (CrowdSec's request_uuid).
+func (c *Client) newAppsecForwardRequest(req clientrequest.Request, transactionID string, ctrl *http.ResponseController) (*http.Request, error) {
 	routeURL := url.URL{
 		Scheme: c.appsecScheme,
 		Host:   c.appsecHost,
 		Path:   c.appsecPath,
 	}
-	appsecReq, err := c.newAppsecBodyRequest(routeURL.String(), req.Request, pol)
+	appsecReq, err := c.newAppsecBodyRequest(routeURL.String(), req.Request, ctrl)
 	if err != nil {
 		return nil, err
 	}
 	// Omit hop-by-hop headers (Transfer-Encoding among them) and the client Content-Length;
 	// the length is rebuilt below from the bytes actually forwarded.
-	for key, headers := range req.Header {
-		if isHopByHopHeader(key) || strings.EqualFold(key, "Content-Length") {
-			continue
-		}
-		for _, value := range headers {
-			appsecReq.Header.Add(key, value)
-		}
-	}
+	wafhop.CopyEndToEndHeaders(appsecReq.Header, req.Header, "Content-Length")
+	// Only the AppSec headers set below reach the listener; a client cannot choose any of them.
+	DropClientAppsecHeaders(appsecReq.Header)
 	// POST is the only outbound method that carries bytes; a bodyless GET gets no length header.
 	if appsecReq.Method == http.MethodPost {
 		appsecReq.Header.Set("Content-Length", strconv.FormatInt(appsecReq.ContentLength, 10))
@@ -238,43 +267,32 @@ func (c *Client) newAppsecForwardRequest(req clientrequest.Request, pol Policy) 
 	appsecReq.Header.Set(crowdsecAppsecIPHeader, req.IPAddrString())
 	appsecReq.Header.Set(crowdsecAppsecVerbHeader, req.Method)
 	appsecReq.Header.Set(crowdsecAppsecHostHeader, req.Host)
-	appsecReq.Header.Set(crowdsecAppsecURIHeader, req.AbsoluteURL())
+	appsecReq.Header.Set(crowdsecAppsecURIHeader, req.OriginFormURI())
 	appsecReq.Header.Set(crowdsecAppsecUserAgent, req.Header.Get("User-Agent"))
 	appsecReq.Header.Set("User-Agent", "Crowdsec-Bouncer-Traefik-Plugin/"+c.pluginVersion)
 	// Two ASCII digits, major then minor, so AppSec can populate r.Proto. Skip 0 so AppSec keeps the listener proto.
 	if req.ProtoMajor > 0 {
 		appsecReq.Header.Set(crowdsecAppsecHTTPVersionHeader, fmt.Sprintf("%d%d", req.ProtoMajor, req.ProtoMinor))
 	}
+	// The bouncer's sanitized trace id; empty lets CrowdSec generate its request_uuid.
+	if transactionID != "" {
+		appsecReq.Header.Set(crowdsecAppsecTransactionHeader, transactionID)
+	}
 	return appsecReq, nil
 }
 
-// newAppsecBodyRequest chooses GET (no, unreadable, or non-body-method body) or POST (copied client
-// body) toward AppSec. The original verb always travels on X-Crowdsec-Appsec-Verb.
-func (c *Client) newAppsecBodyRequest(target string, httpReq *http.Request, pol Policy) (*http.Request, error) {
+// newAppsecBodyRequest chooses POST (copied client body, with or without Content-Length) or GET (no
+// body, or a method whose body is not forwarded) toward AppSec. The original verb always travels on
+// X-Crowdsec-Appsec-Verb.
+func (c *Client) newAppsecBodyRequest(target string, httpReq *http.Request, ctrl *http.ResponseController) (*http.Request, error) {
 	switch {
-	case isBodyUnreadable(httpReq):
-		if isMethodWithBody(httpReq.Method) && configuration.EffectiveFailureAction(pol.FailureAction) != configuration.FailureActionPassthrough {
-			return nil, resultForFailureActionErr(pol.FailureAction, "appsecQuery:unreadableBody dropped")
-		}
-		req, _ := http.NewRequest(http.MethodGet, target, nil)
-		return req, nil
-	case httpReq.Body != nil && httpReq.Body != http.NoBody && isMethodWithForwardableBody(httpReq.Method):
-		// Readable body: cap with LimitReader only when the operator set a positive limit.
-		var bodyBuffer bytes.Buffer
-		bodyReader := io.Reader(httpReq.Body)
-		if c.appsecBodyLimit > 0 {
-			bodyReader = io.LimitReader(httpReq.Body, c.appsecBodyLimit)
-		}
-		teeReader := io.TeeReader(bodyReader, &bodyBuffer)
-		bodyBytes, err := io.ReadAll(teeReader)
+	case wafhop.HasBody(httpReq) && isMethodWithForwardableBody(httpReq.Method):
+		// AppSec forwards the first appsecBodyLimit bytes; the rest still reaches origin.
+		bodyBytes, err := wafhop.ReadBody(httpReq, c.appsecBodyLimit, wafhop.TruncateAtLimit, ctrl, c.bodyReadTimeout)
 		if err != nil {
-			if isClientGoneBodyReadErr(err) {
-				return nil, ErrClientDisconnected
-			}
-			return nil, fmt.Errorf("appsecQuery:GetBody %w", err)
+			return nil, err
 		}
-		httpReq.Body = io.NopCloser(io.MultiReader(&bodyBuffer, httpReq.Body))
-		req, _ := http.NewRequest(http.MethodPost, target, bytes.NewBuffer(bodyBytes))
+		req, _ := http.NewRequest(http.MethodPost, target, bytes.NewReader(bodyBytes))
 		req.ContentLength = int64(len(bodyBytes))
 		return req, nil
 	default:

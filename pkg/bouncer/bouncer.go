@@ -2,21 +2,15 @@
 package bouncer
 
 import (
-	"errors"
-	"html"
 	"log/slog"
 	"net/http"
-	"strings"
 	"sync"
-	"sync/atomic"
 	"text/template"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/appsec"
-	captcha "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/captcha"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	configuration "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionscope"
-	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionstore"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
 	ip "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/ip"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
@@ -25,37 +19,31 @@ import (
 
 // Bouncer is one Traefik router handler. It is not the reclaim value.
 type Bouncer struct {
-	appsecBound              atomic.Value // *appsec.Client; typed nil when empty
+	appsecLeg                legBinding // *appsec.Client
 	appsecFailureAction      string
+	appsecBackOffAction      string // per-router answer while the shared AppSec gate backs off
 	actionRules              *httprule.ActionSet
 	banTemplate              *template.Template
 	banTemplateContentType   string
-	captchaBound             atomic.Value      // *captcha.Client; typed nil when empty
-	trustedClients           *ip.PoolStrategy  // client addresses that skip LAPI and AppSec
+	captchaLeg               legBinding        // *captcha.Client
+	modsecLeg                legBinding        // *modsecurity.Client
+	trustedClients           *ip.PoolStrategy  // client addresses that skip LAPI, AppSec, and ModSec
 	decisionScopeHeaders     map[string]string // CrowdSec header scope → request header
 	enabled                  bool
 	forwardedCustomHeader    string
 	forwardedHeadersInsecure bool
-	lapiBound                atomic.Value // *lapi.Client; typed nil when empty
-	lapiFailureAction        string       // per-router LAPI fallback (not on Client identity)
-	lapiInstanceName         string
-	appsecInstanceName       string
-	captchaInstanceName      string
-	subscribeLAPI            bool
-	subscribeAppSec          bool
-	subscribeCaptcha         bool
-	redisUnreachableBlock    bool  // per-router Redis fail-closed
-	defaultDecisionSeconds   int64 // per-router live-cache TTL passed into LiveLookup
+	lapiLeg                  legBinding // *lapi.Client
+	lapiFailureAction        string     // per-router LAPI fallback (not on Client identity)
+	lapiBackOffAction        string     // per-router answer while the shared live/none LAPI gate backs off
+	lapiRedisFailureAction   string     // per-router action when the LAPI Redis cache read fails
+	modsecFailureAction      string
+	modsecBackOffAction      string // per-router answer while the shared ModSec gate backs off
+	defaultDecisionSeconds   int64  // per-router live-cache TTL passed into LiveLookup
 	log                      *slog.Logger
-	bindingMu                sync.Mutex
-	lapiReceived             *lapi.Client
-	appsecReceived           *appsec.Client
-	captchaReceived          *captcha.Client
-	lapiReceiveSeen          bool
-	appsecReceiveSeen        bool
-	captchaReceiveSeen       bool
+	bindingMu                sync.Mutex // serializes bind / unbind traces of every leg
 	name                     string
 	next                     http.Handler
+	rateLimitLeg             legBinding // *ratelimit.Client: the owner's counter, buckets, and policy
 	remediationCustomHeader  string
 	remediationStatusCode    int
 	trustedHops              *ip.PoolStrategy // hops allowed to set the forwarded client header
@@ -64,13 +52,22 @@ type Bouncer struct {
 }
 
 const msgBanTemplateUnavailable = "crowdsec bouncer ban template unavailable"
-const msgCaptchaUnsubscribed = "crowdsec bouncer captcha unsubscribed"
 
-// New returns a per-router handler. Clients arrive later through ReceiveLAPI, ReceiveAppSec, and ReceiveCaptcha.
-func New(next http.Handler, name string, config *configuration.Config, subscribeLAPI, subscribeAppSec, subscribeCaptcha bool, log *slog.Logger) (*Bouncer, error) {
+// Subscriptions says which published legs a route subscribes to. plugin.go sets a leg when
+// bouncerEnabled is on and that leg's instance name is set.
+type Subscriptions struct {
+	LAPI      bool
+	AppSec    bool
+	Captcha   bool
+	ModSec    bool
+	RateLimit bool
+}
+
+// New returns a per-router handler. Clients arrive later through ReceiveLAPI, ReceiveAppSec, ReceiveCaptcha,
+// ReceiveModSec, and ReceiveRateLimit. trusted are the pools configuration.ValidateParams built from config;
+// New does not build them again.
+func New(next http.Handler, name string, config *configuration.Config, trusted configuration.TrustedIPCheckers, subscriptions Subscriptions, log *slog.Logger) (*Bouncer, error) {
 	log = log.With("traefikName", name)
-	hopChecker, _ := ip.NewChecker(log, config.BouncerForwardedHeadersTrustedIPs)
-	clientChecker, _ := ip.NewChecker(log, config.BouncerClientTrustedIPs)
 	forwardedCustomHeader := config.BouncerForwardedHeadersCustomName
 	if config.BouncerForwardedHeadersInsecure && forwardedCustomHeader == "X-Forwarded-For" {
 		forwardedCustomHeader = "X-Real-Ip"
@@ -83,7 +80,6 @@ func New(next http.Handler, name string, config *configuration.Config, subscribe
 	if err != nil {
 		return nil, err
 	}
-
 	var banTemplate *template.Template
 	var banTemplateContentType string
 	if config.BouncerBanFilePath == "" {
@@ -99,32 +95,41 @@ func New(next http.Handler, name string, config *configuration.Config, subscribe
 	}
 
 	routeHandler := &Bouncer{
-		appsecFailureAction:      configuration.EffectiveFailureAction(config.BouncerAppsecFailureAction),
+		// One binding per published leg; leg is the plugin's reclaim group name.
+		lapiLeg:                  legBinding{leg: "lapi", instanceName: config.LapiInstanceName, subscribed: subscriptions.LAPI},
+		appsecLeg:                legBinding{leg: "appsec", instanceName: config.AppsecInstanceName, subscribed: subscriptions.AppSec},
+		captchaLeg:               legBinding{leg: "captcha", instanceName: config.CaptchaInstanceName, subscribed: subscriptions.Captcha},
+		modsecLeg:                legBinding{leg: "modsec", instanceName: config.ModsecInstanceName, subscribed: subscriptions.ModSec},
+		rateLimitLeg:             legBinding{leg: "ratelimit", instanceName: config.RateLimitInstanceName, subscribed: subscriptions.RateLimit},
+		appsecFailureAction:      configuration.EffectiveAppsecFailureAction(config.BouncerAppsecFailureAction),
+		appsecBackOffAction:      configuration.EffectiveAppsecBackOffAction(config.BouncerAppsecBackOffAction),
 		actionRules:              actionRules,
 		banTemplate:              banTemplate,
 		banTemplateContentType:   banTemplateContentType,
-		trustedClients:           &ip.PoolStrategy{Checker: clientChecker},
+		trustedClients:           &ip.PoolStrategy{Checker: trusted.Client},
 		decisionScopeHeaders:     decisionscope.NormalizeDecisionScopeHeaders(config.BouncerDecisionScopeHeaders),
 		enabled:                  config.BouncerEnabled,
 		forwardedCustomHeader:    forwardedCustomHeader,
 		forwardedHeadersInsecure: config.BouncerForwardedHeadersInsecure,
-		lapiFailureAction:        configuration.EffectiveFailureAction(config.BouncerLapiFailureAction),
-		lapiInstanceName:         config.LapiInstanceName,
-		appsecInstanceName:       config.AppsecInstanceName,
-		captchaInstanceName:      config.CaptchaInstanceName,
-		subscribeLAPI:            subscribeLAPI,
-		subscribeAppSec:          subscribeAppSec,
-		subscribeCaptcha:         subscribeCaptcha,
-		redisUnreachableBlock:    config.BouncerRedisUnreachableBlock,
+		lapiFailureAction:        configuration.EffectiveLapiFailureAction(config.BouncerLapiFailureAction),
+		lapiBackOffAction:        configuration.EffectiveLapiBackOffAction(config.BouncerLapiBackOffAction),
+		modsecFailureAction:      configuration.EffectiveModsecFailureAction(config.BouncerModsecFailureAction),
+		lapiRedisFailureAction:   configuration.EffectiveLapiRedisFailureAction(config.BouncerLapiRedisFailureAction),
+		modsecBackOffAction:      configuration.EffectiveModsecBackOffAction(config.BouncerModsecBackOffAction),
 		defaultDecisionSeconds:   config.LapiDefaultDecisionSeconds,
 		log:                      log,
 		name:                     name,
 		next:                     next,
 		remediationCustomHeader:  config.BouncerRemediationHeadersCustomName,
 		remediationStatusCode:    config.BouncerRemediationStatusCode,
-		trustedHops:              &ip.PoolStrategy{Checker: hopChecker},
+		trustedHops:              &ip.PoolStrategy{Checker: trusted.ForwardedHeaders},
 		traceCustomHeader:        config.BouncerTraceHeadersCustomName,
 		originBasedDecisionRemap: copyOriginBasedDecisionRemap(config.BouncerOriginBasedDecisionRemap),
+	}
+	routeHandler.warnStricterBackOffActions(config, subscriptions)
+	// A router rebuilt without the rate limit drops the owner-unavailable WARN its name still has pending.
+	if !subscriptions.RateLimit {
+		pendingRateLimitOwnerWarnings.forget(name)
 	}
 	// JSON slog prints a nil []string as null; empty lists stay lists.
 	forwardedHeadersTrustedIPs := config.BouncerForwardedHeadersTrustedIPs
@@ -141,39 +146,6 @@ func New(next http.Handler, name string, config *configuration.Config, subscribe
 	return routeHandler, nil
 }
 
-// warnCaptchaSuperseded logs when a captcha rule lost to a ban from another leg.
-func (b *Bouncer) warnCaptchaSuperseded(req clientrequest.Request, match httprule.ActionMatch) {
-	if match.CaptchaName == "" {
-		return
-	}
-	b.log.Warn("warnCaptchaSuperseded", "ip", req.IPAddrString(), "name", match.CaptchaName)
-}
-
-// applyCaptchaRuleServeHTTP queries AppSec unless this rule skips it, then serves the captcha gate when AppSec did not write.
-// False means the gate did not write, and ServeHTTP calls next.
-func (b *Bouncer) applyCaptchaRuleServeHTTP(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch) bool {
-	if !match.SkipAppsec && b.subscribeAppSec && b.applyAppsecServeHTTP(rw, req, match) {
-		return true
-	}
-	return b.handleRemediationServeHTTP(rw, req, decisionscope.CaptchaValue, lapi.OriginPluginRules(match.CaptchaName))
-}
-
-// remediateWarnCaptchaRuleOnBan writes kind and origin.
-// When kind is a ban and a captcha action rule also matched, it warns that the rule lost.
-// False means a captcha kind did not write.
-func (b *Bouncer) remediateWarnCaptchaRuleOnBan(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch, kind, origin string) bool {
-	if decisionscope.RemediationKind(kind) == decisionscope.BannedValue {
-		b.warnCaptchaSuperseded(req, match)
-	}
-	return b.handleRemediationServeHTTP(rw, req, kind, origin)
-}
-
-// banWarnCaptchaRule writes a ban. When a captcha action rule also matched, it warns that the rule lost.
-func (b *Bouncer) banWarnCaptchaRule(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch, reason, headerReason, origin string) {
-	b.warnCaptchaSuperseded(req, match)
-	b.handleBanServeHTTP(rw, req, reason, headerReason, origin)
-}
-
 // ServeHTTP is the per-router middleware handler.
 //
 // none: no stream, no cache; LiveLookup every request.
@@ -185,6 +157,11 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 	if !b.enabled {
 		b.next.ServeHTTP(rw, httpReq)
 		return
+	}
+
+	// On a router with AppSec, no client header in the AppSec namespace reaches any check, leg, or the backend.
+	if b.appsecLeg.subscribed {
+		appsec.DropClientAppsecHeaders(httpReq.Header)
 	}
 
 	// prepare client request
@@ -201,7 +178,7 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 	logger.Trace(b.log, "ServeHTTP", "ip", req.IPAddrString(), "isTrusted", isTrusted)
 	if isTrusted {
 		b.next.ServeHTTP(rw, req.Request)
-		// Trusted clients skip LAPI and AppSec.
+		// Trusted clients skip LAPI, the rate limit, AppSec, and ModSec.
 		return
 	}
 
@@ -211,7 +188,7 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 	}
 
 	// Return ASAP a ban that comes from an action rule
-	match := b.actionRules.Fold(req.Request)
+	match := b.foldActionRules(req)
 	if match.BanName != "" {
 		logger.Trace(b.log, "ServeHTTP", "ip", req.IPAddrString(), "actionRule", match.BanName)
 		b.handleRemediationServeHTTP(rw, req, decisionscope.BannedValue, lapi.OriginPluginRules(match.BanName))
@@ -221,323 +198,30 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 	if b.serveLAPI(rw, req, match) {
 		return
 	}
+	if b.serveRateLimit(rw, req, match) {
+		return
+	}
 	if b.serveAppSec(rw, req, match) {
 		return
 	}
+	if b.serveModSec(rw, req, match) {
+		return
+	}
+	b.enableFullDuplexForUnreadClientBody(rw, req)
 	b.next.ServeHTTP(rw, req.Request)
 }
 
-// serveLAPI reports whether LAPI wrote the response.
-// False means ServeHTTP continues with AppSec. A cleared captcha gate and a widget asset do not write.
-func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch) bool {
-	if match.SkipLapi || !b.subscribeLAPI {
-		return false
+// foldActionRules reduces the action rules for req.
+// The challenge prefix belongs to CrowdSec, not to the site: AppSec must answer it to solve the challenge,
+// so a bypass or bypassAppsec rule that also matches it does not skip AppSec there. LAPI skips stay.
+func (b *Bouncer) foldActionRules(req clientrequest.Request) httprule.ActionMatch {
+	match := b.actionRules.Fold(req)
+	if match.AmbiguousPathName != "" {
+		logger.Trace(b.log, "foldActionRules", "ip", req.IPAddrString(), "ambiguousPathRule", match.AmbiguousPathName)
 	}
-	lapiClient := b.loadedLAPI()
-	if lapiClient == nil {
-		return b.applyLapiFailureAction(rw, req, match, configuration.ReasonLAPI, lapi.OriginPluginLapiFailure)
+	if match.SkipAppsec && isCrowdsecChallengeCallbackPath(req.URL.Path) {
+		logger.Trace(b.log, "foldActionRules", "ip", req.IPAddrString(), "challengePathKeepsAppsec", true)
+		match.SkipAppsec = false
 	}
-	crowdsecMode := lapiClient.Mode()
-
-	// Mapped scope headers for this request. Missing headers are omitted.
-	scopes := decisionscope.RequestScopeValues(b.decisionScopeHeaders, req.Request)
-
-	// live, stream, and alone consult the cache.
-	if crowdsecMode == configuration.LiveMode || crowdsecMode == configuration.StreamMode || crowdsecMode == configuration.AloneMode {
-		kind, origin, originID, lookupErr := lapiClient.LookupRemediation(req.IPAddrString(), req.IPAddr(), scopes)
-		if lookupErr != nil {
-			if errors.Is(lookupErr, decisionstore.ErrUnreachable) && !b.redisUnreachableBlock {
-				b.log.Error("serveLAPI:Get", "ip", req.IPAddrString(), "redisUnreachable", true)
-				return false
-			}
-			b.log.Error("serveLAPI:Get", "ip", req.IPAddrString(), "error", lookupErr)
-			b.banWarnCaptchaRule(rw, req, match, configuration.ReasonTECH, headerReasonCacheFail, lapi.OriginPluginTechCacheFail)
-			return true
-		}
-		kind, origin = b.appliedLAPIRemediation(kind, origin, originID)
-		switch {
-		case decisionscope.IsActiveRemediation(kind):
-			logger.Trace(b.log, "serveLAPI", appendScopesGroup([]any{"ip", req.IPAddrString(), "remediation", kind}, scopes)...)
-			return b.remediateWarnCaptchaRuleOnBan(rw, req, match, kind, b.resolveDroppedOrigin(origin, originID))
-		case kind == decisionscope.NoBannedValue:
-			return false
-		}
-	}
-
-	if crowdsecMode == configuration.StreamMode || crowdsecMode == configuration.AloneMode {
-		if lapiClient.StreamHealthy() {
-			// No decision affecting this IP.
-			return false
-		}
-		logger.Trace(b.log, "serveLAPI", "isCrowdsecStreamHealthy", false, "ip", req.IPAddrString())
-		// Stream/alone never query LAPI per request. Miss is allow or failure action.
-		return b.applyLapiFailureAction(rw, req, match, configuration.ReasonTECH, lapi.OriginPluginTechStreamFail)
-	}
-
-	if crowdsecMode == configuration.LiveMode || crowdsecMode == configuration.NoneMode {
-		kind, origin, lookupErr := lapiClient.LiveLookup(req.IPAddrString(), scopes, b.defaultDecisionSeconds)
-		if lookupErr != nil {
-			b.log.Debug("serveLAPI:LiveLookup", "error", lookupErr.Error())
-			if !decisionscope.IsActiveRemediation(kind) {
-				return b.applyLapiFailureAction(rw, req, match, configuration.ReasonLAPI, lapi.OriginPluginLapiFailure)
-			}
-		}
-		kind, origin = b.appliedLAPIRemediation(kind, origin, 0)
-		if kind == decisionscope.NoBannedValue {
-			return false
-		}
-		logger.Trace(b.log, "serveLAPI:LiveLookup", appendScopesGroup([]any{"ip", req.IPAddrString(), "isBanned", kind}, scopes)...)
-		return b.remediateWarnCaptchaRuleOnBan(rw, req, match, kind, origin)
-	}
-	return true
-}
-
-// serveAppSec reports whether AppSec or a captcha rule wrote the response.
-// A cleared captcha gate or a widget asset did not write. False means ServeHTTP calls next.
-func (b *Bouncer) serveAppSec(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch) bool {
-	if match.CaptchaName != "" {
-		return b.applyCaptchaRuleServeHTTP(rw, req, match)
-	}
-	if match.SkipAppsec {
-		return false
-	}
-	return b.subscribeAppSec && b.applyAppsecServeHTTP(rw, req, match)
-}
-
-// applyLapiFailureAction applies this router's LAPI failure action.
-// Callers are a missing subscribed client, a live lookup error, and an unhealthy stream miss.
-// False means the response was not written, and ServeHTTP continues with AppSec.
-func (b *Bouncer) applyLapiFailureAction(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch, banReason, origin string) bool {
-	switch b.lapiFailureAction {
-	case configuration.FailureActionPassthrough:
-		return false
-	case configuration.FailureActionCaptcha:
-		return b.remediateWarnCaptchaRuleOnBan(rw, req, match, decisionscope.CaptchaValue, origin)
-	default:
-		b.banWarnCaptchaRule(rw, req, match, banReason, headerReasonFromOrigin(origin), origin)
-		return true
-	}
-}
-
-// recordDropped counts a remediating response on the connection usage-metrics window, both the request and the byte series.
-func (b *Bouncer) recordDropped(req clientrequest.Request, origin, remediation string) {
-	if client := b.loadedLAPI(); client != nil {
-		client.IncDropped(origin, req.IPType(), remediation)
-		client.IncDroppedBytes(origin, req.IPType(), req.EstimatedSize())
-	}
-}
-
-// handleBanServeHTTP writes the operator ban template for this client.
-func (b *Bouncer) handleBanServeHTTP(rw http.ResponseWriter, req clientrequest.Request, reason, headerReason, origin string) {
-	b.recordDropped(req, origin, "ban")
-
-	if b.remediationCustomHeader != "" {
-		if value := formatRemediationHeader(headerKindBan, headerReason, origin); value != "" {
-			rw.Header().Set(b.remediationCustomHeader, value)
-		}
-	}
-	rw.Header().Set("Content-Type", b.banTemplateContentType)
-	rw.Header().Set("Cache-Control", "no-cache, no-store")
-	rw.WriteHeader(b.remediationStatusCode)
-	if b.banTemplate == nil || req.Method == http.MethodHead {
-		return
-	}
-	templateData := map[string]string{
-		"RemediationReason": reason,
-		"ClientIP":          req.IPAddrString(),
-		"Domain":            html.EscapeString(captcha.RequestDomain(req.Host)),
-	}
-
-	if b.traceCustomHeader != "" {
-		headerValue := req.Header.Get(b.traceCustomHeader)
-		templateData["TraceID"] = trustedTraceID(headerValue)
-	}
-
-	err := b.banTemplate.Execute(rw, templateData)
-	if err != nil {
-		b.log.Warn("handleBanServeHTTP could not write template to ResponseWriter", "error", err)
-	}
-}
-
-// handleClientDisconnectedServeHTTP sets the client-disconnected remediation header.
-// It does not ban and does not call next. The caller returns so ServeHTTP stops.
-func (b *Bouncer) handleClientDisconnectedServeHTTP(rw http.ResponseWriter, req clientrequest.Request) {
-	logger.Trace(b.log, "client disconnected while buffering AppSec body", "ip", req.IPAddrString())
-	if b.remediationCustomHeader != "" {
-		if value := formatRemediationHeader(headerKindError, headerReasonClientDisconnected, ""); value != "" {
-			rw.Header().Set(b.remediationCustomHeader, value)
-		}
-	}
-}
-
-// resolveDroppedOrigin returns origin when it is set.
-// Otherwise it asks the published LAPI client for the name of originID.
-func (b *Bouncer) resolveDroppedOrigin(origin string, originID uint16) string {
-	if origin != "" {
-		return origin
-	}
-	if originID == 0 {
-		return ""
-	}
-	if client := b.loadedLAPI(); client != nil {
-		return client.OriginName(originID)
-	}
-	return ""
-}
-
-// handleRemediationServeHTTP writes captcha or ban for kind.
-// True means the response was written. A captcha kind returns false for a widget asset or a cleared gate.
-//
-// Captcha kind serves a challenge only when this router subscribed and the
-// client is usable (every method, HEAD included). Unsubscribed captcha kind
-// WARNs crowdsec bouncer captcha unsubscribed then handleBanServeHTTP.
-func (b *Bouncer) handleRemediationServeHTTP(rw http.ResponseWriter, req clientrequest.Request, remediation, origin string) bool {
-	kind := decisionscope.RemediationKind(remediation)
-	logger.Trace(b.log, "handleRemediationServeHTTP", "ip", req.IPAddrString(), "remediation", kind)
-	if kind == decisionscope.CaptchaValue {
-		return b.handleCaptchaKindServeHTTP(rw, req, origin)
-	}
-	b.handleBanServeHTTP(rw, req, configuration.ReasonLAPI, headerReasonFromOrigin(origin), origin)
-	return true
-}
-
-// handleCaptchaKindServeHTTP writes a challenge, a solved-form redirect, or a downgrade ban.
-// False means a widget asset or a cleared gate, and the caller continues.
-func (b *Bouncer) handleCaptchaKindServeHTTP(rw http.ResponseWriter, req clientrequest.Request, origin string) bool {
-	if !b.subscribeCaptcha {
-		b.log.Warn(msgCaptchaUnsubscribed, "leg", "captcha", "instanceName", b.captchaInstanceName)
-		b.handleBanServeHTTP(rw, req, configuration.ReasonLAPI, headerReasonCaptchaDowngrade, origin)
-		return true
-	}
-	captchaClient := b.loadedCaptcha()
-	if captchaClient == nil || !captchaClient.Valid {
-		b.handleBanServeHTTP(rw, req, configuration.ReasonLAPI, headerReasonCaptchaDowngrade, origin)
-		return true
-	}
-
-	// Same-origin widget assets must load while the visitor is still unsolved.
-	if captchaClient.IsCustomResourceRequest(req.Request) {
-		return false
-	}
-
-	// A valid gate cookie plus the challenge marker is a second-tab submit, not origin traffic.
-	if captchaClient.Check(req) {
-		if captchaClient.HasChallengeMarker(req.Request) {
-			captchaClient.WriteSolvedRedirect(rw, req.Request, b.remediationCustomHeader)
-			return true
-		}
-		return false
-	}
-
-	b.recordDropped(req, origin, "captcha")
-	challengeValue := formatRemediationHeader(headerKindCaptcha, headerReasonFromOrigin(origin), origin)
-	captchaClient.ServeHTTP(rw, req, b.remediationCustomHeader, challengeValue)
-	return true
-}
-
-// applyAppsecServeHTTP runs this router's AppSec check.
-// True means the response was written. A missing client uses the AppSec failure action.
-// A query that must not continue writes that remediation. False means the caller may continue.
-func (b *Bouncer) applyAppsecServeHTTP(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch) bool {
-	appsecClient := b.loadedAppSec()
-	if appsecClient == nil {
-		switch b.appsecFailureAction {
-		case configuration.FailureActionPassthrough:
-			return false
-		case configuration.FailureActionCaptcha:
-			return b.handleRemediationServeHTTP(rw, req, decisionscope.CaptchaValue, lapi.OriginPluginAppsecFailure)
-		default:
-			b.warnCaptchaSuperseded(req, match)
-			b.handleBanServeHTTP(rw, req, configuration.ReasonAPPSEC, headerReasonAppsecFailure, lapi.OriginPluginAppsecFailure)
-			return true
-		}
-	}
-	pol := appsec.Policy{
-		FailureAction: b.appsecFailureAction,
-	}
-	decision, err := appsecClient.Query(req, pol)
-	if errors.Is(err, appsec.ErrClientDisconnected) {
-		b.handleClientDisconnectedServeHTTP(rw, req)
-		return true
-	}
-	if errors.Is(err, appsec.ErrFailureCaptcha) {
-		return b.handleRemediationServeHTTP(rw, req, decisionscope.CaptchaValue, lapi.OriginPluginAppsecFailure)
-	}
-	if err != nil {
-		b.log.Debug("applyAppsecServeHTTP", "ip", req.IPAddrString(), "isWaf", true, "error", err)
-		b.warnCaptchaSuperseded(req, match)
-		b.handleBanServeHTTP(rw, req, configuration.ReasonAPPSEC, headerReasonAppsecFailure, lapi.OriginPluginAppsecFailure)
-		return true
-	}
-	if decision == nil || decision.Action == "" || decision.Action == appsec.ActionAllow {
-		return false
-	}
-	switch decision.Action {
-	case appsec.ActionBan:
-		b.warnCaptchaSuperseded(req, match)
-		b.handleBanServeHTTP(rw, req, configuration.ReasonAPPSEC, headerReasonAppsec, "appsec")
-		return true
-	case appsec.ActionChallenge:
-		if decision.UserBodyContent == "" {
-			b.warnCaptchaSuperseded(req, match)
-			b.handleBanServeHTTP(rw, req, configuration.ReasonAPPSEC, headerReasonAppsecChallengeEmpty, "appsec")
-			return true
-		}
-		if match.CaptchaName != "" {
-			return false
-		}
-	}
-	b.handleAppsecResponseServeHTTP(rw, req, decision)
-	return true
-}
-
-// handleAppsecResponseServeHTTP writes a structured AppSec envelope (challenge HTML, cookies, headers) to the client.
-func (b *Bouncer) handleAppsecResponseServeHTTP(rw http.ResponseWriter, req clientrequest.Request, decision *appsec.Response) {
-	b.recordDropped(req, "appsec", "")
-
-	// Copy AppSec-supplied headers, skipping hop-by-hop names and Set-Cookie (cookies have their own field).
-	for name, values := range decision.UserHeaders {
-		if isHopByHopHeader(name) || strings.EqualFold(name, "Set-Cookie") {
-			continue
-		}
-		rw.Header()[http.CanonicalHeaderKey(name)] = values
-	}
-	for _, cookie := range decision.UserCookies {
-		rw.Header().Add("Set-Cookie", cookie)
-	}
-	if b.remediationCustomHeader != "" {
-		if value := formatAppsecRelayHeader(decision.Action); value != "" {
-			rw.Header().Set(b.remediationCustomHeader, value)
-		}
-	}
-	if rw.Header().Get("Content-Type") == "" && b.banTemplateContentType != "" {
-		rw.Header().Set("Content-Type", b.banTemplateContentType)
-	}
-
-	status := decision.HTTPStatus
-	if status == 0 {
-		status = http.StatusOK
-	}
-	if status < 100 || status > 999 {
-		status = b.remediationStatusCode
-	}
-
-	rw.WriteHeader(status)
-
-	if req.Method == http.MethodHead || decision.UserBodyContent == "" {
-		return
-	}
-	if _, err := rw.Write([]byte(decision.UserBodyContent)); err != nil {
-		b.log.Warn("handleAppsecResponseServeHTTP could not write appsec response", "ip", req.IPAddrString(), "error", err)
-	}
-}
-
-// isHopByHopHeader reports names that must not be copied from AppSec onto the client response.
-func isHopByHopHeader(name string) bool {
-	switch http.CanonicalHeaderKey(name) {
-	case "Connection", "Keep-Alive", "Proxy-Authenticate", "Proxy-Authorization", "Te", "Trailers", "Transfer-Encoding", "Upgrade":
-		return true
-	default:
-		return false
-	}
+	return match
 }

@@ -8,27 +8,27 @@ description: How LAPI Clients share one Store keyed by CrowdSec cursor SessionHe
 ## Middleware New
 priority: normal
 local: core_plugin_middleware.md
-description: How Traefik New reclaims a LAPI Client, an AppSec Client, and a captcha Client and returns a per-router Bouncer (`core_plugin_middleware_bouncer`).
+description: How Traefik New reclaims a LAPI Client, an AppSec Client, a captcha Client, a ModSec Client, and the rate-limit Client and returns a per-router Bouncer (`core_plugin_middleware_bouncer`).
 
 ## Ban page
 priority: normal
 local: core_plugin_middleware_ban-page.md
-description: How handleBanServeHTTP writes the operator ban response (status, Content-Type, Cache-Control, optional template).
+description: How handleBanServeHTTP and handleBanStatusServeHTTP write the operator ban response (status, including the relayed AppSec ban http_status and the rate-limit status, Content-Type, Cache-Control, optional template).
 
 ## Instance slots
 priority: normal
 local: core_plugin_middleware_instance-slots.md
-description: How named LAPI, AppSec, and captcha slots Publish and Subscribe through Yaegi-safe atomic.Value.
+description: How named LAPI, AppSec, captcha, ModSec, and rate-limit slots Publish and Subscribe through one published-leg table and Yaegi-safe atomic.Value bindings.
 
 ## Local plugin
 priority: normal
 local: core_plugin_middleware_local-plugin.md
-description: How this unpublished fork is loaded by Traefik (import equals go.mod, localPlugins, no catalog version).
+description: How Traefik loads this fork (import equals go.mod; localPlugins from a checkout, pinned catalog release in install examples).
 
 ## Config validation
 priority: normal
 local: core_plugin_middleware_config-validation.md
-description: How New rejects invalid Traefik Config (ValidateParams) before opening LAPI, including the LogFilePath writability-check handle.
+description: How New rejects invalid Traefik Config (ValidateParams) before opening LAPI.
 
 ## Decision scopes
 priority: normal
@@ -48,7 +48,7 @@ description: How this plugin stores trusted hop and client CIDRs and answers mem
 ## Inbound request
 priority: normal
 local: core_plugin_clientrequest_inbound-request.md
-description: How this plugin holds one inbound request plus GetRemoteIP address plus constructor scheme.
+description: How this plugin holds one inbound request plus GetRemoteIP address, constructor scheme, host name, and origin-form request URI.
 
 ## HTTP request rules
 priority: normal
@@ -139,4 +139,24 @@ description: How eucaptcha posts a solver token to EU CAPTCHA /v1/verify and cla
 priority: normal
 local: core_plugin_middleware_action-rules.md
 description: How bouncerActionRules compile once and fold every matching ban, skip, and captcha token after trusted-IP.
+
+## ModSecurity Client
+priority: normal
+local: core_plugin_modsecurity_client.md
+description: How this plugin reclaims one OWASP CRS sidecar inspect Client.
+
+## ModSecurity inspect
+priority: normal
+local: core_plugin_modsecurity_inspect.md
+description: How this plugin copies an inbound request to the CRS sidecar and classifies allow, copied block, or WAF failure.
+
+## WAF-leg shared request rules
+priority: normal
+local: core_plugin_wafhop_shared-request.md
+description: How AppSec and ModSec share body buffering, the body read deadline, client-gone classification, and the hop-by-hop list through pkg/wafhop while keeping their own limits, timeouts, and fallbacks, and when the bouncer enables full duplex for a body AppSec truncated.
+
+## Rate-limit leg
+priority: normal
+local: core_plugin_ratelimit.md
+description: How the owner opens and publishes the Redis rate-limit Client with its buckets and policy, and how subscribers charge those buckets under their own name between the LAPI and AppSec steps.
 

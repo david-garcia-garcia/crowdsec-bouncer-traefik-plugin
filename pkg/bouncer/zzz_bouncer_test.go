@@ -3,6 +3,7 @@ package bouncer
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"net"
 	"net/http"
@@ -32,9 +33,13 @@ func testClientRequest(req *http.Request, remoteIP string) clientrequest.Request
 	return clientrequest.New(req, remoteIP, parsed)
 }
 
-// continueAfterLAPIForTest is the ServeHTTP tail these tests enter directly: AppSec, then next.
+// continueAfterLAPIForTest is the ServeHTTP tail these tests enter directly: AppSec, then ModSec, then next.
 func continueAfterLAPIForTest(b *Bouncer, rw http.ResponseWriter, req clientrequest.Request) {
-	if b.serveAppSec(rw, req, b.actionRules.Fold(req.Request)) {
+	match := b.foldActionRules(req)
+	if b.serveAppSec(rw, req, match) {
+		return
+	}
+	if b.serveModSec(rw, req, match) {
 		return
 	}
 	b.next.ServeHTTP(rw, req.Request)
@@ -51,7 +56,7 @@ func TestClientRequestRemoteIPIsCanonical(t *testing.T) {
 // TestServeHTTP_NonCanonicalHeaderHitsCanonicalIpBan fails if ServeHTTP keeps the raw
 // header on remoteIP: lookup keys on that string and misses the canonical slot.
 func TestServeHTTP_NonCanonicalHeaderHitsCanonicalIpBan(t *testing.T) {
-	log := logger.New("ERROR", "")
+	log := logger.New("ERROR")
 	lapiClient, store := lapi.NewTestClient(log)
 	store.Put(decisionstore.Decision{Scope: decisionscope.ScopeIP, Value: "2001:db8::1", Kind: decisionscope.BannedValue, DurationSec: 60})
 	clientChecker, err := ip.NewChecker(log, nil)
@@ -91,7 +96,7 @@ func TestServeHTTP_NonCanonicalHeaderHitsCanonicalIpBan(t *testing.T) {
 }
 
 func TestServeHTTP_PackedMemoryBanRecordsCrowdsecOrigin(t *testing.T) {
-	log := logger.New("ERROR", "")
+	log := logger.New("ERROR")
 	lapiClient, store := lapi.NewTestClient(log)
 	lapi.AttachTestMetricsReporter(lapiClient)
 	lapi.SeedLiveSnapshotForTest(store, "203.0.113.10", decisionscope.BannedValue, "crowdsec", 60)
@@ -270,9 +275,9 @@ func testBouncerWithAppsec(t *testing.T, handler http.HandlerFunc, banTemplate *
 		remediationCustomHeader: "X-Remediation",
 		banTemplate:             banTemplate,
 		banTemplateContentType:  "text/html; charset=utf-8",
-		log:                     logger.New("DEBUG", ""),
+		log:                     logger.New("DEBUG"),
 	}
-	bindTestAppSec(b, appsec.NewTestClient(appsecURL, appsecServer.Client(), logger.New("DEBUG", "")))
+	bindTestAppSec(b, appsec.NewTestClient(appsecURL, appsecServer.Client(), logger.New("DEBUG")))
 	return b, appsecServer
 }
 
@@ -312,6 +317,32 @@ func TestHandleNextServeHTTPRelaysStructuredAppsecChallenge(t *testing.T) {
 	}
 }
 
+// testChallengeDropped relays one AppSec challenge envelope on path and returns origin appsec dropped requests and bytes.
+func testChallengeDropped(t *testing.T, method, path string) (requests, bytes int64) {
+	t.Helper()
+	b, appsecServer := testBouncerWithAppsec(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"action":"challenge","http_status":200,"user_body_content":"<html>challenge</html>"}`))
+	}, nil)
+	t.Cleanup(appsecServer.Close)
+	lapiClient, _ := lapi.NewTestClient(logger.New("ERROR"))
+	lapi.AttachTestMetricsReporter(lapiClient)
+	bindTestLAPI(b, lapiClient)
+	rw := httptest.NewRecorder()
+	continueAfterLAPIForTest(b, rw, testClientRequest(httptest.NewRequest(method, "http://example.com"+path, nil), "192.0.2.10"))
+	return lapiClient.TestDroppedCount("appsec", "ipv4", ""), lapiClient.TestDroppedByteCount("appsec", "ipv4")
+}
+
+// TestHandleNextServeHTTPChallengePageIncrementsDroppedOnce counts the challenge page once (requests and bytes) and skips /crowdsec-internal/challenge/submit.
+func TestHandleNextServeHTTPChallengePageIncrementsDroppedOnce(t *testing.T) {
+	if requests, bytes := testChallengeDropped(t, http.MethodGet, "/protected"); requests != 1 || bytes <= 0 {
+		t.Fatalf("protected dropped requests=%d bytes=%d, want 1 and > 0", requests, bytes)
+	}
+	if requests, bytes := testChallengeDropped(t, http.MethodPost, "/crowdsec-internal/challenge/submit"); requests != 0 || bytes != 0 {
+		t.Fatalf("submit dropped requests=%d bytes=%d, want 0 and 0", requests, bytes)
+	}
+}
+
 // TestHandleNextServeHTTPChallengeCSPReplacesAndCookiesStaySeparate proves
 // https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/issues/397:
 // AppSec user_headers of the same name replace (including CSP), and each user_cookies value is its own Set-Cookie.
@@ -345,67 +376,6 @@ func TestHandleNextServeHTTPChallengeCSPReplacesAndCookiesStaySeparate(t *testin
 	}
 	if cookies[0] != "first=one; Path=/" || cookies[1] != "second=two; Path=/" {
 		t.Fatalf("expected each user_cookies value as its own Set-Cookie, got %q", cookies)
-	}
-}
-
-func TestHandleNextServeHTTPRelaysStructuredAppsecCaptcha(t *testing.T) {
-	b, appsecServer := testBouncerWithAppsec(t, func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusForbidden)
-		_, _ = w.Write([]byte(`{
-			"action":"captcha",
-			"http_status":403,
-			"user_body_content":"<html>captcha</html>",
-			"user_cookies":["captcha=pending; Path=/; HttpOnly"],
-			"user_headers":{
-				"Content-Type":["text/html"],
-				"Cache-Control":["no-store"]
-			}
-		}`))
-	}, nil)
-	defer appsecServer.Close()
-
-	recorder := httptest.NewRecorder()
-	continueAfterLAPIForTest(b, recorder, testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/protected", nil), "192.0.2.10"))
-
-	if recorder.Code != http.StatusForbidden {
-		t.Fatalf("expected captcha status 403, got %d", recorder.Code)
-	}
-	if got := recorder.Body.String(); got != "<html>captcha</html>" {
-		t.Fatalf("expected appsec captcha body, got %q", got)
-	}
-	if got := recorder.Header().Get("Content-Type"); got != "text/html" {
-		t.Fatalf("expected Content-Type relayed, got %q", got)
-	}
-	if got := recorder.Header().Get("Set-Cookie"); got != "captcha=pending; Path=/; HttpOnly" {
-		t.Fatalf("expected Set-Cookie relayed, got %q", got)
-	}
-	if got := recorder.Header().Get("X-Remediation"); got != "captcha:appsec" {
-		t.Fatalf("expected custom remediation header captcha:appsec, got %q", got)
-	}
-}
-
-func TestHandleNextServeHTTPEmptyCaptchaBodyRelaysStatus(t *testing.T) {
-	banTemplate, err := template.New("ban").Parse("<html>operator ban for {{.ClientIP}}</html>")
-	if err != nil {
-		t.Fatal(err)
-	}
-	b, appsecServer := testBouncerWithAppsec(t, func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusForbidden)
-		_, _ = w.Write([]byte(`{"action":"captcha","http_status":403}`))
-	}, banTemplate)
-	defer appsecServer.Close()
-
-	recorder := httptest.NewRecorder()
-	continueAfterLAPIForTest(b, recorder, testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/protected", nil), "192.0.2.10"))
-
-	if recorder.Code != http.StatusForbidden {
-		t.Fatalf("expected captcha status 403, got %d", recorder.Code)
-	}
-	if got := recorder.Body.String(); got != "" {
-		t.Fatalf("expected empty captcha body, got %q", got)
-	}
-	if got := recorder.Header().Get("X-Remediation"); got != "captcha:appsec" {
-		t.Fatalf("expected custom remediation header captcha:appsec, got %q", got)
 	}
 }
 
@@ -449,6 +419,67 @@ func TestHandleNextServeHTTPStructuredBanKeepsBanTemplate(t *testing.T) {
 	}
 	if got := recorder.Header().Get("X-Remediation"); got != "ban:appsec" {
 		t.Fatalf("expected remediation header ban:appsec, got %q", got)
+	}
+}
+
+// TestHandleNextServeHTTPAppsecBanStatus proves an AppSec ban reaches the client with its http_status.
+// Upstream https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/issues/421: the listener
+// answers 403 with {"action":"ban","http_status":429} for RateLimit(). Upstream
+// https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/pull/436 relays any http_status from
+// 200 to 599 (SetReturnCode(), user_blocked_http_code). Zero, missing, or out-of-range values keep
+// remediationStatusCode.
+func TestHandleNextServeHTTPAppsecBanStatus(t *testing.T) {
+	tests := []struct {
+		name                  string
+		envelope              string
+		method                string
+		remediationStatusCode int
+		wantStatus            int
+		wantBody              string
+	}{
+		{name: "rate limit", envelope: `{"action":"ban","http_status":429}`, method: http.MethodGet, remediationStatusCode: http.StatusForbidden, wantStatus: http.StatusTooManyRequests, wantBody: "<html>ban 192.0.2.10</html>"},
+		{name: "rate limit wins over configured status", envelope: `{"action":"ban","http_status":429}`, method: http.MethodGet, remediationStatusCode: http.StatusServiceUnavailable, wantStatus: http.StatusTooManyRequests, wantBody: "<html>ban 192.0.2.10</html>"},
+		{name: "rate limit HEAD has no body", envelope: `{"action":"ban","http_status":429}`, method: http.MethodHead, remediationStatusCode: http.StatusForbidden, wantStatus: http.StatusTooManyRequests, wantBody: ""},
+		{name: "plain ban", envelope: `{"action":"ban","http_status":403}`, method: http.MethodGet, remediationStatusCode: http.StatusForbidden, wantStatus: http.StatusForbidden, wantBody: "<html>ban 192.0.2.10</html>"},
+		{name: "default 403 wins over configured status", envelope: `{"action":"ban","http_status":403}`, method: http.MethodGet, remediationStatusCode: http.StatusServiceUnavailable, wantStatus: http.StatusForbidden, wantBody: "<html>ban 192.0.2.10</html>"},
+		{name: "custom user code", envelope: `{"action":"ban","http_status":418}`, method: http.MethodGet, remediationStatusCode: http.StatusForbidden, wantStatus: http.StatusTeapot, wantBody: "<html>ban 192.0.2.10</html>"},
+		{name: "lowest relayed code", envelope: `{"action":"ban","http_status":200}`, method: http.MethodGet, remediationStatusCode: http.StatusForbidden, wantStatus: http.StatusOK, wantBody: "<html>ban 192.0.2.10</html>"},
+		{name: "highest relayed code", envelope: `{"action":"ban","http_status":599}`, method: http.MethodGet, remediationStatusCode: http.StatusForbidden, wantStatus: 599, wantBody: "<html>ban 192.0.2.10</html>"},
+		{name: "no content code has no body", envelope: `{"action":"ban","http_status":204}`, method: http.MethodGet, remediationStatusCode: http.StatusForbidden, wantStatus: http.StatusNoContent, wantBody: ""},
+		{name: "invalid user code", envelope: `{"action":"ban","http_status":99}`, method: http.MethodGet, remediationStatusCode: http.StatusForbidden, wantStatus: http.StatusForbidden, wantBody: "<html>ban 192.0.2.10</html>"},
+		{name: "informational code", envelope: `{"action":"ban","http_status":199}`, method: http.MethodGet, remediationStatusCode: http.StatusServiceUnavailable, wantStatus: http.StatusServiceUnavailable, wantBody: "<html>ban 192.0.2.10</html>"},
+		{name: "code above range", envelope: `{"action":"ban","http_status":600}`, method: http.MethodGet, remediationStatusCode: http.StatusServiceUnavailable, wantStatus: http.StatusServiceUnavailable, wantBody: "<html>ban 192.0.2.10</html>"},
+		{name: "missing http_status", envelope: `{"action":"ban"}`, method: http.MethodGet, remediationStatusCode: http.StatusServiceUnavailable, wantStatus: http.StatusServiceUnavailable, wantBody: "<html>ban 192.0.2.10</html>"},
+	}
+	banTemplate, err := template.New("ban").Parse("<html>ban {{.ClientIP}}</html>")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			b, appsecServer := testBouncerWithAppsec(t, func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(http.StatusForbidden)
+				_, _ = w.Write([]byte(tt.envelope))
+			}, banTemplate)
+			defer appsecServer.Close()
+			b.remediationStatusCode = tt.remediationStatusCode
+
+			recorder := httptest.NewRecorder()
+			continueAfterLAPIForTest(b, recorder, testClientRequest(httptest.NewRequest(tt.method, "http://example.com/login", nil), "192.0.2.10"))
+
+			if recorder.Code != tt.wantStatus {
+				t.Fatalf("expected status %d, got %d", tt.wantStatus, recorder.Code)
+			}
+			if got := recorder.Body.String(); got != tt.wantBody {
+				t.Fatalf("expected the operator ban page %q, got %q", tt.wantBody, got)
+			}
+			if got := recorder.Header().Get("X-Remediation"); got != "ban:appsec" {
+				t.Fatalf("expected remediation header ban:appsec, got %q", got)
+			}
+			if got := recorder.Header().Get("Cache-Control"); got != "no-cache, no-store" {
+				t.Fatalf("expected the ban Cache-Control, got %q", got)
+			}
+		})
 	}
 }
 
@@ -555,13 +586,101 @@ func TestHandleNextServeHTTPAllowCallsNext(t *testing.T) {
 		next: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 			nextCalled = true
 		}),
-		log: logger.New("ERROR", ""),
+		log: logger.New("ERROR"),
 	}
-	bindTestAppSec(b, appsec.NewTestClient(appsecURL, appsecServer.Client(), logger.New("ERROR", "")))
+	bindTestAppSec(b, appsec.NewTestClient(appsecURL, appsecServer.Client(), logger.New("ERROR")))
 	continueAfterLAPIForTest(b, httptest.NewRecorder(), testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/protected", nil), "192.0.2.10"))
 	if !nextCalled {
 		t.Fatal("next handler should be called for allow")
 	}
+}
+
+// TestHandleNextServeHTTPAllowKeepsChallengePathsFromOrigin proves AppSec allow
+// (and unpublished passthrough) on /crowdsec-internal/challenge/ is 404, not origin.
+func TestHandleNextServeHTTPAllowKeepsChallengePathsFromOrigin(t *testing.T) {
+	appsecServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"action":"allow"}`))
+	}))
+	t.Cleanup(appsecServer.Close)
+	appsecURL, err := url.Parse(appsecServer.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	newAllowBouncer := func() (*Bouncer, *bool) {
+		nextCalled := false
+		b := &Bouncer{
+			next: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+				nextCalled = true
+			}),
+			log: logger.New("ERROR"),
+		}
+		bindTestAppSec(b, appsec.NewTestClient(appsecURL, appsecServer.Client(), logger.New("ERROR")))
+		return b, &nextCalled
+	}
+
+	t.Run("custom.js", func(t *testing.T) {
+		b, nextCalled := newAllowBouncer()
+		rw := httptest.NewRecorder()
+		continueAfterLAPIForTest(b, rw, testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/crowdsec-internal/challenge/custom.js", nil), "192.0.2.10"))
+		if *nextCalled {
+			t.Fatal("next must not run for an unanswered challenge path")
+		}
+		if rw.Code != http.StatusNotFound {
+			t.Fatalf("status=%d want 404", rw.Code)
+		}
+	})
+	t.Run("protected", func(t *testing.T) {
+		b, nextCalled := newAllowBouncer()
+		continueAfterLAPIForTest(b, httptest.NewRecorder(), testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/protected", nil), "192.0.2.10"))
+		if !*nextCalled {
+			t.Fatal("next handler should be called for allow outside the challenge prefix")
+		}
+	})
+	t.Run("unpublished passthrough custom.js", func(t *testing.T) {
+		nextCalled := false
+		b := &Bouncer{
+			appsecLeg:           legBinding{subscribed: true},
+			appsecFailureAction: configuration.FailureActionPassthrough,
+			log:                 logger.New("ERROR"),
+			next: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+				nextCalled = true
+			}),
+		}
+		rw := httptest.NewRecorder()
+		continueAfterLAPIForTest(b, rw, testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/crowdsec-internal/challenge/custom.js", nil), "192.0.2.10"))
+		if nextCalled {
+			t.Fatal("next must not run for unpublished AppSec passthrough on a challenge path")
+		}
+		if rw.Code != http.StatusNotFound {
+			t.Fatalf("status=%d want 404", rw.Code)
+		}
+	})
+	// A bypassAppsec rule does not skip AppSec on the challenge prefix, so the 404 guard still applies.
+	t.Run("appsec bypass rule custom.js", func(t *testing.T) {
+		b, nextCalled := newAllowBouncer()
+		b.actionRules = mustPathAction(t, "appsec", "^/crowdsec-internal/challenge/", httprule.ActionBypassAppsec)
+		rw := httptest.NewRecorder()
+		continueAfterLAPIForTest(b, rw, testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/crowdsec-internal/challenge/custom.js", nil), "192.0.2.10"))
+		if *nextCalled || rw.Code != http.StatusNotFound {
+			t.Fatalf("next=%v status=%d, want 404 and no next: a bypass rule must not skip AppSec on the challenge prefix", *nextCalled, rw.Code)
+		}
+	})
+	t.Run("appsec not subscribed custom.js", func(t *testing.T) {
+		nextCalled := false
+		b := &Bouncer{
+			log: logger.New("ERROR"),
+			next: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+				nextCalled = true
+			}),
+		}
+		rw := httptest.NewRecorder()
+		continueAfterLAPIForTest(b, rw, testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/crowdsec-internal/challenge/custom.js", nil), "192.0.2.10"))
+		if !nextCalled || rw.Code == http.StatusNotFound {
+			t.Fatalf("next=%v status=%d, want next called and no 404 without AppSec", nextCalled, rw.Code)
+		}
+	})
 }
 
 // failingBodyForDisconnectTest simulates a readable POST whose Read fails mid-copy.
@@ -600,7 +719,7 @@ func TestHandleNextServeHTTP_clientDisconnected(t *testing.T) {
 	}
 	var logBuf bytes.Buffer
 	traceLog := slog.New(slog.NewJSONHandler(&logBuf, &slog.HandlerOptions{Level: logger.LevelTrace}))
-	lapiClient, _ := lapi.NewTestClient(logger.New("ERROR", ""))
+	lapiClient, _ := lapi.NewTestClient(logger.New("ERROR"))
 	lapi.AttachTestMetricsReporter(lapiClient)
 	nextCalled := false
 	b := &Bouncer{
@@ -613,7 +732,7 @@ func TestHandleNextServeHTTP_clientDisconnected(t *testing.T) {
 		log:                     traceLog,
 	}
 	bindTestLAPI(b, lapiClient)
-	bindTestAppSec(b, appsec.NewTestClient(appsecURL, appsecServer.Client(), logger.New("ERROR", "")))
+	bindTestAppSec(b, appsec.NewTestClient(appsecURL, appsecServer.Client(), logger.New("ERROR")))
 	req := httptest.NewRequest(http.MethodPost, "http://example.com/upload", failingBodyForDisconnectTest{err: context.Canceled})
 	req.ContentLength = 100
 	rw := &statusWatchRecorder{ResponseRecorder: httptest.NewRecorder()}
@@ -634,7 +753,7 @@ func TestHandleNextServeHTTP_clientDisconnected(t *testing.T) {
 		t.Fatalf("dropped ban count=%d want 0", got)
 	}
 	logged := logBuf.String()
-	if !strings.Contains(logged, "client disconnected while buffering AppSec body") {
+	if !strings.Contains(logged, "client disconnected while buffering the request body") {
 		t.Fatalf("TRACE log missing disconnect line: %s", logged)
 	}
 
@@ -651,6 +770,92 @@ func TestHandleNextServeHTTP_clientDisconnected(t *testing.T) {
 	})
 }
 
+// newBodyReadTestBouncer is a bouncer with AppSec and LAPI metrics whose origin and AppSec hits are counted.
+func newBodyReadTestBouncer(t *testing.T, failureAction string) (*Bouncer, *lapi.Client, *bool, *int) {
+	t.Helper()
+	appsecHits := new(int)
+	appsecServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		*appsecHits++
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(appsecServer.Close)
+	appsecURL, err := url.Parse(appsecServer.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lapiClient, _ := lapi.NewTestClient(logger.New("ERROR"))
+	lapi.AttachTestMetricsReporter(lapiClient)
+	nextCalled := new(bool)
+	b := &Bouncer{
+		next: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+			*nextCalled = true
+		}),
+		appsecFailureAction:     failureAction,
+		remediationStatusCode:   http.StatusForbidden,
+		remediationCustomHeader: "X-Remediation",
+		log:                     logger.New("ERROR"),
+	}
+	bindTestLAPI(b, lapiClient)
+	bindTestAppSec(b, appsec.NewTestClient(appsecURL, appsecServer.Client(), logger.New("ERROR")))
+	return b, lapiClient, nextCalled, appsecHits
+}
+
+// TestHandleNextServeHTTP_clientBodyRead covers upstream PR #401: a client body that cannot be read
+// whole while the client is still connected is answered 400, never a ban, whatever the failure action.
+func TestHandleNextServeHTTP_clientBodyRead(t *testing.T) {
+	for _, failureAction := range []string{configuration.FailureActionBan, configuration.FailureActionPassthrough, configuration.FailureActionCaptcha} {
+		t.Run(failureAction, func(t *testing.T) {
+			b, lapiClient, nextCalled, appsecHits := newBodyReadTestBouncer(t, failureAction)
+			req := httptest.NewRequest(http.MethodPost, "http://example.com/upload", failingBodyForDisconnectTest{err: errors.New("i/o timeout")})
+			req.ContentLength = 100
+			rw := httptest.NewRecorder()
+			continueAfterLAPIForTest(b, rw, testClientRequest(req, "192.0.2.10"))
+			if *nextCalled {
+				t.Fatal("origin must not run when the client body could not be read")
+			}
+			if *appsecHits != 0 {
+				t.Fatalf("AppSec called %d times, want 0", *appsecHits)
+			}
+			if rw.Code != http.StatusBadRequest {
+				t.Fatalf("status=%d want %d", rw.Code, http.StatusBadRequest)
+			}
+			if got := rw.Header().Get("X-Remediation"); got != "error:client-body-read" {
+				t.Fatalf("header=%q want %q", got, "error:client-body-read")
+			}
+			if got := lapiClient.TestDroppedCount(lapi.OriginPluginAppsecFailure, "ipv4", "ban"); got != 0 {
+				t.Fatalf("dropped ban count=%d want 0", got)
+			}
+			if got := lapiClient.TestDroppedCount(lapi.OriginPluginAppsecFailure, "ipv4", "captcha"); got != 0 {
+				t.Fatalf("dropped captcha count=%d want 0", got)
+			}
+		})
+	}
+}
+
+// TestHandleNextServeHTTP_canceledContextReadErrIsDisconnect covers an HTTP/2 stream reset: net/http
+// cancels the request context and the body read fails with an error that does not wrap context.Canceled.
+func TestHandleNextServeHTTP_canceledContextReadErrIsDisconnect(t *testing.T) {
+	b, lapiClient, nextCalled, appsecHits := newBodyReadTestBouncer(t, configuration.FailureActionBan)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	req := httptest.NewRequest(http.MethodPost, "http://example.com/upload", failingBodyForDisconnectTest{err: errors.New("stream error: stream ID 1; CANCEL")}).WithContext(ctx)
+	req.ContentLength = 100
+	rw := &statusWatchRecorder{ResponseRecorder: httptest.NewRecorder()}
+	continueAfterLAPIForTest(b, rw, testClientRequest(req, "192.0.2.10"))
+	if *nextCalled || *appsecHits != 0 {
+		t.Fatalf("next=%v appsecHits=%d, want neither", *nextCalled, *appsecHits)
+	}
+	if rw.wroteStatus {
+		t.Fatalf("must not WriteHeader; got status %d", rw.Code)
+	}
+	if got := rw.Header().Get("X-Remediation"); got != "error:client-disconnected" {
+		t.Fatalf("header=%q want %q", got, "error:client-disconnected")
+	}
+	if got := lapiClient.TestDroppedCount(lapi.OriginPluginAppsecFailure, "ipv4", "ban"); got != 0 {
+		t.Fatalf("dropped ban count=%d want 0", got)
+	}
+}
+
 func TestTwoBouncersDistinctLapiFailureActions(t *testing.T) {
 	shared := &lapi.Client{}
 	passthroughCalled := false
@@ -658,7 +863,7 @@ func TestTwoBouncersDistinctLapiFailureActions(t *testing.T) {
 		next: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 			passthroughCalled = true
 		}),
-		log:               logger.New("ERROR", ""),
+		log:               logger.New("ERROR"),
 		lapiFailureAction: configuration.FailureActionPassthrough,
 	}
 	bindTestLAPI(passthrough, shared)
@@ -667,7 +872,7 @@ func TestTwoBouncersDistinctLapiFailureActions(t *testing.T) {
 			t.Error("ban bouncer must not call next")
 		}),
 		remediationStatusCode: http.StatusForbidden,
-		log:                   logger.New("ERROR", ""),
+		log:                   logger.New("ERROR"),
 		lapiFailureAction:     configuration.FailureActionBan,
 	}
 	bindTestLAPI(ban, shared)
@@ -675,7 +880,7 @@ func TestTwoBouncersDistinctLapiFailureActions(t *testing.T) {
 		t.Fatal("both bouncers must share one Client")
 	}
 	passReq := testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/", nil), "192.0.2.10")
-	if passthrough.applyLapiFailureAction(httptest.NewRecorder(), passReq, httprule.ActionMatch{}, configuration.ReasonTECH, lapi.OriginPluginTechStreamFail) {
+	if passthrough.applyLapiFailureAction(httptest.NewRecorder(), passReq, httprule.ActionMatch{}, configuration.ReasonTECH, headerReasonStreamUnhealthy, lapi.OriginPluginTechStreamFail) {
 		t.Fatal("passthrough must leave the request unfinished")
 	}
 	passthrough.next.ServeHTTP(httptest.NewRecorder(), passReq.Request)
@@ -683,7 +888,7 @@ func TestTwoBouncersDistinctLapiFailureActions(t *testing.T) {
 		t.Fatal("passthrough bouncer must use the pass path")
 	}
 	recorder := httptest.NewRecorder()
-	if !ban.applyLapiFailureAction(recorder, testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/", nil), "192.0.2.10"), httprule.ActionMatch{}, configuration.ReasonLAPI, lapi.OriginPluginLapiFailure) {
+	if !ban.applyLapiFailureAction(recorder, testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/", nil), "192.0.2.10"), httprule.ActionMatch{}, configuration.ReasonLAPI, headerReasonLAPIFailure, lapi.OriginPluginLapiFailure) {
 		t.Fatal("ban must finish the request")
 	}
 	if recorder.Code != http.StatusForbidden {
@@ -698,11 +903,11 @@ func TestApplyLapiFailureAction(t *testing.T) {
 			next: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 				nextCalled = true
 			}),
-			log:               logger.New("ERROR", ""),
+			log:               logger.New("ERROR"),
 			lapiFailureAction: configuration.FailureActionPassthrough,
 		}
 		passReq := testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/", nil), "192.0.2.10")
-		if b.applyLapiFailureAction(httptest.NewRecorder(), passReq, httprule.ActionMatch{}, configuration.ReasonTECH, lapi.OriginPluginTechStreamFail) {
+		if b.applyLapiFailureAction(httptest.NewRecorder(), passReq, httprule.ActionMatch{}, configuration.ReasonTECH, headerReasonStreamUnhealthy, lapi.OriginPluginTechStreamFail) {
 			t.Fatal("passthrough must leave the request unfinished")
 		}
 		b.next.ServeHTTP(httptest.NewRecorder(), passReq.Request)
@@ -716,11 +921,11 @@ func TestApplyLapiFailureAction(t *testing.T) {
 				t.Error("next handler should not be called")
 			}),
 			remediationStatusCode: http.StatusForbidden,
-			log:                   logger.New("ERROR", ""),
+			log:                   logger.New("ERROR"),
 			lapiFailureAction:     configuration.FailureActionBan,
 		}
 		recorder := httptest.NewRecorder()
-		if !b.applyLapiFailureAction(recorder, testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/", nil), "192.0.2.10"), httprule.ActionMatch{}, configuration.ReasonLAPI, lapi.OriginPluginLapiFailure) {
+		if !b.applyLapiFailureAction(recorder, testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/", nil), "192.0.2.10"), httprule.ActionMatch{}, configuration.ReasonLAPI, headerReasonLAPIFailure, lapi.OriginPluginLapiFailure) {
 			t.Fatal("ban must finish the request")
 		}
 		if recorder.Code != http.StatusForbidden {
@@ -745,9 +950,9 @@ func TestHandleNextServeHTTPAppsecFailureAction(t *testing.T) {
 				nextCalled = true
 			}),
 			appsecFailureAction: configuration.FailureActionPassthrough,
-			log:                 logger.New("ERROR", ""),
+			log:                 logger.New("ERROR"),
 		}
-		bindTestAppSec(b, appsec.NewTestClient(appsecURL, appsecServer.Client(), logger.New("ERROR", "")))
+		bindTestAppSec(b, appsec.NewTestClient(appsecURL, appsecServer.Client(), logger.New("ERROR")))
 		continueAfterLAPIForTest(b, httptest.NewRecorder(), testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/protected", nil), "192.0.2.10"))
 		if !nextCalled {
 			t.Fatal("passthrough on AppSec 500 should call next")
@@ -769,12 +974,12 @@ func TestHandleNextServeHTTPAppsecFailureAction(t *testing.T) {
 
 func TestNewForwardedHeadersInsecureHeaderName(t *testing.T) {
 	next := http.HandlerFunc(func(http.ResponseWriter, *http.Request) {})
-	log := logger.New("ERROR", "")
+	log := logger.New("ERROR")
 	t.Run("default custom name becomes X-Real-Ip", func(t *testing.T) {
 		cfg := configuration.New()
 		cfg.LapiMode = configuration.StreamMode
 		cfg.BouncerForwardedHeadersInsecure = true
-		b, err := New(next, "test", cfg, false, true, false, log)
+		b, err := New(next, "test", cfg, trustedIPCheckers(t, cfg), Subscriptions{AppSec: true}, log)
 		if err != nil {
 			t.Fatalf("New = %v", err)
 		}
@@ -787,7 +992,7 @@ func TestNewForwardedHeadersInsecureHeaderName(t *testing.T) {
 		cfg.LapiMode = configuration.StreamMode
 		cfg.BouncerForwardedHeadersInsecure = true
 		cfg.BouncerForwardedHeadersCustomName = "CF-Connecting-IP"
-		b, err := New(next, "test", cfg, false, true, false, log)
+		b, err := New(next, "test", cfg, trustedIPCheckers(t, cfg), Subscriptions{AppSec: true}, log)
 		if err != nil {
 			t.Fatalf("New = %v", err)
 		}

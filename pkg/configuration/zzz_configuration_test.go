@@ -1,9 +1,9 @@
 package configuration
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -101,7 +101,7 @@ func Test_GetVariable(t *testing.T) {
 }
 
 func Test_ValidateParams(t *testing.T) { //nolint:maintidx
-	log := logger.New("INFO", "")
+	log := logger.New("INFO")
 	cfg1 := New()
 	cfg1.LapiEnabled = true
 	cfg1.LapiKey = "test\n\n"
@@ -175,6 +175,56 @@ func Test_ValidateParams(t *testing.T) { //nolint:maintidx
 	cfgCaptchaE2LeftoverKeysNotSecret.CaptchaSiteKey = ""
 	cfgCaptchaE3BounceNoName := getMinimalConfig()
 	cfgCaptchaE3BounceNoName.BouncerEnabled = true
+	cfgModsecE2LeftoverName := getMinimalConfig()
+	cfgModsecE2LeftoverName.ModsecInstanceName = "shared"
+	cfgModsecE3BounceNoName := getMinimalConfig()
+	cfgModsecE3BounceNoName.BouncerEnabled = true
+	cfgModsecEnabledEmptyURL := getMinimalConfig()
+	cfgModsecEnabledEmptyURL.ModsecEnabled = true
+	cfgModsecEnabledURL := getMinimalConfig()
+	cfgModsecEnabledURL.ModsecEnabled = true
+	cfgModsecEnabledURL.ModsecURL = "http://waf:8080"
+	cfgModsecDisabledEmptyURL := getMinimalConfig()
+	modsecURLCase := func(raw string) *Config {
+		cfg := getMinimalConfig()
+		cfg.ModsecEnabled = true
+		cfg.ModsecURL = raw
+		return cfg
+	}
+	cfgModsecTimeoutZero := getMinimalConfig()
+	cfgModsecTimeoutZero.ModsecHTTPTimeout = "0s"
+	cfgModsecCaptchaOwner := getMinimalConfig()
+	cfgModsecCaptchaOwner.BouncerModsecFailureAction = FailureActionCaptcha
+	cfgModsecCaptchaOwner.CaptchaEnabled = true
+	cfgModsecCaptchaOwner.CaptchaProvider = HcaptchaProvider
+	cfgModsecCaptchaOwner.CaptchaSiteKey = "site"
+	cfgModsecCaptchaOwner.CaptchaSecretKey = "secret"
+	cfgModsecCaptchaOwner.CaptchaGateSecret = "gate-secret"
+	cfgModsecCaptchaOwner.CaptchaFilePath = captchaTemplate
+	cfgModsecFailureActionOpen := getMinimalConfig()
+	cfgModsecFailureActionOpen.BouncerModsecFailureAction = "open"
+	cfgModsecFailureActionBan := getMinimalConfig()
+	cfgModsecFailureActionBan.BouncerModsecFailureAction = FailureActionBan
+	cfgModsecFailureActionCaptchaNoInstance := getMinimalConfig()
+	cfgModsecFailureActionCaptchaNoInstance.BouncerModsecFailureAction = FailureActionCaptcha
+	cfgLapiRedisFailureActionOpen := getMinimalConfig()
+	cfgLapiRedisFailureActionOpen.BouncerLapiRedisFailureAction = "open"
+	cfgLapiRedisFailureActionPassthrough := getMinimalConfig()
+	cfgLapiRedisFailureActionPassthrough.BouncerLapiRedisFailureAction = FailureActionPassthrough
+	cfgLapiRedisFailureActionCaptchaNoInstance := getMinimalConfig()
+	cfgLapiRedisFailureActionCaptchaNoInstance.BouncerLapiRedisFailureAction = FailureActionCaptcha
+	cfgModsecBackoffNegative := getMinimalConfig()
+	cfgModsecBackoffNegative.ModsecUnhealthyBackOffPeriodSecs = -1
+	cfgAppsecBackoffNegative := getMinimalConfig()
+	cfgAppsecBackoffNegative.AppsecUnhealthyBackOffPeriodSecs = -1
+	cfgAppsecBackoffZero := getMinimalConfig()
+	cfgAppsecBackoffZero.AppsecUnhealthyBackOffPeriodSecs = 0
+	cfgModsecBodyZero := getMinimalConfig()
+	cfgModsecBodyZero.ModsecEnabled = true
+	cfgModsecBodyZero.ModsecURL = "http://waf:8080"
+	cfgModsecBodyZero.ModsecBodyLimit = 0
+	cfgModsecOffBodyZero := getMinimalConfig()
+	cfgModsecOffBodyZero.ModsecBodyLimit = 0
 	cfgUnknownAction := getMinimalConfig()
 	cfgUnknownAction.BouncerAppsecFailureAction = "block"
 	cfgEmptyAction := getMinimalConfig()
@@ -313,6 +363,10 @@ func Test_ValidateParams(t *testing.T) { //nolint:maintidx
 	cfgUnknownActionToken.BouncerActionRules = []httprule.ActionRule{{Name: "x", Action: []string{"pass"}, Rule: httprule.Rule{Path: "^/x$"}}}
 	cfgDuplicateAction := getMinimalConfig()
 	cfgDuplicateAction.BouncerActionRules = []httprule.ActionRule{{Name: "x", Action: []string{httprule.ActionBypass, httprule.ActionBypass}, Rule: httprule.Rule{Path: "^/x$"}}}
+	cfgCaptchaWithBypassCaptcha := getMinimalConfig()
+	cfgCaptchaWithBypassCaptcha.BouncerActionRules = []httprule.ActionRule{{Name: "x", Action: []string{httprule.ActionCaptcha, httprule.ActionBypassCaptcha}, Rule: httprule.Rule{Path: "^/x$"}}}
+	cfgBypassCaptchaWithSkip := getMinimalConfig()
+	cfgBypassCaptchaWithSkip.BouncerActionRules = []httprule.ActionRule{{Name: "api", Action: []string{httprule.ActionBypassCaptcha, httprule.ActionBypassAppsec}, Rule: httprule.Rule{Path: "^/api/"}}}
 	cfgBanWithSkip := getMinimalConfig()
 	cfgBanWithSkip.BouncerActionRules = []httprule.ActionRule{{Name: "x", Action: []string{httprule.ActionBan, httprule.ActionBypass}, Rule: httprule.Rule{Path: "^/x$"}}}
 	cfgCaptchaNoClient := getMinimalConfig()
@@ -352,6 +406,29 @@ func Test_ValidateParams(t *testing.T) { //nolint:maintidx
 		{name: "Leftover captcha instance name with nothing enabled fails", args: args{config: cfgCaptchaE2LeftoverName}, wantErr: true},
 		{name: "Leftover captcha keys are not E2 secrets", args: args{config: cfgCaptchaE2LeftoverKeysNotSecret}, wantErr: false},
 		{name: "Bouncer with captcha off and no name succeeds", args: args{config: cfgCaptchaE3BounceNoName}, wantErr: false},
+		{name: "Leftover ModSec instance name with nothing enabled fails", args: args{config: cfgModsecE2LeftoverName}, wantErr: true},
+		{name: "Bouncer with ModSec off and no name succeeds", args: args{config: cfgModsecE3BounceNoName}, wantErr: false},
+		{name: "Enabled ModSec with empty URL fails", args: args{config: cfgModsecEnabledEmptyURL}, wantErr: true, wantErrContains: "ModsecURL"},
+		{name: "Enabled ModSec with absolute URL passes", args: args{config: cfgModsecEnabledURL}, wantErr: false},
+		{name: "Disabled ModSec with empty URL passes", args: args{config: cfgModsecDisabledEmptyURL}, wantErr: false},
+		{name: "Enabled ModSec with a relative URL fails", args: args{config: modsecURLCase("waf:8080/inspect")}, wantErr: true, wantErrContains: "ModsecURL"},
+		{name: "Enabled ModSec with an ftp URL fails", args: args{config: modsecURLCase("ftp://waf:8080")}, wantErr: true, wantErrContains: "ModsecURL"},
+		{name: "Enabled ModSec with a URL query fails", args: args{config: modsecURLCase("http://waf:8080?x=1")}, wantErr: true, wantErrContains: "ModsecURL"},
+		{name: "Enabled ModSec with a URL fragment fails", args: args{config: modsecURLCase("http://waf:8080#x")}, wantErr: true, wantErrContains: "ModsecURL"},
+		{name: "Enabled ModSec with a path prefix passes", args: args{config: modsecURLCase("https://waf:8443/inspect")}, wantErr: false},
+		{name: "ModSec HTTP timeout 0 fails", args: args{config: cfgModsecTimeoutZero}, wantErr: true, wantErrContains: "ModsecHTTPTimeout: "},
+		{name: "ModSec failure action captcha with a captcha owner passes", args: args{config: cfgModsecCaptchaOwner}, wantErr: false},
+		{name: "Old ModSec failMode value open fails", args: args{config: cfgModsecFailureActionOpen}, wantErr: true, wantErrContains: "BouncerModsecFailureAction"},
+		{name: "ModSec failure action ban passes", args: args{config: cfgModsecFailureActionBan}, wantErr: false},
+		{name: "ModSec failure action captcha without a captcha instance fails", args: args{config: cfgModsecFailureActionCaptchaNoInstance}, wantErr: true, wantErrContains: "BouncerModsecFailureAction"},
+		{name: "LAPI Redis failure action open fails", args: args{config: cfgLapiRedisFailureActionOpen}, wantErr: true, wantErrContains: "BouncerLapiRedisFailureAction"},
+		{name: "LAPI Redis failure action passthrough passes", args: args{config: cfgLapiRedisFailureActionPassthrough}, wantErr: false},
+		{name: "LAPI Redis failure action captcha without a captcha instance fails", args: args{config: cfgLapiRedisFailureActionCaptchaNoInstance}, wantErr: true, wantErrContains: "BouncerLapiRedisFailureAction"},
+		{name: "Negative ModSec backoff fails", args: args{config: cfgModsecBackoffNegative}, wantErr: true, wantErrContains: "ModsecUnhealthyBackOffPeriodSecs"},
+		{name: "Negative AppSec backoff fails", args: args{config: cfgAppsecBackoffNegative}, wantErr: true, wantErrContains: "AppsecUnhealthyBackOffPeriodSecs"},
+		{name: "Zero AppSec backoff disables the gate", args: args{config: cfgAppsecBackoffZero}, wantErr: false},
+		{name: "Zero ModSec body limit on the owner fails", args: args{config: cfgModsecBodyZero}, wantErr: true, wantErrContains: "ModsecBodyLimit"},
+		{name: "Zero ModSec body limit without ModSec is ignored", args: args{config: cfgModsecOffBodyZero}, wantErr: false},
 		{name: "Provider set with empty site and secret", args: args{config: cfgEmptyKeysDefaultBan}, wantErr: true, wantErrContains: "CaptchaSiteKey: cannot be empty when CaptchaProvider is set"},
 		{name: "Provider set with only site empty", args: args{config: cfgOnlySiteEmpty}, wantErr: true, wantErrContains: "CaptchaSiteKey: cannot be empty when CaptchaProvider is set"},
 		{name: "Provider set with only secret empty", args: args{config: cfgOnlySecretEmpty}, wantErr: true, wantErrContains: "CaptchaSecretKey: cannot be empty when CaptchaProvider is set"},
@@ -396,6 +473,8 @@ func Test_ValidateParams(t *testing.T) { //nolint:maintidx
 		{name: "Unknown action token fails", args: args{config: cfgUnknownActionToken}, wantErr: true, wantErrContains: "action: unknown"},
 		{name: "Duplicate action token fails", args: args{config: cfgDuplicateAction}, wantErr: true, wantErrContains: "action: duplicate"},
 		{name: "Ban mixed with skip fails", args: args{config: cfgBanWithSkip}, wantErr: true, wantErrContains: "action: ban must be alone"},
+		{name: "Captcha mixed with bypassCaptcha fails", args: args{config: cfgCaptchaWithBypassCaptcha}, wantErr: true, wantErrContains: "action: captcha with bypassCaptcha"},
+		{name: "bypassCaptcha with a leg skip passes", args: args{config: cfgBypassCaptchaWithSkip}, wantErr: false},
 		{name: "Captcha without captcha client still passes ValidateParams", args: args{config: cfgCaptchaNoClient}, wantErr: false},
 		{name: "Custom json validate body accepted", args: args{config: newCustomValidateBodyConfig(t, "json")}, wantErr: false},
 		{name: "Custom form validate body accepted", args: args{config: newCustomValidateBodyConfig(t, "form")}, wantErr: false},
@@ -412,7 +491,7 @@ func Test_ValidateParams(t *testing.T) { //nolint:maintidx
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := ValidateParams(tt.args.config, log)
+			_, err := ValidateParams(tt.args.config, log)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("validateParams() error = %v, wantErr %v", err, tt.wantErr)
 			}
@@ -426,7 +505,7 @@ func Test_ValidateParams(t *testing.T) { //nolint:maintidx
 // Test_ValidateParams_captchaTemplateRequired accepts empty or missing captcha
 // templates when a provider is set, and keeps ban template optional.
 func Test_ValidateParams_captchaTemplateRequired(t *testing.T) {
-	log := logger.New("INFO", "")
+	log := logger.New("INFO")
 	captchaTemplate := writeCaptchaTemplateFixture(t)
 
 	cfgEmptyCaptchaPath := getMinimalConfig()
@@ -478,7 +557,7 @@ func Test_ValidateParams_captchaTemplateRequired(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := ValidateParams(tt.config, log)
+			_, err := ValidateParams(tt.config, log)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("ValidateParams() error = %v, wantErr %v", err, tt.wantErr)
 			}
@@ -492,7 +571,7 @@ func Test_ValidateParams_captchaTemplateRequired(t *testing.T) {
 // Test_ValidateParams_skipsRedisPasswordFileWhenRedisDisabled pins that
 // LapiRedisPasswordFile is Stat/read only when redisCacheEnabled is true.
 func Test_ValidateParams_skipsRedisPasswordFileWhenRedisDisabled(t *testing.T) {
-	log := logger.New("INFO", "")
+	log := logger.New("INFO")
 	missingFile := filepath.Join(t.TempDir(), "missing-redis-password")
 	staleDir := t.TempDir()
 
@@ -525,7 +604,7 @@ func Test_ValidateParams_skipsRedisPasswordFileWhenRedisDisabled(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := ValidateParams(tt.config, log)
+			_, err := ValidateParams(tt.config, log)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("ValidateParams() error = %v, wantErr %v", err, tt.wantErr)
 			}
@@ -558,29 +637,33 @@ func Test_validateParamsTLS(t *testing.T) {
 	}
 }
 
-func Test_validateParamsIPs(t *testing.T) {
-	log := logger.New("INFO", "")
-	type args struct {
-		listIP []string
-		key    string
-	}
+func Test_NewTrustedIPCheckers(t *testing.T) {
+	log := logger.New("INFO")
 	tests := []struct {
 		name    string
-		args    args
+		listIP  []string
 		wantErr bool
 	}{
-		{name: "Not validate a non ip", args: args{listIP: []string{0: "bad"}}, wantErr: true},
-		{name: "Not validate localhost", args: args{listIP: []string{0: "localhost"}}, wantErr: true},
-		{name: "Not validate a weird ip", args: args{listIP: []string{0: "0.0.0.0/89"}}, wantErr: true},
-		{name: "Not validate a weird ip 2", args: args{listIP: []string{0: "0.0.0.256/12"}}, wantErr: true},
-		{name: "Validate an ip not trimmed", args: args{listIP: []string{0: " 0.0.0.0/0"}}, wantErr: false},
-		{name: "Validate an ip", args: args{listIP: []string{0: "0.0.0.0/12"}}, wantErr: false},
-		{name: "Validate an ip list", args: args{listIP: []string{0: "0.0.0.0/0", 1: "1.1.1.1/1"}}, wantErr: false},
+		{name: "Not validate a non ip", listIP: []string{0: "bad"}, wantErr: true},
+		{name: "Not validate localhost", listIP: []string{0: "localhost"}, wantErr: true},
+		{name: "Not validate a weird ip", listIP: []string{0: "0.0.0.0/89"}, wantErr: true},
+		{name: "Not validate a weird ip 2", listIP: []string{0: "0.0.0.256/12"}, wantErr: true},
+		{name: "Validate an ip not trimmed", listIP: []string{0: " 0.0.0.0/0"}, wantErr: false},
+		{name: "Validate an ip", listIP: []string{0: "0.0.0.0/12"}, wantErr: false},
+		{name: "Validate an ip list", listIP: []string{0: "0.0.0.0/0", 1: "1.1.1.1/1"}, wantErr: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if err := validateParamsIPs(log, tt.args.listIP, tt.args.key); (err != nil) != tt.wantErr {
-				t.Errorf("validateParamsIPs() error = %v, wantErr %v", err, tt.wantErr)
+			for _, forwarded := range []bool{true, false} {
+				cfg := New()
+				if forwarded {
+					cfg.BouncerForwardedHeadersTrustedIPs = tt.listIP
+				} else {
+					cfg.BouncerClientTrustedIPs = tt.listIP
+				}
+				if _, err := NewTrustedIPCheckers(cfg, log); (err != nil) != tt.wantErr {
+					t.Errorf("NewTrustedIPCheckers(forwarded=%v) error = %v, wantErr %v", forwarded, err, tt.wantErr)
+				}
 			}
 		})
 	}
@@ -645,7 +728,7 @@ func Test_validateParamsAPIKey(t *testing.T) {
 }
 
 func Test_GetTLSConfigCrowdsec(t *testing.T) {
-	log := logger.New("INFO", "")
+	log := logger.New("INFO")
 
 	httpCfg := getMinimalConfig()
 	httpCfg.LapiScheme = HTTP
@@ -999,65 +1082,15 @@ func Test_validateParamsTLS_appsec(t *testing.T) {
 	}
 }
 
-// TestHunt_ValidateParams_closesLogFileAfterWritabilityCheck proves a successful
-// writable-path check does not keep the check descriptor, and an unwritable path still fails.
-func TestHunt_ValidateParams_closesLogFileAfterWritabilityCheck(t *testing.T) {
-	log := logger.New("INFO", "")
-
-	t.Run("successful writable path leaves no check descriptor", func(t *testing.T) {
-		cfg := getMinimalConfig()
-		logPath := filepath.Join(t.TempDir(), "plugin.log")
-		cfg.LogFilePath = logPath
-		if err := ValidateParams(cfg, log); err != nil {
-			t.Fatalf("ValidateParams = %v want nil", err)
-		}
-		assertWritabilityCheckHandleClosed(t, logPath)
-	})
-
-	t.Run("unwritable path still fails", func(t *testing.T) {
-		cfg := getMinimalConfig()
-		cfg.LogFilePath = filepath.Join(t.TempDir(), "missing-dir", "plugin.log")
-		if err := ValidateParams(cfg, log); err == nil {
-			t.Fatal("ValidateParams = nil want error")
-		}
-	})
-}
-
-// assertWritabilityCheckHandleClosed fails when the process still holds a descriptor for path.
-func assertWritabilityCheckHandleClosed(t *testing.T, path string) {
-	t.Helper()
-	cleaned := filepath.Clean(path)
-	if runtime.GOOS == "windows" {
-		if err := os.Remove(cleaned); err != nil {
-			t.Fatalf("os.Remove(%s) = %v; writability-check handle still open", cleaned, err)
-		}
-		return
-	}
-	entries, err := os.ReadDir("/proc/self/fd")
-	if err != nil {
-		t.Logf("skip leak assertion: neither Windows nor /proc/self/fd (%v)", err)
-		return
-	}
-	for _, entry := range entries {
-		target, err := os.Readlink(filepath.Join("/proc/self/fd", entry.Name()))
-		if err != nil {
-			continue
-		}
-		if target == cleaned || filepath.Clean(target) == cleaned {
-			t.Fatalf("/proc/self/fd/%s still names %s", entry.Name(), cleaned)
-		}
-	}
-}
-
 // TestValidateParams_EmptyAppsecHost pins enabled AppSec rejecting a missing
 // listener host while disabled AppSec still accepts an empty host.
 func TestValidateParams_EmptyAppsecHost(t *testing.T) {
-	log := logger.New("INFO", "")
+	log := logger.New("INFO")
 	t.Run("enabled rejects empty host", func(t *testing.T) {
 		cfg := getMinimalConfig()
 		cfg.AppsecEnabled = true
 		cfg.AppsecHost = ""
-		if err := ValidateParams(cfg, log); err == nil {
+		if _, err := ValidateParams(cfg, log); err == nil {
 			t.Fatal("ValidateParams = nil want error")
 		}
 	})
@@ -1065,14 +1098,14 @@ func TestValidateParams_EmptyAppsecHost(t *testing.T) {
 		cfg := getMinimalConfig()
 		cfg.AppsecEnabled = false
 		cfg.AppsecHost = ""
-		if err := ValidateParams(cfg, log); err != nil {
+		if _, err := ValidateParams(cfg, log); err != nil {
 			t.Fatalf("ValidateParams = %v want nil", err)
 		}
 	})
 }
 
 func TestForwardedHeadersInsecure(t *testing.T) {
-	log := logger.New("INFO", "")
+	log := logger.New("INFO")
 	t.Run("defaults to false", func(t *testing.T) {
 		if New().BouncerForwardedHeadersInsecure {
 			t.Fatal("BouncerForwardedHeadersInsecure default = true want false")
@@ -1082,7 +1115,7 @@ func TestForwardedHeadersInsecure(t *testing.T) {
 		cfg := getMinimalConfig()
 		cfg.BouncerForwardedHeadersInsecure = true
 		cfg.BouncerForwardedHeadersTrustedIPs = []string{"10.0.0.0/8"}
-		if err := ValidateParams(cfg, log); err != nil {
+		if _, err := ValidateParams(cfg, log); err != nil {
 			t.Fatalf("ValidateParams = %v want nil", err)
 		}
 	})
@@ -1090,8 +1123,54 @@ func TestForwardedHeadersInsecure(t *testing.T) {
 		cfg := getMinimalConfig()
 		cfg.BouncerForwardedHeadersInsecure = true
 		cfg.BouncerForwardedHeadersTrustedIPs = []string{"not-a-cidr"}
-		if err := ValidateParams(cfg, log); err == nil {
+		if _, err := ValidateParams(cfg, log); err == nil {
 			t.Fatal("ValidateParams = nil want error")
 		}
 	})
+}
+
+// TestNew_ModsecAndAppsecBackoffDefaults pins CreateConfig values for the ModSec leg and the AppSec and ModSec gates.
+func TestNew_ModsecAndAppsecBackoffDefaults(t *testing.T) {
+	cfg := New()
+	if cfg.ModsecEnabled {
+		t.Fatal("ModsecEnabled default = true want false")
+	}
+	if cfg.ModsecBodyLimit != DefaultModsecBodyLimit {
+		t.Fatalf("ModsecBodyLimit=%d want %d", cfg.ModsecBodyLimit, DefaultModsecBodyLimit)
+	}
+	if cfg.ModsecHTTPTimeout != "10s" {
+		t.Fatalf("ModsecHTTPTimeout=%q want 10s", cfg.ModsecHTTPTimeout)
+	}
+	if cfg.ModsecUnhealthyBackOffPeriodSecs != 10 {
+		t.Fatalf("Modsec backoff=%d want 10", cfg.ModsecUnhealthyBackOffPeriodSecs)
+	}
+	if cfg.BouncerModsecFailureAction != FailureActionPassthrough {
+		t.Fatalf("BouncerModsecFailureAction=%q want %q", cfg.BouncerModsecFailureAction, FailureActionPassthrough)
+	}
+	if cfg.BouncerLapiRedisFailureAction != FailureActionBan {
+		t.Fatalf("BouncerLapiRedisFailureAction=%q want %q", cfg.BouncerLapiRedisFailureAction, FailureActionBan)
+	}
+	if cfg.AppsecUnhealthyBackOffPeriodSecs != 10 {
+		t.Fatalf("Appsec backoff=%d want 10", cfg.AppsecUnhealthyBackOffPeriodSecs)
+	}
+}
+
+// TestConfig_sourceCamelCaseURLIgnored pins Traefik decode dropping source-plugin modSecurityUrl.
+func TestConfig_sourceCamelCaseURLIgnored(t *testing.T) {
+	var cfg Config
+	if err := json.Unmarshal([]byte(`{"modSecurityUrl":"http://waf:80","modsecUrl":""}`), &cfg); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ModsecURL != "" {
+		t.Fatalf("ModsecURL=%q; source camelCase must not bind", cfg.ModsecURL)
+	}
+}
+
+func TestEffectiveModsecFailureAction_emptyIsPassthrough(t *testing.T) {
+	if got := EffectiveModsecFailureAction(""); got != FailureActionPassthrough {
+		t.Fatalf("empty=%q want passthrough", got)
+	}
+	if got := EffectiveModsecFailureAction(FailureActionBan); got != FailureActionBan {
+		t.Fatalf("ban=%q want ban", got)
+	}
 }

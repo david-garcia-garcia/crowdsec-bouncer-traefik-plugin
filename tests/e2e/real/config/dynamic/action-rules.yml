@@ -26,7 +26,7 @@ http:
             - "172.28.0.1/32"
           lapiEnabled: "true"
           lapiHost: crowdsec:8080
-          lapiHttpTimeoutSeconds: "30"
+          lapiHttpTimeout: "30s"
           lapiKey: "c51a1c7000000000000000000000001a"
           lapiMode: none
           lapiUpdateIntervalSeconds: "5"

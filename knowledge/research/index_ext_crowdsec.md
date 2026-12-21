@@ -40,6 +40,11 @@ priority: normal
 local: ext_crowdsec_appsec_bot-detection/
 description: CrowdSec AppSec challenge-mode wire protocol a bouncer must implement to serve bot detection.
 
+## AppSec RateLimit helper
+priority: normal
+local: ext_crowdsec_appsec_rate-limit/
+description: How the CrowdSec AppSec RateLimit() pre_eval helper is configured, which release ships it, and what a bouncer and LAPI receive when it fires.
+
 ## LAPI stream cursor
 priority: normal
 local: ext_crowdsec_lapi_stream-cursor/
@@ -69,3 +74,12 @@ description: How official CrowdSec remediation components treat a LAPI decision 
 priority: normal
 local: ext_crowdsec_allowlists/
 description: How CrowdSec allows traffic without decisions, when each allow mechanism acts relative to decisions, and which decision types exist.
+## AppSec request URI
+priority: normal
+local: ext_crowdsec_appsec_request-uri/
+description: How CrowdSec v1.8.3 AppSec parses X-Crowdsec-Appsec-Uri, drops a URI with a scheme, and decides the challenge cookie Secure flag.
+
+## AppSec transaction id
+priority: normal
+local: ext_crowdsec_appsec_transaction-id/
+description: How CrowdSec v1.8.3 AppSec uses X-Crowdsec-Appsec-Transaction-Id as request_uuid and Coraza UNIQUE_ID, and which X-Crowdsec-Appsec-* headers it reads and strips.

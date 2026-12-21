@@ -4,8 +4,8 @@ package captcha
 import (
 	"html"
 	"log/slog"
-	"net"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"text/template"
@@ -18,6 +18,9 @@ import (
 
 // remediationHeaderCaptchaSolved is the Pass 302 and WriteSolvedRedirect header value. No third field.
 const remediationHeaderCaptchaSolved = "captcha:solved"
+
+// msgValidateFailed is the debounced WARN when the provider cannot decide a submitted token.
+const msgValidateFailed = "captcha:ServeHTTP:validate"
 
 // Client is one published captcha widget, verifier, template, and gate. Not a Bouncer field.
 type Client struct {
@@ -45,6 +48,10 @@ type Client struct {
 }
 
 const msgCaptchaTemplateUnavailable = "crowdsec captcha template unavailable"
+
+// msgCaptchaTemplateMarkerMissing warns that a loaded challenge template does not emit the challenge
+// marker. The template still first-solves, but a leftover tab's second submit is forwarded to origin.
+const msgCaptchaTemplateMarkerMissing = "crowdsec captcha template missing challenge marker"
 
 // New fills widget, verifier, template, and gate fields. Empty provider leaves Valid false.
 // New is the only provider switch. Each named provider calls its pair function.
@@ -91,7 +98,20 @@ func (c *Client) New(log *slog.Logger, httpClient *http.Client, provider, js, ch
 	c.template = challengeTemplate
 	c.templateContentType = contentType
 	c.gracePeriodSeconds = gracePeriodSeconds
+	c.warnIfChallengeMarkerMissing(captchaTemplatePath)
 	return nil
+}
+
+// warnIfChallengeMarkerMissing logs one WARN when the challenge template source does not name
+// challengeMarkerName. Startup only; it never changes Valid. A template that cannot be re-read stays silent:
+// GetTemplate already loaded it.
+func (c *Client) warnIfChallengeMarkerMissing(captchaTemplatePath string) {
+	//nolint:gosec
+	source, err := os.ReadFile(captchaTemplatePath)
+	if err != nil || strings.Contains(string(source), challengeMarkerName) {
+		return
+	}
+	c.log.Warn(msgCaptchaTemplateMarkerMissing, "marker", challengeMarkerName+"="+challengeMarkerValue)
 }
 
 // HTTPClientForTest returns the HTTP client the captcha Client uses for its verifier. Tests only.
@@ -102,10 +122,11 @@ func (c *Client) HTTPClientForTest() *http.Client {
 // ServeHTTP handles captcha html page or validation.
 // remediationHeader is this router's name. challengeValue is the already-formatted challenge-page header.
 func (c *Client) ServeHTTP(rw http.ResponseWriter, req clientrequest.Request, remediationHeader, challengeValue string) {
-	outcome, err := c.Validate(req)
-	// Transport and JSON decode stay classified; the solver retries the challenge.
+	outcome, verdict, err := c.validate(req)
+	// An error is the provider failing, never a wrong solve; the solver retries the challenge.
+	// WARN at most once per 5 seconds so an outage does not log every submit.
 	if err != nil {
-		c.log.Info("captcha:ServeHTTP:validate", "error", err)
+		logger.Debounced(c.log, slog.LevelWarn, 5*time.Second, msgValidateFailed, "error", err, "reason", pageReason(verdict.Reason, ReasonVerifierUnavailable))
 	}
 	if outcome == Pass {
 		logger.Trace(c.log, "captcha:ServeHTTP captcha:valid")
@@ -116,8 +137,18 @@ func (c *Client) ServeHTTP(rw http.ResponseWriter, req clientrequest.Request, re
 		http.Redirect(rw, req.Request, req.URL.String(), http.StatusFound)
 		return
 	}
+	// status is the reason the page shows: empty on a first render, set after a refusal or a provider error.
+	status := ""
+	if err != nil {
+		status = pageReason(verdict.Reason, ReasonVerifierUnavailable)
+	} else if outcome == Reject {
+		status = pageReason(verdict.Reason, ReasonRejected)
+		c.logReject(status, verdict.LogArgs)
+	}
+	// A widget without retry (score) does not run again on its own after a refusal or an error:
+	// the page shows why and offers a manual retry, so a broken provider cannot loop the browser.
 	bootScript := c.widget.BootScript
-	if outcome == Reject && !c.widget.RetryAfterReject {
+	if status != "" && !c.widget.RetryAfterReject {
 		bootScript = ""
 	}
 	rw.Header().Set("Content-Type", c.templateContentType)
@@ -132,20 +163,17 @@ func (c *Client) ServeHTTP(rw http.ResponseWriter, req clientrequest.Request, re
 		"BootScript":   bootScript,
 		"Action":       c.widget.Action,
 		"DrawCheckbox": c.widget.drawCheckbox(),
-		"Domain":       html.EscapeString(RequestDomain(req.Host)),
+		"Status":       status,
+		"Domain":       html.EscapeString(RequestDomain(req)),
 	})
 	if err != nil {
 		c.log.Info("captcha:ServeHTTP captchaTemplateServe", "error", err)
 	}
 }
 
-// RequestDomain is the hostname the browser showed, without a port.
-func RequestDomain(host string) string {
-	name := host
-	if parsed, _, err := net.SplitHostPort(host); err == nil {
-		name = parsed
-	}
-	name = strings.TrimSpace(name)
+// RequestDomain is the host name shown on the captcha and ban pages: req.Hostname(), or "This site" when empty.
+func RequestDomain(req clientrequest.Request) string {
+	name := strings.TrimSpace(req.Hostname())
 	if name == "" {
 		return "This site"
 	}
@@ -294,22 +322,80 @@ func (c *Client) bindIdentity(middlewareName, bindKey string) {
 // Validate classifies the challenge request as None, Pass, or Reject.
 // Empty token is None and does not call the verifier. Error is the error return.
 func (c *Client) Validate(req clientrequest.Request) (Outcome, error) {
+	outcome, _, err := c.validate(req)
+	return outcome, err
+}
+
+// validate is Validate with the verifier's Verdict, so ServeHTTP can show and log the reason.
+func (c *Client) validate(req clientrequest.Request) (Outcome, Verdict, error) {
 	if req.Method != http.MethodPost {
 		logger.Trace(c.log, "captcha:Validate invalid method", "method", req.Method)
-		return None, nil
+		return None, Verdict{}, nil
 	}
 	token := readFieldFromRequest(req.Request, c.widget.TokenField)
 	if token == "" {
 		logger.Trace(c.log, "captcha:Validate no captcha response found in request")
-		return None, nil
+		return None, Verdict{}, nil
 	}
-	passed, err := c.verifier.Pass(token, req.IPAddrString(), req.UserAgent())
+	verdict, err := c.verifier.Pass(token, req.IPAddrString(), req.UserAgent())
 	if err != nil {
 		c.log.Debug("captcha:Validate", "error", err)
-		return None, err
+		return None, verdict, err
 	}
-	if passed {
-		return Pass, nil
+	if verdict.Passed {
+		return Pass, verdict, nil
 	}
-	return Reject, nil
+	return Reject, verdict, nil
+}
+
+// msgRejected prefixes the debounced log line of a refused token; the reason completes the key,
+// so one reason flooding the log does not hide another.
+const msgRejected = "captcha:ServeHTTP:rejected"
+
+// configurationReasons are refusals the site owner has to fix. They log at WARN; the rest at INFO.
+//
+//nolint:gochecknoglobals
+var configurationReasons = map[string]bool{
+	ReasonActionMismatch: true,
+	ReasonKeyMismatch:    true,
+	ReasonDomainMismatch: true,
+	ReasonSecretInvalid:  true,
+	ReasonVerifierConfig: true,
+}
+
+// logReject logs a refused token at most once per 5 seconds per reason.
+func (c *Client) logReject(reason string, logArgs []any) {
+	level := slog.LevelInfo
+	if configurationReasons[reason] {
+		level = slog.LevelWarn
+	}
+	args := append([]any{"reason", reason}, logArgs...)
+	logger.Debounced(c.log, level, 5*time.Second, msgRejected+":"+reason, args...)
+}
+
+// pageReasons is every reason a challenge page may show.
+//
+//nolint:gochecknoglobals
+var pageReasons = map[string]bool{
+	ReasonLowScore:            true,
+	ReasonActionMismatch:      true,
+	ReasonExpired:             true,
+	ReasonDupe:                true,
+	ReasonInvalidToken:        true,
+	ReasonBrowserError:        true,
+	ReasonKeyMismatch:         true,
+	ReasonDomainMismatch:      true,
+	ReasonSecretInvalid:       true,
+	ReasonVerifierConfig:      true,
+	ReasonVerifierUnavailable: true,
+	ReasonRejected:            true,
+}
+
+// pageReason is reason when it is one the page knows, else fallback. The template is text/template,
+// so only these fixed tokens may reach it.
+func pageReason(reason, fallback string) string {
+	if pageReasons[reason] {
+		return reason
+	}
+	return fallback
 }

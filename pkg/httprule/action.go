@@ -3,17 +3,23 @@ package httprule
 import (
 	"errors"
 	"fmt"
-	"net/http"
+	"net/url"
 	"strings"
+
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 )
 
 // Action tokens on one ActionRule. Order in the authoring array does not matter.
+// ActionBypass skips LAPI, AppSec, and ModSec; only ActionBypassRateLimit skips the rate limit.
 const (
-	ActionBan          = "ban"
-	ActionBypass       = "bypass"
-	ActionBypassAppsec = "bypassAppsec"
-	ActionBypassLapi   = "bypassLapi"
-	ActionCaptcha      = "captcha"
+	ActionBan             = "ban"
+	ActionBypass          = "bypass"
+	ActionBypassAppsec    = "bypassAppsec"
+	ActionBypassCaptcha   = "bypassCaptcha"
+	ActionBypassLapi      = "bypassLapi"
+	ActionBypassModsec    = "bypassModsec" //nolint:gosec // G101: action token, not a credential
+	ActionBypassRateLimit = "bypassRateLimit"
+	ActionCaptcha         = "captcha"
 )
 
 // ActionRule is one authoring row: unique name, action tokens, and Rule predicates.
@@ -33,10 +39,13 @@ type ActionSet struct {
 
 // actionTokens is the parsed action array for one compiled row.
 type actionTokens struct {
-	ban        bool
-	captcha    bool
-	skipAppsec bool
-	skipLapi   bool
+	ban           bool
+	bypassCaptcha bool
+	captcha       bool
+	skipAppsec    bool
+	skipLapi      bool
+	skipModsec    bool
+	skipRateLimit bool
 }
 
 // NewActionSet validates names and action tokens, then compiles predicates with New.
@@ -47,7 +56,7 @@ func NewActionSet(rules []ActionRule) (*ActionSet, error) {
 	tokens := make([]actionTokens, len(rules))
 	seenNames := make(map[string]struct{}, len(rules))
 	for i, rule := range rules {
-		name, err := compileActionName(rule.Name, seenNames)
+		name, err := CompileRowName(rule.Name, seenNames)
 		if err != nil {
 			return nil, fmt.Errorf("rule %d: %w", i, err)
 		}
@@ -68,34 +77,60 @@ func NewActionSet(rules []ActionRule) (*ActionSet, error) {
 }
 
 // ActionMatch is every matching row reduced for one request.
-// BanName and CaptchaName are the first matching rule of that token. Empty means none.
-// SkipLapi and SkipAppsec are OR'd across every non-ban hit. A ban row contributes only its name.
+// BanName, CaptchaName and BypassCaptchaName are the first matching rule of that token. Empty means none.
+// BypassCaptchaName means the request gets no captcha, so CaptchaName is empty whenever it is set.
+// SkipLapi, SkipAppsec, SkipModsec, and SkipRateLimit are OR'd across every non-ban hit. A ban row contributes only its name.
+// AmbiguousPathName is the first matching rule with a path predicate whose skips were dropped
+// because the request path has more than one reading (see SingleReadingPath). Empty means none.
 type ActionMatch struct {
-	BanName     string
-	CaptchaName string
-	SkipAppsec  bool
-	SkipLapi    bool
+	AmbiguousPathName string
+	BanName           string
+	BypassCaptchaName string
+	CaptchaName       string
+	SkipAppsec        bool
+	SkipLapi          bool
+	SkipModsec        bool
+	SkipRateLimit     bool
 }
 
 // Matching returns every matching index in list order. Cookie is parsed once when needed.
-func (set *ActionSet) Matching(httpReq *http.Request) []int {
+func (set *ActionSet) Matching(req clientrequest.Request) []int {
 	if set == nil || set.set == nil {
 		return nil
 	}
-	return set.set.Matching(httpReq)
+	return set.set.Matching(req)
 }
 
 // Fold reduces every matching row. A nil set matches nothing.
 // The first ban name wins and that row contributes nothing else. Skip flags OR. The first captcha name wins.
-func (set *ActionSet) Fold(httpReq *http.Request) ActionMatch {
+// The first bypassCaptcha name wins, and it clears the captcha name: a request that gets no captcha has no captcha rule.
+// A row with a path predicate skips no leg when the path has more than one reading: its regex saw
+// one reading and the backend may serve another. Its captcha and bypassCaptcha tokens still apply.
+func (set *ActionSet) Fold(req clientrequest.Request) ActionMatch {
 	var match ActionMatch
 	if set == nil {
 		return match
 	}
-	for _, i := range set.Matching(httpReq) {
+	reading := pathReading{requestURL: req.URL}
+	for _, i := range set.Matching(req) {
 		if set.Ban(i) {
 			if match.BanName == "" {
 				match.BanName = set.Name(i)
+			}
+			continue
+		}
+		if set.Captcha(i) && match.CaptchaName == "" {
+			match.CaptchaName = set.Name(i)
+		}
+		if set.BypassCaptcha(i) && match.BypassCaptchaName == "" {
+			match.BypassCaptchaName = set.Name(i)
+		}
+		if !set.skipsLeg(i) {
+			continue
+		}
+		if set.set.hasPath(i) && reading.ambiguous() {
+			if match.AmbiguousPathName == "" {
+				match.AmbiguousPathName = set.Name(i)
 			}
 			continue
 		}
@@ -105,11 +140,33 @@ func (set *ActionSet) Fold(httpReq *http.Request) ActionMatch {
 		if set.SkipAppsec(i) {
 			match.SkipAppsec = true
 		}
-		if set.Captcha(i) && match.CaptchaName == "" {
-			match.CaptchaName = set.Name(i)
+		if set.SkipModsec(i) {
+			match.SkipModsec = true
+		}
+		if set.SkipRateLimit(i) {
+			match.SkipRateLimit = true
 		}
 	}
+	if match.BypassCaptchaName != "" {
+		match.CaptchaName = ""
+	}
 	return match
+}
+
+// pathReading answers SingleReadingPath once per Fold, on the first path row that would skip a leg.
+type pathReading struct {
+	requestURL      *url.URL
+	checked         bool
+	hasManyReadings bool
+}
+
+// ambiguous reports whether the request path has more than one reading.
+func (r *pathReading) ambiguous() bool {
+	if !r.checked {
+		r.hasManyReadings = !SingleReadingPath(r.requestURL)
+		r.checked = true
+	}
+	return r.hasManyReadings
 }
 
 // Name is the authoring name at index i. Empty when the set is nil or i is out of range.
@@ -130,6 +187,11 @@ func (set *ActionSet) Captcha(i int) bool {
 	return set != nil && i >= 0 && i < len(set.tokens) && set.tokens[i].captcha
 }
 
+// BypassCaptcha reports whether the row at index i has a bypassCaptcha token.
+func (set *ActionSet) BypassCaptcha(i int) bool {
+	return set != nil && i >= 0 && i < len(set.tokens) && set.tokens[i].bypassCaptcha
+}
+
 // SkipLapi reports whether the row at index i skips LAPI (bypass or bypassLapi).
 func (set *ActionSet) SkipLapi(i int) bool {
 	return set != nil && i >= 0 && i < len(set.tokens) && set.tokens[i].skipLapi
@@ -140,8 +202,24 @@ func (set *ActionSet) SkipAppsec(i int) bool {
 	return set != nil && i >= 0 && i < len(set.tokens) && set.tokens[i].skipAppsec
 }
 
-// compileActionName trims name, rejects empty, colon, and duplicates.
-func compileActionName(raw string, seen map[string]struct{}) (string, error) {
+// SkipModsec reports whether the row at index i skips ModSec (bypass or bypassModsec).
+func (set *ActionSet) SkipModsec(i int) bool {
+	return set != nil && i >= 0 && i < len(set.tokens) && set.tokens[i].skipModsec
+}
+
+// SkipRateLimit reports whether the row at index i skips the rate limit (bypassRateLimit only).
+func (set *ActionSet) SkipRateLimit(i int) bool {
+	return set != nil && i >= 0 && i < len(set.tokens) && set.tokens[i].skipRateLimit
+}
+
+// skipsLeg reports whether the row at index i skips any leg: LAPI, AppSec, ModSec, or the rate limit.
+func (set *ActionSet) skipsLeg(i int) bool {
+	return set.SkipLapi(i) || set.SkipAppsec(i) || set.SkipModsec(i) || set.SkipRateLimit(i)
+}
+
+// CompileRowName trims the name of one authoring row (an action rule or a rate-limit bucket) and
+// rejects empty, colon, and a name already in seen. The caller adds the returned name to seen.
+func CompileRowName(raw string, seen map[string]struct{}) (string, error) {
 	name := strings.TrimSpace(raw)
 	if name == "" {
 		return "", errors.New("name: empty")
@@ -155,7 +233,7 @@ func compileActionName(raw string, seen map[string]struct{}) (string, error) {
 	return name, nil
 }
 
-// compileActionTokens rejects empty, unknown, duplicate, and ban mixed with other tokens.
+// compileActionTokens rejects empty, unknown, duplicate, ban mixed with other tokens, and captcha with bypassCaptcha.
 func compileActionTokens(raw []string) (actionTokens, error) {
 	if len(raw) == 0 {
 		return actionTokens{}, errors.New("action: empty")
@@ -179,16 +257,26 @@ func compileActionTokens(raw []string) (actionTokens, error) {
 		case ActionBypass:
 			parsed.skipLapi = true
 			parsed.skipAppsec = true
+			parsed.skipModsec = true
 		case ActionBypassLapi:
 			parsed.skipLapi = true
 		case ActionBypassAppsec:
 			parsed.skipAppsec = true
+		case ActionBypassModsec:
+			parsed.skipModsec = true
+		case ActionBypassCaptcha:
+			parsed.bypassCaptcha = true
+		case ActionBypassRateLimit:
+			parsed.skipRateLimit = true
 		default:
 			return actionTokens{}, fmt.Errorf("action: unknown %q", token)
 		}
 	}
 	if parsed.ban && len(seen) > 1 {
 		return actionTokens{}, errors.New("action: ban must be alone")
+	}
+	if parsed.captcha && parsed.bypassCaptcha {
+		return actionTokens{}, errors.New("action: captcha with bypassCaptcha")
 	}
 	return parsed, nil
 }

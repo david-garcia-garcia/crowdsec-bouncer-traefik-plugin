@@ -42,14 +42,19 @@ type loginRequest struct {
 	Scenarios []string `json:"scenarios"`
 }
 
-// transport is LAPI HTTP plus the request header name and CAPI/LAPI key.
+// transport is LAPI HTTP plus the request header name and CAPI/LAPI key. One *http.Transport (one
+// connection pool, one TLS config) backs two clients: liveClient (lapiHttpTimeout) for live and none
+// lookups on the request path, backgroundClient (lapiStreamTimeout) for stream pulls, CAPI login and
+// downloads, and the usage-metrics push.
 // Stored on Client as atomic.Value: Yaegi v0.16 cannot take atomic.Pointer[T]
 // from another package as a struct field.
 type transport struct {
-	httpClient                  *http.Client
+	liveClient                  *http.Client
+	backgroundClient            *http.Client
 	header                      string
 	key                         string
-	httpTimeoutSeconds          int64
+	httpTimeout                 time.Duration
+	streamTimeout               time.Duration
 	lapiTLSInsecureVerify       bool
 	lapiTLSCertificateAuthority string
 	TLSClientCertificate        string
@@ -68,21 +73,28 @@ func newTransport(config *configuration.Config, log *slog.Logger) (*transport, e
 			return nil, err
 		}
 	}
-	// Store the LAPI timeout so AdoptTransport last-writes a knob change.
-	timeoutSeconds := config.LapiHTTPTimeoutSeconds
+	// Store both LAPI timeouts so AdoptTransport last-writes a knob change.
+	httpTimeout, err := configuration.LapiHTTPTimeoutDuration(config)
+	if err != nil {
+		return nil, err
+	}
+	streamTimeout, err := configuration.LapiStreamTimeoutDuration(config)
+	if err != nil {
+		return nil, err
+	}
+	shared := &http.Transport{
+		MaxIdleConns:        10,
+		MaxIdleConnsPerHost: 10,
+		IdleConnTimeout:     30 * time.Second,
+		TLSClientConfig:     tlsConfig,
+	}
 	return &transport{
-		httpClient: &http.Client{
-			Transport: &http.Transport{
-				MaxIdleConns:        10,
-				MaxIdleConnsPerHost: 10,
-				IdleConnTimeout:     30 * time.Second,
-				TLSClientConfig:     tlsConfig,
-			},
-			Timeout: time.Duration(timeoutSeconds) * time.Second,
-		},
+		liveClient:                  &http.Client{Transport: shared, Timeout: httpTimeout},
+		backgroundClient:            &http.Client{Transport: shared, Timeout: streamTimeout},
 		header:                      header,
 		key:                         config.LapiKey,
-		httpTimeoutSeconds:          timeoutSeconds,
+		httpTimeout:                 httpTimeout,
+		streamTimeout:               streamTimeout,
 		lapiTLSInsecureVerify:       config.LapiTLSInsecureVerify,
 		lapiTLSCertificateAuthority: config.LapiTLSCertificateAuthority,
 		TLSClientCertificate:        config.LapiTLSClientCertificate,
@@ -91,27 +103,47 @@ func newTransport(config *configuration.Config, log *slog.Logger) (*transport, e
 
 // clientCertCount is how many client certificates the HTTP TLS config holds.
 func (t *transport) clientCertCount() int {
-	if t == nil || t.httpClient == nil {
+	if t == nil || t.liveClient == nil {
 		return 0
 	}
-	httpTransport, ok := t.httpClient.Transport.(*http.Transport)
+	httpTransport, ok := t.liveClient.Transport.(*http.Transport)
 	if !ok || httpTransport.TLSClientConfig == nil {
 		return 0
 	}
 	return len(httpTransport.TLSClientConfig.Certificates)
 }
 
-// fieldsDiffer reports whether timeout or LAPI TLS extras changed.
+// fieldsDiffer reports whether a timeout or LAPI TLS extras changed.
 func (t *transport) fieldsDiffer(other *transport) bool {
 	if t == nil || other == nil {
 		return t != other
 	}
-	return t.httpTimeoutSeconds != other.httpTimeoutSeconds ||
+	return t.httpTimeout != other.httpTimeout ||
+		t.streamTimeout != other.streamTimeout ||
 		t.lapiTLSInsecureVerify != other.lapiTLSInsecureVerify ||
 		t.lapiTLSCertificateAuthority != other.lapiTLSCertificateAuthority ||
 		t.TLSClientCertificate != other.TLSClientCertificate
 }
 
+// client is the http.Client for path: liveClient for request-path lookups, backgroundClient otherwise.
+func (t *transport) client(path callPath) *http.Client {
+	if path == pathLive {
+		return t.liveClient
+	}
+	return t.backgroundClient
+}
+
+// callPath picks which client of the transport a LAPI call uses.
+type callPath int
+
+const (
+	// pathBackground is a stream pull, CAPI login or download, or the usage-metrics push (lapiStreamTimeout).
+	pathBackground callPath = iota
+	// pathLive is a live or none lookup on the request path (lapiHttpTimeout).
+	pathLive
+)
+
+// closeIdle idle-closes the shared transport under httpClient (both clients of a transport share it).
 func closeIdle(httpClient *http.Client) {
 	if httpClient == nil {
 		return
@@ -121,6 +153,20 @@ func closeIdle(httpClient *http.Client) {
 	}
 }
 
+// statusError is a LAPI/CAPI answer whose status is not 2xx. Error() is the pre-formatted text
+// sendQuery has always returned, so stream logs and message assertions do not change. Only the
+// live/none path reads code (liveQueryHealthy); stream, alone, and CAPI login ignore the type.
+type statusError struct {
+	code int
+	msg  string
+}
+
+// Error returns the message sendQuery formatted for this status.
+func (e *statusError) Error() string {
+	return e.msg
+}
+
+// isReverseProxyError reports the 502/503/504 a proxy in front of LAPI answers while LAPI is down.
 func isReverseProxyError(statusCode int) bool {
 	return statusCode == http.StatusBadGateway ||
 		statusCode == http.StatusServiceUnavailable ||
@@ -138,7 +184,7 @@ func (c *Client) currentTransport() *transport {
 }
 
 // AdoptTransport replaces LAPI HTTP+auth with cfg and idle-closes the previous client.
-// Last Store wins. Returns whether timeout or TLS extras changed.
+// Last Store wins. Returns whether a timeout or TLS extras changed.
 func (c *Client) AdoptTransport(cfg *configuration.Config) (bool, error) {
 	next, err := newTransport(cfg, c.log)
 	if err != nil {
@@ -152,11 +198,12 @@ func (c *Client) AdoptTransport(cfg *configuration.Config) (bool, error) {
 	replaced := next.fieldsDiffer(c.currentTransport())
 	previous, _ := c.transport.Swap(next).(*transport)
 	if previous != nil {
-		closeIdle(previous.httpClient)
+		closeIdle(previous.liveClient)
 	}
 	if replaced {
 		c.log.Info("lapi transport replaced",
-			"httpTimeoutSeconds", next.httpTimeoutSeconds,
+			"httpTimeout", next.httpTimeout.String(),
+			"streamTimeout", next.streamTimeout.String(),
 			"lapiTlsInsecureVerify", next.lapiTLSInsecureVerify,
 			"lapiTlsCa", next.lapiTLSCertificateAuthority != "",
 			"lapiTlsCert", next.TLSClientCertificate != "",
@@ -182,7 +229,7 @@ func (c *Client) getToken() error {
 		return fmt.Errorf("getToken:marshal %w", err)
 	}
 	// The login request must never renew a token: a 401 here would recurse into getToken forever.
-	body, err := c.sendQuery(loginURL.String(), loginData, false)
+	body, err := c.sendQuery(loginURL.String(), loginData, false, pathBackground)
 	if err != nil {
 		return err
 	}
@@ -218,19 +265,27 @@ func (c *Client) drainResponse(res *http.Response) {
 	}
 }
 
-// crowdsecQuery sends one LAPI/CAPI request, renewing the alone-mode CAPI token once on a 401.
+// crowdsecQuery sends one background LAPI/CAPI request (stream pull, CAPI download, metrics push) under
+// lapiStreamTimeout, renewing the alone-mode CAPI token once on a 401.
 func (c *Client) crowdsecQuery(stringURL string, data []byte) ([]byte, error) {
-	return c.sendQuery(stringURL, data, true)
+	return c.sendQuery(stringURL, data, true, pathBackground)
+}
+
+// liveQuery sends one request-path LAPI lookup (live or none mode) under lapiHttpTimeout.
+func (c *Client) liveQuery(stringURL string) ([]byte, error) {
+	return c.sendQuery(stringURL, nil, true, pathLive)
 }
 
 // sendQuery sends one LAPI/CAPI request. On an alone-mode 401 with mayRenewToken set, it renews the
 // CAPI token and replays the same method and the same body once, with that permission cleared, so a
-// second 401 returns the status error instead of recursing.
-func (c *Client) sendQuery(stringURL string, data []byte, mayRenewToken bool) ([]byte, error) {
+// second 401 returns the status error instead of recursing. path picks the client of the stored
+// transport; the replay keeps it.
+func (c *Client) sendQuery(stringURL string, data []byte, mayRenewToken bool, path callPath) ([]byte, error) {
 	current := c.currentTransport()
-	if current == nil || current.httpClient == nil {
+	if current == nil || current.client(path) == nil {
 		return nil, errors.New("crowdsecQuery: missing transport")
 	}
+	httpClient := current.client(path)
 	var req *http.Request
 	if len(data) > 0 {
 		req, _ = http.NewRequest(http.MethodPost, stringURL, bytes.NewBuffer(data))
@@ -240,25 +295,25 @@ func (c *Client) sendQuery(stringURL string, data []byte, mayRenewToken bool) ([
 	req.Header.Set(current.header, current.key)
 	req.Header.Set("User-Agent", "Crowdsec-Bouncer-Traefik-Plugin/"+c.pluginVersion)
 
-	res, err := current.httpClient.Do(req)
+	res, err := httpClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("crowdsecQuery:unreachable url:%s %w", stringURL, err)
 	}
 	// Drain every live response, including 502/503/504, so keep-alive can reuse the slot.
 	defer c.drainResponse(res)
 	if isReverseProxyError(res.StatusCode) {
-		return nil, fmt.Errorf("crowdsecQuery:unreachable url:%s statusCode:%d", stringURL, res.StatusCode)
+		return nil, &statusError{code: res.StatusCode, msg: fmt.Sprintf("crowdsecQuery:unreachable url:%s statusCode:%d", stringURL, res.StatusCode)}
 	}
 	if res.StatusCode == http.StatusUnauthorized && c.crowdsecMode == configuration.AloneMode && mayRenewToken {
 		if errToken := c.getToken(); errToken != nil {
 			return nil, fmt.Errorf("crowdsecQuery:renewToken url:%s %w", stringURL, errToken)
 		}
-		return c.sendQuery(stringURL, data, false)
+		return c.sendQuery(stringURL, data, false, path)
 	}
 
 	statusStr := strconv.Itoa(res.StatusCode)
 	if len(statusStr) < 1 || statusStr[0] != '2' {
-		return nil, fmt.Errorf("crowdsecQuery method:%s url:%s, statusCode:%d (expected: 2xx)", req.Method, stringURL, res.StatusCode)
+		return nil, &statusError{code: res.StatusCode, msg: fmt.Sprintf("crowdsecQuery method:%s url:%s, statusCode:%d (expected: 2xx)", req.Method, stringURL, res.StatusCode)}
 	}
 
 	body, err := io.ReadAll(res.Body)

@@ -20,7 +20,7 @@ func newEucaptchaConfig(t *testing.T) *Config {
 }
 
 func TestValidateParams_Eucaptcha(t *testing.T) {
-	log := logger.New("INFO", "")
+	log := logger.New("INFO")
 	tests := []struct {
 		name            string
 		config          *Config
@@ -80,7 +80,7 @@ func TestValidateParams_Eucaptcha(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := ValidateParams(tt.config, log)
+			_, err := ValidateParams(tt.config, log)
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("ValidateParams() error = %v, wantErr %v", err, tt.wantErr)
 			}

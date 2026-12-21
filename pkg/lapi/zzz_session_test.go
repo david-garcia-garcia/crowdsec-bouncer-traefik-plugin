@@ -22,12 +22,13 @@ func testStreamConfig(host string, metricsInterval int64) *configuration.Config 
 		BouncerLapiFailureAction:         configuration.FailureActionBan,
 		LapiDefaultDecisionSeconds:       60,
 		LapiHost:                         host,
-		LapiHTTPTimeoutSeconds:           10,
+		LapiHTTPTimeout:                  "10s",
 		LapiKey:                          "test-key",
 		LapiMetricsUpdateIntervalSeconds: metricsInterval,
 		LapiMode:                         configuration.StreamMode,
 		LapiPath:                         "/",
 		LapiScheme:                       "http",
+		LapiStreamTimeout:                "60s",
 		LapiTLSInsecureVerify:            true,
 		LapiUpdateIntervalSeconds:        60,
 	}
@@ -35,7 +36,7 @@ func testStreamConfig(host string, metricsInterval int64) *configuration.Config 
 
 // attachTestTransport stores LAPI HTTP+auth on client for same-package tests.
 func attachTestTransport(client *Client, httpClient *http.Client, key string) {
-	client.transport.Store(&transport{httpClient: httpClient, header: crowdsecLapiHeader, key: key})
+	client.transport.Store(&transport{liveClient: httpClient, backgroundClient: httpClient, header: crowdsecLapiHeader, key: key})
 }
 
 // testStreamLAPI counts GET /v1/decisions/stream hits and returns empty deltas.
@@ -130,10 +131,10 @@ func TestSessionKey_PolicyAndTLSDoNotChangeKey(t *testing.T) {
 	base := testStreamConfig("lapi.example:8080", 1)
 	policy := testStreamConfig("lapi.example:8080", 1)
 	policy.BouncerLapiFailureAction = configuration.FailureActionPassthrough
-	policy.BouncerRedisUnreachableBlock = true
+	policy.BouncerLapiRedisFailureAction = configuration.FailureActionCaptcha
 	policy.LapiDefaultDecisionSeconds = 5
 	tlsOnly := testStreamConfig("lapi.example:8080", 1)
-	tlsOnly.LapiHTTPTimeoutSeconds = 30
+	tlsOnly.LapiHTTPTimeout = "30s"
 	tlsOnly.LapiTLSInsecureVerify = false
 	tlsOnly.LapiTLSCertificateAuthority = "ca"
 	tlsOnly.LapiTLSClientCertificate = "cert"
@@ -500,10 +501,9 @@ func TestOpenStream_LapiOverrideAdoptsTimeout(t *testing.T) {
 	}
 	ctx := context.Background()
 	firstCfg := testStreamConfig(parsed.Host, 1)
-	firstCfg.LapiHTTPTimeoutSeconds = 10
+	firstCfg.LapiHTTPTimeout = "10s"
 	secondCfg := testStreamConfig(parsed.Host, 1)
-	secondCfg.LapiHTTPTimeoutSeconds = 10
-	secondCfg.LapiHTTPTimeoutSeconds = 30
+	secondCfg.LapiHTTPTimeout = "30s"
 
 	first, err := Open(ctx, firstCfg, slog.Default(), "shared", "test")
 	if err != nil {
@@ -530,35 +530,35 @@ func TestOpenStream_OverrideEqualSharedDoesNotReplace(t *testing.T) {
 	log, logSink := newTestLogSink(slog.LevelInfo)
 	ctx := context.Background()
 	firstCfg := testStreamConfig(parsed.Host, 1)
-	firstCfg.LapiHTTPTimeoutSeconds = 10
+	firstCfg.LapiHTTPTimeout = "10s"
 	first, err := Open(ctx, firstCfg, log, "shared", "test")
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	secondCfg := testStreamConfig(parsed.Host, 1)
-	secondCfg.LapiHTTPTimeoutSeconds = 10
-	secondCfg.LapiHTTPTimeoutSeconds = 10
+	secondCfg.LapiHTTPTimeout = "10000ms"
+	secondCfg.LapiStreamTimeout = "1m"
 	second, err := Open(ctx, secondCfg, log, "shared", "test")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if first != second {
-		t.Fatal("override 10 vs inherit 10 must reuse the Client")
+		t.Fatal("10s vs 10000ms (and 60s vs 1m) must reuse the Client")
 	}
 	current := second.currentTransport()
-	if current == nil || current.httpTimeoutSeconds != 10 {
-		t.Fatalf("stored timeout: %+v", current)
+	if current == nil || current.httpTimeout != 10*time.Second || current.streamTimeout != 60*time.Second {
+		t.Fatalf("stored timeouts: %+v", current)
 	}
-	if current.httpClient.Timeout != 10*time.Second {
-		t.Fatalf("HTTP timeout %v", current.httpClient.Timeout)
+	if current.liveClient.Timeout != 10*time.Second || current.backgroundClient.Timeout != 60*time.Second {
+		t.Fatalf("client timeouts live=%v background=%v", current.liveClient.Timeout, current.backgroundClient.Timeout)
 	}
 	replaced, adoptErr := second.AdoptTransport(secondCfg)
 	if adoptErr != nil {
 		t.Fatal(adoptErr)
 	}
 	if replaced {
-		t.Fatal("override 10 vs inherit 10 must not fieldsDiffer")
+		t.Fatal("equal parsed timeouts must not fieldsDiffer")
 	}
 	second.Close()
 	if strings.Contains(logSink.String(), "lapi transport replaced") {
@@ -569,10 +569,10 @@ func TestOpenStream_OverrideEqualSharedDoesNotReplace(t *testing.T) {
 func TestSessionKey_TimeoutKnobsDoNotChangeKey(t *testing.T) {
 	base := testStreamConfig("lapi.example:8080", 1)
 	timeouts := testStreamConfig("lapi.example:8080", 1)
-	timeouts.LapiHTTPTimeoutSeconds = 30
-	timeouts.LapiHTTPTimeoutSeconds = 5
-	timeouts.AppsecHTTPTimeoutSeconds = 2
-	timeouts.CaptchaSiteverifyHTTPTimeoutSeconds = 1
+	timeouts.LapiHTTPTimeout = "5s"
+	timeouts.LapiStreamTimeout = "5m"
+	timeouts.AppsecHTTPTimeout = "2s"
+	timeouts.CaptchaSiteverifyHTTPTimeout = "1s"
 	if SessionKey(base) != SessionKey(timeouts) {
 		t.Fatal("timeout knobs must not change SessionKey")
 	}
@@ -727,5 +727,58 @@ func TestOpenDecisionStore_CreatedByWriteOnce(t *testing.T) {
 	}
 	if first != second || first.CreatedBy() != "foo" {
 		t.Fatalf("Wake must keep createdBy foo: %p %p %q", first, second, first.CreatedBy())
+	}
+}
+
+// TestOwnershipKey_liveGatePeriodReopensClientKeepsStore puts the live/none gate cooldown on the
+// Client Open key only, and only in live and none.
+func TestOwnershipKey_liveGatePeriodReopensClientKeepsStore(t *testing.T) {
+	for _, mode := range []string{configuration.LiveMode, configuration.NoneMode} {
+		short := testStreamConfig("lapi.example:8080", 0)
+		short.LapiMode = mode
+		short.LapiUnhealthyBackOffPeriodSecs = 10
+		long := testStreamConfig("lapi.example:8080", 0)
+		long.LapiMode = mode
+		long.LapiUnhealthyBackOffPeriodSecs = 30
+		if OwnershipKey(short, "router") == OwnershipKey(long, "router") {
+			t.Fatalf("%s: a gate period change must open a new Client", mode)
+		}
+		if SessionHex(short) != SessionHex(long) {
+			t.Fatalf("%s: a gate period change must keep the DecisionStore", mode)
+		}
+	}
+	short := testStreamConfig("lapi.example:8080", 0)
+	short.LapiUnhealthyBackOffPeriodSecs = 10
+	long := testStreamConfig("lapi.example:8080", 0)
+	long.LapiUnhealthyBackOffPeriodSecs = 30
+	if OwnershipKey(short, "router") != OwnershipKey(long, "router") {
+		t.Fatal("stream ignores the gate period and must keep its Client")
+	}
+}
+
+// TestOwnershipKey_LapiTimeoutsAreParsed proves both LAPI timeouts are on the Open key as parsed
+// durations: changing either one forks the Client, writing the same value another way does not, and
+// neither moves the stream session.
+func TestOwnershipKey_LapiTimeoutsAreParsed(t *testing.T) {
+	base := testStreamConfig("lapi.example:8080", 1)
+	base.LapiHTTPTimeout = "2s"
+	same := testStreamConfig("lapi.example:8080", 1)
+	same.LapiHTTPTimeout = "2000ms"
+	same.LapiStreamTimeout = "1m"
+	if OwnershipKey(base, "mw") != OwnershipKey(same, "mw") {
+		t.Fatal("2s / 2000ms and 60s / 1m must give the same ownership key")
+	}
+	httpOnly := testStreamConfig("lapi.example:8080", 1)
+	httpOnly.LapiHTTPTimeout = "3s"
+	streamOnly := testStreamConfig("lapi.example:8080", 1)
+	streamOnly.LapiHTTPTimeout = "2s"
+	streamOnly.LapiStreamTimeout = "90s"
+	for name, changed := range map[string]*configuration.Config{"lapiHttpTimeout": httpOnly, "lapiStreamTimeout": streamOnly} {
+		if OwnershipKey(base, "mw") == OwnershipKey(changed, "mw") {
+			t.Fatalf("a %s change must change the ownership key", name)
+		}
+		if SessionHex(base) != SessionHex(changed) {
+			t.Fatalf("a %s change must not change SessionHex", name)
+		}
 	}
 }

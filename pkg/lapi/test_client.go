@@ -1,6 +1,8 @@
 package lapi
 
 import (
+	"fmt"
+	"io"
 	"log/slog"
 	"sync/atomic"
 	"testing"
@@ -13,9 +15,12 @@ import (
 )
 
 // NewTestClient returns an in-memory Client with a memory DecisionStore.
+// Its incarnation is set as New sets it, so a bouncer binding tells it apart from nil.
 func NewTestClient(log *slog.Logger) (*Client, *decisionstore.Store) {
 	store := decisionstore.NewMemory(log)
-	return &Client{decisionStore: store, log: log, crowdsecMode: configuration.StreamMode}, store
+	client := &Client{decisionStore: store, log: log, crowdsecMode: configuration.StreamMode}
+	client.incarnation = fmt.Sprintf("%p", client)
+	return client, store
 }
 
 // SetCrowdsecModeForTest sets crowdsecMode for tests that bind a client onto a bouncer.
@@ -29,14 +34,14 @@ func (c *Client) SetCrowdsecModeForTest(mode string) {
 // newTestRangeClient is a stream-mode memory Client plus its DecisionStore.
 func newTestRangeClient(t *testing.T) (*Client, *decisionstore.Store) {
 	t.Helper()
-	client, store := NewTestClient(logger.New("ERROR", ""))
+	client, store := NewTestClient(logger.New("ERROR"))
 	client.crowdsecMode = configuration.StreamMode
 	return client, store
 }
 
 func newTestRedisStore(t *testing.T, host string, readHosts []string, prefix string) *decisionstore.Store {
 	t.Helper()
-	store := decisionstore.NewRedis(logger.New("ERROR", ""), host, readHosts, "", "", prefix)
+	store := decisionstore.NewRedis(logger.New("ERROR"), host, readHosts, "", "", prefix)
 	t.Cleanup(store.Close)
 	return store
 }
@@ -93,14 +98,16 @@ func (c *Client) SleepingForTest() bool {
 	return c.sleeping && !c.closed
 }
 
-// RunStreamTickerForTest runs the production stream ticker loop so a Yaegi program can drive it.
-func RunStreamTickerForTest(ticks <-chan time.Time, stop <-chan bool, work func()) {
-	runStreamTicker(ticks, stop, work)
+// StartPollTimerForTest starts the production Client poll timer so a Yaegi program can drive
+// many of them. The returned func stops that timer.
+func StartPollTimerForTest(interval time.Duration, work func()) func() {
+	poll := startPollTimerEvery("test", interval, discardLoggerForTest(), work)
+	return func() { poll.stop() }
 }
 
-// RunMetricsTickerForTest runs the production metrics ticker loop so a Yaegi program can drive it.
-func RunMetricsTickerForTest(ticks <-chan time.Time, stop <-chan bool, work func()) {
-	runMetricsTicker(ticks, stop, work)
+// discardLoggerForTest returns a logger that drops all output, for tests that do not read logs.
+func discardLoggerForTest() *slog.Logger {
+	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }
 
 // TestDroppedCount is the current window dropped count for origin+ipType+remediation.
@@ -134,4 +141,19 @@ func (c *Client) TestDroppedByteCount(origin, ipType string) int64 {
 	c.metricsReporter.metricsMu.Lock()
 	defer c.metricsReporter.metricsMu.Unlock()
 	return c.metricsReporter.windowCounters[key]
+}
+
+// TestProcessedCount is the processed count for ipType (ipv4 or ipv6) since the last report.
+func (c *Client) TestProcessedCount(ipType string) int64 {
+	if c == nil || c.metricsReporter == nil {
+		return 0
+	}
+	switch ipType {
+	case "ipv4":
+		return atomic.LoadInt64(&c.metricsReporter.processedIPv4)
+	case "ipv6":
+		return atomic.LoadInt64(&c.metricsReporter.processedIPv6)
+	default:
+		return atomic.LoadInt64(&c.metricsReporter.processedUnknown)
+	}
 }

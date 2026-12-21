@@ -1,7 +1,12 @@
 # CI partition of tests/e2e/real/*.Tests.ps1.
-# lapi: request decisions from LAPI (stream and live modes, ban, scopes, trusted IPs, metrics).
-# appsec: AppSec, captcha, and the Redis decision cache.
+# lapi: request decisions from LAPI (stream and live modes, ban, scopes, trusted IPs, metrics), and
+#   the live-mode backoff gate through a real LAPI outage and recovery (stops and starts lapi-flaky-test).
+# appsec: AppSec, captcha, the Redis decision cache, and the Redis rate limit (its shared leg and captcha buckets included).
 # lifecycle: instance severance (late bind, reclaim, name collisions).
+# modsec: the WAF legs. ModSec alone (CRS block, body, failure actions, WebSocket, skip), AppSec and
+#   ModSec on one router (order, per-leg bypass, shared body), and the backoff gate of both legs
+#   through a real outage and recovery (stops and starts appsec-flaky-test and waf-flaky-test), and a
+#   body over appsecBodyLimit reaching an origin that answers while it reads (stream-echo-test).
 # Local `make e2e_pester` still runs every file. Each CI job runs one domain.
 
 $script:PesterDomainFiles = @{
@@ -17,15 +22,26 @@ $script:PesterDomainFiles = @{
         'header_scopes.Tests.ps1'
         'failure_action.Tests.ps1'
         'usage_metrics.Tests.ps1'
+        'lapi_backoff.Tests.ps1'
     )
     appsec = @(
         'appsec.Tests.ps1'
         'captcha.Tests.ps1'
+        'bypass_captcha.Tests.ps1'
+        'rate_limit.Tests.ps1'
+        'rate_limit_shared.Tests.ps1'
+        'rate_limit_captcha.Tests.ps1'
         'origin_scheme.Tests.ps1'
         'redis_cache.Tests.ps1'
     )
     lifecycle = @(
         'instance_severance.Tests.ps1'
+    )
+    modsec = @(
+        'modsec.Tests.ps1'
+        'waf_dual.Tests.ps1'
+        'waf_backoff.Tests.ps1'
+        'appsec_full_duplex.Tests.ps1'
     )
 }
 

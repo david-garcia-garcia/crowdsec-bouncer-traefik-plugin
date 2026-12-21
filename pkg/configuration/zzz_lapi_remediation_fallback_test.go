@@ -33,7 +33,7 @@ func TestEffectiveLapiRemediationFallback(t *testing.T) {
 
 // TestValidateParams_LapiRemediationFallback proves the enum accepts ban, captcha, ignore, and empty only.
 func TestValidateParams_LapiRemediationFallback(t *testing.T) {
-	log := logger.New("ERROR", "")
+	log := logger.New("ERROR")
 	for _, tc := range []struct {
 		name       string
 		configured string
@@ -55,7 +55,7 @@ func TestValidateParams_LapiRemediationFallback(t *testing.T) {
 			if !tc.omit {
 				cfg.LapiRemediationFallback = tc.configured
 			}
-			err := ValidateParams(cfg, log)
+			_, err := ValidateParams(cfg, log)
 			if !tc.wantErr {
 				if err != nil {
 					t.Fatalf("ValidateParams: %v", err)

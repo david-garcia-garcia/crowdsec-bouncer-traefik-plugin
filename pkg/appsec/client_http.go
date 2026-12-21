@@ -14,7 +14,7 @@ import (
 type transport struct {
 	httpClient                    *http.Client
 	key                           string
-	httpTimeoutSeconds            int64
+	httpTimeout                   time.Duration
 	appsecTLSInsecureVerify       bool
 	appsecTLSCertificateAuthority string
 	TLSClientCertificate          string
@@ -27,7 +27,10 @@ func newTransport(config *configuration.Config, log *slog.Logger) (*transport, e
 		return nil, err
 	}
 	// Store the AppSec timeout so AdoptTransport last-writes a knob change.
-	timeoutSeconds := config.AppsecHTTPTimeoutSeconds
+	httpTimeout, err := configuration.AppsecHTTPTimeoutDuration(config)
+	if err != nil {
+		return nil, err
+	}
 	return &transport{
 		httpClient: &http.Client{
 			Transport: &http.Transport{
@@ -36,10 +39,10 @@ func newTransport(config *configuration.Config, log *slog.Logger) (*transport, e
 				IdleConnTimeout:     30 * time.Second,
 				TLSClientConfig:     tlsConfig,
 			},
-			Timeout: time.Duration(timeoutSeconds) * time.Second,
+			Timeout: httpTimeout,
 		},
 		key:                           config.AppsecKey,
-		httpTimeoutSeconds:            timeoutSeconds,
+		httpTimeout:                   httpTimeout,
 		appsecTLSInsecureVerify:       config.AppsecTLSInsecureVerify,
 		appsecTLSCertificateAuthority: config.AppsecTLSCertificateAuthority,
 		TLSClientCertificate:          config.AppsecTLSClientCertificate,
@@ -51,7 +54,7 @@ func (t *transport) fieldsDiffer(other *transport) bool {
 	if t == nil || other == nil {
 		return t != other
 	}
-	return t.httpTimeoutSeconds != other.httpTimeoutSeconds ||
+	return t.httpTimeout != other.httpTimeout ||
 		t.appsecTLSInsecureVerify != other.appsecTLSInsecureVerify ||
 		t.appsecTLSCertificateAuthority != other.appsecTLSCertificateAuthority ||
 		t.TLSClientCertificate != other.TLSClientCertificate
@@ -94,7 +97,7 @@ func (c *Client) AdoptTransport(cfg *configuration.Config) (bool, error) {
 	}
 	if replaced {
 		c.log.Info("appsec transport replaced",
-			"httpTimeoutSeconds", next.httpTimeoutSeconds,
+			"httpTimeout", next.httpTimeout.String(),
 			"appsecTlsInsecureVerify", next.appsecTLSInsecureVerify,
 			"appsecTlsCa", next.appsecTLSCertificateAuthority != "",
 			"appsecTlsCert", next.TLSClientCertificate != "",

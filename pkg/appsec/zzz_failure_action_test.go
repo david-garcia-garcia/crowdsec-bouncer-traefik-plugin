@@ -47,7 +47,7 @@ func Test_appsecQuery_failureActionOnServerError(t *testing.T) {
 			client := newQueryClient(appsecURL, appsecServer.Client())
 			req := httptest.NewRequest(http.MethodGet, "http://localhost/", nil)
 
-			decision, err := client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionBan})
+			decision, err := client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionBan}, nil)
 			if err == nil {
 				t.Fatalf("ban on %d expected an error", status)
 			}
@@ -55,7 +55,7 @@ func Test_appsecQuery_failureActionOnServerError(t *testing.T) {
 				t.Fatalf("ban on %d returned decision %#v", status, decision)
 			}
 
-			decision, err = client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionPassthrough})
+			decision, err = client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionPassthrough}, nil)
 			if err != nil {
 				t.Fatalf("passthrough on %d: %v", status, err)
 			}
@@ -63,7 +63,7 @@ func Test_appsecQuery_failureActionOnServerError(t *testing.T) {
 				t.Fatalf("passthrough on %d want allow, got %#v", status, decision)
 			}
 
-			_, err = client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionCaptcha})
+			_, err = client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionCaptcha}, nil)
 			if !errors.Is(err, ErrFailureCaptcha) {
 				t.Fatalf("captcha on %d want ErrFailureCaptcha, got %v", status, err)
 			}
@@ -84,7 +84,7 @@ func Test_appsecQuery_failureActionOnUnauthorized(t *testing.T) {
 			client := newQueryClient(appsecURL, appsecServer.Client())
 			req := httptest.NewRequest(http.MethodGet, "http://localhost/", nil)
 
-			decision, err := client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionBan})
+			decision, err := client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionBan}, nil)
 			if err == nil {
 				t.Fatalf("ban on %d expected an error", status)
 			}
@@ -96,7 +96,7 @@ func Test_appsecQuery_failureActionOnUnauthorized(t *testing.T) {
 				t.Fatalf("ban on %d returned decision %#v", status, decision)
 			}
 
-			decision, err = client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionPassthrough})
+			decision, err = client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionPassthrough}, nil)
 			if err != nil {
 				t.Fatalf("passthrough on %d: %v", status, err)
 			}
@@ -104,7 +104,7 @@ func Test_appsecQuery_failureActionOnUnauthorized(t *testing.T) {
 				t.Fatalf("passthrough on %d want allow, got %#v", status, decision)
 			}
 
-			_, err = client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionCaptcha})
+			_, err = client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionCaptcha}, nil)
 			if !errors.Is(err, ErrFailureCaptcha) {
 				t.Fatalf("captcha on %d want ErrFailureCaptcha, got %v", status, err)
 			}
@@ -121,12 +121,12 @@ func Test_appsecQuery_failureActionOnUnreachable(t *testing.T) {
 	appsecServer.Close()
 	req := httptest.NewRequest(http.MethodGet, "http://localhost/", nil)
 
-	_, err := client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionBan})
+	_, err := client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionBan}, nil)
 	if err == nil {
 		t.Fatal("ban on unreachable expected an error")
 	}
 
-	decision, err := client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionPassthrough})
+	decision, err := client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionPassthrough}, nil)
 	if err != nil {
 		t.Fatalf("passthrough on unreachable: %v", err)
 	}
@@ -137,10 +137,10 @@ func Test_appsecQuery_failureActionOnUnreachable(t *testing.T) {
 
 // Test_appsecQuery_failureActionOnResponseBodyReadError proves a body io error uses FailureAction.
 func Test_appsecQuery_failureActionOnResponseBodyReadError(t *testing.T) {
-	client := NewTestClient(&url.URL{Scheme: "http", Host: "appsec.example"}, &http.Client{Transport: failBodyRoundTripper{}}, logger.New("INFO", ""))
+	client := NewTestClient(&url.URL{Scheme: "http", Host: "appsec.example"}, &http.Client{Transport: failBodyRoundTripper{}}, logger.New("INFO"))
 	req := httptest.NewRequest(http.MethodGet, "http://localhost/", nil)
 
-	decision, err := client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionBan})
+	decision, err := client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionBan}, nil)
 	if err == nil {
 		t.Fatal("ban on response-body read error expected an error")
 	}
@@ -151,7 +151,7 @@ func Test_appsecQuery_failureActionOnResponseBodyReadError(t *testing.T) {
 		t.Fatalf("ban on response-body read error returned decision %#v", decision)
 	}
 
-	decision, err = client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionPassthrough})
+	decision, err = client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionPassthrough}, nil)
 	if err != nil {
 		t.Fatalf("passthrough on response-body read error: %v", err)
 	}
@@ -159,7 +159,7 @@ func Test_appsecQuery_failureActionOnResponseBodyReadError(t *testing.T) {
 		t.Fatalf("passthrough on response-body read error want allow, got %#v", decision)
 	}
 
-	_, err = client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionCaptcha})
+	_, err = client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionCaptcha}, nil)
 	if !errors.Is(err, ErrFailureCaptcha) {
 		t.Fatalf("captcha on response-body read error want ErrFailureCaptcha, got %v", err)
 	}
@@ -173,7 +173,7 @@ func Test_appsecQuery_unparseable200Allows(t *testing.T) {
 	}))
 	defer appsecServer.Close()
 	appsecURL, _ := url.Parse(appsecServer.URL)
-	decision, err := newQueryClient(appsecURL, appsecServer.Client()).Query(buildTestRequest(), Policy{FailureAction: configuration.FailureActionBan})
+	decision, err := newQueryClient(appsecURL, appsecServer.Client()).Query(buildTestRequest(), Policy{FailureAction: configuration.FailureActionBan}, nil)
 	if err != nil {
 		t.Fatalf("unparseable 200: %v", err)
 	}
@@ -190,7 +190,7 @@ func Test_appsecQuery_unparseable403Bans(t *testing.T) {
 	}))
 	defer appsecServer.Close()
 	appsecURL, _ := url.Parse(appsecServer.URL)
-	decision, err := newQueryClient(appsecURL, appsecServer.Client()).Query(buildTestRequest(), Policy{FailureAction: configuration.FailureActionPassthrough})
+	decision, err := newQueryClient(appsecURL, appsecServer.Client()).Query(buildTestRequest(), Policy{FailureAction: configuration.FailureActionPassthrough}, nil)
 	if err == nil {
 		t.Fatal("unparseable 403 with passthrough expected an error")
 	}
@@ -207,7 +207,7 @@ func Test_appsecQuery_unexpectedStatusIgnoresBody(t *testing.T) {
 	}))
 	defer appsecServer.Close()
 	appsecURL, _ := url.Parse(appsecServer.URL)
-	decision, err := newQueryClient(appsecURL, appsecServer.Client()).Query(buildTestRequest(), Policy{FailureAction: configuration.FailureActionPassthrough})
+	decision, err := newQueryClient(appsecURL, appsecServer.Client()).Query(buildTestRequest(), Policy{FailureAction: configuration.FailureActionPassthrough}, nil)
 	if err != nil {
 		t.Fatalf("passthrough on 401 with ban JSON: %v", err)
 	}
@@ -232,7 +232,7 @@ func Test_appsecQuery_unexpectedStatusWarnsOnce(t *testing.T) {
 
 	statusCode = http.StatusUnauthorized
 	for range 2 {
-		_, err := client.Query(req, Policy{FailureAction: configuration.FailureActionPassthrough})
+		_, err := client.Query(req, Policy{FailureAction: configuration.FailureActionPassthrough}, nil)
 		if err != nil {
 			t.Fatalf("passthrough on 401: %v", err)
 		}
@@ -245,7 +245,7 @@ func Test_appsecQuery_unexpectedStatusWarnsOnce(t *testing.T) {
 	}
 
 	statusCode = http.StatusBadGateway
-	_, err := client.Query(req, Policy{FailureAction: configuration.FailureActionBan})
+	_, err := client.Query(req, Policy{FailureAction: configuration.FailureActionBan}, nil)
 	if err == nil || !strings.Contains(err.Error(), "statusCode:502") {
 		t.Fatalf("ban on 502: %v", err)
 	}
@@ -260,11 +260,65 @@ func Test_appsecQuery_unexpectedStatusWarnsOnce(t *testing.T) {
 	}
 
 	statusCode = http.StatusInternalServerError
-	_, err = client.Query(req, Policy{FailureAction: configuration.FailureActionPassthrough})
+	_, err = client.Query(req, Policy{FailureAction: configuration.FailureActionPassthrough}, nil)
 	if err != nil {
 		t.Fatalf("passthrough on 500: %v", err)
 	}
 	if got := strings.Count(sink.String(), msgUnexpectedListenerStatus); got != 1 {
 		t.Fatalf("500 must not warn, count %d, log %s", got, sink.String())
+	}
+}
+
+// Test_appsecQuery_failureLogsCarryCause proves every AppSec failure log says why: the transport error
+// on every unreachable call (no debounce, the admission gate bounds it), the read error, and the 500 status.
+func Test_appsecQuery_failureLogsCarryCause(t *testing.T) {
+	logger.ResetDebounceForTest()
+	appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+		rw.WriteHeader(http.StatusOK)
+	}))
+	appsecURL, _ := url.Parse(appsecServer.URL)
+	var sink bytes.Buffer
+	log := slog.New(slog.NewJSONHandler(&sink, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	client := NewTestClient(appsecURL, appsecServer.Client(), log)
+	appsecServer.Close()
+	req := httptest.NewRequest(http.MethodGet, "http://localhost/", nil)
+
+	for range 2 {
+		if _, err := client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionPassthrough}, nil); err != nil {
+			t.Fatalf("passthrough on unreachable: %v", err)
+		}
+	}
+	if got := strings.Count(sink.String(), `"msg":"appsecQuery:unreachable","error":"`); got != 2 {
+		t.Fatalf("unreachable ERROR with cause count %d want 2, log %s", got, sink.String())
+	}
+	if !strings.Contains(sink.String(), "dial tcp") {
+		t.Fatalf("unreachable ERROR missing the dial error: %s", sink.String())
+	}
+	_, err := client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionBan}, nil)
+	if err == nil || !strings.Contains(err.Error(), "appsecQuery:unreachable: ") || !strings.Contains(err.Error(), "dial tcp") {
+		t.Fatalf("ban on unreachable error %v want appsecQuery:unreachable: <dial error>", err)
+	}
+
+	sink.Reset()
+	readClient := NewTestClient(&url.URL{Scheme: "http", Host: "appsec.example"}, &http.Client{Transport: failBodyRoundTripper{}}, log)
+	if _, err := readClient.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionPassthrough}, nil); err != nil {
+		t.Fatalf("passthrough on response-body read error: %v", err)
+	}
+	if !strings.Contains(sink.String(), `"msg":"appsecQuery:failure","error":"`) || !strings.Contains(sink.String(), "boom") {
+		t.Fatalf("read-error INFO missing the cause: %s", sink.String())
+	}
+
+	sink.Reset()
+	failServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+		rw.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer failServer.Close()
+	failURL, _ := url.Parse(failServer.URL)
+	failClient := NewTestClient(failURL, failServer.Client(), log)
+	if _, err := failClient.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionPassthrough}, nil); err != nil {
+		t.Fatalf("passthrough on 500: %v", err)
+	}
+	if !strings.Contains(sink.String(), `"msg":"appsecQuery:failure","statusCode":500`) {
+		t.Fatalf("500 INFO missing statusCode: %s", sink.String())
 	}
 }

@@ -7,7 +7,9 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/admission"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 )
 
@@ -20,7 +22,14 @@ const (
 	MsgInstanceWaking = "crowdsec appsec instance waking"
 	// MsgInstanceClosed is the INFO line when the Client incarnation is closed.
 	MsgInstanceClosed = "crowdsec appsec instance closed"
+	// MsgBackoffStarted is the WARN line when the admission gate starts skipping AppSec.
+	MsgBackoffStarted = "crowdsec appsec backoff started"
+	// MsgBackoffEnded is the INFO line when an AppSec probe succeeds after a backoff.
+	MsgBackoffEnded = "crowdsec appsec backoff ended"
 )
+
+// gateKey is the admission leg name and gate key.
+const gateKey = "appsec"
 
 // Client owns the AppSec HTTP round-trip for one listener identity.
 type Client struct {
@@ -30,6 +39,7 @@ type Client struct {
 	appsecHost      string
 	appsecPath      string
 	appsecBodyLimit int64
+	bodyReadTimeout time.Duration
 	transport       atomic.Value // *transport; not atomic.Pointer[T] (Yaegi v0.16)
 	log             *slog.Logger
 	pluginVersion   string
@@ -39,6 +49,7 @@ type Client struct {
 	sessionKey      string
 	closed          bool
 	sleeping        bool
+	gate            *admission.Gate
 }
 
 // Prepare resolves AppSec secrets on cfg when AppSec is enabled. Empty key/scheme copy from LAPI.
@@ -46,6 +57,8 @@ func Prepare(cfg *configuration.Config, log *slog.Logger, traefikName string) er
 	if !cfg.AppsecEnabled {
 		return nil
 	}
+	// 0 or a negative appsecBodyLimit means the default cap, so all three hash to one identity.
+	cfg.AppsecBodyLimit = configuration.EffectiveAppsecBodyLimit(cfg.AppsecBodyLimit)
 	if strings.TrimSpace(cfg.AppsecInstanceName) == "" {
 		cfg.AppsecInstanceName = traefikName
 	}
@@ -77,16 +90,31 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, m
 		log.Error("New:getTLSConfigCrowdsec fail to get tlsAppsecConfig", "error", err)
 		return nil, err
 	}
+	bodyReadTimeout, err := configuration.AppsecBodyReadTimeoutDuration(config)
+	if err != nil {
+		return nil, err
+	}
+	gate, err := admission.New(admission.Config{
+		Leg:        gateKey,
+		PeriodSecs: config.AppsecUnhealthyBackOffPeriodSecs,
+		MsgStarted: MsgBackoffStarted,
+		MsgEnded:   MsgBackoffEnded,
+	}, log)
+	if err != nil {
+		return nil, err
+	}
 	client := &Client{
 		appsecScheme:    config.AppsecScheme,
 		appsecHost:      config.AppsecHost,
 		appsecPath:      config.AppsecPath,
-		appsecBodyLimit: config.AppsecBodyLimit,
+		appsecBodyLimit: configuration.EffectiveAppsecBodyLimit(config.AppsecBodyLimit),
+		bodyReadTimeout: bodyReadTimeout,
 		middlewareName:  middlewareName,
 		instanceName:    config.AppsecInstanceName,
 		sessionKey:      bindKey,
 		log:             log,
 		pluginVersion:   pluginVersion,
+		gate:            gate,
 	}
 	client.incarnation = fmt.Sprintf("%p", client)
 	client.transport.Store(next)
@@ -94,7 +122,7 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, m
 	return client, nil
 }
 
-// Close releases idle AppSec HTTP connections. Safe to call more than once.
+// Close releases the admission gate and idle AppSec HTTP. Safe to call more than once.
 func (c *Client) Close() {
 	c.mu.Lock()
 	if c.closed {
@@ -104,7 +132,9 @@ func (c *Client) Close() {
 	c.closed = true
 	c.sleeping = false
 	current := c.currentTransport()
+	gate := c.gate
 	c.mu.Unlock()
+	gate.Close()
 	if current != nil {
 		closeIdle(current.httpClient)
 	}
@@ -135,12 +165,26 @@ func (c *Client) Wake() {
 	c.log.Debug(MsgInstanceWaking, "incarnation", c.incarnation, "reason", "waking")
 }
 
+// BodyReadTimeout is appsecBodyReadTimeout: the total time this Client waits for a body without
+// Content-Length. The bouncer logs it when the deadline blocks a request.
+func (c *Client) BodyReadTimeout() time.Duration {
+	return c.bodyReadTimeout
+}
+
 // Incarnation is unique per Client create.
 func (c *Client) Incarnation() string {
 	if c == nil {
 		return ""
 	}
 	return c.incarnation
+}
+
+// GateForTest is the admission gate, or nil when backoff is off.
+func (c *Client) GateForTest() *admission.Gate {
+	if c == nil {
+		return nil
+	}
+	return c.gate
 }
 
 func (c *Client) bindIdentity(middlewareName, bindKey string) {

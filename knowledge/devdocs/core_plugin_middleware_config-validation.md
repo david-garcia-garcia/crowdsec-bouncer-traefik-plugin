@@ -14,30 +14,38 @@ _Avoid_: leftover AppSec host/CA/key, `lapiMode: appsec`, CrowdsecAppsecEnabled
 The Config field that means this router will open a captcha Client. Same field `New` uses for `captcha.Open`. A set `captchaProvider` is not this field.
 _Avoid_: leftover bouncerCaptcha*, leftover captchaProvider as own, implicit own from provider
 
+**ModsecEnabled**:
+The Config field that means this router will open a ModSec Client. Same field `New` uses for `modsecurity.Open`. A leftover `modsecUrl` is not this field.
+_Avoid_: leftover `modSecurityUrl`, implying own from URL, AppSec enabled
+
+**RateLimitEnabled**:
+The Config field that means this router owns the rate-limit leg: it opens and publishes the rate-limit Client with its `rateLimitBuckets` and policy. Same field the rate-limit `publishedLeg` in `plugin.go` uses to prepare, open, and claim, and `ValidateParams` uses to run `validateRateLimit`. Charging is the subscribe axis (`bouncerEnabled` plus `rateLimitInstanceName`), not this field. A non-empty bucket list or a set `rateLimitRedisHost` is not this field.
+_Avoid_: implying the leg from leftover `rateLimit*` settings, `lapiRedisEnabled`, reading `rateLimit*` on a subscriber
+
+**RateLimitInstanceName**:
+The name the rate-limit owner publishes under and a subscriber Watches. Empty on an owner fills to the Traefik name; empty on a subscriber means no rate limit. A leftover name with neither `bouncerEnabled` nor `rateLimitEnabled` fails (E2).
+_Avoid_: filling it on a subscriber, putting it in the Client ownership key
+
 **Owner-read captcha settings**:
 The `captcha*` / `Captcha*` Config knobs `pkg/captcha` reads when `captchaEnabled` is true. Not `captchaEnabled` / `captchaInstanceName`, and not bounce-decision `Bouncer*` fields even when a value is the word `captcha`.
 _Avoid_: bouncerCaptcha*, nested captcha map, bounce-decision captcha as owner-read
 
 **Config domain prefix**:
 The operator label on `configuration.Config` (Go field and JSON tag). It does not travel past the package that owns the value.
-_Avoid_: nested YAML, old-key alias, repeating the prefix inside `pkg/lapi`, `pkg/appsec`, or `pkg/captcha`
+_Avoid_: nested YAML, old-key alias, repeating the prefix inside `pkg/lapi`, `pkg/appsec`, `pkg/captcha`, or `pkg/modsecurity`
 
 **Config validation**:
 The `ValidateParams` startup gate `plugin.New` runs on the config snapshot before `lapi.Prepare`.
 _Avoid_: `GetVariable` as a feature-flag check
 
-**Writability-check handle**:
-The `*os.File` opened only to prove a non-empty `LogFilePath` is writable. Not the process-lifetime logger file.
-_Avoid_: sharedLogFiles, reclaim value, log owner
-
 ## Overview
 
-`ValidateParams` is `New`'s constructor gate. When it fails, `New` returns a nil handler and that error and does not open LAPI. File-backed secrets go through `GetVariable`, which Stats and reads `<key>File` when that path is non-empty. Gate each `GetVariable` call behind the flag that uses that secret. Captcha site and secret keys are required whenever `captchaEnabled` is true, including `lapiMode: alone` and the default `ban` failure action. AppSec URL, key-file, and HTTPS CA run only when `AppsecEnabled` is true. `validateLogging` still `OpenFile`s a non-empty `LogFilePath` even when `logger.NewWithFormat` already holds that path. Close that handle after a successful open.
+`ValidateParams` is `New`'s constructor gate. When it fails, `New` returns a nil handler and that error and does not open LAPI. File-backed secrets go through `GetVariable`, which Stats and reads `<key>File` when that path is non-empty. Gate each `GetVariable` call behind the flag that uses that secret. Captcha site and secret keys are required whenever `captchaEnabled` is true, including `lapiMode: alone` and the default `ban` failure action. AppSec URL, key-file, and HTTPS CA run only when `AppsecEnabled` is true. ModSec URL and body limit run only when `ModsecEnabled` is true. `validateLogging` checks only the log level; it touches no file. On success it returns the trusted-IP pools it built (`TrustedIPCheckers`), which `New` hands to `bouncer.New` (`core_plugin_ip.md`).
 
 ## How to use
 
 - Run `ValidateParams` on `&config` after the snapshot and before `lapi.Prepare`.
-- Keep `LapiHTTPTimeoutSeconds`, `AppsecHTTPTimeoutSeconds`, and `CaptchaSiteverifyHTTPTimeoutSeconds` in `requiredInt1` (`< 1` invalid). Each knob defaults to 10. Nothing inherits. Do not add `EffectiveHTTPTimeoutSeconds` or three inherit wrappers.
+- The seven timeouts are `string` fields holding Go durations: `AppsecHTTPTimeout` (`2s`), `ModsecHTTPTimeout` (`10s`), `LapiHTTPTimeout` (`2s`, request-path lookups), `LapiStreamTimeout` (`60s`, background calls), `CaptchaSiteverifyHTTPTimeout` (`10s`), `AppsecBodyReadTimeout` and `ModsecBodyReadTimeout` (`30s`, `DefaultBodyReadTimeout`). The Go field name spells the YAML key Traefik matches; Traefik has no string-to-duration decode hook, so the fields stay `string`. `validateTimeouts` runs `positiveDuration` (trim, `time.ParseDuration`, `> 0`) over `timeoutFields`; an error starts with the Go field name, and a bare number fails (no unit). Legs read the parsed value through the exported `<Field>Duration(cfg)` accessors, which use the same parser. Nothing inherits; there is no disabled value. Traefik drops unknown keys without a log line, so a leftover key from an older release is ignored, not reported. Keep `AppsecUnhealthyBackOffPeriodSecs`, `LapiUnhealthyBackOffPeriodSecs`, and `ModsecUnhealthyBackOffPeriodSecs` in `requiredInt0` (`< 0` invalid, `<name>: cannot be less than 0`). `AppsecBodyLimit` is in neither map and is not range-checked: `0` or a negative value is the 10 MiB default (`configuration.EffectiveAppsecBodyLimit`, resolved in `appsec.Prepare`). `ModsecBodyLimit` is not in either map: `validateModsecURL` rejects it below 1 when ModSec is owned.
 - Resolve `LapiRedisPassword` / `LapiRedisPasswordFile` only when `lapiRedisEnabled` is true.
 - When Redis is off, do not Stat or read a leftover `lapiRedisPasswordFile`.
 - When Redis is on, keep today's file-error fail. Accept an empty password with an empty file path.
@@ -51,19 +59,23 @@ _Avoid_: sharedLogFiles, reclaim value, log owner
 - `bouncer.New` warns once with `crowdsec bouncer ban template unavailable` and the same `reason` values when the ban file is empty or not loadable, keeps `banTemplate` nil, and succeeds. Ban GET stays status with an empty body. Do not warn from `bouncer.New` about `CaptchaFilePath`. Do not invent bundled default templates.
 - After CAPI (alone) or LAPI (other modes), call `validateAppsecURLKeyAndTLS` only when `config.AppsecEnabled`. Do not hide that `if` only inside a LAPI wrapper — alone never calls it.
 - Reuse `AppsecEnabled`. Do not re-derive from leftover AppSec fields or `lapiMode`.
-- Reject `lapiMode: appsec` (E4). Gate LAPI URL/keys on `LapiEnabled`. Reject leftover instance name or secret when bounce and owner flags are both false (E2). Captcha E2 is leftover `captchaInstanceName` only; leftover owner-read `captcha*` is not a secret. Leftover `bouncerCaptcha*` never reaches `New`.
+- Reject `lapiMode: appsec` (E4). Gate LAPI URL/keys on `LapiEnabled`. Reject leftover instance name or secret when bounce and owner flags are both false (E2). Captcha E2 is leftover `captchaInstanceName` only; leftover owner-read `captcha*` is not a secret. Leftover `bouncerCaptcha*` never reaches `New`. ModSec E2 is leftover `modsecInstanceName` only; leftover owner-read `modsec*` is not a secret. Rate-limit E2 is leftover `rateLimitInstanceName` only; a subscriber ignores leftover owner-read `rateLimit*`.
+- When `ModsecEnabled` is true, reject `modsecBodyLimit` below 1 (`ModsecBodyLimit: cannot be less than 1`; no unlimited value) and an empty or non-absolute http(s) `modsecUrl`. When the flag is false, both still pass.
+- Validate `bouncerModsecFailureAction` with `validateFailureAction`, like LAPI and AppSec: empty (passthrough at runtime), `passthrough`, `ban`, or `captcha`. The old `open` / `close` values fail `New`.
+- `validateGatedLegActions` runs the three failure actions and the three backoff actions (`bouncerLapiBackOffAction`, `bouncerAppsecBackOffAction`, `bouncerModsecBackOffAction`) through `validateFailureAction`, in that order. Errors name the Go field.
+- Resolve an empty action per leg, never with one shared resolver: `EffectiveLapiFailureAction` and `EffectiveLapiBackOffAction` (empty → `ban`), `EffectiveAppsecFailureAction`, `EffectiveAppsecBackOffAction`, `EffectiveModsecFailureAction`, `EffectiveModsecBackOffAction`, and `EffectiveRateLimitFailureAction` (empty → `passthrough`). `New()` sets the same values explicitly.
+- The only backoff knobs are `lapiUnhealthyBackOffPeriodSecs`, `appsecUnhealthyBackOffPeriodSecs`, and `modsecUnhealthyBackOffPeriodSecs`, each default 10 (negative fails, `0` disables that leg's gate). The LAPI one is read only in `live` and `none`; `stream` with a value still passes. The trip rule is fixed in `pkg/admission`; there is no ratio, threshold, or max-period knob to validate.
+- When `RateLimitEnabled` is true, `validateRateLimit` checks in order: `rateLimitStore` is `redis` (anything else, `memory` included, fails as not supported in this version), a non-empty `rateLimitRedisHost`, `RateLimitRedisPassword` through `GetVariable`, `rateLimitAlgorithm` through `ratelimit.ValidateAlgorithm` (`slidingWindow`, `tokenBucket`, or empty = `slidingWindow`; error `RateLimitAlgorithm: must be …`), `rateLimitSyncRate` through `RateLimitSyncRateDuration` (a Go duration, 0 or more; `New` uses the same parser), `rateLimitFailureAction` through `validateFailureAction` (`captcha` passes without a captcha instance name: the subscribing router decides at request time), `rateLimitStatusCode` from 100 to 599, a non-empty `rateLimitBuckets`, then `ratelimit.NewBucketSet(buckets, rateLimitAlgorithm)` wrapped as `RateLimitBuckets: bucket %d: …` (compiled, then discarded; a row `algorithm` and a `burst` on a `slidingWindow` policy fail there, naming `rateLimitAlgorithm`). When it is false none of this runs: leftover settings and an unreadable `rateLimitRedisPasswordFile` pass, including on a subscriber.
 - `LapiEnabled` and `CaptchaEnabled` default false. Tests and compose that Open LAPI or own captcha must set the flag true. A set `captchaProvider` does not own captcha.
-- `captcha` on `bouncerLapiFailureAction` / `bouncerAppsecFailureAction` is legal only when this router has a captcha instance name after owner-fill (`captchaEnabled` omit fills to the Traefik name). Error text names `captcha requires a captcha instance name`.
-- Accept `LapiRemediationFallback` only as `""`, `ban`, `captcha`, or `ignore` in `validateParamsRequired` (error names `LapiRemediationFallback`). Its `captcha` does not need a captcha instance name: the router-level captcha check above is for failure actions only (`core_plugin_lapi_remediation-fallback.md`).
+- `captcha` on any of the four failure actions (LAPI, LAPI Redis, AppSec, ModSec) or the three backoff actions is legal only when this router has a captcha instance name after owner-fill (`captchaEnabled` omit fills to the Traefik name). Error text names `captcha requires a captcha instance name`.
+- Accept `LapiRemediationFallback` only as `""`, `ban`, `captcha`, or `ignore` in `validateParamsRequired` (error names `LapiRemediationFallback`). Its `captcha` does not need a captcha instance name: the router-level captcha check above is for failure and backoff actions only (`core_plugin_lapi_remediation-fallback.md`).
 - Call `httprule.NewActionSet` on `BouncerActionRules`. An omitted or empty list passes (that setting is off). A fully empty rule (path, host, headers, and cookies absent AND method any) fails `ValidateParams`; a method-only or host-only rule passes. Empty name, colon in name, duplicate name, empty/unknown/duplicate action, or `ban` mixed with other tokens fail. `!!` and a leading `!` with an empty pattern fail. Invalid RE2 fails. Error text names `BouncerActionRules`. `plugin.New` returns a nil handler and that error without opening LAPI. Do not ignore an invalid pattern. Do not fail because captcha is unusable. `ValidateParams` discards the compiled set; `bouncer.New` compiles again to store it.
+- `validateAppsecHeaderNames` runs right after `validateDecisionScopeHeaders` (so after the action-rule compile in `validateParamsRequired`), only on a router that runs AppSec: `BouncerEnabled && (AppsecEnabled || AppsecInstanceName set)` (`routerRunsAppsec`, the condition `plugin.go` `subscribes` sees once `appsec.Prepare` fills an owner's empty name). It rejects a name in the `X-Crowdsec-Appsec-` namespace (`IsAppsecHeaderName`, case-insensitive prefix) in `BouncerTraceHeadersCustomName`, `BouncerForwardedHeadersCustomName`, each `BouncerDecisionScopeHeaders` header, and each `BouncerActionRules[i].Headers` key, because that router strips the namespace from every request before it reads them. Error stems: `BouncerTraceHeadersCustomName: "…" is in the X-Crowdsec-Appsec- namespace, which a router with AppSec removes from every request`, `BouncerDecisionScopeHeaders: header for "<scope>": …`, `BouncerActionRules: rule <i>: headers: …`. A router without AppSec, or with `bouncerEnabled: false`, accepts those names.
 - Own-axis captcha keys are `captchaEnabled` and `captchaInstanceName`. Owner-read settings are `captcha*` / `Captcha*`.
 - Keep the helper's empty-key pass and explicit-`https` CA parse. Do not fail an empty AppSec key at `ValidateParams`.
 - When the knob is false, skip AppSec host, URL, key, and CA even if leftover fields are set.
 - Leave `New` as `return nil, err` on `ValidateParams` failure.
 - Trim `CaptchaCustomValidateBody`. Accept only `""`, `form`, and `json` (exact lowercase). Reject unknown tokens for any provider (`CaptchaCustomValidateBody: must be empty, form, or json`). Reject `json` when the provider is not `custom` (`CaptchaCustomValidateBody: json is only valid when CaptchaProvider is custom`). Built-in leftover `""` / `form` pass and are ignored.
-- Keep the `LogFilePath` check as its own `OpenFile` (append/create/write). Do not reuse `sharedLogFiles` and do not skip the open when the logger already opened the path.
-- After a successful open, `Close` the writability-check handle. Ignore the `Close` error; writability is already proven.
-- Still return an error when the path is not writable. The logger's stdout fallback is a different job.
 
 ## Pattern snippet
 
@@ -77,6 +89,10 @@ if config.AppsecEnabled {
 	if err := validateAppsecURLKeyAndTLS(config); err != nil {
 		return err
 	}
+}
+// validateModsecURL returns nil when ModsecEnabled is false.
+if err := validateModsecURL(config); err != nil {
+	return err
 }
 ```
 
@@ -96,17 +112,11 @@ if siteKey == "" {
 }
 ```
 
-```go
-checkFile, err := os.OpenFile(filepath.Clean(config.LogFilePath), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
-if err != nil {
-	return fmt.Errorf("LogFilePath is not writable %w", err)
-}
-_ = checkFile.Close()
-```
-
 ## Key files
 
-- `pkg/configuration/configuration.go` (`ValidateParams`, `validateEnabledCaptchaSettings`, `validateCaptchaCredentialsAndTemplates`, `GetTemplate`, `TemplateUnavailableReason`, `GetVariable`, `validateLogging`)
+- `pkg/configuration/appsec_header_namespace.go` (`AppsecHeaderPrefix`, `IsAppsecHeaderName`, `validateAppsecHeaderNames`)
+- `pkg/configuration/configuration.go` (`ValidateParams`, `validateEnabledCaptchaSettings`, `validateCaptchaCredentialsAndTemplates`, `GetTemplate`, `TemplateUnavailableReason`, `GetVariable`, `validateLogging`, `validateModsecURL`, `validateFailureAction`, `validateRateLimit`, `RateLimitSyncRateDuration`)
+- `pkg/ratelimit` (`NewBucketSet`)
 - `pkg/httprule` (`New`, `NewActionSet`)
 - `pkg/captcha/captcha.go` (`Client.New` captcha-template WARN)
 - `pkg/bouncer/bouncer.go` (`New` ban-template WARN)
@@ -124,6 +134,5 @@ _ = checkFile.Close()
 - Leftover invalid AppSec CA or missing key file boots when AppSec is off (live, stream, none, and alone). `lapiMode: appsec` is rejected.
 - Empty AppSec key after a successful lookup still passes; `appsec.Prepare` copies the LAPI key.
 - CA parse still triggers on explicit `AppsecScheme == https`, not inherit-https.
-- A fully empty action rule, invalid name/action, or invalid RE2 fails `ValidateParams` with `BouncerActionRules`; do not ignore it. Empty lists pass. Leftover `bouncerAppsecBypassRules` / `bouncerLapiBypassRules` / `bouncerDecisionHeader` never reach `New`.
-- `NewWithFormat` warns and uses stdout when the path is not writable. `ValidateParams` must still fail so `plugin.New` does not start.
-- Do not put the writability-check handle on `pkg/reclaim` or add `sync.Once` / a package global for this close. `sharedLogFiles` is the process-lifetime owner.
+- A fully empty action rule, invalid name/action, or invalid RE2 fails `ValidateParams` with `BouncerActionRules`; do not ignore it. Empty lists pass. Leftover `bouncerAppsecBypassRules` / `bouncerLapiBypassRules` / `bouncerDecisionHeader` / `modSecurityUrl` never reach `New`.
+- Enabled ModSec with an empty or relative URL, or with `modsecBodyLimit: 0`, fails. Disabled ModSec with an empty URL or a zero limit passes. `bouncerModsecFailureAction: open` (the old FailMode value) fails; `captcha` without a captcha instance name fails.

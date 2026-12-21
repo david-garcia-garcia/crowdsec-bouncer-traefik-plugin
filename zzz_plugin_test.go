@@ -149,6 +149,17 @@ func TestNew_RejectsBeforeOpeningLAPI(t *testing.T) {
 			},
 			want: "BouncerActionRules",
 		},
+		{
+			name:       "trace header in the AppSec namespace on an AppSec router",
+			middleware: "invalid-appsec-trace-header",
+			mutate: func(cfg *configuration.Config) {
+				cfg.BouncerEnabled = true
+				cfg.AppsecEnabled = true
+				cfg.AppsecHost = "crowdsec:7422"
+				cfg.BouncerTraceHeadersCustomName = "X-Crowdsec-Appsec-Request-Id"
+			},
+			want: "BouncerTraceHeadersCustomName",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -186,7 +197,6 @@ func TestNew_EmptyCaptchaFilePathWarnsAndBans(t *testing.T) {
 		cfg := cfgCaptchaOwnerAt(t, "shared")
 		cfg.CaptchaFilePath = ""
 		cfg.LogLevel = "WARN"
-		cfg.LogFilePath = logFile
 
 		h, err := New(ctx, testNextOK(), cfg, "cs-owner")
 		if err != nil {
@@ -228,7 +238,6 @@ func TestNew_EmptyCaptchaFilePathWarnsAndBans(t *testing.T) {
 		sub.CaptchaEnabled = false
 		sub.CaptchaFilePath = "/captcha.html"
 		sub.LogLevel = "WARN"
-		sub.LogFilePath = logFile
 
 		h, err := New(ctx, testNextOK(), sub, "cs-bounce")
 		if err != nil {
@@ -267,7 +276,7 @@ func TestNew_LAPIUserAgentUsesVersionGo(t *testing.T) {
 		}
 		w.WriteHeader(http.StatusOK)
 	}))
-	t.Cleanup(srv.Close)
+	t.Cleanup(func() { srv.Close() })
 	u, err := url.Parse(srv.URL)
 	if err != nil {
 		t.Fatal(err)

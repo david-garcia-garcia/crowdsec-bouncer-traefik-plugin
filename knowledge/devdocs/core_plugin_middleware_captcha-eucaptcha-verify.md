@@ -16,7 +16,7 @@ _Avoid_: treating `success` alone as pass
 
 ## How to use
 
-- POST JSON to `https://api.eu-captcha.eu/v1/verify` on the captcha `http.Client` (`captchaSiteverifyHTTPTimeoutSeconds`).
+- POST JSON to `https://api.eu-captcha.eu/v1/verify` on the captcha `http.Client` (`captchaSiteverifyHttpTimeout`).
 - Send `Content-Type: application/json`. Do not log the secret.
 - Body always has `sitekey`, `secret`, `client_ip`, `client_token`, and `client_user_agent`.
 - Reuse `Validate`'s `req.IPAddrString()` and `req.UserAgent()`. Do not parse `X-Forwarded-For`, `X-Real-Ip`, `X-Client-IP`, or `RemoteAddr`. Do not send the LAPI plugin User-Agent.

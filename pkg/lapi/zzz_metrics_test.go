@@ -65,7 +65,10 @@ func TestReportMetricsPluginFailClosedOrigins(t *testing.T) {
 		OriginPluginTechStreamFail,
 		OriginPluginLapiFailure,
 		OriginPluginAppsecFailure,
+		OriginPluginModsecFailure,
 		OriginPluginRules("healthz"),
+		OriginPluginRateLimit("login"),
+		OriginPluginRateLimitFailure,
 	}
 	for _, origin := range origins {
 		client.IncDropped(origin, "ipv4", "ban")
@@ -159,7 +162,7 @@ func TestReportMetricsPluginVersion(t *testing.T) {
 		crowdsecHost:   lapiURL.Host,
 		crowdsecPath:   "/",
 		crowdsecMode:   configuration.StreamMode,
-		log:            logger.New("ERROR", ""),
+		log:            logger.New("ERROR"),
 		pluginVersion:  wantVersion,
 	}
 	attachTestTransport(client, lapi.Client(), "")
@@ -241,7 +244,7 @@ func newUsageMetricsClient(t *testing.T) (*Client, *testMetricsBody) {
 		crowdsecHost:   lapiURL.Host,
 		crowdsecPath:   "/",
 		crowdsecMode:   configuration.StreamMode,
-		log:            logger.New("ERROR", ""),
+		log:            logger.New("ERROR"),
 		pluginVersion:  "test",
 	}
 	attachTestTransport(client, lapi.Client(), "")
@@ -459,7 +462,7 @@ func TestReportMetricsRestoresOnFailure(t *testing.T) {
 		crowdsecHost:    lapiURL.Host,
 		crowdsecPath:    "/",
 		crowdsecMode:    configuration.StreamMode,
-		log:             logger.New("ERROR", ""),
+		log:             logger.New("ERROR"),
 		pluginVersion:   "test",
 		metricsInterval: 1,
 	}
@@ -582,7 +585,7 @@ func TestReportMetricsWindowSurvivesAdoptTransport(t *testing.T) {
 		crowdsecHost:   lapiURL.Host,
 		crowdsecPath:   "/",
 		crowdsecMode:   configuration.StreamMode,
-		log:            logger.New("ERROR", ""),
+		log:            logger.New("ERROR"),
 		pluginVersion:  "test",
 	}
 	attachTestTransport(client, lapi.Client(), "first-key")
@@ -592,7 +595,7 @@ func TestReportMetricsWindowSurvivesAdoptTransport(t *testing.T) {
 	adopted := testStreamConfig(lapiURL.Host, 0)
 	adopted.LapiScheme = lapiURL.Scheme
 	adopted.LapiKey = "second-key"
-	adopted.LapiHTTPTimeoutSeconds = 11
+	adopted.LapiHTTPTimeout = "11s"
 	if _, err := client.AdoptTransport(adopted); err != nil {
 		t.Fatal(err)
 	}

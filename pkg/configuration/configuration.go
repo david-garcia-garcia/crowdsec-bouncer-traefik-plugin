@@ -16,9 +16,11 @@ import (
 	"strconv"
 	"strings"
 	"text/template"
+	"time"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
 	ip "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/ip"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/ratelimit"
 )
 
 // Enums for crowdsec mode.
@@ -37,6 +39,8 @@ const (
 	ReasonTECH                  = "TECHNICAL_ISSUE"
 	ReasonLAPI                  = "LAPI"
 	ReasonAPPSEC                = "APPSEC"
+	ReasonMODSEC                = "MODSEC"
+	ReasonRateLimit             = "RATE_LIMIT"
 	HcaptchaProvider            = "hcaptcha"
 	RecaptchaProvider           = "recaptcha"
 	RecaptchaEnterpriseProvider = "recaptcha-enterprise"
@@ -63,15 +67,54 @@ const (
 	LapiRemediationFallbackCaptcha = "captcha"
 	// LapiRemediationFallbackIgnore neither stores nor deletes for a LAPI decision type that is neither ban nor captcha.
 	LapiRemediationFallbackIgnore = "ignore"
+	// DefaultModsecBodyLimit is 8 MiB when modsecBodyLimit is omitted.
+	DefaultModsecBodyLimit int64 = 8 * 1024 * 1024
+	// DefaultAppsecBodyLimit is 10 MiB when appsecBodyLimit is omitted, 0, or negative.
+	DefaultAppsecBodyLimit int64 = 10485760
+	// DefaultAppsecUnhealthyBackOffPeriodSecs is the AppSec gate cooldown when omitted.
+	DefaultAppsecUnhealthyBackOffPeriodSecs int64 = 10
+	// DefaultModsecUnhealthyBackOffPeriodSecs is the ModSec gate cooldown when omitted.
+	DefaultModsecUnhealthyBackOffPeriodSecs int64 = 10
+	// DefaultLapiUnhealthyBackOffPeriodSecs is the LAPI live/none gate cooldown when omitted.
+	DefaultLapiUnhealthyBackOffPeriodSecs int64 = 10
+	// RateLimitStoreRedis is the only rate-limit store in this version.
+	RateLimitStoreRedis = "redis"
+)
+
+// Timeout defaults, as the Go duration strings New writes into Config.
+const (
+	// DefaultAppsecHTTPTimeout is the default of appsecHttpTimeout.
+	DefaultAppsecHTTPTimeout = "2s"
+	// DefaultModsecHTTPTimeout is the default of modsecHttpTimeout.
+	DefaultModsecHTTPTimeout = "10s"
+	// DefaultLapiHTTPTimeout is the default of lapiHttpTimeout (live and none lookups).
+	DefaultLapiHTTPTimeout = "2s"
+	// DefaultLapiStreamTimeout is the default of lapiStreamTimeout (stream pulls, CAPI, metrics push).
+	DefaultLapiStreamTimeout = "60s"
+	// DefaultCaptchaSiteverifyHTTPTimeout is the default of captchaSiteverifyHttpTimeout.
+	DefaultCaptchaSiteverifyHTTPTimeout = "10s"
+	// DefaultBodyReadTimeoutString is the default of appsecBodyReadTimeout and modsecBodyReadTimeout.
+	DefaultBodyReadTimeoutString = "30s"
+	// DefaultBodyReadTimeout is DefaultBodyReadTimeoutString parsed: the total time a WAF leg waits
+	// for a body without Content-Length.
+	DefaultBodyReadTimeout = 30 * time.Second
+)
+
+const (
+	// DefaultCaptchaEnterpriseScoreDelayMilliseconds is the score page's wait before execute.
+	DefaultCaptchaEnterpriseScoreDelayMilliseconds = 1000
+	// MaxCaptchaEnterpriseScoreDelayMilliseconds caps that wait so a typo cannot stall every visitor.
+	MaxCaptchaEnterpriseScoreDelayMilliseconds = 10000
 )
 
 // Config the plugin configuration. Fields are alphabetical by json tag so
 // appsec / bouncer / captcha / lapi / log / reclaim form one visible block each.
 type Config struct {
 	AppsecBodyLimit                     int64                        `json:"appsecBodyLimit,omitempty"`
+	AppsecBodyReadTimeout               string                       `json:"appsecBodyReadTimeout,omitempty"`
 	AppsecEnabled                       bool                         `json:"appsecEnabled,omitempty"`
 	AppsecHost                          string                       `json:"appsecHost,omitempty"`
-	AppsecHTTPTimeoutSeconds            int64                        `json:"appsecHttpTimeoutSeconds,omitempty"`
+	AppsecHTTPTimeout                   string                       `json:"appsecHttpTimeout,omitempty"`
 	AppsecInstanceName                  string                       `json:"appsecInstanceName,omitempty"`
 	AppsecKey                           string                       `json:"appsecKey,omitempty"`
 	AppsecKeyFile                       string                       `json:"appsecKeyFile,omitempty"`
@@ -84,7 +127,9 @@ type Config struct {
 	AppsecTLSClientKey                  string                       `json:"appsecTlsClientKey,omitempty"`
 	AppsecTLSClientKeyFile              string                       `json:"appsecTlsClientKeyFile,omitempty"`
 	AppsecTLSInsecureVerify             bool                         `json:"appsecTlsInsecureVerify,omitempty"`
+	AppsecUnhealthyBackOffPeriodSecs    int64                        `json:"appsecUnhealthyBackOffPeriodSecs,omitempty"`
 	BouncerActionRules                  []httprule.ActionRule        `json:"bouncerActionRules,omitempty"`
+	BouncerAppsecBackOffAction          string                       `json:"bouncerAppsecBackOffAction,omitempty"`
 	BouncerAppsecFailureAction          string                       `json:"bouncerAppsecFailureAction,omitempty"`
 	BouncerBanFilePath                  string                       `json:"bouncerBanFilePath,omitempty"`
 	BouncerClientTrustedIPs             []string                     `json:"bouncerClientTrustedIps,omitempty"`
@@ -93,9 +138,12 @@ type Config struct {
 	BouncerForwardedHeadersCustomName   string                       `json:"bouncerForwardedHeadersCustomName,omitempty"`
 	BouncerForwardedHeadersInsecure     bool                         `json:"bouncerForwardedHeadersInsecure,omitempty"`
 	BouncerForwardedHeadersTrustedIPs   []string                     `json:"bouncerForwardedHeadersTrustedIps,omitempty"`
+	BouncerLapiBackOffAction            string                       `json:"bouncerLapiBackOffAction,omitempty"`
 	BouncerLapiFailureAction            string                       `json:"bouncerLapiFailureAction,omitempty"`
+	BouncerLapiRedisFailureAction       string                       `json:"bouncerLapiRedisFailureAction,omitempty"`
+	BouncerModsecBackOffAction          string                       `json:"bouncerModsecBackOffAction,omitempty"`
+	BouncerModsecFailureAction          string                       `json:"bouncerModsecFailureAction,omitempty"`
 	BouncerOriginBasedDecisionRemap     map[string]map[string]string `json:"bouncerOriginBasedDecisionRemap,omitempty"`
-	BouncerRedisUnreachableBlock        bool                         `json:"bouncerRedisUnreachableBlock,omitempty"`
 	BouncerRemediationHeadersCustomName string                       `json:"bouncerRemediationHeadersCustomName,omitempty"`
 	BouncerRemediationStatusCode        int                          `json:"bouncerRemediationStatusCode,omitempty"`
 	BouncerTraceHeadersCustomName       string                       `json:"bouncerTraceHeadersCustomName,omitempty"`
@@ -123,7 +171,7 @@ type Config struct {
 	CaptchaSecretKeyFile                string                       `json:"captchaSecretKeyFile,omitempty"`
 	CaptchaSiteKey                      string                       `json:"captchaSiteKey,omitempty"`
 	CaptchaSiteKeyFile                  string                       `json:"captchaSiteKeyFile,omitempty"`
-	CaptchaSiteverifyHTTPTimeoutSeconds int64                        `json:"captchaSiteverifyHttpTimeoutSeconds,omitempty"`
+	CaptchaSiteverifyHTTPTimeout        string                       `json:"captchaSiteverifyHttpTimeout,omitempty"`
 	LapiCapiMachineID                   string                       `json:"lapiCapiMachineId,omitempty"`
 	LapiCapiMachineIDFile               string                       `json:"lapiCapiMachineIdFile,omitempty"`
 	LapiCapiPassword                    string                       `json:"lapiCapiPassword,omitempty"`
@@ -132,7 +180,7 @@ type Config struct {
 	LapiDefaultDecisionSeconds          int64                        `json:"lapiDefaultDecisionSeconds,omitempty"`
 	LapiEnabled                         bool                         `json:"lapiEnabled,omitempty"`
 	LapiHost                            string                       `json:"lapiHost,omitempty"`
-	LapiHTTPTimeoutSeconds              int64                        `json:"lapiHttpTimeoutSeconds,omitempty"`
+	LapiHTTPTimeout                     string                       `json:"lapiHttpTimeout,omitempty"`
 	LapiInstanceName                    string                       `json:"lapiInstanceName,omitempty"`
 	LapiKey                             string                       `json:"lapiKey,omitempty"`
 	LapiKeyFile                         string                       `json:"lapiKeyFile,omitempty"`
@@ -148,6 +196,7 @@ type Config struct {
 	LapiRemediationFallback             string                       `json:"lapiRemediationFallback,omitempty"`
 	LapiScheme                          string                       `json:"lapiScheme,omitempty"`
 	LapiStreamScopes                    []string                     `json:"lapiStreamScopes,omitempty"`
+	LapiStreamTimeout                   string                       `json:"lapiStreamTimeout,omitempty"`
 	LapiTLSCertificateAuthority         string                       `json:"lapiTlsCertificateAuthority,omitempty"`
 	LapiTLSCertificateAuthorityFile     string                       `json:"lapiTlsCertificateAuthorityFile,omitempty"`
 	LapiTLSClientCertificate            string                       `json:"lapiTlsClientCertificate,omitempty"`
@@ -155,12 +204,35 @@ type Config struct {
 	LapiTLSClientKey                    string                       `json:"lapiTlsClientKey,omitempty"`
 	LapiTLSClientKeyFile                string                       `json:"lapiTlsClientKeyFile,omitempty"`
 	LapiTLSInsecureVerify               bool                         `json:"lapiTlsInsecureVerify,omitempty"`
+	LapiUnhealthyBackOffPeriodSecs      int64                        `json:"lapiUnhealthyBackOffPeriodSecs,omitempty"`
 	LapiUpdateIntervalSeconds           int64                        `json:"lapiUpdateIntervalSeconds,omitempty"`
 	LapiUpdateMaxFailure                int64                        `json:"lapiUpdateMaxFailure,omitempty"`
-	LogFilePath                         string                       `json:"logFilePath,omitempty"`
 	LogFormat                           string                       `json:"logFormat,omitempty"`
 	LogLevel                            string                       `json:"logLevel,omitempty"`
+	ModsecBodyLimit                     int64                        `json:"modsecBodyLimit,omitempty"`
+	ModsecBodyReadTimeout               string                       `json:"modsecBodyReadTimeout,omitempty"`
+	ModsecEnabled                       bool                         `json:"modsecEnabled,omitempty"`
+	ModsecHTTPTimeout                   string                       `json:"modsecHttpTimeout,omitempty"`
+	ModsecInstanceName                  string                       `json:"modsecInstanceName,omitempty"`
+	ModsecUnhealthyBackOffPeriodSecs    int64                        `json:"modsecUnhealthyBackOffPeriodSecs,omitempty"`
+	ModsecURL                           string                       `json:"modsecUrl,omitempty"`
+	RateLimitAlgorithm                  string                       `json:"rateLimitAlgorithm,omitempty"`
+	RateLimitBuckets                    []ratelimit.BucketRule       `json:"rateLimitBuckets,omitempty"`
+	RateLimitEnabled                    bool                         `json:"rateLimitEnabled,omitempty"`
+	RateLimitFailureAction              string                       `json:"rateLimitFailureAction,omitempty"`
+	RateLimitInstanceName               string                       `json:"rateLimitInstanceName,omitempty"`
+	RateLimitRedisDatabase              string                       `json:"rateLimitRedisDatabase,omitempty"`
+	RateLimitRedisHost                  string                       `json:"rateLimitRedisHost,omitempty"`
+	RateLimitRedisPassword              string                       `json:"rateLimitRedisPassword,omitempty"`
+	RateLimitRedisPasswordFile          string                       `json:"rateLimitRedisPasswordFile,omitempty"`
+	RateLimitResponseHeaders            bool                         `json:"rateLimitResponseHeaders,omitempty"`
+	RateLimitStatusCode                 int                          `json:"rateLimitStatusCode,omitempty"`
+	RateLimitStore                      string                       `json:"rateLimitStore,omitempty"`
+	RateLimitSyncRate                   string                       `json:"rateLimitSyncRate,omitempty"`
 	ReclaimGraceSeconds                 int64                        `json:"reclaimGraceSeconds,omitempty"`
+
+	// CaptchaEnterpriseScoreDelayMilliseconds is the score page's wait, once Google's script is ready, before execute.
+	CaptchaEnterpriseScoreDelayMilliseconds int64 `json:"captchaEnterpriseScoreDelayMilliseconds,omitempty"`
 }
 
 func contains(source []string, target string) bool {
@@ -172,7 +244,9 @@ func contains(source []string, target string) bool {
 	return false
 }
 
-// validateFailureAction accepts empty (treated as ban at runtime), passthrough, ban, or captcha.
+// validateFailureAction accepts empty (resolved per leg at runtime by the matching
+// Effective* resolver), passthrough, ban, or captcha. It validates both the failure
+// action and the backoff action of a leg.
 // captcha is legal only when this router has a captcha instance name after owner-fill.
 func validateFailureAction(name, action string, captchaInstanceReady bool) error {
 	if action == "" {
@@ -187,6 +261,27 @@ func validateFailureAction(name, action string, captchaInstanceReady bool) error
 	return nil
 }
 
+// validateGatedLegActions validates the failure action and the backoff action of LAPI, AppSec, and
+// ModSec with validateFailureAction, in that order. Errors name the Go field.
+func validateGatedLegActions(config *Config) error {
+	captchaInstanceReady := captchaInstanceNameReadyAfterOwnerFill(config)
+	fieldActions := [][2]string{
+		{"BouncerLapiFailureAction", config.BouncerLapiFailureAction},
+		{"BouncerLapiRedisFailureAction", config.BouncerLapiRedisFailureAction},
+		{"BouncerAppsecFailureAction", config.BouncerAppsecFailureAction},
+		{"BouncerModsecFailureAction", config.BouncerModsecFailureAction},
+		{"BouncerLapiBackOffAction", config.BouncerLapiBackOffAction},
+		{"BouncerAppsecBackOffAction", config.BouncerAppsecBackOffAction},
+		{"BouncerModsecBackOffAction", config.BouncerModsecBackOffAction},
+	}
+	for _, fieldAction := range fieldActions {
+		if err := validateFailureAction(fieldAction[0], fieldAction[1], captchaInstanceReady); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // captchaInstanceNameReadyAfterOwnerFill is true when CaptchaInstanceName is set,
 // or when CaptchaEnabled will fill an empty name to the Traefik name.
 func captchaInstanceNameReadyAfterOwnerFill(config *Config) bool {
@@ -196,8 +291,9 @@ func captchaInstanceNameReadyAfterOwnerFill(config *Config) bool {
 	return config.CaptchaEnabled
 }
 
-// EffectiveFailureAction maps empty config to ban (plugin default).
-func EffectiveFailureAction(action string) string {
+// EffectiveLapiFailureAction maps empty config to ban: a LAPI outage never lets a
+// banned IP through unless the operator asks otherwise.
+func EffectiveLapiFailureAction(action string) string {
 	if action == "" {
 		return FailureActionBan
 	}
@@ -212,19 +308,94 @@ func EffectiveLapiRemediationFallback(fallback string) string {
 	return fallback
 }
 
+// EffectiveAppsecBodyLimit is the AppSec body cap: appsecBodyLimit 0 or negative means the
+// default 10 MiB, so AppSec never forwards a body without a cap.
+func EffectiveAppsecBodyLimit(limit int64) int64 {
+	if limit <= 0 {
+		return DefaultAppsecBodyLimit
+	}
+	return limit
+}
+
+// EffectiveLapiRedisFailureAction maps empty config to ban: a LAPI Redis cache that cannot be
+// read never lets a banned IP through unless the operator asks otherwise.
+func EffectiveLapiRedisFailureAction(action string) string {
+	if action == "" {
+		return FailureActionBan
+	}
+	return action
+}
+
+// EffectiveLapiBackOffAction maps empty config to ban: while the LAPI live/none gate
+// backs off, a request is not let through unless the operator asks otherwise.
+func EffectiveLapiBackOffAction(action string) string {
+	if action == "" {
+		return FailureActionBan
+	}
+	return action
+}
+
+// EffectiveAppsecFailureAction maps empty config to passthrough, the CreateConfig default:
+// an AppSec outage lets traffic through unless the operator asks otherwise.
+func EffectiveAppsecFailureAction(action string) string {
+	if action == "" {
+		return FailureActionPassthrough
+	}
+	return action
+}
+
+// EffectiveAppsecBackOffAction maps empty config to passthrough: while the AppSec gate
+// backs off, the request continues as if AppSec were not configured.
+func EffectiveAppsecBackOffAction(action string) string {
+	if action == "" {
+		return FailureActionPassthrough
+	}
+	return action
+}
+
+// EffectiveModsecFailureAction maps empty config to passthrough: unlike LAPI,
+// a ModSec sidecar outage lets traffic through unless the operator asks otherwise.
+func EffectiveModsecFailureAction(action string) string {
+	if action == "" {
+		return FailureActionPassthrough
+	}
+	return action
+}
+
+// EffectiveModsecBackOffAction maps empty config to passthrough: while the ModSec gate
+// backs off, the request continues as if ModSec were not configured.
+func EffectiveModsecBackOffAction(action string) string {
+	if action == "" {
+		return FailureActionPassthrough
+	}
+	return action
+}
+
+// EffectiveRateLimitFailureAction maps empty config to passthrough, the CreateConfig default:
+// a Redis outage lets traffic through unless the operator asks otherwise.
+func EffectiveRateLimitFailureAction(action string) string {
+	if action == "" {
+		return FailureActionPassthrough
+	}
+	return action
+}
+
 // New creates the default plugin configuration.
 func New() *Config {
 	return &Config{
-		AppsecBodyLimit:                     10485760,
+		AppsecBodyLimit:                     DefaultAppsecBodyLimit,
+		AppsecBodyReadTimeout:               DefaultBodyReadTimeoutString,
 		AppsecEnabled:                       false,
 		AppsecHost:                          "crowdsec:7422",
-		AppsecHTTPTimeoutSeconds:            10,
+		AppsecHTTPTimeout:                   DefaultAppsecHTTPTimeout,
 		AppsecKey:                           "",
 		AppsecPath:                          "/",
 		AppsecScheme:                        "",
 		AppsecTLSInsecureVerify:             false,
+		AppsecUnhealthyBackOffPeriodSecs:    DefaultAppsecUnhealthyBackOffPeriodSecs,
 		BouncerActionRules:                  []httprule.ActionRule{},
-		BouncerAppsecFailureAction:          FailureActionBan,
+		BouncerAppsecBackOffAction:          FailureActionPassthrough,
+		BouncerAppsecFailureAction:          FailureActionPassthrough,
 		BouncerBanFilePath:                  "",
 		BouncerClientTrustedIPs:             []string{},
 		BouncerDecisionScopeHeaders:         map[string]string{},
@@ -232,9 +403,12 @@ func New() *Config {
 		BouncerForwardedHeadersCustomName:   "X-Forwarded-For",
 		BouncerForwardedHeadersInsecure:     false,
 		BouncerForwardedHeadersTrustedIPs:   []string{},
+		BouncerLapiBackOffAction:            FailureActionBan,
 		BouncerLapiFailureAction:            FailureActionBan,
+		BouncerLapiRedisFailureAction:       FailureActionBan,
+		BouncerModsecBackOffAction:          FailureActionPassthrough,
+		BouncerModsecFailureAction:          FailureActionPassthrough,
 		BouncerOriginBasedDecisionRemap:     map[string]map[string]string{},
-		BouncerRedisUnreachableBlock:        true,
 		BouncerRemediationHeadersCustomName: "",
 		BouncerRemediationStatusCode:        http.StatusForbidden,
 		BouncerTraceHeadersCustomName:       "",
@@ -250,36 +424,57 @@ func New() *Config {
 		CaptchaEnterpriseKeyType:            "",
 		CaptchaEnterpriseMinScore:           "",
 		CaptchaEnterpriseProjectID:          "",
-		CaptchaFilePath:                     "/captcha.html",
-		CaptchaGateBindIP:                   true,
-		CaptchaGracePeriodSeconds:           86400,
-		CaptchaInstanceName:                 "",
-		CaptchaProvider:                     "",
-		CaptchaSecretKey:                    "",
-		CaptchaSiteKey:                      "",
-		CaptchaSiteverifyHTTPTimeoutSeconds: 10,
-		LapiDefaultDecisionSeconds:          60,
-		LapiHost:                            "crowdsec:8080",
-		LapiHTTPTimeoutSeconds:              10,
-		LapiKey:                             "",
-		LapiMetricsUpdateIntervalSeconds:    600,
-		LapiMode:                            LiveMode,
-		LapiPath:                            "/",
-		LapiRedisDatabase:                   "",
-		LapiRedisEnabled:                    false,
-		LapiRedisHost:                       "redis:6379",
-		LapiRedisPassword:                   "",
-		LapiRedisReadHosts:                  []string{},
-		LapiRemediationFallback:             LapiRemediationFallbackBan,
-		LapiScheme:                          HTTP,
-		LapiStreamScopes:                    []string{},
-		LapiTLSInsecureVerify:               false,
-		LapiUpdateIntervalSeconds:           60,
-		LapiUpdateMaxFailure:                0,
-		LogFilePath:                         "",
-		LogFormat:                           "common",
-		LogLevel:                            LogINFO,
-		ReclaimGraceSeconds:                 30,
+
+		CaptchaEnterpriseScoreDelayMilliseconds: DefaultCaptchaEnterpriseScoreDelayMilliseconds,
+
+		CaptchaFilePath:                  "/captcha.html",
+		CaptchaGateBindIP:                true,
+		CaptchaGracePeriodSeconds:        86400,
+		CaptchaInstanceName:              "",
+		CaptchaProvider:                  "",
+		CaptchaSecretKey:                 "",
+		CaptchaSiteKey:                   "",
+		CaptchaSiteverifyHTTPTimeout:     DefaultCaptchaSiteverifyHTTPTimeout,
+		LapiDefaultDecisionSeconds:       60,
+		LapiHost:                         "crowdsec:8080",
+		LapiHTTPTimeout:                  DefaultLapiHTTPTimeout,
+		LapiKey:                          "",
+		LapiMetricsUpdateIntervalSeconds: 600,
+		LapiMode:                         LiveMode,
+		LapiPath:                         "/",
+		LapiRedisDatabase:                "",
+		LapiRedisEnabled:                 false,
+		LapiRedisHost:                    "redis:6379",
+		LapiRedisPassword:                "",
+		LapiRedisReadHosts:               []string{},
+		LapiRemediationFallback:          LapiRemediationFallbackBan,
+		LapiScheme:                       HTTP,
+		LapiStreamScopes:                 []string{},
+		LapiStreamTimeout:                DefaultLapiStreamTimeout,
+		LapiTLSInsecureVerify:            false,
+		LapiUnhealthyBackOffPeriodSecs:   DefaultLapiUnhealthyBackOffPeriodSecs,
+		LapiUpdateIntervalSeconds:        60,
+		LapiUpdateMaxFailure:             0,
+		LogFormat:                        "common",
+		LogLevel:                         LogINFO,
+		ModsecBodyLimit:                  DefaultModsecBodyLimit,
+		ModsecBodyReadTimeout:            DefaultBodyReadTimeoutString,
+		ModsecEnabled:                    false,
+		ModsecHTTPTimeout:                DefaultModsecHTTPTimeout,
+		ModsecUnhealthyBackOffPeriodSecs: DefaultModsecUnhealthyBackOffPeriodSecs,
+		RateLimitAlgorithm:               ratelimit.AlgorithmSlidingWindow,
+		RateLimitBuckets:                 []ratelimit.BucketRule{},
+		RateLimitEnabled:                 false,
+		RateLimitFailureAction:           FailureActionPassthrough,
+		RateLimitInstanceName:            "",
+		RateLimitRedisDatabase:           "",
+		RateLimitRedisHost:               "redis:6379",
+		RateLimitRedisPassword:           "",
+		RateLimitResponseHeaders:         true,
+		RateLimitStatusCode:              http.StatusTooManyRequests,
+		RateLimitStore:                   RateLimitStoreRedis,
+		RateLimitSyncRate:                "200ms",
+		ReclaimGraceSeconds:              30,
 	}
 }
 
@@ -377,8 +572,48 @@ func CustomCaptchaResourcePath(rawURL string) string {
 	return parsed.Path
 }
 
-// ValidateParams validate all the param gave by user.
-func ValidateParams(config *Config, log *slog.Logger) error {
+// TrustedIPCheckers are the trusted-IP pools of one middleware instance: forwarded-header hops and trusted clients.
+type TrustedIPCheckers struct {
+	ForwardedHeaders *ip.Checker
+	Client           *ip.Checker
+}
+
+// newChecker builds one trusted-IP pool; tests swap it to count builds.
+//
+//nolint:gochecknoglobals // test seam: the build-once test counts calls
+var newChecker = ip.NewChecker
+
+// NewTrustedIPCheckers builds each trusted-IP list of config once. An empty list gives an empty pool.
+func NewTrustedIPCheckers(config *Config, log *slog.Logger) (TrustedIPCheckers, error) {
+	forwardedHeaders, err := newChecker(log, config.BouncerForwardedHeadersTrustedIPs)
+	if err != nil {
+		return TrustedIPCheckers{}, fmt.Errorf("BouncerForwardedHeadersTrustedIPs must be a list of IP/CIDR: %w", err)
+	}
+	client, err := newChecker(log, config.BouncerClientTrustedIPs)
+	if err != nil {
+		return TrustedIPCheckers{}, fmt.Errorf("BouncerClientTrustedIPs must be a list of IP/CIDR: %w", err)
+	}
+	return TrustedIPCheckers{ForwardedHeaders: forwardedHeaders, Client: client}, nil
+}
+
+// ValidateParams validates every param and returns the trusted-IP pools it built, so the
+// constructor hands them to bouncer.New instead of building them again.
+func ValidateParams(config *Config, log *slog.Logger) (TrustedIPCheckers, error) {
+	if err := validateParamsBeforeTrustedIPs(config); err != nil {
+		return TrustedIPCheckers{}, err
+	}
+	trusted, err := NewTrustedIPCheckers(config, log)
+	if err != nil {
+		return TrustedIPCheckers{}, err
+	}
+	if err := validateParamsAfterTrustedIPs(config); err != nil {
+		return TrustedIPCheckers{}, err
+	}
+	return trusted, nil
+}
+
+// validateParamsBeforeTrustedIPs runs the checks ValidateParams makes before it builds the trusted-IP pools.
+func validateParamsBeforeTrustedIPs(config *Config) error {
 	if err := validateParamsRequired(config); err != nil {
 		return err
 	}
@@ -387,21 +622,20 @@ func ValidateParams(config *Config, log *slog.Logger) error {
 		return err
 	}
 
+	// After the action-rule compile (validateParamsRequired) and the scope-header checks.
+	if err := validateAppsecHeaderNames(config); err != nil {
+		return err
+	}
+
 	if err := validateOriginBasedDecisionRemap(config); err != nil {
 		return err
 	}
 
-	if err := validateCaptcha(config); err != nil {
-		return err
-	}
+	return validateCaptcha(config)
+}
 
-	if err := validateParamsIPs(log, config.BouncerForwardedHeadersTrustedIPs, "BouncerForwardedHeadersTrustedIPs"); err != nil {
-		return err
-	}
-	if err := validateParamsIPs(log, config.BouncerClientTrustedIPs, "BouncerClientTrustedIPs"); err != nil {
-		return err
-	}
-
+// validateParamsAfterTrustedIPs runs the checks ValidateParams makes after it builds the trusted-IP pools.
+func validateParamsAfterTrustedIPs(config *Config) error {
 	// Redis password file is unused when Redis is off; skip Stat/read so leftovers do not fail startup.
 	if config.LapiRedisEnabled {
 		if _, err := GetVariable(config, "LapiRedisPassword"); err != nil {
@@ -424,11 +658,144 @@ func ValidateParams(config *Config, log *slog.Logger) error {
 		}
 	}
 
+	if err := validateModsecURL(config); err != nil {
+		return err
+	}
+
 	if err := validateOpenVsSubscribe(config); err != nil {
 		return err
 	}
 
+	// Rate-limit settings only on the owner (rateLimitEnabled); a subscriber's leftovers do not fail startup.
+	if config.RateLimitEnabled {
+		if err := validateRateLimit(config); err != nil {
+			return err
+		}
+	}
+
 	return validateLogging(config)
+}
+
+// validateRateLimit checks every rate-limit setting of the owner (rateLimitEnabled): store, Redis host,
+// password file, algorithm, sync rate, failure action, status, and the bucket list (compiled for the
+// algorithm, then discarded).
+func validateRateLimit(config *Config) error {
+	if config.RateLimitStore != RateLimitStoreRedis {
+		return fmt.Errorf("RateLimitStore: must be %q (%q is not supported in this version)", RateLimitStoreRedis, config.RateLimitStore)
+	}
+	if strings.TrimSpace(config.RateLimitRedisHost) == "" {
+		return errors.New("RateLimitRedisHost: cannot be empty")
+	}
+	if _, err := GetVariable(config, "RateLimitRedisPassword"); err != nil {
+		return err
+	}
+	if err := ratelimit.ValidateAlgorithm(config.RateLimitAlgorithm); err != nil {
+		return fmt.Errorf("RateLimitAlgorithm: %w", err)
+	}
+	if _, err := RateLimitSyncRateDuration(config); err != nil {
+		return err
+	}
+	// captcha needs no captcha instance here: the subscribing router decides at request time.
+	if err := validateFailureAction("RateLimitFailureAction", config.RateLimitFailureAction, true); err != nil {
+		return err
+	}
+	if config.RateLimitStatusCode < 100 || config.RateLimitStatusCode >= 600 {
+		return errors.New("RateLimitStatusCode: cannot be less than 100 and more than 600")
+	}
+	if len(config.RateLimitBuckets) == 0 {
+		return errors.New("RateLimitBuckets: cannot be empty when RateLimitEnabled is true")
+	}
+	if _, err := ratelimit.NewBucketSet(config.RateLimitBuckets, config.RateLimitAlgorithm); err != nil {
+		return fmt.Errorf("RateLimitBuckets: %w", err)
+	}
+	return nil
+}
+
+// RateLimitSyncRateDuration parses rateLimitSyncRate: a Go duration, 0 or more. It is the one parser
+// ValidateParams and New use.
+func RateLimitSyncRateDuration(config *Config) (time.Duration, error) {
+	syncRate, err := time.ParseDuration(strings.TrimSpace(config.RateLimitSyncRate))
+	if err != nil {
+		return 0, fmt.Errorf("RateLimitSyncRate: %w", err)
+	}
+	if syncRate < 0 {
+		return 0, errors.New("RateLimitSyncRate: cannot be negative")
+	}
+	return syncRate, nil
+}
+
+// timeoutFields lists the seven timeout keys in json-tag order: Go field name and value.
+func timeoutFields(config *Config) [][2]string {
+	return [][2]string{
+		{"AppsecBodyReadTimeout", config.AppsecBodyReadTimeout},
+		{"AppsecHTTPTimeout", config.AppsecHTTPTimeout},
+		{"CaptchaSiteverifyHTTPTimeout", config.CaptchaSiteverifyHTTPTimeout},
+		{"LapiHTTPTimeout", config.LapiHTTPTimeout},
+		{"LapiStreamTimeout", config.LapiStreamTimeout},
+		{"ModsecBodyReadTimeout", config.ModsecBodyReadTimeout},
+		{"ModsecHTTPTimeout", config.ModsecHTTPTimeout},
+	}
+}
+
+// validateTimeouts parses every timeout key; the first that fails names its Go field.
+func validateTimeouts(config *Config) error {
+	for _, field := range timeoutFields(config) {
+		if _, err := positiveDuration(field[0], field[1]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// positiveDuration is the one timeout parser: trim, time.ParseDuration, then more than 0. Errors start
+// with the Go field name. A bare number has no unit and fails.
+func positiveDuration(field, raw string) (time.Duration, error) {
+	d, err := time.ParseDuration(strings.TrimSpace(raw))
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", field, err)
+	}
+	if d <= 0 {
+		return 0, fmt.Errorf("%s: must be more than 0 (got %q)", field, raw)
+	}
+	return d, nil
+}
+
+// AppsecHTTPTimeoutDuration parses appsecHttpTimeout (AppSec call).
+func AppsecHTTPTimeoutDuration(config *Config) (time.Duration, error) {
+	return positiveDuration("AppsecHTTPTimeout", config.AppsecHTTPTimeout)
+}
+
+// ModsecHTTPTimeoutDuration parses modsecHttpTimeout (ModSecurity sidecar call).
+func ModsecHTTPTimeoutDuration(config *Config) (time.Duration, error) {
+	return positiveDuration("ModsecHTTPTimeout", config.ModsecHTTPTimeout)
+}
+
+// LapiHTTPTimeoutDuration parses lapiHttpTimeout (LAPI live and none lookups, request path).
+func LapiHTTPTimeoutDuration(config *Config) (time.Duration, error) {
+	return positiveDuration("LapiHTTPTimeout", config.LapiHTTPTimeout)
+}
+
+// LapiStreamTimeoutDuration parses lapiStreamTimeout (LAPI stream pulls, CAPI login and downloads,
+// usage-metrics push).
+func LapiStreamTimeoutDuration(config *Config) (time.Duration, error) {
+	return positiveDuration("LapiStreamTimeout", config.LapiStreamTimeout)
+}
+
+// CaptchaSiteverifyHTTPTimeoutDuration parses captchaSiteverifyHttpTimeout (captcha verification).
+func CaptchaSiteverifyHTTPTimeoutDuration(config *Config) (time.Duration, error) {
+	return positiveDuration("CaptchaSiteverifyHTTPTimeout", config.CaptchaSiteverifyHTTPTimeout)
+}
+
+// AppsecBodyReadTimeoutDuration parses appsecBodyReadTimeout (AppSec read of a body without
+// Content-Length).
+func AppsecBodyReadTimeoutDuration(config *Config) (time.Duration, error) {
+	return positiveDuration("AppsecBodyReadTimeout", config.AppsecBodyReadTimeout)
+}
+
+// ModsecBodyReadTimeoutDuration parses modsecBodyReadTimeout (ModSecurity read of a body without
+// Content-Length).
+func ModsecBodyReadTimeoutDuration(config *Config) (time.Duration, error) {
+	return positiveDuration("ModsecBodyReadTimeout", config.ModsecBodyReadTimeout)
 }
 
 // validateOpenVsSubscribe rejects leftover secrets or names when nothing owns or subscribes (E2).
@@ -440,7 +807,15 @@ func validateOpenVsSubscribe(config *Config) error {
 		return err
 	}
 	// Captcha E2 is leftover captchaInstanceName only; leftover captcha* is not a secret.
-	return validateLegOpenVsSubscribe("Captcha", config.BouncerEnabled, config.CaptchaEnabled, config.CaptchaInstanceName, false)
+	if err := validateLegOpenVsSubscribe("Captcha", config.BouncerEnabled, config.CaptchaEnabled, config.CaptchaInstanceName, false); err != nil {
+		return err
+	}
+	// ModSec E2 is leftover modsecInstanceName only; leftover owner-read modsec* is not a secret.
+	if err := validateLegOpenVsSubscribe("ModSec", config.BouncerEnabled, config.ModsecEnabled, config.ModsecInstanceName, false); err != nil {
+		return err
+	}
+	// Rate-limit E2 is leftover rateLimitInstanceName only; a subscriber ignores owner-read rateLimit*.
+	return validateLegOpenVsSubscribe("RateLimit", config.BouncerEnabled, config.RateLimitEnabled, config.RateLimitInstanceName, false)
 }
 
 func validateLegOpenVsSubscribe(leg string, bounceEnabled, owned bool, instanceName string, secretPresent bool) error {
@@ -637,18 +1012,10 @@ func rejectMissingEnabledAppsecHost(config *Config, appsecScheme string) error {
 	return nil
 }
 
-// validateLogging rejects an unknown log level and an unwritable LogFilePath.
+// validateLogging rejects an unknown log level.
 func validateLogging(config *Config) error {
 	if !contains([]string{LogTRACE, LogDEBUG, LogINFO, LogWARN, LogERROR}, strings.ToUpper(config.LogLevel)) {
 		return fmt.Errorf("LogLevel should be one of (%s,%s,%s,%s,%s)", LogTRACE, LogDEBUG, LogINFO, LogWARN, LogERROR)
-	}
-	if config.LogFilePath != "" {
-		// Prove the path is writable, then close so ValidateParams does not keep the check descriptor.
-		checkFile, err := os.OpenFile(filepath.Clean(config.LogFilePath), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
-		if err != nil {
-			return fmt.Errorf("LogFilePath is not writable %w", err)
-		}
-		_ = checkFile.Close()
 	}
 	return nil
 }
@@ -709,15 +1076,6 @@ func validateParamsTLS(config *Config, prefix string) error {
 	return nil
 }
 
-func validateParamsIPs(log *slog.Logger, listIP []string, key string) error {
-	if len(listIP) > 0 {
-		if _, err := ip.NewChecker(log, listIP); err != nil {
-			return fmt.Errorf("%s must be a list of IP/CIDR :%w", key, err)
-		}
-	}
-	return nil
-}
-
 // validateCaptcha checks provider, custom-validate body, custom fields, and enterprise knobs when captcha is enabled.
 func validateCaptcha(config *Config) error {
 	if !config.CaptchaEnabled {
@@ -772,6 +1130,12 @@ func validateEnterpriseCaptcha(config *Config) error {
 	if keyType == CaptchaEnterpriseKeyTypeScore && action == "" {
 		return errors.New("CaptchaEnterpriseAction: cannot be empty")
 	}
+	if keyType == CaptchaEnterpriseKeyTypeScore {
+		delay := config.CaptchaEnterpriseScoreDelayMilliseconds
+		if delay < 0 || delay > MaxCaptchaEnterpriseScoreDelayMilliseconds {
+			return fmt.Errorf("CaptchaEnterpriseScoreDelayMilliseconds: must be between 0 and %d", MaxCaptchaEnterpriseScoreDelayMilliseconds)
+		}
+	}
 	if minScore == "" {
 		if keyType == CaptchaEnterpriseKeyTypeScore {
 			return errors.New("CaptchaEnterpriseMinScore: cannot be empty")
@@ -797,8 +1161,10 @@ func validateParamsRequired(config *Config) error {
 		}
 	}
 	requiredInt0 := map[string]int64{
-		"AppsecBodyLimit":                  config.AppsecBodyLimit,
+		"AppsecUnhealthyBackOffPeriodSecs": config.AppsecUnhealthyBackOffPeriodSecs,
 		"LapiMetricsUpdateIntervalSeconds": config.LapiMetricsUpdateIntervalSeconds,
+		"LapiUnhealthyBackOffPeriodSecs":   config.LapiUnhealthyBackOffPeriodSecs,
+		"ModsecUnhealthyBackOffPeriodSecs": config.ModsecUnhealthyBackOffPeriodSecs,
 		"ReclaimGraceSeconds":              config.ReclaimGraceSeconds,
 	}
 	for key, val := range requiredInt0 {
@@ -807,12 +1173,9 @@ func validateParamsRequired(config *Config) error {
 		}
 	}
 	requiredInt1 := map[string]int64{
-		"LapiUpdateIntervalSeconds":           config.LapiUpdateIntervalSeconds,
-		"LapiDefaultDecisionSeconds":          config.LapiDefaultDecisionSeconds,
-		"LapiHTTPTimeoutSeconds":              config.LapiHTTPTimeoutSeconds,
-		"AppsecHTTPTimeoutSeconds":            config.AppsecHTTPTimeoutSeconds,
-		"CaptchaSiteverifyHTTPTimeoutSeconds": config.CaptchaSiteverifyHTTPTimeoutSeconds,
-		"CaptchaGracePeriodSeconds":           config.CaptchaGracePeriodSeconds,
+		"LapiUpdateIntervalSeconds":  config.LapiUpdateIntervalSeconds,
+		"LapiDefaultDecisionSeconds": config.LapiDefaultDecisionSeconds,
+		"CaptchaGracePeriodSeconds":  config.CaptchaGracePeriodSeconds,
 	}
 	for key, val := range requiredInt1 {
 		if val < 1 {
@@ -822,18 +1185,14 @@ func validateParamsRequired(config *Config) error {
 	if config.LapiUpdateMaxFailure < -1 {
 		return errors.New("LapiUpdateMaxFailure: cannot be less than -1")
 	}
-	captchaInstanceReady := captchaInstanceNameReadyAfterOwnerFill(config)
-	if err := validateFailureAction("BouncerLapiFailureAction", config.BouncerLapiFailureAction, captchaInstanceReady); err != nil {
+	if err := validateTimeouts(config); err != nil {
 		return err
 	}
-	if err := validateFailureAction("BouncerAppsecFailureAction", config.BouncerAppsecFailureAction, captchaInstanceReady); err != nil {
+	if err := validateGatedLegActions(config); err != nil {
 		return err
 	}
 	if _, err := httprule.NewActionSet(config.BouncerActionRules); err != nil {
 		return fmt.Errorf("BouncerActionRules: %w", err)
-	}
-	if config.AppsecBodyLimit < 0 {
-		return errors.New("AppsecBodyLimit: cannot be less than 0")
 	}
 	if config.BouncerRemediationStatusCode < 100 || config.BouncerRemediationStatusCode >= 600 {
 		return errors.New("BouncerRemediationStatusCode: cannot be less than 100 and more than 600")
@@ -850,6 +1209,30 @@ func validateParamsRequired(config *Config) error {
 	}
 	if !contains([]string{HTTP, HTTPS, ""}, config.AppsecScheme) {
 		return errors.New("AppsecScheme: must be one of 'http' or 'https'")
+	}
+	return nil
+}
+
+// validateModsecURL rejects, when ModSec is owned, an empty or non-absolute http(s) URL and a body
+// limit below 1 byte: the whole body is held in memory, so there is no unlimited value.
+func validateModsecURL(config *Config) error {
+	if !config.ModsecEnabled {
+		return nil
+	}
+	if config.ModsecBodyLimit < 1 {
+		return errors.New("ModsecBodyLimit: cannot be less than 1")
+	}
+	raw := strings.TrimSpace(config.ModsecURL)
+	if raw == "" {
+		return errors.New("ModsecURL: cannot be empty when ModsecEnabled is true")
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil || !parsed.IsAbs() || parsed.Host == "" || !contains([]string{HTTP, HTTPS}, strings.ToLower(parsed.Scheme)) {
+		return errors.New("ModsecURL: must be an absolute http or https URL")
+	}
+	// The request URI is appended to ModsecURL: a query or fragment would hide the real path from CRS.
+	if parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" {
+		return errors.New("ModsecURL: must not have a query or fragment")
 	}
 	return nil
 }

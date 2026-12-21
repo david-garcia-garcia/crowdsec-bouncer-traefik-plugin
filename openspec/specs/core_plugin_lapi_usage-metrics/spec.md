@@ -5,7 +5,7 @@ CrowdsecConnection reports remediation-component usage metrics to CrowdSec LAPI 
 ## Requirements
 
 ### Requirement: Dropped items use official labels
-Each dropped request SHALL increment a `dropped` item with unit `request`. Labels SHALL include `ip_type` (`ipv4` or `ipv6`) from the `net.IP` `pkg/ip.GetRemoteIP` already yielded (`To4()` non-nil is ipv4, otherwise ipv6; empty when that parse is missing). The request path MUST NOT parse `RemoteAddr` again and MUST NOT classify `ip_type` by parsing the client string (`ip.Family` on the string). When the drop applies a LAPI or AppSec remediation, labels SHALL include `remediation` (`ban` or `captcha`). `origin` SHALL be the decision origin, except CrowdSec `lists` origin SHALL be sent as `lists:` plus the decision scenario. AppSec remediations SHALL use `origin=appsec`. Drops with no CrowdSec decision SHALL send a plugin origin so they appear as `cscli metrics show bouncers` origin rows: `plugin:tech_cachefail` when a cache error is fail-closed; `plugin:tech_streamfail` when stream is unhealthy; `plugin:lapi_failure` for live LAPI errors; `plugin:appsec_failure` for AppSec failure-action. Those paths MUST NOT reuse `crowdsec`, `cscli`, `CAPI`, `appsec`, or `lists:`. Range-only cache hits SHALL send `origin` from the winning Range CIDR’s stored suffix when that suffix is present. A letter-only `range-index` line MAY omit `origin`. The plugin MUST NOT send a `scenario` item label, including when the DecisionStore has interned the raw LAPI scenario. The plugin MUST NOT send `labels.type=traefik_plugin`.
+Each dropped request SHALL increment a `dropped` item with unit `request`. Labels SHALL include `ip_type` (`ipv4` or `ipv6`) from the `net.IP` `pkg/ip.GetRemoteIP` already yielded (`To4()` non-nil is ipv4, otherwise ipv6; empty when that parse is missing). The request path MUST NOT parse `RemoteAddr` again and MUST NOT classify `ip_type` by parsing the client string (`ip.Family` on the string). When the drop applies a LAPI, AppSec, or ModSec remediation, labels SHALL include `remediation` (`ban` or `captcha`). `origin` SHALL be the decision origin, except CrowdSec `lists` origin SHALL be sent as `lists:` plus the decision scenario. AppSec remediations SHALL use `origin=appsec`. A ModSec copied block SHALL use `origin=modsec` with `remediation=ban`. Drops with no CrowdSec decision SHALL send a plugin origin so they appear as `cscli metrics show bouncers` origin rows: `plugin:tech_cachefail` when a cache error is fail-closed; `plugin:tech_streamfail` when stream is unhealthy; `plugin:lapi_failure` for live LAPI errors; `plugin:appsec_failure` for AppSec failure-action; `plugin:modsec_failure` for ModSec failure-action. Those paths MUST NOT reuse `crowdsec`, `cscli`, `CAPI`, `appsec`, `modsec`, or `lists:`. Range-only cache hits SHALL send `origin` from the winning Range CIDR’s stored suffix when that suffix is present. A letter-only `range-index` line MAY omit `origin`. The plugin MUST NOT send a `scenario` item label, including when the DecisionStore has interned the raw LAPI scenario. The plugin MUST NOT send `labels.type=traefik_plugin`.
 
 #### Scenario: List decision drop
 - **WHEN** a request is banned by a decision whose origin is `lists` and scenario is `firehol_level1`
@@ -29,7 +29,7 @@ Each dropped request SHALL increment a `dropped` item with unit `request`. Label
 - **AND** no `dropped` item is recorded for that request
 
 #### Scenario: Cache fail-closed uses plugin origin
-- **WHEN** the bouncer bans because a cache error is fail-closed
+- **WHEN** the bouncer bans because a LAPI Redis cache read failed and `bouncerLapiRedisFailureAction` is `ban`
 - **THEN** the `dropped` item has `origin=plugin:tech_cachefail`
 
 #### Scenario: Stream unhealthy uses plugin origin
@@ -43,6 +43,11 @@ Each dropped request SHALL increment a `dropped` item with unit `request`. Label
 #### Scenario: AppSec failure-action uses plugin origin
 - **WHEN** AppSec is unreachable and the failure action bans
 - **THEN** the `dropped` item has `origin=plugin:appsec_failure`
+
+#### Scenario: ModSec block and failure-action origins
+- **WHEN** the CRS sidecar blocks the request
+- **THEN** the `dropped` item has `origin=modsec` and `remediation=ban`
+- **AND** when the sidecar is unreachable and `bouncerModsecFailureAction` bans, the `dropped` item has `origin=plugin:modsec_failure`
 
 #### Scenario: Interned scenario is not a label
 - **WHEN** stream has interned a raw LAPI scenario on an Ip ban and that ban drops a request
@@ -109,26 +114,27 @@ The reporter SHALL POST `v1/usage-metrics` through the Client LAPI query that lo
 - **AND** the reporter has no `*http.Client` field
 
 ### Requirement: Usage-metrics share the Client reclaim lifetime
-`Client` SHALL hold one `MetricsReporter` on the same reclaim table entry as the stream cursor. `Sleep`, `Wake`, and `Close` SHALL start and stop the existing metrics ticker with a function body whose `select` is a distinct statement from the stream ticker `select`. The plugin MUST NOT share one `select` statement across stream and metrics goroutines. `stopTicker` SHALL remain the non-blocking stop signal. Implementations MUST NOT copy upstream PR 399’s `for range ticker.C` without a stop case (`Ticker.Stop` does not close `C`). The plugin MUST NOT open a second reclaim entry or a second metrics ticker for usage-metrics. `metricsInterval` SHALL stay a write-once Client scalar. `drainMetrics` SHALL no-op when that interval is `<= 0`. Sleep SHALL POST remaining counters asynchronously. Close SHALL POST them synchronously before idle HTTP is closed. A failed POST SHALL restore the window for the next drain or ticker.
+`Client` SHALL hold one `MetricsReporter` on the same reclaim table entry as the stream cursor. `Sleep`, `Wake`, and `Close` SHALL start and stop the existing metrics loop as an `AfterFunc` poll timer, the same helper as the stream loop (`core_plugin_lapi_stream-single-flight`). The metrics loop MUST NOT use a `select` statement. Implementations MUST NOT copy upstream PR 399’s `for range ticker.C` (`Ticker.Stop` does not close `C`). The plugin MUST NOT open a second reclaim entry or a second metrics loop for usage-metrics. `metricsInterval` SHALL stay a write-once Client scalar. `drainMetrics` SHALL no-op when that interval is `<= 0`. Sleep SHALL POST remaining counters asynchronously. Close SHALL POST them synchronously before idle HTTP is closed. A failed POST SHALL restore the window for the next drain or poll.
 
 #### Scenario: Sleep drains on the same Client
 - **WHEN** the last constructor context ends and reclaim Sleeps
-- **THEN** the existing metrics ticker stops
+- **THEN** the existing metrics poll timer stops
 - **AND** remaining window counters POST asynchronously
 - **AND** no second reclaim key is created for metrics
 
 #### Scenario: Wake resumes the same ticker
 - **WHEN** Open during grace Wakes the same Client and `metricsInterval` is greater than 0
-- **THEN** the distinct metrics ticker body starts
+- **THEN** a metrics poll timer starts
 - **AND** the reporter field is the same instance
 
 #### Scenario: Metrics ticker stays on its own channel
-- **WHEN** stream and metrics ticker loops run concurrently under yaegi v0.16.1
-- **THEN** the metrics loop receives only its own ticks
+- **WHEN** several Clients run metrics poll timers concurrently under yaegi v0.16.1
+- **AND** one Client stops its metrics timer
+- **THEN** the other Clients' metrics timers keep running
 
 #### Scenario: Close stops the metrics ticker
-- **WHEN** Close signals the metrics stop channel
-- **THEN** the metrics ticker goroutine returns
+- **WHEN** Close stops the metrics poll timer
+- **THEN** that timer runs `work()` no more after any fire already in progress
 - **AND** remaining window counters POST synchronously before idle HTTP is closed
 
 ### Requirement: Active-decision slots store intern id and family
@@ -198,3 +204,27 @@ The running `dropped` / `byte` counters in the usage-metrics window (the values 
 #### Scenario: Failed POST restore saturates
 - **WHEN** a failed POST restores `dropped` / `byte` window keys whose sum would overflow
 - **THEN** those keys stay at the counter maximum
+
+### Requirement: Rate-limit drops use plugin origins
+When a LAPI client is bound to the router that charged the request, a rate-limit bucket that answers SHALL count one drop (request and byte series) with origin `plugin:ratelimit:<bucket name>` and the client's IP type: remediation `ban` for a `ratelimit` answer, including a `captcha` bucket answered as `ratelimit` (a `bypassCaptcha` rule or no usable captcha), and remediation `captcha` when a `captcha` bucket serves the challenge page. A challenge-form POST that the rate-limit step hands to the captcha gate SHALL count one drop with origin `plugin:ratelimit` (no bucket answered) and remediation `captcha` when the client holds no valid gate cookie (the challenge page again, or the solved redirect after a valid answer), as the captcha writer records every leg's form answer. A rate-limit failure action `ban` or `captcha` SHALL count one drop with origin `plugin:ratelimit_failure` and remediation `ban` or `captcha` as served (a captcha downgraded to a ban counts as `ban`). A `log` bucket over its limit, a `bypassRateLimit` skip, a widget asset that continues as the captcha page's own traffic, a client whose valid captcha gate lets it through, failure action `passthrough`, a missing rate-limit client, and a request that a `bypassCaptcha` rule let through on the failure action SHALL NOT count a drop. When no LAPI client is bound, nothing SHALL be counted, as for action-rule drops.
+
+#### Scenario: Deny drop uses the bucket origin
+- **WHEN** `ratelimit` bucket `login` answers an IPv4 client on a router with a bound LAPI client
+- **THEN** usage metrics count one `dropped` with origin `plugin:ratelimit:login`, remediation `ban`, and ip type `ipv4`
+
+#### Scenario: Failure-action ban uses the failure origin
+- **WHEN** the rate-limit counter returns an error and `rateLimitFailureAction` is `ban`
+- **THEN** usage metrics count one `dropped` with origin `plugin:ratelimit_failure` and remediation `ban`
+
+#### Scenario: Log bucket is not a drop
+- **WHEN** only a `log` bucket is over its limit
+- **THEN** usage-metrics `dropped` is not incremented
+- **AND** `processed` is incremented once
+
+#### Scenario: Captcha bucket challenge is a captcha drop
+- **WHEN** `captcha` bucket `per-ip-soft` serves the challenge page on a router with a bound LAPI client
+- **THEN** usage metrics count one `dropped` with origin `plugin:ratelimit:per-ip-soft` and remediation `captcha`
+
+#### Scenario: Captcha bucket answered as a rate limit is a ban drop
+- **WHEN** `captcha` bucket `per-ip-soft` answers as `ratelimit` because a `bypassCaptcha` rule matched
+- **THEN** usage metrics count one `dropped` with origin `plugin:ratelimit:per-ip-soft` and remediation `ban`

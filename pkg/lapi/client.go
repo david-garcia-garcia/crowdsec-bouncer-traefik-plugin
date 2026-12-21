@@ -10,6 +10,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/admission"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionscope"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionstore"
@@ -23,7 +24,18 @@ const (
 	MsgConnectionClosed   = "crowdsec lapi instance closed"
 	MsgStreamUnhealthy    = "crowdsec stream became unhealthy"
 	MsgStreamHealthy      = "crowdsec stream became healthy"
+	// MsgBackoffStarted is the WARN line when the live/none admission gate starts skipping LAPI.
+	MsgBackoffStarted = "crowdsec lapi backoff started"
+	// MsgBackoffEnded is the INFO line when a live/none LAPI probe succeeds after a backoff.
+	MsgBackoffEnded = "crowdsec lapi backoff ended"
 )
+
+// gateKey is the admission leg name and gate key of the live/none LAPI gate.
+const gateKey = "lapi"
+
+// ErrGateSkip is a denied live/none LAPI admission: no GET was sent and nothing was cached.
+// The router answers it with bouncerLapiBackOffAction, not bouncerLapiFailureAction.
+var ErrGateSkip = errors.New("lapiQuery:unhealthySkip")
 
 // Decision is the body returned from Crowdsec LAPI.
 type Decision struct {
@@ -73,10 +85,11 @@ type Client struct {
 	isCrowdsecStreamStartup int64
 	isCrowdsecStreamHealthy int64
 	updateFailure           int64
-	streamStop              chan bool
-	metricsStop             chan bool
+	streamTimer             *pollTimer
+	metricsTimer            *pollTimer
 	metricsReporter         *MetricsReporter
 	streamFetches           int64
+	gate                    *admission.Gate // live/none admission gate; nil in stream/alone or when the period is 0
 }
 
 // Prepare resolves secrets and CAPI/LAPI routing on cfg. Call before Key and New.
@@ -135,6 +148,11 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, s
 		startup = 0
 	}
 
+	gate, err := newLiveGate(config, log)
+	if err != nil {
+		return nil, err
+	}
+
 	scopeQuery := decisionscope.StreamScopeQuery(config.LapiStreamScopes)
 	scopeSet := make(map[string]struct{}, 8)
 	for _, name := range decisionscope.CanonicalStreamScopes(config.LapiStreamScopes) {
@@ -167,6 +185,7 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, s
 		isCrowdsecStreamStartup: startup,
 		isCrowdsecStreamHealthy: 1,
 		decisionStore:           store,
+		gate:                    gate,
 	}
 	client.incarnation = fmt.Sprintf("%p", client)
 	client.metricsReporter = newMetricsReporter(client, time.Now())
@@ -179,13 +198,32 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, s
 	if config.LapiMetricsUpdateIntervalSeconds > 0 {
 		client.metricsReporter.lastMetricsPush = time.Now()
 		go client.handleMetricsTicker()
-		client.metricsStop = startMetricsTicker(client.metricsInterval, log, func() {
+		client.metricsTimer = startPollTimer("metrics", client.metricsInterval, log, func() {
 			client.handleMetricsTicker()
 		})
 	}
 
 	client.log.Info(MsgConnectionStarted, "incarnation", client.incarnation, "mode", client.crowdsecMode, "host", client.crowdsecHost, "reason", "started")
 	return client, nil
+}
+
+// newLiveGate builds the live/none admission gate, or nil. stream and alone poll LAPI on a ticker
+// and already have lapiUpdateMaxFailure, so liveGatePeriodSecs is 0 there and no gate is built.
+func newLiveGate(config *configuration.Config, log *slog.Logger) (*admission.Gate, error) {
+	return admission.New(admission.Config{
+		Leg:        gateKey,
+		PeriodSecs: liveGatePeriodSecs(config),
+		MsgStarted: MsgBackoffStarted,
+		MsgEnded:   MsgBackoffEnded,
+	}, log)
+}
+
+// GateForTest is the live/none admission gate, or nil in stream/alone or when the period is 0.
+func (c *Client) GateForTest() *admission.Gate {
+	if c == nil {
+		return nil
+	}
+	return c.gate
 }
 
 // Close stops tickers and idle LAPI HTTP. Safe to call more than once.
@@ -200,18 +238,19 @@ func (c *Client) Close() {
 	}
 	c.closed = true
 	c.sleeping = false
-	stopTicker(c.streamStop)
-	stopTicker(c.metricsStop)
-	c.streamStop = nil
-	c.metricsStop = nil
+	c.streamTimer.stop()
+	c.metricsTimer.stop()
+	c.streamTimer = nil
+	c.metricsTimer = nil
 	c.mu.Unlock()
 
 	c.drainMetrics()
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.gate.Close()
 	if current := c.currentTransport(); current != nil {
-		closeIdle(current.httpClient)
+		closeIdle(current.liveClient)
 	}
 	c.log.Info(MsgConnectionClosed, "incarnation", c.incarnation, "mode", c.crowdsecMode, "host", c.crowdsecHost, "reason", "closed")
 	dropStreamOwner(c.crowdsecHost, c.lapiKey, c.middlewareName)
@@ -228,10 +267,10 @@ func (c *Client) Sleep() {
 		return
 	}
 	c.sleeping = true
-	stopTicker(c.streamStop)
-	stopTicker(c.metricsStop)
-	c.streamStop = nil
-	c.metricsStop = nil
+	c.streamTimer.stop()
+	c.metricsTimer.stop()
+	c.streamTimer = nil
+	c.metricsTimer = nil
 	c.mu.Unlock()
 	c.log.Debug(MsgConnectionSleeping, "incarnation", c.incarnation, "mode", c.crowdsecMode, "host", c.crowdsecHost, "reason", "sleeping")
 	go c.drainMetrics()
@@ -247,13 +286,13 @@ func (c *Client) Wake() {
 	}
 	c.sleeping = false
 	resumeStream := c.crowdsecMode == configuration.StreamMode || c.crowdsecMode == configuration.AloneMode
-	if resumeStream && c.streamStop == nil {
-		c.streamStop = startStreamTicker(c.updateInterval, c.log, func() {
+	if resumeStream && c.streamTimer == nil {
+		c.streamTimer = startPollTimer("stream", c.updateInterval, c.log, func() {
 			c.handleStreamTicker()
 		})
 	}
-	if c.metricsInterval > 0 && c.metricsStop == nil {
-		c.metricsStop = startMetricsTicker(c.metricsInterval, c.log, func() {
+	if c.metricsInterval > 0 && c.metricsTimer == nil {
+		c.metricsTimer = startPollTimer("metrics", c.metricsInterval, c.log, func() {
 			c.handleMetricsTicker()
 		})
 	}
@@ -301,72 +340,6 @@ func (c *Client) StreamScopes() []string {
 		names = append(names, name)
 	}
 	return names
-}
-
-func stopTicker(stop chan bool) {
-	if stop == nil {
-		return
-	}
-	select {
-	case stop <- true:
-	default:
-	}
-}
-
-// startStreamTicker starts the stream poll loop and returns its stop channel.
-func startStreamTicker(updateInterval int64, log *slog.Logger, work func()) chan bool {
-	ticker := time.NewTicker(time.Duration(updateInterval) * time.Second)
-	stop := make(chan bool, 1)
-	go func() {
-		log.Debug("ticker:started", "name", "stream", "interval", updateInterval)
-		defer log.Debug("ticker:stopped", "name", "stream")
-		// Stop the ticker when the loop returns on the stop channel.
-		defer ticker.Stop()
-		runStreamTicker(ticker.C, stop, work)
-	}()
-	return stop
-}
-
-// startMetricsTicker starts the usage-metrics loop and returns its stop channel.
-func startMetricsTicker(updateInterval int64, log *slog.Logger, work func()) chan bool {
-	ticker := time.NewTicker(time.Duration(updateInterval) * time.Second)
-	stop := make(chan bool, 1)
-	go func() {
-		log.Debug("ticker:started", "name", "metrics", "interval", updateInterval)
-		defer log.Debug("ticker:stopped", "name", "metrics")
-		// Stop the ticker when the loop returns on the stop channel.
-		defer ticker.Stop()
-		runMetricsTicker(ticker.C, stop, work)
-	}()
-	return stop
-}
-
-// runStreamTicker waits on this stream loop's tick channel and buffered stop.
-// The select must stay a distinct statement from runMetricsTicker: yaegi v0.16.1
-// shares one _select case slice per statement across goroutines.
-func runStreamTicker(ticks <-chan time.Time, stop <-chan bool, work func()) {
-	for {
-		select {
-		case <-ticks:
-			work()
-		case <-stop:
-			return
-		}
-	}
-}
-
-// runMetricsTicker waits on this metrics loop's tick channel and buffered stop.
-// The select must stay a distinct statement from runStreamTicker: yaegi v0.16.1
-// shares one _select case slice per statement across goroutines.
-func runMetricsTicker(ticks <-chan time.Time, stop <-chan bool, work func()) {
-	for {
-		select {
-		case <-ticks:
-			work()
-		case <-stop:
-			return
-		}
-	}
 }
 
 // StreamHealthy is true while stream polling is succeeding.

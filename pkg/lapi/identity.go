@@ -6,6 +6,7 @@ import (
 	"hash/fnv"
 	"sort"
 	"strconv"
+	"time"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionscope"
@@ -30,27 +31,29 @@ type identity struct {
 
 // ownership is the LAPI Open-key payload: middleware name plus client knobs.
 type ownership struct {
-	MiddlewareName               string      `json:"middlewareName"`
-	Mode                         string      `json:"mode"`
-	Scheme                       string      `json:"scheme"`
-	Host                         string      `json:"host"`
-	Path                         string      `json:"path"`
-	Key                          string      `json:"key"`
-	TLSInsecureVerify            bool        `json:"tlsInsecureVerify"`
-	TLSCertificateAuthority      string      `json:"tlsCertificateAuthority"`
-	TLSClientCertificate         string      `json:"tlsClientCertificate"`
-	TLSClientKey                 string      `json:"tlsClientKey"`
-	HTTPTimeoutSeconds           int64       `json:"httpTimeoutSeconds"`
-	Redis                        storeParams `json:"redis"`
-	StreamScopes                 []string    `json:"streamScopes"`
-	CapiMachineID                string      `json:"capiMachineId"`
-	CapiPassword                 string      `json:"capiPassword"`
-	UpdateIntervalSeconds        int64       `json:"updateIntervalSeconds"`
-	MetricsUpdateIntervalSeconds int64       `json:"metricsUpdateIntervalSeconds"`
-	UpdateMaxFailure             int64       `json:"updateMaxFailure"`
-	CapiScenarios                []string    `json:"capiScenarios"`
-	DefaultDecisionSeconds       int64       `json:"defaultDecisionSeconds"`
-	RemediationFallback          string      `json:"remediationFallback,omitempty"`
+	MiddlewareName               string        `json:"middlewareName"`
+	Mode                         string        `json:"mode"`
+	Scheme                       string        `json:"scheme"`
+	Host                         string        `json:"host"`
+	Path                         string        `json:"path"`
+	Key                          string        `json:"key"`
+	TLSInsecureVerify            bool          `json:"tlsInsecureVerify"`
+	TLSCertificateAuthority      string        `json:"tlsCertificateAuthority"`
+	TLSClientCertificate         string        `json:"tlsClientCertificate"`
+	TLSClientKey                 string        `json:"tlsClientKey"`
+	HTTPTimeout                  time.Duration `json:"httpTimeout"`
+	StreamTimeout                time.Duration `json:"streamTimeout"`
+	Redis                        storeParams   `json:"redis"`
+	StreamScopes                 []string      `json:"streamScopes"`
+	CapiMachineID                string        `json:"capiMachineId"`
+	CapiPassword                 string        `json:"capiPassword"`
+	UpdateIntervalSeconds        int64         `json:"updateIntervalSeconds"`
+	MetricsUpdateIntervalSeconds int64         `json:"metricsUpdateIntervalSeconds"`
+	UpdateMaxFailure             int64         `json:"updateMaxFailure"`
+	CapiScenarios                []string      `json:"capiScenarios"`
+	DefaultDecisionSeconds       int64         `json:"defaultDecisionSeconds"`
+	UnhealthyBackOffPeriodSecs   int64         `json:"unhealthyBackOffPeriodSecs"` // live/none gate cooldown; 0 in stream/alone
+	RemediationFallback          string        `json:"remediationFallback,omitempty"`
 }
 
 func identityFrom(cfg *configuration.Config) identity {
@@ -77,6 +80,9 @@ func ownershipFrom(cfg *configuration.Config, middlewareName string) ownership {
 	ca, _ := configuration.GetVariable(cfg, "LapiTLSCertificateAuthority")
 	cert, _ := configuration.GetVariable(cfg, "LapiTLSClientCertificate")
 	certKey, _ := configuration.GetVariable(cfg, "LapiTLSClientKey")
+	// Parsed durations, so 2s and 2000ms share an instance; ValidateParams already rejected bad values.
+	httpTimeout, _ := configuration.LapiHTTPTimeoutDuration(cfg)
+	streamTimeout, _ := configuration.LapiStreamTimeoutDuration(cfg)
 	return ownership{
 		MiddlewareName:          middlewareName,
 		Mode:                    cfg.LapiMode,
@@ -88,7 +94,8 @@ func ownershipFrom(cfg *configuration.Config, middlewareName string) ownership {
 		TLSCertificateAuthority: ca,
 		TLSClientCertificate:    cert,
 		TLSClientKey:            certKey,
-		HTTPTimeoutSeconds:      cfg.LapiHTTPTimeoutSeconds,
+		HTTPTimeout:             httpTimeout,
+		StreamTimeout:           streamTimeout,
 		Redis: storeParams{
 			Enabled:   cfg.LapiRedisEnabled,
 			Host:      cfg.LapiRedisHost,
@@ -104,18 +111,28 @@ func ownershipFrom(cfg *configuration.Config, middlewareName string) ownership {
 		UpdateMaxFailure:             cfg.LapiUpdateMaxFailure,
 		CapiScenarios:                append([]string(nil), cfg.LapiCapiScenarios...),
 		DefaultDecisionSeconds:       cfg.LapiDefaultDecisionSeconds,
+		UnhealthyBackOffPeriodSecs:   liveGatePeriodSecs(cfg),
 		RemediationFallback:          nonDefaultRemediationFallback(cfg),
 	}
 }
 
-// nonDefaultRemediationFallback is the effective lapiRemediationFallback for store and Client identity,
-// or empty when it is the default ban so a config that predates the knob keeps its SessionHex and Open key.
+// nonDefaultRemediationFallback is the effective lapiRemediationFallback for the store SessionHex and the
+// LAPI Open key, or empty when it is the default ban so a config without the setting keeps both.
 func nonDefaultRemediationFallback(cfg *configuration.Config) string {
 	fallback := configuration.EffectiveLapiRemediationFallback(cfg.LapiRemediationFallback)
 	if fallback == configuration.LapiRemediationFallbackBan {
 		return ""
 	}
 	return fallback
+}
+
+// liveGatePeriodSecs is the cooldown of the gate lapi.New builds: the configured value in live and
+// none, 0 in stream and alone, so a Client does not reopen for a knob its mode ignores.
+func liveGatePeriodSecs(cfg *configuration.Config) int64 {
+	if cfg.LapiMode != configuration.LiveMode && cfg.LapiMode != configuration.NoneMode {
+		return 0
+	}
+	return cfg.LapiUnhealthyBackOffPeriodSecs
 }
 
 func sortedCopy(values []string) []string {

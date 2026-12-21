@@ -16,10 +16,10 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/reclaim"
 )
 
-// TestStreamPutItemUnknownTypeStoresBan proves challenge and throttle store as ban, not skip, by default.
+// TestStreamPutItemUnknownTypeStoresBan proves challenge, throttle and allow store as ban, not skip, by default.
 func TestStreamPutItemUnknownTypeStoresBan(t *testing.T) {
-	client, _ := NewTestClient(logger.New("ERROR", ""))
-	for _, decisionType := range []string{"challenge", "throttle"} {
+	client, _ := NewTestClient(logger.New("ERROR"))
+	for _, decisionType := range []string{"challenge", "throttle", "allow"} {
 		stored, ok := client.streamPutItem(Decision{
 			Type: decisionType, Scope: "ip", Value: "203.0.113.50", Origin: "crowdsec",
 		}, 60)

@@ -14,7 +14,8 @@ http:
         bouncer:
           appsecEnabled: "true"
           appsecHost: crowdsec:7422
-          appsecHttpTimeoutSeconds: "30"
+          appsecHttpTimeout: "30s"
+          appsecUnhealthyBackOffPeriodSecs: "0"
           bouncerActionRules:
             - name: force-captcha
               path: ^/captcha-appsec/rule$
@@ -38,7 +39,7 @@ http:
           captchaSiteKey: e2e-dummy-site
           lapiEnabled: "true"
           lapiHost: crowdsec:8080
-          lapiHttpTimeoutSeconds: "30"
+          lapiHttpTimeout: "30s"
           lapiKey: "c51a1c7000000000000000000000001b"
           lapiMode: none
           lapiUpdateIntervalSeconds: "5"
