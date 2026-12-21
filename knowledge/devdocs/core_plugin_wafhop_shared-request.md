@@ -10,6 +10,10 @@ _Avoid_: putting LAPI or captcha under this name
 The total time one WAF leg waits to receive a body of unknown length (`ContentLength < 0`: HTTP/1.1 chunked, HTTP/2 or HTTP/3 without the header) up to its body limit: `appsecBodyReadTimeoutSeconds` or `modsecBodyReadTimeoutSeconds`, default 30. Counted from the start of that leg's read, not an idle timeout. Expiry is `wafhop.ErrBodyReadTimeout`. Not a WAF failure and not the failure action.
 _Avoid_: unreadable body, streaming drop, idle timeout, a per-leg private timer
 
+**Unread client body**:
+The part of the inbound request body no WAF leg has read. After an AppSec `TruncateAtLimit` read over the limit, `req.Body` replays the buffered bytes and then streams it to whoever reads next; `wafhop.ReplayHasUnreadClientBody` reports that state. Origin still receives it whole.
+_Avoid_: truncated body, incomplete body, the rest of the buffer
+
 ## Overview
 
 `pkg/wafhop` is the one place for the request-side business the WAF legs share. Settings stay per leg: AppSec passes `appsecBodyLimit` with `TruncateAtLimit` and `appsecBodyReadTimeoutSeconds`, ModSec passes `modsecBodyLimit` with `RejectOverLimit` and `modsecBodyReadTimeoutSeconds`, and each leg applies its own failure action (`bouncerAppsecFailureAction`, `bouncerModsecFailureAction`) to WAF failures only and, on a gate skip, its own backoff action (`bouncerAppsecBackOffAction`, `bouncerModsecBackOffAction`). Spec: `core_plugin_wafhop_shared-request`.
