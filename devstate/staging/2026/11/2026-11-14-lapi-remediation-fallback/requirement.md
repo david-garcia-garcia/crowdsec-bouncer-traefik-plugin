@@ -119,3 +119,69 @@ Spec item 7 (tests):
 - Spec item 6 vs the debt note: the note says "Product still needs a lookup rule for allow-as-veto" and asks to restore the allow Pester test and a spec requirement "Real stack covers CrowdSec allow as a whitelist"; the spec says remove that framing and do not restore the test. `knowledge/devdocs/build_e2e_real.md` l.66 echoes the debt note.
 - Upstream PR #433 treats `whitelist` as an allow; this spec rejects that model and offers `ignore` as the only policy for unknown types. Under `ignore`, a `whitelist` row next to a ban does not lift the ban (it is just not stored), which is intended.
 - Live specs (`core_plugin_lapi_origin-based-decision-remap`, `core_plugin_decisions_scopes`) state unknown means ban unconditionally; with the knob they become "unknown follows the fallback (default ban)".
+
+---
+
+## Round 2 (2026-12-21)
+
+Source: caller spec `ticket/source-round2.md`, copied in full below. Round-1 sections above stay as history; this section is what explore reads for round 2.
+
+### Spec (round 2, verbatim)
+
+# Rebase and land PR #205: configurable remediation for unknown LAPI decision types
+
+## Upstream origin
+- Upstream PR: https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/pull/447 (commit 292ab34d, "make the remediation for unknown decision types configurable"). Its commit message says the CrowdSec remediation component specification calls this `remediation_fallback`.
+- Fork PR being landed: https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/205 (branch `2026-11-14-lapi-remediation-fallback`, base 3388bbca from 2026-11-14).
+- The delivery card MUST cite upstream #447 and fork #205.
+
+## Facts (verified 2026-12-20)
+Today `pkg/lapi/client_decisions.go` `ingestRemediationKind` maps every type other than ban/captcha to ban (fork #198), not configurable. Branch #205 adds `lapiRemediationFallback: ban | captcha | ignore` (default ban), with `ignore` not storing the decision and not letting its stream deletion clear another decision on the same slot, plus live-mode ranking, identity/reclaim, specs and tests.
+
+## Owner decision (2026-12-20)
+1. Bring #205 onto current master (rebase or re-apply), resolve conflicts, keep it coherent with today's code/docs/specs.
+2. NO special handling of `allow`: it is not a standard CrowdSec decision type (it is an AppSec action; upstream applied it to LAPI types only as a side effect of sharing constants). An `allow` decision is just another unknown type and follows `lapiRemediationFallback`.
+3. Considered and rejected: `allow` as a temporary whitelist (the store keeps one decision per IP slot and a stream deletion clears the whole slot, so a naive version would lose the underlying ban when the allow expires). Do not implement it.
+
+### Upstream and fork references (must reach the card)
+- Upstream PR #447: https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/pull/447
+- Fork PR #205: https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/205
+
+### Current (code, after the round-2 merge of `origin/master` 0beefa0a, merge commit ddc6127d)
+
+Owner decision 1 (onto current master):
+- Merge done: `origin/master` 0beefa0a merged into the branch. Conflicts resolved keeping both sides in `pkg/configuration/configuration.go`, `pkg/lapi/identity.go`, `pkg/lapi/zzz_unknown_decision_type_test.go`, `openspec/specs/core_plugin_lapi_reclaim-key/spec.md`, `knowledge/devdocs/core_plugin_lapi_reclaim-key.md`, `knowledge/devdocs/core_plugin_lapi_origin-based-decision-remap.md`, `knowledge/devdocs/core_plugin_middleware_config-validation.md`, `knowledge/devdocs/build_e2e_real.md`, `knowledge/research/index_ext_crowdsec.md`, `README.md`.
+- Setting and validation: `pkg/configuration/configuration.go` `Config.LapiRemediationFallback`, `New` (default `ban`), `EffectiveLapiRemediationFallback`, enum check in `validateParamsRequired`.
+- Ingest: `pkg/lapi/client_decisions.go` `ingestRemediationKind`, `deletedTypeClearsStore`, `streamPutItem`, `streamDeleteItem`, `strongestLiveDecision`; Range New/Deleted in `pkg/lapi/client_stream.go` `fetchAndApplyStreamDecisions`.
+- LAPI identity: `pkg/lapi/identity.go` `ownership` now carries master's `HTTPTimeout`, `StreamTimeout` (parsed durations) and `UnhealthyBackOffPeriodSecs` next to `RemediationFallback` (`nonDefaultRemediationFallback`, `omitempty`); `pkg/lapi/session.go` `streamSession.RemediationFallback`.
+- User docs: master moved README reference text into `docs/`. Round-1 README text now lives in `docs/concepts.md` (Decisions, unknown-type paragraph) and `docs/configuration.md` (`lapiRemediationFallback` entry and the full YAML example). `README.md` is master's.
+- Tests: `pkg/configuration/zzz_lapi_remediation_fallback_test.go` (adapted to `logger.New(level)` and `ValidateParams` returning checkers), `pkg/lapi/zzz_unknown_decision_type_test.go`, `pkg/lapi/zzz_remediation_fallback_identity_test.go`, root `zzz_lapi_remediation_fallback_test.go`. `go test ./pkg/lapi/ ./pkg/configuration/` and the root `RemediationFallback` tests pass on the merge.
+
+Owner decision 2 (no special `allow`):
+- Code: `not found` — no `allow` branch in `pkg/lapi` production code (`pkg/lapi/client_decisions.go` treats every type other than `ban` / `captcha` the same way).
+- Tests: `pkg/lapi/zzz_unknown_decision_type_test.go` `TestStreamPutItemUnknownTypeStoresBan` stores `challenge`, `throttle` and `allow` as ban by default (round 1 replaced master's `allow` sample by `throttle`; the merge keeps all three).
+- Specs/devdocs: `openspec/specs/core_plugin_lapi_remediation-fallback/spec.md` (no type name special-cased; `allow` as a setting value is rejected), `knowledge/devdocs/core_plugin_lapi_remediation-fallback.md`, `core_plugin_lapi_stream-apply.md`, `core_plugin_lapi_origin-based-decision-remap.md` state `whitelist` / `allow` follow the fallback.
+
+Owner decision 3 (no allow-as-whitelist):
+- `not found` in code. `knowledge/debt/2026-09-19-multiple-decisions-per-cache-key.md` (round-1 version) keeps only the multi-decision debt.
+
+### Desired (round 2)
+1. The branch builds and passes on today's master with `lapiRemediationFallback: ban | captcha | ignore` (default `ban`) unchanged in behaviour.
+2. The fallback is part of the shared LAPI identity next to master's `lapiHttpTimeout` / `lapiStreamTimeout` / `lapiUnhealthyBackOffPeriodSecs`.
+3. `allow` follows the fallback like any unknown type, everywhere (code, tests, docs, specs). No allow-as-whitelist.
+4. Docs, devdocs and specs describe the present on today's master layout (`docs/`).
+5. Card cites upstream #447 and fork #205, and says how this differs from #447.
+
+### Out of scope (round 2)
+- `allow` as a temporary whitelist (rejected by the owner).
+- Storing several decisions per cache key (existing debt).
+- Reworking round-1 behaviour beyond what today's master requires.
+
+### Unknowns (round 2)
+- How upstream #447 itself treats `allow` and delete under `ignore` (explore reads the upstream diff to state the difference on the card).
+- Whether any master-side spec or devdoc added since 2026-11-14 restates "unknown type is ban" without the fallback (explore greps).
+- Whether the round-1 tests cover "an `allow` decision follows `captcha` and `ignore`" explicitly or only by default `ban`.
+
+### Tensions (round 2)
+- Master's `TestStreamPutItemUnknownTypeStoresBan` used `allow` as its sample; round 1 had switched it to `throttle` to avoid reading as allow semantics. Round 2 owner decision 2 makes `allow` an ordinary unknown type, so keeping it as a sample is coherent.
+- Round 1 placed docs in `README.md`; master moved reference docs to `docs/`. The merge moved the round-1 text to `docs/` (no content change).
