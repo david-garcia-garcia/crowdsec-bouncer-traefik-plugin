@@ -22,6 +22,7 @@ How this plugin keys a reclaimed `lapi.Client` versus the store it writes. Spec:
 - `lapiDefaultDecisionSeconds` is on both: new Client and new store.
 - `lapiRemediationFallback` is on both: new Client and new store. Fill both payloads from `nonDefaultRemediationFallback` (`omitempty`): omitted, empty, and `ban` keep the SessionHex and Open key of a config without the setting, so all three share its Redis keys.
 - `lapiUnhealthyBackOffPeriodSecs` is on the Open key only (`liveGatePeriodSecs`): a change in `live` / `none` opens a new Client with a closed gate and keeps the DecisionStore. In `stream` / `alone` it is `0` there, so a change does not reopen.
+- `/lapi` and `/lapi/` give the same SessionHex and Open key: both read `LapiPath` after `lapi.Prepare` appended the slash.
 - Redis off: leftover host/password/database/read hosts do not change SessionHex. Redis on: the whole set is in SessionHex (read hosts sorted).
 - Pass `reclaim.Hooks` for Sleep/Wake/Close. An unreclaimed `lapi.Client` waits process-table grace (`reclaimGraceSeconds`, default 30).
 
