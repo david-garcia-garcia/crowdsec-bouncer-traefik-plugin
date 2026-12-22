@@ -20,57 +20,128 @@ hide:
 
 </div>
 
-## What it does
+## One middleware, eight components
 
-<div class="grid cards" markdown>
+<p class="section-lead">Turn on only the components a router needs. They share one request path, one captcha and one verdict header.</p>
 
--   :lucide-shield-ban:{ .lg } **CrowdSec decisions**
+<div class="grid cards components" markdown>
 
-    ---
-
-    Community blocklists and your own CrowdSec detections, matched on IP, IP range, country, ASN or a custom scope.
-
-    [:lucide-arrow-right: Concepts](concepts.md)
-
--   :lucide-scan-search:{ .lg } **A WAF in the same middleware**
+-   :lucide-shield-ban:{ .lg } **CrowdSec IPS**
 
     ---
 
-    The CrowdSec AppSec WAF, plus an optional OWASP CRS sidecar running ModSecurity, in one middleware.
+    Block known attackers before they reach the application.
+
+    - Community blocklist, subscribed blocklists and your own CrowdSec detections.
+    - Match by IP, IP range, country, ASN or a custom scope.
+    - In `stream` mode, decisions are checked in memory, with no call to CrowdSec per request.
+    - Turn a ban into a captcha or a pass, per origin and per router.
+
+    <p class="component__setting">Turn on with <code>lapiEnabled</code></p>
+
+    [:lucide-arrow-right: Decisions](concepts.md#decisions)
+
+-   :lucide-scan-search:{ .lg } **CrowdSec AppSec WAF**
+
+    ---
+
+    Inspect each request, not only the address it comes from.
+
+    - Virtual patching, with support for existing ModSecurity rules.
+    - Bot detection with a JavaScript challenge (CrowdSec 1.8+).
+    - Bodies sent without `Content-Length` are inspected too.
+    - Works with or without the decision lookup.
+
+    <p class="component__setting">Turn on with <code>appsecEnabled</code></p>
+
+    [:lucide-arrow-right: AppSec](concepts.md#appsec)
+
+-   :lucide-brick-wall-shield:{ .lg } **ModSecurity OWASP CRS WAF**
+
+    ---
+
+    The full ModSecurity engine and the OWASP Core Rule Set, in a sidecar.
+
+    - Your own paranoia level, anomaly threshold, rules and exclusions.
+    - Runs after AppSec on the same router; the body is read once for both.
+    - CrowdSec can read the sidecar log and ban addresses that keep tripping CRS.
+
+    <p class="component__setting">Turn on with <code>modsecEnabled</code></p>
 
     [:lucide-arrow-right: ModSecurity (OWASP CRS)](modsecurity.md)
 
--   :lucide-bot:{ .lg } **Captchas**
+-   :lucide-bot:{ .lg } **Wide captcha support**
 
     ---
 
-    hCaptcha, reCAPTCHA (classic and Enterprise), Turnstile, EU CAPTCHA or your own widget. A solved captcha is remembered with a signed cookie.
+    Challenge a doubtful visitor instead of banning them, with the provider you choose.
+
+    <p class="pills"><span>hCaptcha</span><span>reCAPTCHA</span><span>reCAPTCHA Enterprise</span><span>Turnstile</span><span>EU CAPTCHA</span><span>Custom or self-hosted</span></p>
+
+    - Use it for a CrowdSec decision, an AppSec rule, a rate limit, a permanent rule or an outage.
+    - A solved captcha is kept in a signed cookie on the browser, so one solve does not open the whole IP.
+    - Keep captchas off API routes that cannot solve them.
+
+    <p class="component__setting">Turn on with <code>captchaEnabled</code></p>
 
     [:lucide-arrow-right: Captcha settings](configuration.md#captcha)
 
--   :lucide-gauge:{ .lg } **Rate limit across replicas**
+-   :lucide-gauge:{ .lg } **Distributed rate limit**
 
     ---
 
-    Named buckets with their own match and key, counted in Redis so every Traefik replica sees the same total.
+    Configurable buckets, counted in Redis across every Traefik replica.
+
+    - Match on path, host, method, header or cookie.
+    - Count per IP, network, header, cookie, query parameter or part of the path, alone or combined.
+    - Over the limit: answer 429, show a captcha first, or only log.
+    - Sliding window, or token bucket with bursts.
+
+    <p class="component__setting">Turn on with <code>rateLimitEnabled</code></p>
 
     [:lucide-arrow-right: Rate limit](rate-limit.md)
 
--   :lucide-unplug:{ .lg } **You choose the outage behavior**
+-   :lucide-unplug:{ .lg } **Configurable outage and resiliency**
 
     ---
 
-    Ban, let through, or show a captcha when LAPI, AppSec or the ModSecurity sidecar cannot answer.
+    Decide what visitors get when a security backend stops answering.
+
+    - `ban`, `passthrough` or `captcha`, set separately for LAPI, AppSec, ModSecurity and Redis.
+    - Different per router for LAPI and the WAFs: open on the public site, closed on the admin.
+    - A WAF that keeps failing is skipped for a cooldown instead of slowing every request.
+
+    <p class="component__setting">Set with <code>bouncer…FailureAction</code> and <code>bouncer…BackOffAction</code></p>
 
     [:lucide-arrow-right: When a dependency is down](failure-modes.md)
 
--   :lucide-file-search:{ .lg } **Know why a request was blocked**
+-   :lucide-file-search:{ .lg } **Detailed diagnostics**
 
     ---
 
-    A verdict header with the action, the reason and the decision origin, ready for your access logs.
+    Trace a blocked request back to its cause.
+
+    - A verdict header with the action, the reason and the origin: `a=ban,r=lapi,o=CAPI`.
+    - Blocked requests and estimated bytes per blocklist, WAF, rule and bucket, in `cscli metrics` and the CrowdSec Console.
+    - One request id on the ban page, in access logs and in AppSec logs.
+
+    <p class="component__setting">Set with <code>bouncerRemediationHeadersCustomName</code></p>
 
     [:lucide-arrow-right: Verdict in access logs](how-to/verdict-in-access-logs.md)
+
+-   :lucide-list-filter:{ .lg } **Permanent rules**
+
+    ---
+
+    Rules that always apply, with no CrowdSec decision needed.
+
+    - Ban or show a captcha by country, using a country header from your CDN or proxy.
+    - Match on path, host, method, header or cookie.
+    - Skip one check, or several, for health checks, uploads or internal hosts.
+
+    <p class="component__setting">Set with <code>bouncerActionRules</code></p>
+
+    [:lucide-arrow-right: bouncerActionRules](configuration.md#bounceractionrules)
 
 </div>
 
