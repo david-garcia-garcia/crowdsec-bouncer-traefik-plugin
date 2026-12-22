@@ -39,3 +39,13 @@ description: How the Traefik entry point normalizes, sanitizes, and filters the 
 priority: normal
 local: ext_traefik_plugins_body-read-deadline/
 description: Whether a plugin's ResponseController read deadline reaches the client connection through Traefik's writer chain per protocol, the read deadlines Traefik sets itself, and the HTTP/1.1 cut measured per Traefik version.
+
+## Backend and middleware response header merge
+priority: normal
+local: ext_traefik_proxy_response-header-merge/
+description: What the client receives when a plugin and the backend set the same response header, measured per Traefik version.
+
+## Distributed RateLimit response headers
+priority: normal
+local: ext_traefik_ratelimit_response-headers/
+description: What Traefik documents about the X-RateLimit-* headers of its Distributed RateLimit middleware, and what it leaves open.
