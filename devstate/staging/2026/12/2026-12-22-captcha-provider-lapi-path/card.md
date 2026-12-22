@@ -17,8 +17,8 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: 26d0bda8
-Owner decision: None.
+Reviewed head: 31ff39c9
+Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
@@ -51,7 +51,10 @@ None.
 Ticket 2026-12-22-captcha-provider-lapi-path on branch 2026-12-22-captcha-provider-lapi-path targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/273; CI not seen.
 
 ## Explore Decisions
-None.
+| Question | Rank | Decision | By |
+| --- | --- | --- | --- |
+| Is a missing leading slash (`lapi/`) normalised as well? | additive incidental — not in the requirement | assumed — no; Go's URL type adds the leading slash to the request, so the URL is right. Only the reclaim key differs between `lapi/` and `/lapi/`. | explore |
+
 
 ## Findings
 None.
@@ -66,7 +69,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | none | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 26d0bda8cd879f2379029f0c16b15948af033200 | Card must match the branch you measured |
+| Reviewed head | 31ff39c9149338607ca03806f1eb97f3d256c340 | Card must match the branch you measured |
 
 ### Stored data model
 None.
