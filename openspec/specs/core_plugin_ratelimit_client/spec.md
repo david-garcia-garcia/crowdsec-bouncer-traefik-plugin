@@ -122,7 +122,7 @@ When counting a hit returns an error (in exact mode or with `tokenBucket`: Redis
 
 When the counter returns an error together with a local verdict, the failure action SHALL decide and the local verdict SHALL be ignored.
 
-Each failing request SHALL log at DEBUG with the client address and the error. The plugin MUST NOT log a WARN or ERROR per failing request: a counter error SHALL log ERROR `crowdsec ratelimit redis unavailable` with the owner's `traefikName` and `instanceName`, `host` and `error` through the 5-second debounce ModSec uses for `crowdsec modsec sidecar unavailable`. An error caused by the request context being canceled SHALL NOT log it. The library's own per-dial and per-command lines SHALL stay at DEBUG.
+Each failing request SHALL log at DEBUG with the client address and the error. The plugin MUST NOT log a WARN or ERROR per failing request: a counter error SHALL log ERROR `crowdsec ratelimit redis unavailable` with the owner's `traefikName` and `instanceName`, `host` and `error` through the 5-second debounce ModSec uses for `crowdsec modsec sidecar unavailable`. An error caused by the request context being canceled SHALL NOT log it. With the buffered sliding window, a take that returns no error while the limiter reports a Redis outage (`windowcounter.Limiter.Outage`) SHALL log the same ERROR through the same debounce, with `since` (the limiter's first failure of that outage) and a `detail` saying the limit holds per replica. The library's own per-dial and per-command lines SHALL stay at DEBUG.
 
 #### Scenario: Unreachable Redis with passthrough lets the request through
 - **WHEN** `rateLimitSyncRate` is `0`, `rateLimitFailureAction` is `passthrough`, and Redis is unreachable
@@ -143,6 +143,11 @@ Each failing request SHALL log at DEBUG with the client address and the error. T
 - **WHEN** `rateLimitSyncRate` is `200ms`, `rateLimitFailureAction` is `ban`, Redis is unreachable, and a `ratelimit` bucket allows 1 request per minute
 - **THEN** the first request from a client reaches the backend
 - **AND** the second is answered with `rateLimitStatusCode` and remediation header `a=ban,r=ratelimit,b=<bucket>`, not `a=ban,r=ratelimit-failure`
+
+#### Scenario: Unreachable Redis in buffered mode logs the outage
+- **WHEN** `rateLimitSyncRate` is above `0` with `slidingWindow`, Redis is unreachable, and requests are counted
+- **THEN** each take returns no error and builds no gate
+- **AND** ERROR `crowdsec ratelimit redis unavailable` is logged at most once per 5 seconds, with the owner's `traefikName`, `instanceName`, `host`, `error`, and `since`
 
 #### Scenario: Failure-action captcha honours bypassCaptcha
 - **WHEN** `rateLimitSyncRate` is `0`, `rateLimitFailureAction` is `captcha`, and Redis is unreachable

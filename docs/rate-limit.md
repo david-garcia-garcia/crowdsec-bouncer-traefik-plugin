@@ -150,7 +150,7 @@ The captcha page's own requests are not counted while the router has a usable ca
 - After a failure the replica does not call Redis for one sync interval, then tries again: the background sync, and the next request that needs to read a counter. Against a Redis that does not answer (rather than one that refuses the connection), that request waits up to 250ms.
 - `rateLimitFailureAction` and `rateLimitBackOffAction` do not apply, except to a bucket reached after the 250ms the rate limit may spend on Redis for one request. A policy that sets either of them to `ban` or `captcha` logs WARN `crowdsec ratelimit failure action does not apply to a redis outage` once at load, and still loads.
 - There is no backoff gate. A gate skips the counter altogether, so a gate that tripped would replace this per-replica limit with the backoff action, by default no limit at all. The counter also almost never returns an error in this mode, so a gate would not see the outage.
-- The plugin logs nothing while each replica counts locally: monitor that Redis directly.
+- Each replica logs ERROR `crowdsec ratelimit redis unavailable`, at most every 5 seconds, while its counter reports the outage, with `since` (when that replica first failed to reach Redis) and a `detail` saying the limit holds per replica. The line comes from counted requests: a replica that counts nothing logs nothing.
 - Use `rateLimitSyncRate: 0` or `rateLimitAlgorithm: tokenBucket` when the limit must stay shared across replicas, or when an outage must fail closed.
 
 *Exact sliding window and token bucket: the failure action, then the backoff gate.*

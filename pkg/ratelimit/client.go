@@ -340,6 +340,8 @@ func (c *Client) Incarnation() string {
 // RetryAfter on a deny (Counter). While the admission gate backs off it calls no Redis and returns
 // ErrGateSkip. A counter error is reported to the gate as a failure (except a rejected password,
 // reportsAsHealthy) and logs MsgRedisUnavailable, debounced; a canceled request is neither reported nor logged.
+// The buffered sliding window answers an outage with no error, so a take that succeeded logs the same line
+// while its limiter reports an outage (logBufferedOutage).
 func (c *Client) Take(ctx context.Context, key string, limit Limit) (Status, error) {
 	ticket, err := c.gate.Admit(ctx)
 	if err != nil {
@@ -356,7 +358,26 @@ func (c *Client) Take(ctx context.Context, key string, limit Limit) (Status, err
 	if err != nil && c.log != nil {
 		logger.Debounced(c.log, slog.LevelError, redisUnavailableInterval, MsgRedisUnavailable, "host", c.host, "error", err)
 	}
+	if err == nil {
+		c.logBufferedOutage()
+	}
 	return status, err
+}
+
+// logBufferedOutage logs MsgRedisUnavailable, debounced, while the sliding-window limiter reports a Redis
+// outage: in buffered mode its takes return no error and each replica counts locally. since is when the
+// limiter stored the first failure of that outage. Exact mode never reports one (its takes return the error),
+// and the token bucket has no limiter.
+func (c *Client) logBufferedOutage() {
+	if c.limiter == nil || c.log == nil {
+		return
+	}
+	since, outageErr := c.limiter.Outage()
+	if outageErr == nil {
+		return
+	}
+	logger.Debounced(c.log, slog.LevelError, redisUnavailableInterval, MsgRedisUnavailable, "host", c.host, "error", outageErr,
+		"since", since, "detail", "each replica counts locally: the limit holds per replica until Redis answers")
 }
 
 // GateForTest is the admission gate, or nil when there is none.

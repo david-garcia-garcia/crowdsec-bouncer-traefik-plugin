@@ -423,3 +423,53 @@ func TestOpen_warnsWhenTheFailureActionCannotApply(t *testing.T) {
 		})
 	}
 }
+
+// TestOpen_bufferedDeadRedisLogsTheOutageAtInfo proves, on a real Client on the buffered sliding window
+// against a dead address, that takes keep answering from the local count with no error, build no gate,
+// and log one debounced ERROR MsgRedisUnavailable with the owner's attributes and the outage start.
+func TestOpen_bufferedDeadRedisLogsTheOutageAtInfo(t *testing.T) {
+	reclaim.ResetForTestWith(0)
+	t.Cleanup(func() { reclaim.ResetForTest() })
+	logger.ResetDebounceForTest()
+	t.Cleanup(logger.ResetDebounceForTest)
+	sink := &lockedLogSink{}
+	log := slog.New(slog.NewJSONHandler(sink, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	settings := deadRedisTestSettings(200 * time.Millisecond)
+	settings.BackOffPeriodSecs = 10
+	client, err := Open(context.Background(), "edge", settings, log)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	if client.GateForTest() != nil {
+		t.Fatal("the buffered sliding window must build no gate")
+	}
+	for i := range 3 {
+		if err := gateTestTake(client); err != nil {
+			t.Fatalf("buffered take %d on a dead Redis: %v, want nil", i+1, err)
+		}
+	}
+	logs := sink.String()
+	if got := countTestLogLines(t, logs, "ERROR", MsgRedisUnavailable); got != 1 {
+		t.Fatalf("%d ERROR %q, want 1 (debounced)\n%s", got, MsgRedisUnavailable, logs)
+	}
+	for _, attr := range []string{`"traefikName":"edge"`, `"instanceName":"shared"`, `"host":"127.0.0.1:1"`, `"since":"`, `"detail":"each replica counts locally`} {
+		if !strings.Contains(logs, attr) {
+			t.Fatalf("the buffered outage line must carry %s:\n%s", attr, logs)
+		}
+	}
+}
+
+// TestTake_testClientWithoutLimiterLogsNoOutage proves a Client without a sliding-window limiter logs no
+// MsgRedisUnavailable on a successful take.
+func TestTake_testClientWithoutLimiterLogsNoOutage(t *testing.T) {
+	logger.ResetDebounceForTest()
+	t.Cleanup(logger.ResetDebounceForTest)
+	client, sink := newGateTestClient(t, &switchCounter{}, 0)
+	if err := gateTestTake(client); err != nil {
+		t.Fatal(err)
+	}
+	if got := countTestLogLines(t, sink.String(), "ERROR", MsgRedisUnavailable); got != 0 {
+		t.Fatalf("%d ERROR %q on a healthy take, want 0", got, MsgRedisUnavailable)
+	}
+}
