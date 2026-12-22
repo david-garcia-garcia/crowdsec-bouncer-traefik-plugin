@@ -77,6 +77,14 @@ const (
 	DefaultModsecUnhealthyBackOffPeriodSecs int64 = 10
 	// DefaultLapiUnhealthyBackOffPeriodSecs is the LAPI live/none gate cooldown when omitted.
 	DefaultLapiUnhealthyBackOffPeriodSecs int64 = 10
+	// DefaultAppsecMaxConnections is the most connections open to AppSec at once when omitted.
+	DefaultAppsecMaxConnections int64 = 128
+	// DefaultLapiMaxConnections is the most connections open to LAPI at once when omitted.
+	DefaultLapiMaxConnections int64 = 128
+	// DefaultModsecMaxConnections is the most connections open to the sidecar at once when omitted.
+	DefaultModsecMaxConnections int64 = 128
+	// DefaultRateLimitRedisMaxConnections is the most connections open to the rate-limit Redis at once when omitted.
+	DefaultRateLimitRedisMaxConnections int64 = 64
 	// RateLimitStoreRedis is the only rate-limit store in this version.
 	RateLimitStoreRedis = "redis"
 )
@@ -118,6 +126,7 @@ type Config struct {
 	AppsecInstanceName                  string                       `json:"appsecInstanceName,omitempty"`
 	AppsecKey                           string                       `json:"appsecKey,omitempty"`
 	AppsecKeyFile                       string                       `json:"appsecKeyFile,omitempty"`
+	AppsecMaxConnections                int64                        `json:"appsecMaxConnections,omitempty"`
 	AppsecPath                          string                       `json:"appsecPath,omitempty"`
 	AppsecScheme                        string                       `json:"appsecScheme,omitempty"`
 	AppsecTLSCertificateAuthority       string                       `json:"appsecTlsCertificateAuthority,omitempty"`
@@ -184,6 +193,7 @@ type Config struct {
 	LapiInstanceName                    string                       `json:"lapiInstanceName,omitempty"`
 	LapiKey                             string                       `json:"lapiKey,omitempty"`
 	LapiKeyFile                         string                       `json:"lapiKeyFile,omitempty"`
+	LapiMaxConnections                  int64                        `json:"lapiMaxConnections,omitempty"`
 	LapiMetricsUpdateIntervalSeconds    int64                        `json:"lapiMetricsUpdateIntervalSeconds,omitempty"`
 	LapiMode                            string                       `json:"lapiMode,omitempty"`
 	LapiPath                            string                       `json:"lapiPath,omitempty"`
@@ -214,6 +224,7 @@ type Config struct {
 	ModsecEnabled                       bool                         `json:"modsecEnabled,omitempty"`
 	ModsecHTTPTimeout                   string                       `json:"modsecHttpTimeout,omitempty"`
 	ModsecInstanceName                  string                       `json:"modsecInstanceName,omitempty"`
+	ModsecMaxConnections                int64                        `json:"modsecMaxConnections,omitempty"`
 	ModsecUnhealthyBackOffPeriodSecs    int64                        `json:"modsecUnhealthyBackOffPeriodSecs,omitempty"`
 	ModsecURL                           string                       `json:"modsecUrl,omitempty"`
 	RateLimitAlgorithm                  string                       `json:"rateLimitAlgorithm,omitempty"`
@@ -223,6 +234,7 @@ type Config struct {
 	RateLimitInstanceName               string                       `json:"rateLimitInstanceName,omitempty"`
 	RateLimitRedisDatabase              string                       `json:"rateLimitRedisDatabase,omitempty"`
 	RateLimitRedisHost                  string                       `json:"rateLimitRedisHost,omitempty"`
+	RateLimitRedisMaxConnections        int64                        `json:"rateLimitRedisMaxConnections,omitempty"`
 	RateLimitRedisPassword              string                       `json:"rateLimitRedisPassword,omitempty"`
 	RateLimitRedisPasswordFile          string                       `json:"rateLimitRedisPasswordFile,omitempty"`
 	RateLimitResponseHeaders            bool                         `json:"rateLimitResponseHeaders,omitempty"`
@@ -389,6 +401,7 @@ func New() *Config {
 		AppsecHost:                          "crowdsec:7422",
 		AppsecHTTPTimeout:                   DefaultAppsecHTTPTimeout,
 		AppsecKey:                           "",
+		AppsecMaxConnections:                DefaultAppsecMaxConnections,
 		AppsecPath:                          "/",
 		AppsecScheme:                        "",
 		AppsecTLSInsecureVerify:             false,
@@ -439,6 +452,7 @@ func New() *Config {
 		LapiHost:                         "crowdsec:8080",
 		LapiHTTPTimeout:                  DefaultLapiHTTPTimeout,
 		LapiKey:                          "",
+		LapiMaxConnections:               DefaultLapiMaxConnections,
 		LapiMetricsUpdateIntervalSeconds: 600,
 		LapiMode:                         LiveMode,
 		LapiPath:                         "/",
@@ -461,6 +475,7 @@ func New() *Config {
 		ModsecBodyReadTimeout:            DefaultBodyReadTimeoutString,
 		ModsecEnabled:                    false,
 		ModsecHTTPTimeout:                DefaultModsecHTTPTimeout,
+		ModsecMaxConnections:             DefaultModsecMaxConnections,
 		ModsecUnhealthyBackOffPeriodSecs: DefaultModsecUnhealthyBackOffPeriodSecs,
 		RateLimitAlgorithm:               ratelimit.AlgorithmSlidingWindow,
 		RateLimitBuckets:                 []ratelimit.BucketRule{},
@@ -469,6 +484,7 @@ func New() *Config {
 		RateLimitInstanceName:            "",
 		RateLimitRedisDatabase:           "",
 		RateLimitRedisHost:               "redis:6379",
+		RateLimitRedisMaxConnections:     DefaultRateLimitRedisMaxConnections,
 		RateLimitRedisPassword:           "",
 		RateLimitResponseHeaders:         true,
 		RateLimitStatusCode:              http.StatusTooManyRequests,
@@ -677,7 +693,7 @@ func validateParamsAfterTrustedIPs(config *Config) error {
 }
 
 // validateRateLimit checks every rate-limit setting of the owner (rateLimitEnabled): store, Redis host,
-// password file, algorithm, sync rate, failure action, status, and the bucket list (compiled for the
+// Redis connections, password file, algorithm, sync rate, failure action, status, and the bucket list (compiled for the
 // algorithm, then discarded).
 func validateRateLimit(config *Config) error {
 	if config.RateLimitStore != RateLimitStoreRedis {
@@ -685,6 +701,9 @@ func validateRateLimit(config *Config) error {
 	}
 	if strings.TrimSpace(config.RateLimitRedisHost) == "" {
 		return errors.New("RateLimitRedisHost: cannot be empty")
+	}
+	if config.RateLimitRedisMaxConnections < 1 {
+		return errors.New("RateLimitRedisMaxConnections: cannot be less than 1")
 	}
 	if _, err := GetVariable(config, "RateLimitRedisPassword"); err != nil {
 		return err
@@ -1173,6 +1192,8 @@ func validateParamsRequired(config *Config) error {
 		}
 	}
 	requiredInt1 := map[string]int64{
+		"AppsecMaxConnections":       config.AppsecMaxConnections,
+		"LapiMaxConnections":         config.LapiMaxConnections,
 		"LapiUpdateIntervalSeconds":  config.LapiUpdateIntervalSeconds,
 		"LapiDefaultDecisionSeconds": config.LapiDefaultDecisionSeconds,
 		"CaptchaGracePeriodSeconds":  config.CaptchaGracePeriodSeconds,
@@ -1213,14 +1234,17 @@ func validateParamsRequired(config *Config) error {
 	return nil
 }
 
-// validateModsecURL rejects, when ModSec is owned, an empty or non-absolute http(s) URL and a body
-// limit below 1 byte: the whole body is held in memory, so there is no unlimited value.
+// validateModsecURL rejects, when ModSec is owned, an empty or non-absolute http(s) URL, fewer than 1
+// connection, and a body limit below 1 byte: the whole body is held in memory, so there is no unlimited value.
 func validateModsecURL(config *Config) error {
 	if !config.ModsecEnabled {
 		return nil
 	}
 	if config.ModsecBodyLimit < 1 {
 		return errors.New("ModsecBodyLimit: cannot be less than 1")
+	}
+	if config.ModsecMaxConnections < 1 {
+		return errors.New("ModsecMaxConnections: cannot be less than 1")
 	}
 	raw := strings.TrimSpace(config.ModsecURL)
 	if raw == "" {

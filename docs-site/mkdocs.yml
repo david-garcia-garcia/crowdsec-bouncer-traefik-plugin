@@ -85,6 +85,10 @@ nav:
       - connect-to-crowdsec.md
       - modsecurity.md
       - rate-limit.md
+  - Scalability and performance:
+      - yaegi-vs-compiled.md
+      - scalability.md
+      - connections.md
   - How-to:
       - how-to/index.md
       - how-to/test-ban-or-captcha.md

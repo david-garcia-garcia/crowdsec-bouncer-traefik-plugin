@@ -15,6 +15,7 @@ type transport struct {
 	httpClient                    *http.Client
 	key                           string
 	httpTimeout                   time.Duration
+	maxConnections                int
 	appsecTLSInsecureVerify       bool
 	appsecTLSCertificateAuthority string
 	TLSClientCertificate          string
@@ -31,11 +32,15 @@ func newTransport(config *configuration.Config, log *slog.Logger) (*transport, e
 	if err != nil {
 		return nil, err
 	}
+	// Every connection the cap allows is kept for reuse. Keeping fewer closes and redials them under load,
+	// until Traefik runs out of local ports.
+	maxConnections := int(config.AppsecMaxConnections)
 	return &transport{
 		httpClient: &http.Client{
 			Transport: &http.Transport{
-				MaxIdleConns:        10,
-				MaxIdleConnsPerHost: 10,
+				MaxConnsPerHost:     maxConnections,
+				MaxIdleConns:        maxConnections,
+				MaxIdleConnsPerHost: maxConnections,
 				IdleConnTimeout:     30 * time.Second,
 				TLSClientConfig:     tlsConfig,
 			},
@@ -43,18 +48,20 @@ func newTransport(config *configuration.Config, log *slog.Logger) (*transport, e
 		},
 		key:                           config.AppsecKey,
 		httpTimeout:                   httpTimeout,
+		maxConnections:                maxConnections,
 		appsecTLSInsecureVerify:       config.AppsecTLSInsecureVerify,
 		appsecTLSCertificateAuthority: config.AppsecTLSCertificateAuthority,
 		TLSClientCertificate:          config.AppsecTLSClientCertificate,
 	}, nil
 }
 
-// fieldsDiffer reports whether timeout or AppSec TLS extras changed.
+// fieldsDiffer reports whether timeout, connections, or AppSec TLS extras changed.
 func (t *transport) fieldsDiffer(other *transport) bool {
 	if t == nil || other == nil {
 		return t != other
 	}
 	return t.httpTimeout != other.httpTimeout ||
+		t.maxConnections != other.maxConnections ||
 		t.appsecTLSInsecureVerify != other.appsecTLSInsecureVerify ||
 		t.appsecTLSCertificateAuthority != other.appsecTLSCertificateAuthority ||
 		t.TLSClientCertificate != other.TLSClientCertificate
@@ -84,7 +91,7 @@ func (c *Client) currentTransport() *transport {
 }
 
 // AdoptTransport replaces AppSec HTTP+auth with cfg and idle-closes the previous client.
-// Last Store wins. Returns whether timeout or TLS extras changed.
+// Last Store wins. Returns whether timeout, connections, or TLS extras changed.
 func (c *Client) AdoptTransport(cfg *configuration.Config) (bool, error) {
 	next, err := newTransport(cfg, c.log)
 	if err != nil {
@@ -98,6 +105,7 @@ func (c *Client) AdoptTransport(cfg *configuration.Config) (bool, error) {
 	if replaced {
 		c.log.Info("appsec transport replaced",
 			"httpTimeout", next.httpTimeout.String(),
+			"maxConnections", next.maxConnections,
 			"appsecTlsInsecureVerify", next.appsecTLSInsecureVerify,
 			"appsecTlsCa", next.appsecTLSCertificateAuthority != "",
 			"appsecTlsCert", next.TLSClientCertificate != "",

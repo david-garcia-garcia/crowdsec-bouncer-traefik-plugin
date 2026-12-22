@@ -29,6 +29,7 @@ type identity struct {
 	TLSClientCertificate       string        `json:"tlsClientCertificate"`
 	TLSClientKey               string        `json:"tlsClientKey"`
 	HTTPTimeout                time.Duration `json:"httpTimeout"`
+	MaxConnections             int64         `json:"maxConnections"`
 	UnhealthyBackOffPeriodSecs int64         `json:"unhealthyBackOffPeriodSecs"`
 }
 
@@ -52,6 +53,7 @@ func identityFrom(cfg *configuration.Config, middlewareName string) identity {
 		TLSClientCertificate:       cert,
 		TLSClientKey:               certKey,
 		HTTPTimeout:                httpTimeout,
+		MaxConnections:             cfg.AppsecMaxConnections,
 		UnhealthyBackOffPeriodSecs: cfg.AppsecUnhealthyBackOffPeriodSecs,
 	}
 }

@@ -126,3 +126,8 @@
     font-size: 2rem;
   }
 }
+
+/* A setting name in a table stays on one line. */
+.md-typeset table a code {
+  white-space: nowrap;
+}

@@ -43,6 +43,7 @@ type ownership struct {
 	TLSClientKey                 string        `json:"tlsClientKey"`
 	HTTPTimeout                  time.Duration `json:"httpTimeout"`
 	StreamTimeout                time.Duration `json:"streamTimeout"`
+	MaxConnections               int64         `json:"maxConnections"`
 	Redis                        storeParams   `json:"redis"`
 	StreamScopes                 []string      `json:"streamScopes"`
 	CapiMachineID                string        `json:"capiMachineId"`
@@ -96,6 +97,7 @@ func ownershipFrom(cfg *configuration.Config, middlewareName string) ownership {
 		TLSClientKey:            certKey,
 		HTTPTimeout:             httpTimeout,
 		StreamTimeout:           streamTimeout,
+		MaxConnections:          cfg.LapiMaxConnections,
 		Redis: storeParams{
 			Enabled:   cfg.LapiRedisEnabled,
 			Host:      cfg.LapiRedisHost,

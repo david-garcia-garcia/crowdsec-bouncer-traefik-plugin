@@ -1,0 +1,28 @@
+[Documentation](README.md) › Plan for load
+
+# Plan for load
+
+Four decisions set how much traffic Traefik can take with this plugin. Take them in this order.
+
+## 1. Compile the plugin into Traefik
+
+Traefik runs a catalog or local plugin through an interpreter, on every request. Compiled into the binary, as in [traefik-with-plugins](https://github.com/david-garcia-garcia/traefik-with-plugins), the same plugin keeps up with at least five times the traffic of Traefik's default. See [Yaegi vs compiled](yaegi-vs-compiled.md).
+
+## 2. Turn on the checks you need, where you need them
+
+- **Decisions in `stream` mode** are answered from memory. `live` and `none` ask LAPI while the visitor waits: `none` on every request, `live` for each address it does not have cached. See [LAPI modes in detail](modes.md).
+- **AppSec and ModSecurity** add one call to another service per request. Skip them where they add nothing, such as static files, with [`bouncerActionRules`](configuration.md#bounceractionrules).
+- **The rate limit** with the default `rateLimitSyncRate` counts in memory, reads each new counter from Redis once, and writes in the background. `tokenBucket` and `rateLimitSyncRate: 0` ask Redis on every counted request. See [Rate limit](rate-limit.md).
+
+## 3. Size the connections
+
+Every check that asks another service needs a free connection to it. The defaults suit services next to Traefik; a slow or distant one needs more. See [Connections and load](connections.md).
+
+## 4. Add replicas
+
+| | With several Traefik replicas |
+| --- | --- |
+| Decisions | Each replica keeps its own copy in memory. In `live` mode they can reuse each other's answers with [`lapiRedisEnabled`](configuration.md#lapiredisenabled) |
+| Rate limit | One count for all of them, in Redis |
+| Connections | Each replica opens up to its own limit: ten replicas at 128 are 1,280 connections |
+| AppSec and ModSecurity | Every replica sends its requests to them, so size them for the total |

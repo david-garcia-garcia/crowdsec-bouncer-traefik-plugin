@@ -23,8 +23,6 @@ const (
 	StepBudget = 250 * time.Millisecond
 	// redisDialTimeout is the per-attempt dial bound; a dial is also capped by what is left of StepBudget.
 	redisDialTimeout = 200 * time.Millisecond
-	// redisPoolSize caps live sockets to the rate-limit Redis per Client.
-	redisPoolSize = 8
 	// redisIdleTimeout is how long an idle socket may be reused.
 	redisIdleTimeout = 30 * time.Second
 )
@@ -37,13 +35,15 @@ const (
 	msgInstanceClosed   = "crowdsec ratelimit instance closed"
 )
 
-// RedisSettings are the Redis server, the resolved password, the database, and the sync rate the
+// RedisSettings are the Redis server, the resolved password, the database, the connections, and the sync rate the
 // owner's counter writes through. Only the sliding window reads the sync rate.
 type RedisSettings struct {
-	Database string        `json:"database"`
-	Host     string        `json:"host"`
-	Password string        `json:"password"`
-	SyncRate time.Duration `json:"syncRate"`
+	Database string `json:"database"`
+	Host     string `json:"host"`
+	// MaxConnections is the most sockets open at once, all of them kept for reuse; 0 is the simpleredis default.
+	MaxConnections int           `json:"maxConnections"`
+	Password       string        `json:"password"`
+	SyncRate       time.Duration `json:"syncRate"`
 }
 
 // Policy is how every subscriber of the owner's Client answers: the failure action when the counter
@@ -143,8 +143,8 @@ func newClient(settings RedisSettings, algorithm string, buckets *BucketSet, log
 		Host:           settings.Host,
 		Pass:           settings.Password,
 		Database:       settings.Database,
-		PoolSize:       redisPoolSize,
-		MaxIdleConns:   redisPoolSize,
+		PoolSize:       settings.MaxConnections,
+		MaxIdleConns:   settings.MaxConnections,
 		IdleTimeout:    redisIdleTimeout,
 		DialTimeout:    redisDialTimeout,
 		CommandTimeout: StepBudget,

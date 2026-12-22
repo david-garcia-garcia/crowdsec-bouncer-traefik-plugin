@@ -134,6 +134,24 @@ func TestOwnershipKey_algorithmAndBurst(t *testing.T) {
 	}
 }
 
+// TestOpen_maxConnections proves rateLimitRedisMaxConnections sizes the Redis pool and is on the key.
+func TestOpen_maxConnections(t *testing.T) {
+	reclaim.ResetForTestWith(0)
+	t.Cleanup(func() { reclaim.ResetForTest() })
+	settings := deadRedisTestSettings(0)
+	settings.Redis.MaxConnections = 3
+	client, err := Open(context.Background(), "edge", settings, slog.Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if size, idle := client.redis.PoolSize(), client.redis.MaxIdleConns(); size != 3 || idle != 3 {
+		t.Fatalf("pool size=%d idle=%d, want 3 and 3", size, idle)
+	}
+	if OwnershipKey("edge", settings) == OwnershipKey("edge", deadRedisTestSettings(0)) {
+		t.Fatal("a MaxConnections edit must change the key")
+	}
+}
+
 // TestOpen_tokenBucketClient proves a tokenBucket owner builds no sliding-window limiter, logs its
 // algorithm, answers a Redis outage with an error even with a buffered sync rate (no local count),
 // sleeps and wakes without a limiter, and closes twice.

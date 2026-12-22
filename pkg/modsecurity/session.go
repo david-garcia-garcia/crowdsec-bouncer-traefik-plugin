@@ -22,6 +22,7 @@ type ownership struct {
 	MiddlewareName             string        `json:"middlewareName"`
 	URL                        string        `json:"url"`
 	HTTPTimeout                time.Duration `json:"httpTimeout"`
+	MaxConnections             int64         `json:"maxConnections"`
 	BodyLimit                  int64         `json:"bodyLimit"`
 	BodyReadTimeout            time.Duration `json:"bodyReadTimeout"`
 	UnhealthyBackOffPeriodSecs int64         `json:"unhealthyBackOffPeriodSecs"`
@@ -35,6 +36,7 @@ func ownershipFrom(cfg *configuration.Config, middlewareName string) ownership {
 		MiddlewareName:             middlewareName,
 		URL:                        cfg.ModsecURL,
 		HTTPTimeout:                httpTimeout,
+		MaxConnections:             cfg.ModsecMaxConnections,
 		BodyLimit:                  cfg.ModsecBodyLimit,
 		BodyReadTimeout:            bodyReadTimeout,
 		UnhealthyBackOffPeriodSecs: cfg.ModsecUnhealthyBackOffPeriodSecs,

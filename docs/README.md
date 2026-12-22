@@ -24,6 +24,14 @@ Start with the [README](../README.md) for what the plugin does and a minimal set
 | [Rate limit](rate-limit.md) | Buckets, keys, algorithms, captcha before a hard limit, one policy for several routers, Redis outages |
 | [How-to guides](how-to/README.md) | Ten common tasks: test a ban, read the verdict in logs, run behind a proxy, keep captchas off APIs… |
 
+## Scalability and performance
+
+| Page | What it covers |
+| ---- | -------------- |
+| [Yaegi vs compiled](yaegi-vs-compiled.md) | CPU, memory and response time of the plugin interpreted by Yaegi and compiled into Traefik |
+| [Plan for load](scalability.md) | What to decide before a busy deployment: how to run the plugin, which checks to turn on, connections, replicas |
+| [Connections and load](connections.md) | How many connections the plugin opens to AppSec, LAPI, ModSecurity and Redis, how that behaves under load, and how to size it |
+
 ## Examples
 
 Each example is a runnable Docker Compose setup, except Kubernetes and the binary VM.

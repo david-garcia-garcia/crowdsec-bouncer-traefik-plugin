@@ -174,10 +174,11 @@ func rateLimitSettings(config *configuration.Config) ratelimit.Settings {
 			StatusCode:      config.RateLimitStatusCode,
 		},
 		Redis: ratelimit.RedisSettings{
-			Database: config.RateLimitRedisDatabase,
-			Host:     config.RateLimitRedisHost,
-			Password: config.RateLimitRedisPassword,
-			SyncRate: syncRate,
+			Database:       config.RateLimitRedisDatabase,
+			Host:           config.RateLimitRedisHost,
+			MaxConnections: int(config.RateLimitRedisMaxConnections),
+			Password:       config.RateLimitRedisPassword,
+			SyncRate:       syncRate,
 		},
 	}
 }
