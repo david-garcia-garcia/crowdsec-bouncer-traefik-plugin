@@ -2,23 +2,30 @@
 
 # Connections and load
 
-The plugin asks AppSec, LAPI, ModSecurity or Redis about a request while the visitor waits. Under load, how many connections it opens to each service decides whether requests are answered, wait, or fail. Each service has one setting for it, and the defaults suit services that run next to Traefik.
+To check a request, the plugin often has to ask another service: AppSec, ModSecurity, LAPI or Redis. The visitor waits for that answer. Each question uses a network connection, and four settings limit how many can be open at once.
 
-| Setting | Service | Default | Used by |
-| --- | --- | ---: | --- |
-| [`appsecMaxConnections`](configuration.md#appsecmaxconnections) | AppSec | `128` | Every inspected request |
-| [`modsecMaxConnections`](configuration.md#modsecmaxconnections) | ModSecurity | `128` | Every inspected request |
-| [`lapiMaxConnections`](configuration.md#lapimaxconnections) | LAPI | `128` | Lookups in `live` and `none`, background calls |
-| [`rateLimitRedisMaxConnections`](configuration.md#ratelimitredismaxconnections) | Redis | `64` | Rate limit: every request with `tokenBucket`, less often with `slidingWindow` |
+## What the settings do
+
+Each setting is **the most requests that can ask one service at the same moment**. When that many are already asking, the next one waits until a connection is free.
+
+For example, with `appsecMaxConnections: 128`, if 200 requests arrive at once, AppSec inspects 128 of them and the other 72 wait for their turn, usually a few milliseconds.
+
+| Setting | Default | Limits the requests that ask… | Matters with |
+| --- | ---: | --- | --- |
+| [`appsecMaxConnections`](configuration.md#appsecmaxconnections) | `128` | AppSec to inspect them | AppSec enabled |
+| [`modsecMaxConnections`](configuration.md#modsecmaxconnections) | `128` | ModSecurity to inspect them | ModSecurity enabled |
+| [`lapiMaxConnections`](configuration.md#lapimaxconnections) | `128` | LAPI whether an IP is banned | `lapiMode: live` or `none`. With `stream`, only background calls use it |
+| [`rateLimitRedisMaxConnections`](configuration.md#ratelimitredismaxconnections) | `64` | Redis to count them for the rate limit | Rate limit enabled |
+
+Most deployments do not need to change them. The limit is there so that a burst of traffic waits in line instead of overloading Traefik or the service.
 
 Each value counts per service and per Traefik replica. Set it on the middleware that connects; the routers that share that connection share its limit.
 
-## How the limit works
+## What happens at the limit
 
-- A connection carries **one call at a time**. 128 connections are 128 calls at the same moment.
-- Connections open when they are needed and **stay open for the next call**. One that is idle for 30 seconds is closed (90 seconds for ModSecurity).
-- When all of them are busy, the next call **waits its turn**. The wait counts towards the timeout of the call (`appsecHttpTimeout`, `modsecHttpTimeout`, `lapiHttpTimeout`), so a request never waits longer than that. For the rate limit, the wait is 200 ms at most.
-- A call that runs out of time is a failure: the router's [failure action](failure-modes.md) decides.
+- A connection carries **one request at a time**. It opens when it is needed and **stays open for the next one**. A connection that is idle for 30 seconds is closed (90 seconds for ModSecurity).
+- A request that waits for a connection does not wait forever. The wait counts towards the timeout of the service (`appsecHttpTimeout`, `modsecHttpTimeout`, `lapiHttpTimeout`). For the rate limit, it is 200 ms at most.
+- When that time runs out, the check has failed, and the router's [failure action](failure-modes.md) decides what happens to the request.
 
 ## Choose a value
 
@@ -93,7 +100,7 @@ Next to Traefik, the exact number matters little: no request failed in any of th
 
 ### A service that is far away
 
-The Redis rows are the rate limit with the token bucket algorithm, which makes one call to Redis per request. With 5 ms of network delay, the connections become the ceiling, close to what the formula gives:
+The Redis rows are the rate limit with the token bucket algorithm, which makes one call to Redis per request. The default sliding window can make two, one after the other, which halves the ceiling. With 5 ms of network delay, the connections become the ceiling, close to what the formula gives:
 
 | Service, with 5 ms of delay | Formula | Measured |
 | --- | ---: | ---: |
@@ -102,7 +109,7 @@ The Redis rows are the rate limit with the token bucket algorithm, which makes o
 | Redis, 64 connections (the default) | 12,800/s | 11,058/s |
 | AppSec, 128 connections (the default) | 25,600/s | 13,337/s, the same as without delay: the CPU of Traefik runs out first |
 
-A rate limit with too few connections does not only slow down. With 8 connections and 600 clients, 36% of the requests were not counted, because no connection was free within 200 ms. With the default `rateLimitFailureAction: passthrough`, those requests go through **without a limit**.
+A token bucket with too few connections does not only slow down. With 8 connections and 600 clients, 36% of the requests were not counted, because no connection was free within 200 ms. With the default `rateLimitFailureAction: passthrough`, those requests go through **without a limit**.
 
 ## When it is too low
 

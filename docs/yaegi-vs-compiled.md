@@ -38,7 +38,7 @@ The same test is done for each way of running the plugin, and nothing else chang
 For each request, the plugin does two things:
 
 1. **Looks up the client IP in the CrowdSec decisions.** They are in memory (`lapiMode: stream`), with 20,000 banned IPs.
-2. **Counts the request for the rate limit**, with the token bucket algorithm (`rateLimitAlgorithm: tokenBucket`). It makes one call to Redis (Dragonfly in this test) for every request. The default algorithm, the sliding window, asks Redis less often and was not measured.
+2. **Counts the request for the rate limit**, with the token bucket algorithm (`rateLimitAlgorithm: tokenBucket`). It makes one call to Redis (Dragonfly in this test) for every request. The default algorithm, the sliding window, is compared in [What each check costs](cost-per-check.md).
 
 No client is banned or over the limit, so every request should be answered. AppSec, ModSecurity and captcha are off.
 

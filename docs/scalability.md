@@ -12,7 +12,7 @@ Traefik runs a catalog or local plugin through an interpreter, on every request.
 
 - **Decisions in `stream` mode** are answered from memory. `live` and `none` ask LAPI while the visitor waits: `none` on every request, `live` for each address it does not have cached. See [LAPI modes in detail](modes.md).
 - **AppSec and ModSecurity** add one call to another service per request. Skip them where they add nothing, such as static files, with [`bouncerActionRules`](configuration.md#bounceractionrules).
-- **The rate limit** with the default `rateLimitSyncRate` counts in memory, reads each new counter from Redis once, and writes in the background. `tokenBucket` and `rateLimitSyncRate: 0` ask Redis on every counted request. See [Rate limit](rate-limit.md).
+- **The rate limit** asks Redis while the visitor waits: one call per bucket with `tokenBucket`. The default sliding window makes two, but none when the same client sent another request less than 200 ms before. See [Rate limit](rate-limit.md).
 
 What each one costs, measured: [What each check costs](cost-per-check.md).
 

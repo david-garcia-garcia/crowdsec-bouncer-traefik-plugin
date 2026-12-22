@@ -16,23 +16,25 @@ A group of clients sends requests to a small web server through Traefik. The tes
 | Setup | What happens to each request | Service it asks |
 | --- | --- | --- |
 | **Traefik without the plugin** | It goes straight to the web server | None |
-| **Rate limit (token bucket)** | The client IP is looked up in the decisions, then the request is counted in Redis | Redis (Dragonfly) |
+| **Decisions** | The client IP is looked up in the CrowdSec decisions | None |
+| **Rate limit** | The client IP is looked up in the decisions, then the request is counted | Redis (Dragonfly) |
 | **AppSec** | The client IP is looked up in the decisions, then AppSec inspects the request | CrowdSec |
 | **ModSecurity** | The client IP is looked up in the decisions, then ModSecurity inspects the request | OWASP CRS container (Apache) |
 
 The decisions are 20,000 banned IPs in memory (`lapiMode: stream`), so looking one up asks no service.
 
-The rate limit has two algorithms ([`rateLimitAlgorithm`](configuration.md#ratelimitalgorithm)), and they do not cost the same:
+The rate limit has two algorithms ([`rateLimitAlgorithm`](configuration.md#ratelimitalgorithm)), and the benchmark has a result for each:
 
-| Algorithm | How often it asks Redis | In this benchmark |
-| --- | --- | --- |
-| **Token bucket** (`tokenBucket`) | Once per bucket on every request. The test has one bucket, per client IP | **Used** |
-| **Sliding window** (`slidingWindow`, the default) | In the background, every 200 ms by default. A request waits for Redis only the first time its counter is seen in a window | Not measured |
+| Algorithm | What a request waits for |
+| --- | --- |
+| **Sliding window** (`slidingWindow`, the default) | Two reads from Redis, unless the same client sent another request less than 200 ms before ([`rateLimitSyncRate`](configuration.md#ratelimitsyncrate)). The count is written in the background |
+| **Token bucket** (`tokenBucket`) | One call to Redis, on every request |
 
 ### Test conditions
 
 - **The plugin is compiled into Traefik**, not interpreted. Traefik is version 3.8.3 and has 2 CPU cores. The other services and the clients run on the same machine, on other cores.
 - Each client sends 10 small GET requests per second, one at a time: 1,000 clients are 10,000 requests per second.
+- The requests come from 20,000 client IPs at random, so the same IP rarely comes back within 200 ms. The rate limit has one bucket, per client IP.
 - No request is banned, blocked or over the limit, so every one should be answered.
 - AppSec uses the CrowdSec collections `appsec-virtual-patching` and `appsec-generic-rules`. ModSecurity uses CRS at paranoia level 1.
 - AppSec may open 128 connections and ModSecurity 100. See [Connections and load](connections.md).
@@ -40,25 +42,34 @@ The rate limit has two algorithms ([`rateLimitAlgorithm`](configuration.md#ratel
 
 ### Results, plugin compiled
 
-All the setups keep up with 10,000 requests per second, the most this test sends, and no request fails. The difference is in the CPU and in the response time:
+All the setups keep up with 10,000 requests per second, the most this test sends, and no request fails. The difference is in the CPU and in the response time. "p95" is the time within which 95% of the requests are answered.
 
-| | Without the plugin | Rate limit<br>(token bucket) | AppSec | ModSecurity |
-| --- | ---: | ---: | ---: | ---: |
-| CPU of Traefik, at 1,000 requests/s | 0.17 cores | 0.22 cores | 0.25 cores | 0.24 cores |
-| CPU of the service, at 1,000 requests/s | – | 0.06 cores | 0.31 cores | 0.63 cores |
-| CPU of Traefik, at 10,000 requests/s | 0.88 cores | 1.15 cores | 1.28 cores | 1.78 cores |
-| CPU of the service, at 10,000 requests/s | – | 0.41 cores | 2.75 cores | 6.14 cores |
-| Response time (p95), at 1,000 requests/s | 0.4 ms | 0.5 ms | 0.8 ms | 1.2 ms |
-| Response time (p95), at 10,000 requests/s | 0.7 ms | 0.8 ms | 7 ms | 58 ms |
-| Highest memory of Traefik | 107 MiB | 67 MiB | 143 MiB | 145 MiB |
+| At 1,000 requests/s | CPU of Traefik | CPU of the service | Response time (p95) |
+| --- | ---: | ---: | ---: |
+| Traefik without the plugin | 0.17 cores | – | 0.4 ms |
+| Decisions | 0.17 cores | – | 0.5 ms |
+| Rate limit, sliding window | 0.24 cores | 0.09 cores | 0.7 ms |
+| Rate limit, token bucket | 0.22 cores | 0.06 cores | 0.5 ms |
+| AppSec | 0.25 cores | 0.31 cores | 0.8 ms |
+| ModSecurity | 0.24 cores | 0.63 cores | 1.2 ms |
 
-"p95" is the time within which 95% of the requests are answered.
+| At 10,000 requests/s | CPU of Traefik | CPU of the service | Response time (p95) |
+| --- | ---: | ---: | ---: |
+| Traefik without the plugin | 0.88 cores | – | 0.7 ms |
+| Decisions | 0.89 cores | – | 0.7 ms |
+| Rate limit, sliding window | 1.23 cores | 0.60 cores | 1.9 ms |
+| Rate limit, token bucket | 1.15 cores | 0.41 cores | 0.8 ms |
+| AppSec | 1.28 cores | 2.75 cores | 7 ms |
+| ModSecurity | 1.78 cores | 6.14 cores | 58 ms |
 
-- **The rate limit is the cheapest**, even with the token bucket, which asks Redis on every request. It stays close to Traefik without the plugin in every measure.
+The memory of Traefik stays under 150 MiB in all of them.
+
+- **Decisions are almost free.** With `lapiMode: stream`, the difference with Traefik alone is within the noise of the test.
+- **The rate limit costs little with both algorithms.** With many different clients, the token bucket is slightly cheaper than the default, because it asks Redis once instead of twice. The sliding window saves calls only when the same client sends several requests within 200 ms.
 - **With a WAF, most of the CPU goes to the WAF, not to Traefik.** Per 1,000 requests per second, give CrowdSec about a third of a core for AppSec, or the CRS container about two thirds.
 - **Up to 6,000 requests per second, a WAF adds about 1 ms.** Above that, the response time grows faster with ModSecurity than with AppSec.
 
-The charts show the full test. The gray line is Traefik without the plugin: the closer a line is to it, the less the check costs.
+The charts show the full test. The gray line is Traefik without the plugin: the closer a line is to it, the less the check costs. Two setups are left out because their lines overlap with others: decisions alone (with the gray line) and the sliding window (with the token bucket).
 
 ![CPU and memory of Traefik, response time, and CPU of the service each check asks, from 25 to 1,000 concurrent clients. The rate limit stays close to Traefik without the plugin. The response time of AppSec and ModSecurity rises after 600 clients, more for ModSecurity. The ModSecurity container uses about twice the CPU of CrowdSec.](../.assets/cost-per-check.svg)
 
