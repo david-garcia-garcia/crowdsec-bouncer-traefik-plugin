@@ -11,7 +11,7 @@ circle{stroke:#fff;stroke-width:1.5}circle.o{fill:#f47230}circle.g{fill:#00b894}
 <path class="l g" d="M126.2 22h20"/><text class="h" x="153.2" y="26">Yaegi v2</text>
 <path class="l b" d="M236.4 22h20"/><text class="h" x="263.4" y="26">Compiled</text>
 <path class="l n" d="M346.6 22h20"/><text class="h" x="373.6" y="26">Traefik without the plugin</text>
-<text x="16" y="48">Checks on: CrowdSec decisions (stream) and rate limit (tokenBucket). AppSec, ModSecurity and captcha are off.</text>
+<text x="16" y="48">Checks on: CrowdSec decisions (stream) and rate limit (token bucket). AppSec, ModSecurity and captcha are off.</text>
 <text class="h" x="16" y="84">CPU, cores used by Traefik</text>
 <path class="ax" d="M58 294.0H364"/><text x="51" y="298.0" text-anchor="end">0</text>
 <path class="grid" d="M58 247.5H364"/><text x="51" y="251.5" text-anchor="end">0.5</text>

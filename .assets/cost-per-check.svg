@@ -7,10 +7,10 @@ text{font:12px system-ui,-apple-system,"Segoe UI",sans-serif;fill:#5f6368}.h{fil
 circle{stroke:#fff;stroke-width:1.5}circle.o{fill:#f47230}circle.g{fill:#00b894}circle.b{fill:#257de0}circle.n{fill:#7a7f8c}
 </style>
 <rect width="760" height="622" rx="6" fill="#fff"/>
-<path class="l b" d="M16 22h20"/><text class="h" x="43" y="26">Rate limit</text>
-<path class="l o" d="M141.0 22h20"/><text class="h" x="168.0" y="26">AppSec</text>
-<path class="l g" d="M236.4 22h20"/><text class="h" x="263.4" y="26">ModSecurity</text>
-<path class="l n" d="M368.8 22h20"/><text class="h" x="395.8" y="26">Traefik without the plugin</text>
+<path class="l b" d="M16 22h20"/><text class="h" x="43" y="26">Rate limit (token bucket)</text>
+<path class="l o" d="M252.0 22h20"/><text class="h" x="279.0" y="26">AppSec</text>
+<path class="l g" d="M347.4 22h20"/><text class="h" x="374.4" y="26">ModSecurity</text>
+<path class="l n" d="M479.79999999999995 22h20"/><text class="h" x="506.79999999999995" y="26">Traefik without the plugin</text>
 <text x="16" y="48"><tspan class="h">Plugin compiled into Traefik.</tspan> Every line but the gray one also looks up CrowdSec decisions (stream).</text>
 <text class="h" x="16" y="84">CPU, cores used by Traefik</text>
 <path class="ax" d="M58 294.0H364"/><text x="51" y="298.0" text-anchor="end">0</text>

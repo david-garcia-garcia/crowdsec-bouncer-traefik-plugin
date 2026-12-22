@@ -9,7 +9,7 @@ The plugin asks AppSec, LAPI, ModSecurity or Redis about a request while the vis
 | [`appsecMaxConnections`](configuration.md#appsecmaxconnections) | AppSec | `128` | Every inspected request |
 | [`modsecMaxConnections`](configuration.md#modsecmaxconnections) | ModSecurity | `128` | Every inspected request |
 | [`lapiMaxConnections`](configuration.md#lapimaxconnections) | LAPI | `128` | Lookups in `live` and `none`, background calls |
-| [`rateLimitRedisMaxConnections`](configuration.md#ratelimitredismaxconnections) | Redis | `64` | Rate limit counters |
+| [`rateLimitRedisMaxConnections`](configuration.md#ratelimitredismaxconnections) | Redis | `64` | Rate limit: every request with `tokenBucket`, less often with `slidingWindow` |
 
 Each value counts per service and per Traefik replica. Set it on the middleware that connects; the routers that share that connection share its limit.
 
@@ -79,7 +79,7 @@ With a maximum, calls wait for a connection instead: at 2,000 clients, the p95 r
 
 The next test changes only the number of connections, with 1,500 clients (15,000 requests per second). The values in this section and the next are from one run each, so small differences mean nothing.
 
-| Connections | AppSec | ModSecurity | Redis (`tokenBucket`) |
+| Connections | AppSec | ModSecurity | Redis (rate limit with token bucket) |
 | --- | ---: | ---: | ---: |
 | 16 | 12,263/s | not measured | 14,677/s |
 | 32 | 13,957/s | 9,593/s | 14,821/s |
@@ -93,7 +93,7 @@ Next to Traefik, the exact number matters little: no request failed in any of th
 
 ### A service that is far away
 
-With 5 ms of network delay, the connections become the ceiling, close to what the formula gives:
+The Redis rows are the rate limit with the token bucket algorithm, which makes one call to Redis per request. With 5 ms of network delay, the connections become the ceiling, close to what the formula gives:
 
 | Service, with 5 ms of delay | Formula | Measured |
 | --- | ---: | ---: |
