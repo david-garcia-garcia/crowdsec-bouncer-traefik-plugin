@@ -110,6 +110,7 @@ func Prepare(cfg *configuration.Config, _ *slog.Logger, traefikName string) erro
 		if errKey == nil {
 			cfg.LapiKey = apiKey
 		}
+		// One spelling per LAPI address: "/lapi" is "/lapi/", and empty is "/".
 		if !strings.HasSuffix(cfg.LapiPath, "/") {
 			cfg.LapiPath += "/"
 		}

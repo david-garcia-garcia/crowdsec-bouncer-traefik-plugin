@@ -19,3 +19,4 @@ See `proposal.md` (Why). `plugin.go` `New` copies the config, runs `ValidatePara
 ## Risks / Trade-offs
 
 - [Risk] A config with `lapiPath: /lapi` gets a new DecisionStore identity. → That config never reached LAPI, so there is no cache to lose.
+- [Trade-off] A config that sets `lapiPath: ""` explicitly reached LAPI (Go adds the leading slash) and gets the identity of `/`. With Redis, its next start writes under a new key prefix and fills it from LAPI. The default is `/`, so a config that omits the key is not affected.
