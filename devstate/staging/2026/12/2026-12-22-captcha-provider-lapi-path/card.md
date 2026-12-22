@@ -27,7 +27,7 @@ Priority: P2 — real operator pain at setup, with a workaround (set the provide
 In progress. 0 items remain.
 
 Priority: P2 — real operator pain at setup, with a workaround (set the provider, add the slash)
-Reviewed head: f6f97b22
+Reviewed head: 1f88400f
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -50,9 +50,14 @@ Owner decision: Required. See Explore Decisions.
 
 ## Specs
 Worktree:
-- [core_plugin_lapi_connection](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/openspec/changes/reject-captcha-without-provider-and-normalise-lapi-path/proposal.md) — modified
-- [core_plugin_middleware_captcha-enterprise-config](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/openspec/changes/reject-captcha-without-provider-and-normalise-lapi-path/proposal.md) — modified
-- [core_plugin_middleware_config-validation](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/openspec/changes/reject-captcha-without-provider-and-normalise-lapi-path/proposal.md) — modified
+- [core_plugin_lapi_connection](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/openspec/changes/archive/2026-12-22-reject-captcha-without-provider-and-normalise-lapi-path/proposal.md) — modified
+- [core_plugin_middleware_captcha-enterprise-config](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/openspec/changes/archive/2026-12-22-reject-captcha-without-provider-and-normalise-lapi-path/proposal.md) — modified
+- [core_plugin_middleware_config-validation](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/openspec/changes/archive/2026-12-22-reject-captcha-without-provider-and-normalise-lapi-path/proposal.md) — modified
+
+Completed:
+- [core_plugin_lapi_connection](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/openspec/specs/core_plugin_lapi_connection/spec.md) — modified
+- [core_plugin_middleware_captcha-enterprise-config](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/openspec/specs/core_plugin_middleware_captcha-enterprise-config/spec.md) — modified
+- [core_plugin_middleware_config-validation](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/openspec/specs/core_plugin_middleware_config-validation/spec.md) — modified
 
 
 ## Deviations from the ask
@@ -89,9 +94,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | 0 added / 3 modified | Same list as ## Specs |
+| Specs in this PR | 0 added / 6 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | f6f97b226cdf4985a22541261d72486fb8cb044f | Card must match the branch you measured |
+| Reviewed head | 1f88400f5ab9a6ac3926cff1163ec9bd06fee00d | Card must match the branch you measured |
 
 ### Stored data model
 None.
