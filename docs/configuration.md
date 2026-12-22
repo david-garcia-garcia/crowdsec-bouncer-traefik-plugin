@@ -537,7 +537,7 @@ Bouncer API key for LAPI. Required with `lapiEnabled`, except in `alone` or when
 
 `string` · default `"/"`
 
-Path appended to `lapiHost`, for a LAPI behind a reverse proxy. It must end with `/`: the plugin adds `v1/decisions` right after it, so `/lapi/` works and `/lapi` calls `/lapiv1/decisions`. Ignored in `alone`.
+Path appended to `lapiHost`, for a LAPI behind a reverse proxy. The trailing `/` is optional: `/lapi` and `/lapi/` both call `/lapi/v1/decisions`. An empty value means `/`. Ignored in `alone`.
 
 #### `lapiScheme`
 
@@ -899,7 +899,7 @@ How the middleware that sets up the captcha (`captchaEnabled: true`) talks to th
 
 `string` · no default
 
-`hcaptcha`, `recaptcha`, `recaptcha-enterprise`, `turnstile`, `eucaptcha`, or `custom`. Required with `captchaEnabled`: without it the middleware does not start.
+`hcaptcha`, `recaptcha`, `recaptcha-enterprise`, `turnstile`, `eucaptcha`, or `custom`. Required with `captchaEnabled`: without it the middleware does not start and logs `CaptchaProvider: cannot be empty when CaptchaEnabled is true`.
 
 #### `captchaSiteKey`
 

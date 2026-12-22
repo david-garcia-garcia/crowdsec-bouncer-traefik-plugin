@@ -145,3 +145,19 @@ func TestOwnershipKey_SiteverifyTimeoutIsParsed(t *testing.T) {
 		t.Fatal("a siteverify timeout change must change the ownership key")
 	}
 }
+
+// TestOpen_EmptyProviderKeepsLogger proves a Client built without a provider still holds a logger:
+// Open returns it disabled instead of panicking on its first log line.
+func TestOpen_EmptyProviderKeepsLogger(t *testing.T) {
+	reclaim.ResetForTest()
+	t.Cleanup(reclaim.ResetForTest)
+	cfg := testOwnerConfig(t, "10s")
+	cfg.CaptchaProvider = ""
+	client, err := Open(context.Background(), cfg, logger.New("ERROR"), "no-provider", "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if client.Valid {
+		t.Fatal("a Client without a provider must not be Valid")
+	}
+}

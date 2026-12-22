@@ -904,12 +904,9 @@ func validateCaptchaCredentialsAndTemplates(config *Config) error {
 }
 
 // validateEnabledCaptchaSettings checks provider credentials and the optional custom
-// challenge URL when captcha is enabled.
+// challenge URL when captcha is enabled. validateCaptcha already rejected an empty provider.
 func validateEnabledCaptchaSettings(config *Config) error {
 	if !config.CaptchaEnabled {
-		return nil
-	}
-	if config.CaptchaProvider == "" {
 		return nil
 	}
 	if err := validateCaptchaCredentials(config); err != nil {
@@ -1121,7 +1118,10 @@ func validateCaptcha(config *Config) error {
 	if !config.CaptchaEnabled {
 		return nil
 	}
-	if !contains([]string{"", HcaptchaProvider, RecaptchaProvider, RecaptchaEnterpriseProvider, TurnstileProvider, CustomProvider, EucaptchaProvider}, config.CaptchaProvider) {
+	if config.CaptchaProvider == "" {
+		return errors.New("CaptchaProvider: cannot be empty when CaptchaEnabled is true")
+	}
+	if !contains([]string{HcaptchaProvider, RecaptchaProvider, RecaptchaEnterpriseProvider, TurnstileProvider, CustomProvider, EucaptchaProvider}, config.CaptchaProvider) {
 		return fmt.Errorf("CaptchaProvider: must be one of '%s', '%s', '%s', '%s', '%s' or '%s'", HcaptchaProvider, RecaptchaProvider, RecaptchaEnterpriseProvider, TurnstileProvider, CustomProvider, EucaptchaProvider)
 	}
 	// Accept only empty, form, or json after trim; json is custom-only.

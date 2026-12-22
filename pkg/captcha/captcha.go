@@ -53,11 +53,13 @@ const msgCaptchaTemplateUnavailable = "crowdsec captcha template unavailable"
 // marker. The template still first-solves, but a leftover tab's second submit is forwarded to origin.
 const msgCaptchaTemplateMarkerMissing = "crowdsec captcha template missing challenge marker"
 
-// New fills widget, verifier, template, and gate fields. Empty provider leaves Valid false.
+// New fills widget, verifier, template, and gate fields. Empty provider leaves Valid false
+// and stores only the logger.
 // New is the only provider switch. Each named provider calls its pair function.
 // enterprise is the recaptcha-enterprise construction value. Custom also stores the
 // challenge URL and the asset paths the bouncer lets through.
 func (c *Client) New(log *slog.Logger, httpClient *http.Client, provider, js, challengeURL, key, response, validate, validateBody, siteKey, secretKey, gateSecret string, gateBindIP bool, captchaTemplatePath string, gracePeriodSeconds int64, enterprise Enterprise) error {
+	c.log = log
 	c.Valid = provider != ""
 	if !c.Valid {
 		return nil
@@ -65,7 +67,6 @@ func (c *Client) New(log *slog.Logger, httpClient *http.Client, provider, js, ch
 	c.siteKey = siteKey
 	c.gateSecret = []byte(gateSecret)
 	c.gateBindIP = gateBindIP
-	c.log = log
 	c.httpClient = httpClient
 	// Pair functions return Verifier. Yaegi v0.16.1 panics if this multi-value
 	// assignment receives the concrete verifier instead.
@@ -90,7 +91,6 @@ func (c *Client) New(log *slog.Logger, httpClient *http.Client, provider, js, ch
 	if err != nil {
 		c.Valid = false
 		c.gracePeriodSeconds = gracePeriodSeconds
-		c.log = log
 		c.httpClient = httpClient
 		// An empty path is a choice: WARN. A set path that cannot be read or parsed is a fault: ERROR.
 		reason := configuration.TemplateUnavailableReason(captchaTemplatePath, err)

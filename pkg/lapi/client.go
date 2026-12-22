@@ -92,7 +92,8 @@ type Client struct {
 	gate                    *admission.Gate // live/none admission gate; nil in stream/alone or when the period is 0
 }
 
-// Prepare resolves secrets and CAPI/LAPI routing on cfg. Call before Key and New.
+// Prepare resolves secrets and CAPI/LAPI routing on cfg. Call before Key and New: the request URLs
+// append their route to LapiPath and the identities hash it, so its trailing slash is settled here once.
 func Prepare(cfg *configuration.Config, _ *slog.Logger, traefikName string) error {
 	if cfg.LapiEnabled && strings.TrimSpace(cfg.LapiInstanceName) == "" {
 		cfg.LapiInstanceName = traefikName
@@ -108,6 +109,9 @@ func Prepare(cfg *configuration.Config, _ *slog.Logger, traefikName string) erro
 		apiKey, errKey := configuration.GetVariable(cfg, "LapiKey")
 		if errKey == nil {
 			cfg.LapiKey = apiKey
+		}
+		if !strings.HasSuffix(cfg.LapiPath, "/") {
+			cfg.LapiPath += "/"
 		}
 	}
 	if cfg.LapiRedisEnabled {
