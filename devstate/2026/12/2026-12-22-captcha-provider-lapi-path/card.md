@@ -24,17 +24,17 @@ Priority: P2 — real operator pain at setup, with a workaround (set the provide
 **End users.** None.
 
 ## Merge readiness
-In progress. 0 items remain.
+Ready for review. 0 items remain.
 
 Priority: P2 — real operator pain at setup, with a workaround (set the provider, add the slash)
-Reviewed head: 1f88400f
+Reviewed head: 520023ba
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
-| Overall readiness | 1/6 | Not ready |
-| CI proof | 1/6 | not seen |
+| Overall readiness | 6/6 | Ready |
+| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51044209869 |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -44,7 +44,7 @@ Owner decision: Required. See Explore Decisions.
 | Branch | 2026-12-22-captcha-provider-lapi-path pushed | `git` |
 | OpenSpec | reject-captcha-without-provider-and-normalise-lapi-path | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/273 | pr-host |
-| CI | not seen | caller omitted CI snapshot |
+| CI | build 51044209869 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51044209869 | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51044209869 |
 | Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
@@ -67,7 +67,7 @@ None.
 None.
 
 ## How this fits together
-Ticket 2026-12-22-captcha-provider-lapi-path on branch 2026-12-22-captcha-provider-lapi-path targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/273; CI not seen.
+Ticket 2026-12-22-captcha-provider-lapi-path on branch 2026-12-22-captcha-provider-lapi-path targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/273; CI build 51044209869 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51044209869.
 
 ## Explore Decisions
 | Question | Rank | Decision | By |
@@ -79,14 +79,14 @@ Ticket 2026-12-22-captcha-provider-lapi-path on branch 2026-12-22-captcha-provid
 None.
 
 ## Axis review
-[Standards](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/staging/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_standards.md) — 2 total, 0 pending, 2 completed
-[Nitpicks](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/staging/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_nitpicks.md) — 0 total, 0 pending, 0 completed
-[Spec](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/staging/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_spec.md) — 0 total, 0 pending, 0 completed
-[Scope](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/staging/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_scope.md) — 0 total, 0 pending, 0 completed
-[Security](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/staging/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_security.md) — 0 total, 0 pending, 0 completed
-[Performance](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/staging/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_performance.md) — 0 total, 0 pending, 0 completed
-[Dead](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/staging/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_dead.md) — 0 total, 0 pending, 0 completed
-[Test coverage](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/staging/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_coverage.md) — 0 total, 0 pending, 0 completed
+[Standards](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_standards.md) — 2 total, 0 pending, 2 completed
+[Nitpicks](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_nitpicks.md) — 0 total, 0 pending, 0 completed
+[Spec](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_spec.md) — 0 total, 0 pending, 0 completed
+[Scope](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_scope.md) — 0 total, 0 pending, 0 completed
+[Security](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_security.md) — 0 total, 0 pending, 0 completed
+[Performance](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_performance.md) — 0 total, 0 pending, 0 completed
+[Dead](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_dead.md) — 0 total, 0 pending, 0 completed
+[Test coverage](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_coverage.md) — 0 total, 0 pending, 0 completed
 
 
 ## Agent review details
@@ -96,7 +96,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 6 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 1f88400f5ab9a6ac3926cff1163ec9bd06fee00d | Card must match the branch you measured |
+| Reviewed head | 520023bab143584ddd25dd3841e207c3cb0bc71a | Card must match the branch you measured |
 
 ### Stored data model
 None.
