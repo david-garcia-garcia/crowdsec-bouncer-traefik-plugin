@@ -30,13 +30,18 @@ const testRateLimitClientIP = "198.51.100.20"
 // testRateLimitRetryAfter is the RetryAfter testRateLimitCounter returns over the limit; Retry-After must round it up to 8.
 const testRateLimitRetryAfter = 7*time.Second + 300*time.Millisecond
 
-// testRateLimitCounter is an in-memory ratelimit.Counter. err makes every Take fail; block makes every
-// Take wait for its context. A Take over the limit carries testRateLimitRetryAfter.
+// testRateLimitReset is the Reset of every counted Take; X-RateLimit-Reset must round it up to 15.
+const testRateLimitReset = 14*time.Second + 300*time.Millisecond
+
+// testRateLimitCounter is an in-memory ratelimit.Counter. err makes every Take fail, failBucket only the
+// Takes of that bucket; block makes every Take wait for its context. A Take over the limit carries testRateLimitRetryAfter. Every Take that counts
+// carries the quota: the bucket's requests, the requests left, its window, and testRateLimitReset.
 type testRateLimitCounter struct {
-	block  bool
-	counts map[string]int64
-	err    error
-	takes  atomic.Int64
+	block      bool
+	counts     map[string]int64
+	err        error
+	failBucket string
+	takes      atomic.Int64
 }
 
 // Take counts one hit on key and reports whether the count is within limit.
@@ -49,8 +54,17 @@ func (counter *testRateLimitCounter) Take(ctx context.Context, key string, limit
 	if counter.err != nil {
 		return ratelimit.Status{}, counter.err
 	}
+	if counter.failBucket != "" && counter.failBucket == limit.Bucket {
+		return ratelimit.Status{}, errors.New("redis: unreachable")
+	}
 	counter.counts[key]++
-	status := ratelimit.Status{Allowed: counter.counts[key] <= limit.Requests}
+	status := ratelimit.Status{
+		Allowed:   counter.counts[key] <= limit.Requests,
+		Limit:     limit.Requests,
+		Period:    limit.Window,
+		Remaining: max(limit.Requests-counter.counts[key], 0),
+		Reset:     testRateLimitReset,
+	}
 	if !status.Allowed {
 		status.RetryAfter = testRateLimitRetryAfter
 	}
@@ -73,6 +87,7 @@ func testRateLimitOwnerSettings(cfg *configuration.Config) ratelimit.Settings {
 		Buckets: cfg.RateLimitBuckets,
 		Policy: ratelimit.Policy{
 			FailureAction:   configuration.EffectiveRateLimitFailureAction(cfg.RateLimitFailureAction),
+			QuotaHeaders:    cfg.RateLimitQuotaHeaders,
 			ResponseHeaders: cfg.RateLimitResponseHeaders,
 			StatusCode:      cfg.RateLimitStatusCode,
 		},

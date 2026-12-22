@@ -16,6 +16,25 @@ BeforeAll {
         return "$($script:RunPrefix).$HostNumber"
     }
 
+    # Asserts the four quota headers of $Response. Reset may be one second below $Reset, for the time the requests take.
+    function Assert-QuotaHeaders {
+        param($Response, [int]$Limit, [int]$Remaining, [int]$Period, [int]$Reset)
+        [string]$Response.Headers["X-RateLimit-Limit"] | Should -Be "$Limit"
+        [string]$Response.Headers["X-RateLimit-Remaining"] | Should -Be "$Remaining"
+        [string]$Response.Headers["X-RateLimit-Period"] | Should -Be "$Period"
+        $actualReset = [int]([string]$Response.Headers["X-RateLimit-Reset"])
+        $actualReset | Should -BeGreaterOrEqual ($Reset - 1) -Because "X-RateLimit-Reset is whole seconds from the answer"
+        $actualReset | Should -BeLessOrEqual ($Reset + 1) -Because "X-RateLimit-Reset is whole seconds from the answer"
+    }
+
+    # Asserts that $Response has none of the quota headers.
+    function Assert-NoQuotaHeaders {
+        param($Response)
+        foreach ($name in @("X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Period", "X-RateLimit-Reset")) {
+            [string]$Response.Headers[$name] | Should -BeNullOrEmpty -Because "$name must not be sent"
+        }
+    }
+
     foreach ($route in @(
             @{ Path = "/rate-limit/ready"; Status = 200 }
             @{ Path = "/rate-limit-log/ready"; Status = 200 }
@@ -45,6 +64,7 @@ Describe "Redis rate limit" {
                 $allowed = Test-HttpRequest -Endpoint "/rate-limit/login" -IP $ip -TraefikUrl $script:TraefikUrl
                 $allowed.StatusCode | Should -Be 200 -Because "request $attempt of 3 is within the limit"
                 [string]$allowed.Headers["X-Crowdsec-Remediation"] | Should -BeNullOrEmpty
+                Assert-QuotaHeaders -Response $allowed -Limit 3 -Remaining (3 - $attempt) -Period 60 -Reset (60 - ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() % 60))
             }
             $limited = Test-HttpRequest -Endpoint "/rate-limit/login" -IP $ip -TraefikUrl $script:TraefikUrl
             $limited.StatusCode | Should -Be 429
@@ -55,6 +75,7 @@ Describe "Redis rate limit" {
             # 4 weigh 4 x (1 - t/60), and 1 + that fits in 3 from t = 30s: Retry-After = time to window end + 30s.
             $retryAfter | Should -BeGreaterOrEqual ($secondsToWindowEnd + 29) -Because "the next admit is 30s into the next window"
             $retryAfter | Should -BeLessOrEqual ($secondsToWindowEnd + 31) -Because "the next admit is 30s into the next window"
+            Assert-QuotaHeaders -Response $limited -Limit 3 -Remaining 0 -Period 60 -Reset $secondsToWindowEnd
         }
 
         It "Should not limit another client address with that counter" {
@@ -80,6 +101,7 @@ Describe "Redis rate limit" {
                 $health = Test-HttpRequest -Endpoint "/rate-limit/health" -IP $ip -TraefikUrl $script:TraefikUrl
                 $health.StatusCode | Should -Be 200 -Because "the health rule skips the rate limit"
                 $health.Content | Should -Match "Hostname:"
+                Assert-NoQuotaHeaders -Response $health
             }
         }
 
@@ -139,10 +161,12 @@ Describe "Redis rate limit" {
             $allowed = Test-HttpRequest -Endpoint "/rate-limit-down-local/page" -IP $ip -TraefikUrl $script:TraefikUrl
             $allowed.StatusCode | Should -Be 200 -Because "the first request is within the local limit of 1"
             [string]$allowed.Headers["X-Crowdsec-Remediation"] | Should -BeNullOrEmpty
+            Assert-NoQuotaHeaders -Response $allowed
 
             $limited = Test-HttpRequest -Endpoint "/rate-limit-down-local/page" -IP $ip -TraefikUrl $script:TraefikUrl
             $limited.StatusCode | Should -Be 429 -Because "a buffered outage keeps counting locally, so failure action ban never applies"
             [string]$limited.Headers["X-Crowdsec-Remediation"] | Should -Be "a=ban,r=ratelimit,b=per-ip"
+            Assert-NoQuotaHeaders -Response $limited
         }
     }
 }
@@ -156,6 +180,8 @@ Describe "Redis rate limit with rateLimitAlgorithm tokenBucket" {
                 $allowed = Test-HttpRequest -Endpoint "/rate-limit-token-bucket/page" -IP $ip -TraefikUrl $script:TraefikUrl
                 $allowed.StatusCode | Should -Be 200 -Because "request $attempt of a burst of 3"
                 [string]$allowed.Headers["X-Crowdsec-Remediation"] | Should -BeNullOrEmpty
+                # Limit is the burst, Period one full refill (3 x 5s), and each request takes 5s of refill.
+                Assert-QuotaHeaders -Response $allowed -Limit 3 -Remaining (3 - $attempt) -Period 15 -Reset (5 * $attempt)
             }
             $limited = Test-HttpRequest -Endpoint "/rate-limit-token-bucket/page" -IP $ip -TraefikUrl $script:TraefikUrl
             $limited.StatusCode | Should -Be 429 -Because "the burst of 3 is spent"
@@ -164,6 +190,7 @@ Describe "Redis rate limit with rateLimitAlgorithm tokenBucket" {
             # One token per 5s from an empty bucket, rounded up: 5 (4 only if the three requests took over 1s).
             $retryAfter | Should -BeGreaterOrEqual 4
             $retryAfter | Should -BeLessOrEqual 5 -Because "one token comes back every 5 seconds"
+            Assert-QuotaHeaders -Response $limited -Limit 3 -Remaining 0 -Period 15 -Reset 15
 
             # An answered request takes no token, so the client gets in again once Retry-After has passed.
             $again = Test-HttpRequest -Endpoint "/rate-limit-token-bucket/page" -IP $ip -TraefikUrl $script:TraefikUrl

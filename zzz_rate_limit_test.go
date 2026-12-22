@@ -165,6 +165,49 @@ func TestNew_RateLimitSubscribersShareTheOwnerPolicy(t *testing.T) {
 	}
 }
 
+// TestNew_RateLimitQuotaHeadersFollowTheOwner proves only the owner's rateLimitQuotaHeaders counts: a
+// subscriber that sets it gets no quota header while the owner leaves it off, and once the owner's reload
+// turns it on, the owner publishes a new Client and a subscriber that leaves it off gets the headers.
+func TestNew_RateLimitQuotaHeadersFollowTheOwner(t *testing.T) {
+	reclaim.ResetForTestWith(0)
+	t.Cleanup(func() { reclaim.ResetForTest() })
+
+	if _, err := New(context.Background(), testNextOK(), cfgRateLimitOwnerOnly("quota", 3, http.StatusTooManyRequests), "rl-quota-owner"); err != nil {
+		t.Fatal(err)
+	}
+	subscriberOn := cfgRateLimitSubscriber("quota")
+	subscriberOn.RateLimitQuotaHeaders = true
+	appOn, err := New(context.Background(), testNextOK(), subscriberOn, "app-quota-on")
+	if err != nil {
+		t.Fatal(err)
+	}
+	appOff, err := New(context.Background(), testNextOK(), cfgRateLimitSubscriber("quota"), "app-quota-off")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rw := httptest.NewRecorder()
+	appOn.ServeHTTP(rw, reqForIP("203.0.113.60"))
+	if rw.Code != http.StatusOK || rw.Header().Get("X-Ratelimit-Limit") != "" {
+		t.Fatalf("owner off, subscriber on: status %d X-RateLimit-Limit %q, want 200 and none", rw.Code, rw.Header().Get("X-Ratelimit-Limit"))
+	}
+
+	// Owner reload with the setting on: a new Client under the same alias.
+	before := publishedRateLimitIncarnation("quota")
+	ownerOn := cfgRateLimitOwnerOnly("quota", 3, http.StatusTooManyRequests)
+	ownerOn.RateLimitQuotaHeaders = true
+	if _, err := New(context.Background(), testNextOK(), ownerOn, "rl-quota-owner"); err != nil {
+		t.Fatal(err)
+	}
+	if after := publishedRateLimitIncarnation("quota"); after == "" || after == before {
+		t.Fatalf("turning the setting on must publish a new Client, before %s after %s", before, after)
+	}
+	rw = httptest.NewRecorder()
+	appOff.ServeHTTP(rw, reqForIP("203.0.113.61"))
+	if rw.Header().Get("X-Ratelimit-Limit") != "3" || rw.Header().Get("X-Ratelimit-Remaining") != "2" || rw.Header().Get("X-Ratelimit-Period") != "60" || rw.Header().Get("X-Ratelimit-Reset") == "" {
+		t.Fatalf("owner on, subscriber off: headers %v, want limit 3, remaining 2, period 60, and a reset", rw.Header())
+	}
+}
+
 // TestNew_RateLimitSubscriberWithoutNameDoesNotCharge proves bouncerEnabled without rateLimitEnabled or
 // rateLimitInstanceName neither fills a name nor charges a published owner.
 func TestNew_RateLimitSubscriberWithoutNameDoesNotCharge(t *testing.T) {
