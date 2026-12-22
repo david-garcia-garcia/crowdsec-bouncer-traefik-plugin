@@ -1,23 +1,33 @@
 ## Motivation
-Not yet.
+An operator turns on a captcha or puts LAPI behind a reverse proxy, writes a value that looks complete, and gets a middleware that does not work and does not say why.
+
+Captcha: `captchaEnabled: true` without a `captchaProvider` passed validation. The middleware then failed to load with `reclaim: create "captcha:owner:...": panic: runtime error: invalid memory address or nil pointer dereference`. The message names no setting, so the operator has nothing to correct.
+
+LAPI path: `lapiPath: /lapi` made the plugin request `/lapiv1/decisions`, `/lapiv1/decisions/stream`, and `/lapiv1/usage-metrics`. Only `/lapi/` worked. Every lookup missed the API, so `bouncerLapiFailureAction` (default `ban`) applied to the traffic. The two spellings also counted as two LAPI addresses, with separate decision caches.
+
+Left alone, each new setup that omits the provider or the slash repeats the same search through unrelated errors.
+
+Priority: P2 — real operator pain at setup, with a workaround (set the provider, add the slash)
 
 ## Implementation
-Not yet.
+`ValidateParams` checks the provider of an enabled captcha before the allowlist, and an empty value is not on that list. The captcha client stores its logger before its early return, so a client built without a provider is disabled instead of crashing.
+
+`lapi.Prepare` appends the missing slash to `lapiPath`. It already owns the LAPI address in `alone` and runs before the connection, the decision cache identity, and the reclaim key read the path, so the three request builders and the identity code did not change. `appsecPath` was checked: the plugin appends nothing to it, so it does not have this defect.
 
 ## What this changes
-**Operators.** None.
+**Operators.** `captchaEnabled: true` without `captchaProvider` stops startup with `CaptchaProvider: cannot be empty when CaptchaEnabled is true`; `lapiPath` works with or without the trailing slash. A config that sets `lapiPath: ""` explicitly and uses Redis fills a new key prefix on its next start.
 
 **Admin users.** None.
 
-**Developers.** None.
+**Developers.** `LapiPath` always ends with `/` after `lapi.Prepare`; code that appends a route to it relies on that.
 
 **End users.** None.
 
 ## Merge readiness
 In progress. 0 items remain.
 
-Priority: unknown — motivation not written
-Reviewed head: 6ea61010
+Priority: P2 — real operator pain at setup, with a workaround (set the provider, add the slash)
+Reviewed head: bca924bd
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -64,7 +74,15 @@ Ticket 2026-12-22-captcha-provider-lapi-path on branch 2026-12-22-captcha-provid
 None.
 
 ## Axis review
-None.
+[Standards](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/staging/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_standards.md) — 2 total, 0 pending, 2 completed
+[Nitpicks](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/staging/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_nitpicks.md) — 0 total, 0 pending, 0 completed
+[Spec](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/staging/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_spec.md) — 0 total, 0 pending, 0 completed
+[Scope](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/staging/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_scope.md) — 0 total, 0 pending, 0 completed
+[Security](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/staging/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_security.md) — 0 total, 0 pending, 0 completed
+[Performance](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/staging/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_performance.md) — 0 total, 0 pending, 0 completed
+[Dead](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/staging/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_dead.md) — 0 total, 0 pending, 0 completed
+[Test coverage](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/devstate/staging/2026/12/2026-12-22-captcha-provider-lapi-path/codereview_coverage.md) — 0 total, 0 pending, 0 completed
+
 
 ## Agent review details
 
@@ -73,7 +91,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 3 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 6ea61010ff824966de05456c8020f4a22f21c54e | Card must match the branch you measured |
+| Reviewed head | bca924bd7c2a56347dac6ee2f2311e433d70d99d | Card must match the branch you measured |
 
 ### Stored data model
 None.
