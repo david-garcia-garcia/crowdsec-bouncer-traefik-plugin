@@ -27,7 +27,7 @@ Priority: P2 — real operator pain at setup, with a workaround (set the provide
 In progress. 0 items remain.
 
 Priority: P2 — real operator pain at setup, with a workaround (set the provider, add the slash)
-Reviewed head: bca924bd
+Reviewed head: f6f97b22
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -91,7 +91,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 3 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | bca924bd7c2a56347dac6ee2f2311e433d70d99d | Card must match the branch you measured |
+| Reviewed head | f6f97b226cdf4985a22541261d72486fb8cb044f | Card must match the branch you measured |
 
 ### Stored data model
 None.
