@@ -17,7 +17,7 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: 2a41dea3
+Reviewed head: e736df5c
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -32,14 +32,18 @@ Owner decision: Required. See Explore Decisions.
 | Check | Result | Evidence |
 | --- | --- | --- |
 | Branch | 2026-12-22-ratelimit-quota-headers pushed | `git` |
-| OpenSpec | none | `openspec/` |
+| OpenSpec | rate-limit-quota-headers | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/269 | pr-host |
 | CI | not seen | caller omitted CI snapshot |
 | Local tests | none | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
 ## Specs
-None.
+Worktree:
+- [build_e2e_pester_crowdsec-stack](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-ratelimit-quota-headers/openspec/changes/rate-limit-quota-headers/proposal.md) — modified
+- [core_plugin_ratelimit_buckets](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-ratelimit-quota-headers/openspec/changes/rate-limit-quota-headers/proposal.md) — modified
+- [core_plugin_ratelimit_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-ratelimit-quota-headers/openspec/changes/rate-limit-quota-headers/proposal.md) — modified
+
 
 ## Deviations from the ask
 None.
@@ -67,9 +71,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | none | Same list as ## Specs |
+| Specs in this PR | 0 added / 3 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 2a41dea302ac339a9e6c7847fcfee39bb6ce19c0 | Card must match the branch you measured |
+| Reviewed head | e736df5c8ad2fef1fc6e5e8ed03b296de30d0095 | Card must match the branch you measured |
 
 ### Stored data model
 None.
