@@ -14,6 +14,10 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./cloudflare-example.yaml:/cloud.yaml:ro
       - logs-cloudflare:/var/log/traefik
+    # The fixed address that traefik and the middleware trust
+    networks:
+      default:
+        ipv4_address: 10.200.21.5
     ports:
       - 80:80
       - 8080:8080
@@ -30,7 +34,7 @@ services:
       - "--providers.docker=true"
       - "--providers.docker.exposedbydefault=false"
       - "--entrypoints.web.address=:80"
-      - "--entrypoints.web.forwardedheaders.trustedips=172.21.0.5"
+      - "--entrypoints.web.forwardedheaders.trustedips=10.200.21.5"
 
       - "--experimental.localplugins.bouncer.modulename=github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin"
     volumes:
@@ -57,7 +61,7 @@ services:
       - "traefik.http.services.service-foo.loadbalancer.server.port=80"
       # Definition of the middleware
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.bouncerEnabled=true"
-      - "traefik.http.middlewares.crowdsec.plugin.bouncer.bouncerForwardedHeadersTrustedIps=172.21.0.5"
+      - "traefik.http.middlewares.crowdsec.plugin.bouncer.bouncerForwardedHeadersTrustedIps=10.200.21.5"
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.lapiEnabled=true"
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.lapiKey=40796d93c2958f9e58345514e67740e5"
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.lapiMode=live"
@@ -75,8 +79,7 @@ services:
       - "traefik.http.routers.router-bar.middlewares=crowdsec@docker" 
       # Definition of the service
       - "traefik.http.services.service-bar.loadbalancer.server.port=80"
-      # Definition of the middleware
-      - "traefik.http.middlewares.crowdsec.plugin.bouncer.bouncerEnabled=true"
+      # The crowdsec middleware is defined once, on whoami-foo
   
 
   crowdsec:
@@ -94,6 +97,12 @@ services:
       - crowdsec-config-cloudflare:/etc/crowdsec/
     labels:
       - "traefik.enable=false"
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 10.200.21.0/24
 
 volumes:
   logs-traefik:

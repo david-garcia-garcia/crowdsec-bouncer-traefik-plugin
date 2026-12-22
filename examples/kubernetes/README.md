@@ -121,3 +121,12 @@ Delete the kind cluster:
 ```bash
 kind delete cluster
 ```
+
+On another cluster, remove only what this example installed:
+
+```bash
+kubectl delete -f whoami/ -f traefik/plugin.yml
+helm -n traefik uninstall traefik
+helm -n crowdsec uninstall crowdsec
+kubectl delete namespace traefik crowdsec
+```

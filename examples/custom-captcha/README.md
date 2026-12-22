@@ -1,11 +1,11 @@
 # Example
 
-Read the example captcha before this, to better understand what is done here.
+Read the [captcha example](../captcha/README.md) before this, to better understand what is done here.
 
 ### Traefik configuration
 
 The minimal configuration is defined below to implement custom captcha.  
-This documentation use https://github.com/a-ve/wicketkeeper, a self-hosted captcha provider that have a similar API than big providers.
+This documentation use https://github.com/a-ve/wicketkeeper, a self-hosted captcha provider with an API similar to the big providers.
 
 Minimal API requirement:
 
@@ -15,16 +15,15 @@ Minimal API requirement:
 - the name of the field when you POST the resolved captcha to Traefik
 - the challenge URL the widget fetches from the browser, when the provider has one
 
-Here wicketkeeper serves both the JS file and the challenge endpoint on the protected router,
-so a captcha-flagged client must be able to reach `/fast.js` and `/v0/challenge` to solve the
-captcha at all. Declaring them as `captchaCustomJsUrl` and `captchaCustomChallengeUrl` is what
-lets those two exact paths through to the origin while the client is still unsolved. Banned
-clients never get that passthrough.
+- a JS file that honours `data-callback` on the div that contains the captcha, if you use the template of this example
 
-- the JS file need to respect the `data-callback` on the div that contains the captcha if you use our template, but you can customize it by your side
+The browser must reach the JS file and the challenge URL while the captcha is still unsolved. Here
+wicketkeeper has its own router (`captcha.localhost`), without the middleware, so nothing blocks them.
+If you serve them on a protected router instead, `captchaCustomJsUrl` and `captchaCustomChallengeUrl`
+let those two exact paths through to the origin. Banned clients never get that passthrough.
 
 ```yaml
-  traefik:
+  whoami-foo:
     ...
     labels:
       # Choose captcha provider
@@ -35,11 +34,15 @@ clients never get that passthrough.
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.captchaCustomJsUrl=http://captcha.localhost:8000/fast.js"
       # The widget fetches this from the browser, so it is rendered in captcha.html and passed through to the origin
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.captchaCustomChallengeUrl=http://captcha.localhost:8000/v0/challenge"
-      # Inside Traefik container the plugin must be able to reach wicketkeeper service so we can go through a Traefik localhost
-      # domain which would resolve traefik itself and the port for the dashboard
+      # The plugin calls this from inside the Traefik container, so it uses the wicketkeeper service name, not captcha.localhost
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.captchaCustomValidateUrl=http://wicketkeeper:8080/v0/siteverify"
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.captchaCustomKey=wicketkeeper"
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.captchaCustomResponse=wicketkeeper_solution"
+      # Required for every provider, even if yours does not use them: any non-empty value
+      - "traefik.http.middlewares.crowdsec.plugin.bouncer.captchaSiteKey=wicketkeeper"
+      - "traefik.http.middlewares.crowdsec.plugin.bouncer.captchaSecretKey=wicketkeeper"
+      # Secret that signs the cookie of a solved captcha: a long random value
+      - "traefik.http.middlewares.crowdsec.plugin.bouncer.captchaGateSecret=FIXME"
       # Define captcha HTML file path
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.captchaFilePath=/captcha.html"
 ```
@@ -48,8 +51,11 @@ clients never get that passthrough.
 wicketkeeper:
   image: ghcr.io/a-ve/wicketkeeper:latest
   user: root
-  ports:
-    - "8080:8080"
+  labels:
+    - "traefik.enable=true"
+    - "traefik.http.routers.router-wicketkeeper.rule=Host(`captcha.localhost`)"
+    - "traefik.http.routers.router-wicketkeeper.entrypoints=web"
+    - "traefik.http.services.service-wicketkeeper.loadbalancer.server.port=8080"
   environment:
     - LISTEN_PORT=8080
     - REDIS_ADDR=redis:6379
@@ -71,22 +77,32 @@ on the middleware instead of being hard-coded in the template:
 <div id="captcha" class="{{ .FrontendKey }}" data-sitekey="{{ .SiteKey }}" data-callback="captchaCallback" data-challenge-url="{{ .ChallengeURL }}">
 ```
 
-## Exemple navigation
+## Example navigation
 
-We can try to query normally the whoami server:
+You need Docker with Compose, `make`, and free ports 8000 and 8080. From the repository root:
 
 ```bash
-curl http://localhost:8000/foo
+make run_custom_captcha
 ```
 
-We can try to ban ourself and retry.
+Send a normal request to the whoami server:
+
+```bash
+curl -i http://localhost:8000/foo
+```
+
+You should get a 200. On the first start, CrowdSec needs some time to download its collection, and requests get a 403 until it answers. `X-Real-Ip` in the response is your IP as the plugin sees it. With Docker it is usually the address of the Docker network gateway.
+
+Add a captcha decision for your own IP (replace `10.0.0.20`):
 
 ```bash
 docker exec crowdsec cscli decisions add --ip 10.0.0.20 -d 10m --type captcha
 ```
 
-To play the demo environment run:
+Open http://localhost:8000/foo in a browser: the captcha page is served at once, because this example uses `lapiMode=none` (no cache). Once solved, the browser goes back to whoami. The compose file sets a grace period of 20 seconds; after that the captcha is asked again.
+
+Stop the demo environment:
 
 ```bash
-make run_custom_captcha
+docker compose -f examples/custom-captcha/docker-compose.yml down -v
 ```

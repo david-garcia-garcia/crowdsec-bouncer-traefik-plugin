@@ -62,10 +62,10 @@ Settings of a connection live on the middleware that connects. Settings that dec
 
 | Leg | On the middleware that connects | On each router that uses it |
 | --- | ------------------------------- | --------------------------- |
-| LAPI | `lapiHost`, `lapiKey`, `lapiMode`, intervals, TLS, `lapiStreamScopes`, the CAPI credentials of `alone`, the [Redis cache](configuration.md#redis-cache), `lapiRemediationFallback`, `lapiUnhealthyBackOffPeriodSecs` (and the backoff state, `live` and `none`) | `bouncerLapiFailureAction`, `bouncerLapiBackOffAction`, `bouncerLapiRedisFailureAction`, `bouncerDecisionScopeHeaders`, `bouncerOriginBasedDecisionRemap`, and `lapiDefaultDecisionSeconds` for the answers this router caches in `live` mode |
+| LAPI | `lapiHost`, `lapiKey`, `lapiMode`, intervals, timeouts, `lapiMaxConnections`, `lapiUpdateMaxFailure`, TLS, `lapiStreamScopes`, the CAPI credentials of `alone`, the [Redis cache](configuration.md#redis-cache), `lapiRemediationFallback`, `lapiUnhealthyBackOffPeriodSecs` (and the backoff state, `live` and `none`) | `bouncerLapiFailureAction`, `bouncerLapiBackOffAction`, `bouncerLapiRedisFailureAction`, `bouncerDecisionScopeHeaders`, `bouncerOriginBasedDecisionRemap`, and `lapiDefaultDecisionSeconds` for the answers this router caches in `live` mode |
 | Rate limit | Redis, and the **whole policy**: `rateLimitBuckets`, `rateLimitAlgorithm`, `rateLimitStatusCode`, `rateLimitResponseHeaders`, `rateLimitFailureAction`, `rateLimitBackOffAction`, `rateLimitSyncRate`, `rateLimitUnhealthyBackOffPeriodSecs` (and the backoff state) | Nothing but the name: each router counts under its own middleware name, and serves its own captcha |
-| AppSec | `appsecHost`, `appsecKey`, timeout, `appsecBodyLimit`, `appsecBodyReadTimeout`, TLS, `appsecUnhealthyBackOffPeriodSecs` (and the backoff state) | `bouncerAppsecFailureAction`, `bouncerAppsecBackOffAction` |
-| ModSec | `modsecUrl`, timeout, `modsecBodyLimit`, `modsecBodyReadTimeout`, `modsecUnhealthyBackOffPeriodSecs` (and the backoff state) | `bouncerModsecFailureAction`, `bouncerModsecBackOffAction` |
+| AppSec | `appsecHost`, `appsecKey`, timeout, `appsecMaxConnections`, `appsecBodyLimit`, `appsecBodyReadTimeout`, TLS, `appsecUnhealthyBackOffPeriodSecs` (and the backoff state) | `bouncerAppsecFailureAction`, `bouncerAppsecBackOffAction` |
+| ModSec | `modsecUrl`, timeout, `modsecMaxConnections`, `modsecBodyLimit`, `modsecBodyReadTimeout`, `modsecUnhealthyBackOffPeriodSecs` (and the backoff state) | `bouncerModsecFailureAction`, `bouncerModsecBackOffAction` |
 | Captcha | Provider, keys, template, `captchaGracePeriodSeconds`, `captchaGateSecret`, `captchaGateBindIp`, the siteverify timeout | Whether this router has a captcha at all |
 
 On every router, whatever it connects: `bouncerEnabled`, `bouncerActionRules`, `bouncerClientTrustedIps`, the forwarded-header settings, `bouncerBanFilePath`, `bouncerRemediationStatusCode`, `bouncerRemediationHeadersCustomName`, `bouncerTraceHeadersCustomName`.
@@ -77,8 +77,8 @@ The rate limit is the exception to the rule: its failure action, status code and
 Traefik builds every middleware again on each configuration reload. The plugin keeps connections across reloads so that a reload does not reconnect to CrowdSec, drop the LAPI decisions in memory, or reset a backoff gate.
 
 - **Nothing changed in the connection settings.** The same connection is reused. Renaming only `*InstanceName` keeps it too.
-- **A connection setting changed** (host, key, mode, timeout, body limit, backoff cooldown, buckets, Redis settings, …). A new connection opens, and the routers that use the name switch to it at once. The old one closes after [`reclaimGraceSeconds`](configuration.md#reclaimgraceseconds) (default 30). A new connection starts fresh: a new LAPI stream, a closed backoff gate. Changing only a router's failure or backoff action does not open a new connection.
-- **The middleware that connects is gone from the configuration.** Routers keep using its last connection until `reclaimGraceSeconds` runs out, then the leg has no connection (see the table above). During that time a LAPI connection still answers from the decisions it holds, but no longer refreshes them.
+- **A connection setting changed** (host, key, mode, timeout, body limit, backoff cooldown, buckets, Redis settings, …). A new connection opens, and the routers that use the name switch to it at once. The old one closes after [`reclaimGraceSeconds`](configuration.md#reclaimgraceseconds) (default 30). A new connection starts with a closed backoff gate. LAPI decisions already in memory carry over when only a timeout, an interval, TLS or a limit changed; a different host, path, key, mode, Redis cache, `lapiStreamScopes`, `lapiDefaultDecisionSeconds` or `lapiRemediationFallback` starts from an empty list and downloads it again. Changing only a router's failure or backoff action does not open a new connection.
+- **The middleware that connects is gone from the configuration.** Routers keep using its last connection until `reclaimGraceSeconds` runs out, then the leg has no connection (see the table above). During that time a `stream` or `alone` connection still answers from the decisions it holds, but does not refresh them.
 - **The middleware is still there, with `*Enabled: false`.** Routers lose the connection at once.
 - **Right after Traefik starts or reloads**, a router can take requests before the middleware that connects is loaded, for example when the two come from different providers. Those requests are handled as if the connection were missing. [Connections on a router with no backend](middleware-architecture.md#connections-on-a-router-with-no-backend) shows how to keep that window short.
 
@@ -108,7 +108,7 @@ A step the router does not use (no LAPI, rate-limit, AppSec, or ModSec instance 
 | `bypassAppsec` | runs | runs | skipped | runs |
 | `bypassModsec` | runs | runs | runs | skipped |
 
-Under `/crowdsec-internal/challenge/` a `bypass` or `bypassAppsec` rule does not skip AppSec (see [AppSec](concepts.md#appsec)). A rule with a `path` skips nothing when the request path can be read more than one way (see [BouncerActionRules](configuration.md#bounceractionrules)).
+`bypassCaptcha` skips no step: it only stops this router from answering with a captcha (see [Keep captchas off API routes](how-to/captcha-off-api-routes.md)). Under `/crowdsec-internal/challenge/` a `bypass` or `bypassAppsec` rule does not skip AppSec (see [AppSec](concepts.md#appsec)). A rule with a `path` skips nothing when the request path can be read more than one way (see [BouncerActionRules](configuration.md#bounceractionrules)).
 
 ## The request body
 

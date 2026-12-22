@@ -22,26 +22,29 @@ services:
       - 8000:80
       - 8080:8080
     depends_on:
-      - crowdsec
-      - gencert
+      crowdsec:
+        condition: service_started
+      # The certificates must exist before this container starts
+      gencert:
+        condition: service_completed_successfully
 
   # Use HTTPS scheme but with lapiKey authentication
-  # whoami-foo:
-  #   image: traefik/whoami
-  #   container_name: "simple-service-foo"
-  #   restart: unless-stopped
-  #   labels:
-  #     - "traefik.enable=true"
-  #     - "traefik.http.routers.router-foo.rule=Path(`/foo`)"
-  #     - "traefik.http.routers.router-foo.entrypoints=web"
-  #     - "traefik.http.routers.router-foo.middlewares=crowdsec@docker"
-  #     - "traefik.http.services.service-foo.loadbalancer.server.port=80"
-  #     - "traefik.http.middlewares.crowdsec.plugin.bouncer.bouncerEnabled=true"
-  #     - "traefik.http.middlewares.crowdsec.plugin.bouncer.loglevel=DEBUG"
-  #     - "traefik.http.middlewares.crowdsec.plugin.bouncer.lapiEnabled=true"
-  #     - "traefik.http.middlewares.crowdsec.plugin.bouncer.lapiKey=40796d93c2958f9e58345514e67740e5"
-  #     - "traefik.http.middlewares.crowdsec.plugin.bouncer.lapiScheme=https"
-  #     - "traefik.http.middlewares.crowdsec.plugin.bouncer.lapiTlsCertificateAuthorityFile=/etc/traefik/crowdsec-certs/inter.pem"
+  whoami-foo:
+    image: traefik/whoami
+    container_name: "simple-service-foo"
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.router-foo.rule=Path(`/foo`)"
+      - "traefik.http.routers.router-foo.entrypoints=web"
+      - "traefik.http.routers.router-foo.middlewares=crowdsec-foo@docker"
+      - "traefik.http.services.service-foo.loadbalancer.server.port=80"
+      - "traefik.http.middlewares.crowdsec-foo.plugin.bouncer.bouncerEnabled=true"
+      - "traefik.http.middlewares.crowdsec-foo.plugin.bouncer.loglevel=DEBUG"
+      - "traefik.http.middlewares.crowdsec-foo.plugin.bouncer.lapiEnabled=true"
+      - "traefik.http.middlewares.crowdsec-foo.plugin.bouncer.lapiKey=40796d93c2958f9e58345514e67740e5="
+      - "traefik.http.middlewares.crowdsec-foo.plugin.bouncer.lapiScheme=https"
+      - "traefik.http.middlewares.crowdsec-foo.plugin.bouncer.lapiTlsCertificateAuthorityFile=/etc/traefik/crowdsec-certs/inter.pem"
 
   # Use HTTPS scheme with TLS cert authentication
   whoami-bar:
@@ -104,7 +107,9 @@ services:
     labels:
       - "traefik.enable=false"
     depends_on:
-      - gencert
+      # The certificates must exist before this container starts
+      gencert:
+        condition: service_completed_successfully
 
   gencert:
     build: .

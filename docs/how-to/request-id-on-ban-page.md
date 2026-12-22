@@ -9,13 +9,15 @@ bouncerTraceHeadersCustomName: X-Request-ID
 bouncerBanFilePath: /ban.html
 ```
 
+Set both on the middleware of each router that serves the page; they are not shared between middlewares. `bouncerBanFilePath` is a path inside the Traefik container, so mount the file there. The plugin's own [ban.html](../../ban.html) already shows the id when there is one.
+
 Only values made of letters, digits, `_`, `.`, `:`, and `-` (up to 200 characters) are inserted; anything else is left out, so the header cannot inject markup. When the header has several values, the first one is used.
 
 The ban template can also use:
 
 - `{{ .ClientIP }}` — the visitor's IP
 - `{{ .Domain }}` — the requested host
-- `{{ .RemediationReason }}` — `LAPI`, `APPSEC`, `MODSEC`, `RATE_LIMIT`, or `TECHNICAL_ISSUE`
+- `{{ .RemediationReason }}` — `LAPI`, `APPSEC`, `MODSEC`, `RATE_LIMIT`, or `TECHNICAL_ISSUE`. `LAPI` also covers a `ban` action rule. `TECHNICAL_ISSUE` is a decision list that could not be refreshed or a LAPI Redis cache that could not be read. `MODSEC` is a ban because the sidecar gave no verdict: a request that ModSecurity itself blocks shows the sidecar's page, not this one.
 
 A sample page is in [examples/custom-ban-page](../../examples/custom-ban-page/README.md). Without `bouncerBanFilePath`, a ban is just the status code with an empty body. The same happens when the file cannot be read or does not parse: the plugin logs `crowdsec bouncer ban template unavailable` at ERROR at startup and serves the status code alone.
 
@@ -30,6 +32,7 @@ On a router that runs AppSec, the same value is sent to AppSec as `X-Crowdsec-Ap
 ```yaml
 # Traefik static configuration
 accessLog:
+  format: json # the default format does not print kept headers
   fields:
     headers:
       names:

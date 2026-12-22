@@ -40,7 +40,7 @@ services:
   #     - "traefik.http.services.service-foo.loadbalancer.server.port=80"
   #     # Definition of the middleware
   #     - "traefik.http.middlewares.crowdsec.plugin.bouncer.bouncerEnabled=true"
-  - "traefik.http.middlewares.crowdsec.plugin.bouncer.lapiEnabled=true"
+  #     - "traefik.http.middlewares.crowdsec.plugin.bouncer.lapiEnabled=true"
   #     - "traefik.http.middlewares.crowdsec.plugin.bouncer.lapiKey=40796d93c2958f9e58345514e67740e5"
   #     - "traefik.http.middlewares.crowdsec.plugin.bouncer.lapiredisenabled=true"
   #     # Contact redis-unsecure without a password
@@ -61,7 +61,7 @@ services:
       - "traefik.http.services.service-bar.loadbalancer.server.port=80"
       # Definition of the middleware
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.bouncerEnabled=true"
-      #     - "traefik.http.middlewares.crowdsec.plugin.bouncer.lapiEnabled=true"
+      - "traefik.http.middlewares.crowdsec.plugin.bouncer.lapiEnabled=true"
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.lapiKey=40796d93c2958f9e58345514e67740e5"
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.lapiredisenabled=true"
       # Contact redis-secure with password

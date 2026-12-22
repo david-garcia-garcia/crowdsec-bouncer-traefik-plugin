@@ -118,6 +118,47 @@
   margin: 0.6rem 0;
 }
 
+/* Component cards: two wide columns, the setting and link lined up at the bottom */
+.md-typeset .section-lead {
+  max-width: 44rem;
+  color: var(--md-default-fg-color--light);
+}
+.md-typeset .grid.cards.components {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}
+.md-typeset .grid.cards.components > ul > li {
+  display: flex;
+  flex-direction: column;
+  padding: 1.2rem 1.4rem;
+}
+.md-typeset .grid.cards.components > ul > li > p:first-child {
+  font-size: 0.95rem;
+}
+.md-typeset .grid.cards.components > ul > li > hr {
+  width: 100%;
+}
+.md-typeset .grid.cards.components .component__setting {
+  margin: auto 0 0;
+  padding-top: 0.6rem;
+  font-size: 0.7rem;
+  color: var(--md-default-fg-color--light);
+}
+.md-typeset .grid.cards.components > ul > li > p:last-child {
+  margin: 0.5rem 0 0;
+}
+.md-typeset .pills {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.md-typeset .pills span {
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--card-border);
+  border-radius: 1rem;
+  font-size: 0.7rem;
+}
+
 @media screen and (max-width: 44.9375em) {
   .hero {
     padding: 2rem 1.25rem;

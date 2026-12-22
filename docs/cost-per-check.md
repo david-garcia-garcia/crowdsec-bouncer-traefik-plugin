@@ -37,7 +37,7 @@ The rate limit has two algorithms ([`rateLimitAlgorithm`](configuration.md#ratel
 - The requests come from 20,000 client IPs at random, so the same IP rarely comes back within 200 ms. The rate limit has one bucket, per client IP.
 - No request is banned, blocked or over the limit, so every one should be answered.
 - AppSec uses the CrowdSec collections `appsec-virtual-patching` and `appsec-generic-rules`. ModSecurity uses CRS at paranoia level 1.
-- AppSec may open 128 connections and ModSecurity 100. See [Connections and load](connections.md).
+- AppSec may open 128 connections and ModSecurity 100 (the default is 128 for both). See [Connections and load](connections.md).
 - Values are the median of three runs.
 
 ### Results, plugin compiled
