@@ -50,7 +50,7 @@ A ballpark, not a promise. Throughput of the CRS sidecar alone (HTTP 200 allow),
 Every inspected request costs one more HTTP round trip from Traefik to the sidecar. Large bodies cost much more: on the e2e stack, CRS at paranoia level 1 took about 0.04 s for a 10 KB JSON body and about 3.3 s for a 100 KB one. So:
 
 - Keep `modsecBodyLimit` close to what your application really accepts.
-- Keep `modsecHttpTimeout` above the time CRS needs for your largest body. A timeout is a failure, not an allow.
+- Keep [`modsecHttpTimeout`](configuration.md#modsechttptimeout) (`10s` by default) above the time CRS needs for your largest body. A timeout is a failure, and with the default `bouncerModsecFailureAction: passthrough` the request then reaches your application without a CRS verdict. Set `ban` where that is not acceptable.
 - Skip upload endpoints with `bypassModsec` if CRS adds nothing there.
 
 ## Use Apache, answering itself
@@ -87,6 +87,8 @@ RequestHeader unset If-None-Match early
     ProxyPass !
 </Location>
 ```
+
+Traefik fills `X-Real-IP` with the address that connects to it when the header is missing. Behind Cloudflare or another proxy that does not send `X-Real-IP`, that is the proxy's address: the log then names the proxy, and CrowdSec decisions made from it target the proxy instead of the visitor. Set `RemoteIPHeader` to the header your proxy sends (Cloudflare: `CF-Connecting-IP`), the same one as in [Remediate the visitor, not the proxy](how-to/behind-proxy.md), and accept connections to Traefik only from that proxy: a visitor who connects directly could write any address in that header.
 
 **2. The sidecar container.**
 
@@ -151,9 +153,9 @@ http:
           modsecInstanceName: shared
 ```
 
-The ModSec leg works without LAPI or AppSec too: `lapiEnabled: false` with only the `modsec*` keys.
+The ModSec leg works without LAPI or AppSec too: keep `bouncerEnabled: true` and the `modsec*` settings, and leave out every `lapi*` and `appsec*` setting.
 
-**4. Check it.**
+**4. Check it.** With the ports of [examples/modsecurity](../examples/modsecurity/README.md):
 
 ```bash
 curl -i "http://localhost:8000/?file=../../etc/passwd"   # 403, X-Crowdsec-Remediation: a=ban,r=modsec
@@ -206,4 +208,8 @@ Parse these logs. Two uses:
 
 ## When the sidecar is down
 
-A 5xx, a timeout, or an unreachable sidecar is a failure, not a block: the router applies `bouncerModsecFailureAction` (default `passthrough`). After 5 failures in a row, the backoff gate (`modsecUnhealthyBackOffPeriodSecs`, 10 seconds by default, `0` to turn it off) stops calling the sidecar for the cooldown, and the router applies `bouncerModsecBackOffAction` (default `passthrough`). See [When a WAF is down: failure action and backoff](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff) and the [ModSecurity settings](configuration.md#modsecurity).
+A 5xx, a timeout, or an unreachable sidecar is a failure, not a block: the router applies `bouncerModsecFailureAction` (default `passthrough`). After 5 failures in a row, the backoff gate (`modsecUnhealthyBackOffPeriodSecs`, 10 seconds by default, `0` to turn it off) stops calling the sidecar for the cooldown, and the router applies `bouncerModsecBackOffAction` (default `passthrough`).
+
+With the defaults, an outage therefore lets requests through without CRS and without a verdict header; the Traefik log is where you notice it. Alert on ERROR `crowdsec modsec sidecar unavailable` (at most every 5 seconds, with the `reason`) and on WARN `crowdsec modsec backoff started`. INFO `crowdsec modsec backoff ended` marks the recovery.
+
+See [When a WAF is down: failure action and backoff](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff) and the [ModSecurity settings](configuration.md#modsecurity).

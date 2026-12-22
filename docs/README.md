@@ -19,10 +19,11 @@ Start with the [README](../README.md) for what the plugin does and a minimal set
 | Page | What it covers |
 | ---- | -------------- |
 | [Configuration reference](configuration.md) | Static and dynamic Traefik configuration, and every setting grouped by area |
-| [Connect to CrowdSec](connect-to-crowdsec.md) | LAPI key, client certificates, HTTPS to LAPI and AppSec |
+| [Connect to CrowdSec](connect-to-crowdsec.md) | LAPI and AppSec keys, client certificates, HTTPS to LAPI and AppSec |
 | [ModSecurity (OWASP CRS)](modsecurity.md) | The CRS sidecar: how the leg works, speed, setup, tuning, reading why a request was blocked |
 | [Rate limit](rate-limit.md) | Buckets, keys, algorithms, captcha before a hard limit, one policy for several routers, Redis outages |
-| [How-to guides](how-to/README.md) | Ten common tasks: test a ban, read the verdict in logs, run behind a proxy, keep captchas off APIs… |
+| [reCAPTCHA Enterprise](recaptcha-enterprise.md) | Checkbox and score keys from Google Cloud: setup, how an answer is checked, failure codes |
+| [How-to guides](how-to/README.md) | Common tasks: test a ban, read the verdict in logs, run behind a proxy, keep captchas off APIs… |
 
 ## Scalability and performance
 

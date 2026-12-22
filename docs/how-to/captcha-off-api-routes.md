@@ -15,6 +15,8 @@ bouncerActionRules:
 
 The rule skips no check. The plugin still looks up CrowdSec decisions and still queries AppSec for these requests. Only the captcha answer changes: the request continues to the next check and then to your application. It gets no remediation header and is not counted as dropped.
 
+The rule goes on the middleware of the router that serves the API; it is not shared with other routers. To check it, add a `captcha` decision for your own address ([Test with a real decision](test-ban-or-captcha.md#test-with-a-real-decision)): a request under `/api/` gets your application's answer, any other path gets the captcha page.
+
 ## Where it applies
 
 On a matching request, each of these lets the request through:
@@ -30,6 +32,8 @@ On a matching request, each of these lets the request through:
 | The AppSec backoff gate skips AppSec and `bouncerAppsecBackOffAction` is `captcha`. | `a=captcha,r=appsec-backoff` |
 | The ModSecurity sidecar gave no verdict and `bouncerModsecFailureAction` is `captcha`. | `a=captcha,r=modsec-failure` |
 | The ModSec backoff gate skips the sidecar and `bouncerModsecBackOffAction` is `captcha`. | `a=captcha,r=modsec-backoff` |
+| The rate-limit Redis could not answer and `rateLimitFailureAction` is `captcha`. | `a=captcha,r=ratelimit-failure` |
+| The rate-limit backoff gate skips Redis and `rateLimitBackOffAction` is `captcha`. | `a=captcha,r=ratelimit-backoff` |
 | Another matching rule has the `captcha` action. | `a=captcha,r=rules` |
 | A captcha was due and this router has no captcha configured, so a ban would have been served. | `a=ban,r=captcha-downgrade` |
 
@@ -41,6 +45,7 @@ These are unchanged on a matching request:
 | ---- | ------------ |
 | Any ban: a CrowdSec `ban` decision, an AppSec block, a `ban` rule, a failure or backoff action `ban`. | The request is banned. |
 | A ban that `bouncerOriginBasedDecisionRemap` softens to a captcha (`ban: captcha`). | It stays a ban on these requests. Otherwise a ban would end as a pass. A remap `ban: pass` still lets the request through. |
+| A [rate-limit](../rate-limit.md) bucket with `action: captcha` over its limit. | The request gets the `ratelimit` answer (HTTP 429 by default, `a=ban,r=ratelimit,b=<bucket>`), so the limit still holds. |
 | The AppSec bot-detection challenge (`a=captcha,r=challenge`). | It is still served. It is AppSec's own page, not this router's captcha, although its header value has `a=captcha`. |
 | A request the rule does not match. | It gets the captcha, as on a route without the rule. |
 | A client in `bouncerClientTrustedIps`. | It skips the whole plugin, these rules included. |
@@ -51,7 +56,7 @@ Match on what the client cannot choose for another resource: the path, the host,
 
 ## What you give up
 
-On the matching requests a captcha no longer slows anyone down. A client that CrowdSec wanted to challenge can call those routes freely, and during a LAPI, AppSec or ModSecurity outage with failure or backoff action `captcha` they are let through as with `passthrough`. Only bans stop a client there. If one known integration is the reason for the rule and it has a fixed address, [`bouncerClientTrustedIps`](trusted-ips.md) for that address is the narrower setting.
+On the matching requests a captcha no longer slows anyone down. A client that CrowdSec wanted to challenge can call those routes freely, and during a LAPI, AppSec, ModSecurity or rate-limit Redis outage with failure or backoff action `captcha` they are let through as with `passthrough`. Only bans, and the rate limit if the router applies one, stop a client there. If one known integration is the reason for the rule and it has a fixed address, [`bouncerClientTrustedIps`](trusted-ips.md) for that address is the narrower setting.
 
 ## How the path is matched
 

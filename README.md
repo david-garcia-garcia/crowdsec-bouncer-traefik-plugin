@@ -31,7 +31,7 @@ It is a rewrite of [maxlerebourg/crowdsec-bouncer-traefik-plugin](https://github
 - **EU CAPTCHA.** Provider `eucaptcha`.
 - **Self-hosted custom captchas.** With `captchaProvider: custom`, the widget script and challenge endpoint (`captchaCustomJsUrl`, `captchaCustomChallengeUrl`) can sit behind the protected router: visitors waiting for a captcha can still load them. The answer can also be validated with a JSON body (`captchaCustomValidateBody: json`), as [Cap](https://capjs.js.org/) expects. See [Captcha settings](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/configuration.md#captcha).
 - **Captcha passes stored on the visitor.** A solved captcha is remembered with a signed cookie on that browser (optionally tied to its IP). The original plugin whitelisted the IP on the server, so one solve let in every browser behind that address, and multi-instance setups needed Redis to share it.
-- **No Redis needed.** The recommended setup keeps decisions in memory. Redis is only useful for the `live` LAPI mode with several Traefik replicas.
+- **No Redis needed for decisions.** The recommended setup keeps decisions in memory. For them, Redis is only useful in the `live` LAPI mode with several Traefik replicas. The optional rate limit does need Redis.
 - **Per-router settings.** Each router keeps its own status code, captcha, trusted IPs, and behavior when CrowdSec is down. The original plugin shared one set of settings across every CrowdSec middleware in Traefik.
 - **Captcha when CrowdSec is down.** `bouncerLapiFailureAction`, `bouncerAppsecFailureAction`, and `bouncerModsecFailureAction` choose `ban`, `passthrough`, or `captcha` when LAPI, AppSec, or the ModSecurity sidecar cannot answer; `bouncerLapiBackOffAction`, `bouncerAppsecBackOffAction`, and `bouncerModsecBackOffAction` choose the same while a backend that keeps failing is not called. The original plugin could only block or let the request through. See [Choose what happens when CrowdSec is down](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/how-to/crowdsec-down.md).
 - **Soften a ban per origin with `bouncerOriginBasedDecisionRemap`.** On one router, turn a ban from a chosen origin into a captcha or a pass: the community blocklist, every blocklist, or one named list. Other routers sharing the same LAPI connection keep the original ban. See [Show a community ban as a captcha](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/how-to/community-ban-as-captcha.md).
@@ -48,7 +48,7 @@ It is a rewrite of [maxlerebourg/crowdsec-bouncer-traefik-plugin](https://github
 - **Permanent rules with `bouncerActionRules`.** Ban, captcha, or skip checks for requests matching a path, host, method, header, or cookie, without any CrowdSec decision. For example, always show a captcha to a whole country or region by matching a country header such as `CF-IPCountry`, or skip all checks for a specific host. See [bouncerActionRules](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/configuration.md#bounceractionrules).
 - **No captcha on API routes with `bypassCaptcha`.** A `bouncerActionRules` action for requests that cannot solve a captcha, such as API calls from another server: where a captcha would be served, the request goes through. Bans still apply. See [Keep captchas off API routes](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/how-to/captcha-off-api-routes.md).
 - **Rate limit shared across Traefik replicas.** Named buckets, each with its own request match (path, host, method, header, cookie) and its own key (client IP or network, a header, a cookie, a query parameter, part of the path), count in Redis so every replica sees the same total. Traefik's own `rateLimit` middleware can also share its counters through Redis, but each middleware counts on one source (the client address, one header, or the host); this plugin adds named buckets with their own request match, keys built from several parts, log-only buckets, captcha buckets that show the captcha before a hard limit, one policy shared by several routers with a separate count per router, and drops reported to CrowdSec. See [Limit how often a client calls a route](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/rate-limit.md).
-- **Detailed verdict header.** `bouncerRemediationHeadersCustomName` tells not only what was done (ban or captcha) but why and from where: a CrowdSec decision and its origin (`a=ban,r=lapi,o=CAPI`, `a=ban,r=lapi,o=lists:firehol_level1`), AppSec, a rule, or an outage of LAPI or AppSec. Add it to your access logs to trace every blocked request back to its cause. The original plugin only sent `ban` or `captcha`. See [See the verdict in access logs](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/how-to/verdict-in-access-logs.md).
+- **Detailed verdict header.** `bouncerRemediationHeadersCustomName` tells not only what was done (ban or captcha) but why and from where: a CrowdSec decision and its origin (`a=ban,r=lapi,o=CAPI`, `a=ban,r=lapi,o=lists:firehol_level1`), AppSec, ModSecurity, a rate-limit bucket, a rule, or an outage of one of those services. Add it to your access logs to trace every blocked request back to its cause. The original plugin only sent `ban` or `captcha`. See [See the verdict in access logs](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/how-to/verdict-in-access-logs.md).
 
 > [!TIP]
 >
@@ -64,7 +64,7 @@ It is a rewrite of [maxlerebourg/crowdsec-bouncer-traefik-plugin](https://github
 >
 > **Do not run middlewares as Yaegi plugins in production.**
 >
-> Traefik's catalog loads plugins with [Yaegi](https://github.com/traefik/yaegi), a Go interpreter. A middleware runs on every request, so the interpreter's cost lands on every request too: high CPU and memory use ([Traefik #12213](https://github.com/traefik/traefik/issues/12213)), and no useful profiling, because interpreted functions have no name in a Go profile ([Yaegi #1712](https://github.com/traefik/yaegi/pull/1712)). For real traffic, compile the middleware into the Traefik binary, for example with [traefik-with-plugins](https://github.com/david-garcia-garcia/traefik-with-plugins). Measurements: [Yaegi vs compiled](docs/yaegi-vs-compiled.md).
+> Traefik's catalog loads plugins with [Yaegi](https://github.com/traefik/yaegi), a Go interpreter. A middleware runs on every request, so the interpreter's cost lands on every request too: high CPU and memory use ([Traefik #12213](https://github.com/traefik/traefik/issues/12213)), and no useful profiling, because interpreted functions have no name in a Go profile ([Yaegi #1712](https://github.com/traefik/yaegi/pull/1712)). For real traffic, compile the middleware into the Traefik binary, for example with [traefik-with-plugins](https://github.com/david-garcia-garcia/traefik-with-plugins). Measurements: [Yaegi vs compiled](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/yaegi-vs-compiled.md).
 
 ## What it looks like
 
@@ -126,7 +126,8 @@ Users are blocked based on:
 
 - Remote decisions (threat intelligence)
 - Local decisions from inspecting your Traefik access logs and identifying attack patterns
-- AppSec WAF
+- Your own rules in the middleware ([`bouncerActionRules`](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/configuration.md#bounceractionrules))
+- Optional AppSec WAF (`appsecEnabled`)
 - Optional ModSecurity CRS sidecar (`modsecEnabled`), see [ModSecurity (OWASP CRS)](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/modsecurity.md)
 - Optional rate limit shared through Redis (`rateLimitEnabled`), see [Limit how often a client calls a route](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/rate-limit.md)
 
@@ -138,13 +139,27 @@ Each request goes through these checks in a fixed order, and the first one that 
 
 ## Quick start
 
-To try it locally, use the `docker-compose.yml` file of this repository. Set a LAPI key first ([Generate a LAPI key](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/connect-to-crowdsec.md#generate-a-lapi-key)), then run:
+### Try it locally
+
+The `docker-compose.yml` file of this repository starts Traefik with the plugin, CrowdSec, and two small web servers. It needs Docker with Compose. Clone the repository, set a LAPI key in that file ([Generate a LAPI key](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/connect-to-crowdsec.md#generate-a-lapi-key)), then run:
 
 ```bash
-make run
+make run # or: docker compose up -d
 ```
 
-In your own Traefik, declare the plugin in the static configuration:
+Open <http://localhost:8000/foo>. It answers 403 until CrowdSec has started, because the plugin bans by default when LAPI does not answer; the first start takes longer, while CrowdSec downloads its collections. Then the page shows the request, with your address in `X-Real-Ip`. Ban that address (it replaces `YOUR_IP`) and reload:
+
+```bash
+docker exec crowdsec cscli decisions add --ip YOUR_IP -d 10m
+```
+
+The ban can take up to a minute to apply: this file uses the default `live` mode, which remembers a clean answer for 60 seconds. To undo it, run `docker exec crowdsec cscli decisions delete --ip YOUR_IP`.
+
+### Add it to your Traefik
+
+You need a CrowdSec engine that Traefik can reach, and a key for the plugin: `cscli bouncers add traefik` on that engine prints one. For CrowdSec to detect attacks on your sites, it must also read the Traefik access log: see [`acquis.yaml`](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/acquis.yaml) and [`docker-compose.yml`](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docker-compose.yml) in this repository.
+
+Declare the plugin in the static configuration, and restart Traefik:
 
 ```yaml
 experimental:
@@ -156,10 +171,17 @@ experimental:
 
 Tested with Traefik v3.8.3, the version the end-to-end tests run. The body read timeouts cut a stalled HTTP/1.1 body from Traefik v3.7.17: see [How fast the block arrives](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/how-to/streaming-request-bodies.md#how-fast-the-block-arrives).
 
-Then add a middleware to your routers in the dynamic configuration. `stream` is the recommended mode:
+Then define a middleware in the dynamic configuration and list it in the routers to protect. A router that does not list it is not protected. `stream` is the recommended mode:
 
 ```yaml
 http:
+  routers:
+    my-router: # your router
+      rule: Host(`app.example.com`)
+      service: my-service
+      middlewares:
+        - crowdsec
+
   middlewares:
     crowdsec:
       plugin:
@@ -171,7 +193,9 @@ http:
           lapiMode: stream
 ```
 
-To add the WAF, set `appsecEnabled: true`. To add OWASP CRS, see [ModSecurity (OWASP CRS)](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/modsecurity.md). To limit request rates, see [Limit how often a client calls a route](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/rate-limit.md). To serve captchas, see [Captcha settings](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/configuration.md#captcha).
+To check it, run `cscli bouncers list` on the CrowdSec engine: the plugin's key shows a recent API pull. Then [test a ban](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/how-to/test-ban-or-captcha.md). If every request gets 403, the most likely cause is that the plugin cannot reach LAPI or that the key is wrong: look for `handleStreamTicker` in the Traefik log.
+
+To add the WAF, set `appsecEnabled: true` and make CrowdSec listen for AppSec on `appsecHost` (default `crowdsec:7422`): see the [AppSec example](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/examples/appsec-enabled/README.md). While AppSec does not answer, requests go through uninspected by default. To add OWASP CRS, see [ModSecurity (OWASP CRS)](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/modsecurity.md). To limit request rates, see [Limit how often a client calls a route](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/rate-limit.md). To serve captchas, see [Captcha settings](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/configuration.md#captcha).
 
 > [!WARNING]
 > AppSec only receives the first 10 MB of a request body by default (`appsecBodyLimit`).

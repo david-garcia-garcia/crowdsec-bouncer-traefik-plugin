@@ -8,6 +8,18 @@ Set `bouncerRemediationHeadersCustomName` to a header name, and the plugin adds 
 bouncerRemediationHeadersCustomName: cs-remediation
 ```
 
+```yaml
+# Traefik static configuration
+accessLog:
+  format: json # the default format does not print kept headers
+  fields:
+    headers:
+      names:
+        cs-remediation: keep
+```
+
+Set the first one on the middleware of every router whose verdicts you want to see; it is not shared between middlewares. In the JSON log, the value is in the field `downstream_Cs-Remediation`. The visitor receives the header too. To check it, trigger a ban as in [Test a ban or a captcha](test-ban-or-captcha.md).
+
 The value is a list of `key=value` pairs separated by commas with no spaces, in the [Structured Fields](https://www.rfc-editor.org/rfc/rfc9651.html) dictionary syntax, so any Structured Fields parser reads it:
 
 | Key | Meaning | Present |
@@ -46,7 +58,7 @@ a=ban,r=appsec-failure
 | `a=ban,r=ratelimit,b=<bucket>` | A rate-limit bucket with `action: ratelimit` is over its limit, or a bucket with `action: captcha` is and this router has no captcha or a `bypassCaptcha` rule matched. `b` is the bucket name. |
 | `a=ban,r=ratelimit-failure` | The rate-limit Redis could not answer (see [When Redis is down](../rate-limit.md)), and `rateLimitFailureAction` is `ban`. |
 | `a=ban,r=ratelimit-backoff` | The rate-limit backoff gate skipped Redis after repeated failures, and `rateLimitBackOffAction` is `ban`. |
-| `a=ban,r=captcha-downgrade` | A captcha was due, but this router has no captcha configured, so a ban was served. |
+| `a=ban,r=captcha-downgrade` | A captcha was due, but this router has no captcha configured, or its captcha page could not be loaded, so a ban was served. |
 | `a=captcha,r=rules` | Captcha from a `bouncerActionRules` rule. |
 | `a=captcha,r=lapi` / `a=captcha,r=lapi,o=<origin>` | Captcha from a CrowdSec decision. |
 | `a=captcha,r=lapi-failure` | LAPI was unreachable, and the failure action is `captcha`. |
@@ -69,4 +81,4 @@ a=ban,r=appsec-failure
 | `a=error,r=body-read-timeout` | A request body without `Content-Length` did not arrive within `appsecBodyReadTimeout` or `modsecBodyReadTimeout`. Answered HTTP 400 `Bad Request` whatever the failure action. Not a ban. A gRPC stream or another body that never ends gets this: see [Run streaming request bodies through the WAF legs](streaming-request-bodies.md). |
 | `a=<action>,r=appsec` | Any other action returned by AppSec. |
 
-Requests that are let through get no header. A client address that cannot be read (`RemoteAddr` is not `host:port`, or the chosen text is not an IP) is HTTP 502 `Bad Gateway`, also with no header.
+Requests that are let through get no header. A client address that cannot be read (`RemoteAddr` is not `host:port`, or the chosen text is not an IP) is HTTP 502 `Bad Gateway`, also with no header. So are HTTP 413 for a body over [`modsecBodyLimit`](../configuration.md#modsecbodylimit), and HTTP 404 under `/crowdsec-internal/challenge/` when AppSec does not answer the request itself.

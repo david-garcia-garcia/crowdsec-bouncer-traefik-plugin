@@ -36,6 +36,13 @@ http:
         contentSecurityPolicy: "default-src 'self'"
 ```
 
-The ban and captcha pages then have no CSP. To give them one, put a `<meta http-equiv="Content-Security-Policy">` tag in your own template (`bouncerBanFilePath`, `captchaFilePath`). On the captcha page it must allow the provider's script and the inline scripts.
+The ban and captcha pages then have no CSP. To give them one, put a `<meta http-equiv="Content-Security-Policy">` tag in your own template (`bouncerBanFilePath`, `captchaFilePath`). On the captcha page it must allow the provider's script, the frames and connections that script opens, and the page's own inline scripts and inline styles.
+
+To check the order, compare the headers of a normal page with those of a blocked one (see [Test a ban or a captcha](test-ban-or-captcha.md)). Your `Content-Security-Policy` must be on the first and not on the second:
+
+```bash
+curl -s -D - -o /dev/null https://app.example/
+curl -s -D - -o /dev/null -H "X-Crowdsec-Decision: b" https://app.example/
+```
 
 CrowdSec describes the same conflict, and the nginx setup, in [enabling bot detection](https://docs.crowdsec.net/docs/next/appsec/bot_detection/enable#content-security-policy).

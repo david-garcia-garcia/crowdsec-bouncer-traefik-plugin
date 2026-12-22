@@ -4,14 +4,14 @@
 
 AppSec and ModSec read the request body before they judge a request. A body without `Content-Length` (HTTP/1.1 chunked, or HTTP/2 and HTTP/3 without the header) is read like any other, under a total deadline per WAF: [`appsecBodyReadTimeout`](../configuration.md#appsecbodyreadtimeout) and [`modsecBodyReadTimeout`](../configuration.md#modsecbodyreadtimeout), `30s` by default. The body must end, or reach that WAF's body limit, within the timeout. Otherwise the request is blocked with HTTP 400 and the verdict header `a=error,r=body-read-timeout`, whatever the failure action says, and Traefik logs a WARN line that names the request (at most one line every 5 seconds per WAF).
 
-Leaving out `Content-Length` therefore does not skip inspection, on either WAF. A request body that never ends is blocked on every route where that WAF runs.
+Leaving out `Content-Length` therefore does not skip inspection, on either WAF. A request body that never ends is blocked on every route where that WAF runs. ModSec reads the body of any method; AppSec reads it only for POST, PUT, PATCH, and DELETE.
 
 ## What passes, what is blocked
 
 | Request | Result |
 | ------- | ------ |
 | gRPC or Connect unary call | Passes. The body ends after one message and is inspected. |
-| An upload without `Content-Length` that ends within the timeout | Passes after inspection. The WAF sees at most its body limit; with AppSec, the rest reaches your application uninspected. |
+| An upload without `Content-Length` that ends within the timeout | Passes after inspection. The WAF sees at most its body limit; with AppSec, the rest reaches your application uninspected; with ModSec, a body over `modsecBodyLimit` gets HTTP 413. |
 | An empty POST without `Content-Length` (for example `restic init` against `rest-server`) | Passes after inspection. |
 | gRPC client streaming or bidirectional streaming | Blocked after the timeout: the request body stays open for the life of the call. |
 | Connect client or bidirectional streaming | Blocked after the timeout, for the same reason. |
@@ -62,6 +62,8 @@ bouncerActionRules:
     path: "^/upload/"
     action: [bypassModsec]
 ```
+
+If AppSec runs on that router too, it still inspects the upload up to `appsecBodyLimit`, so that part must arrive within `appsecBodyReadTimeout`. Add `bypassAppsec` when it cannot.
 
 A route that must skip every CrowdSec check, LAPI decisions included:
 

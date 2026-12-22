@@ -1,8 +1,14 @@
+[Documentation](README.md) › [Development](development.md) › traefikemulator
+
 # traefikemulator
 
-Test helper at `github.com/david-garcia-garcia/traefik-middleware-utilities/traefikemulator`. Test suites import it and pass `New`. The package does not import this module.
+For contributors who test what happens when Traefik reloads its configuration. Traefik then builds every middleware again, in any order, and cancels the ones it had. Middlewares that share a connection (see [Middleware architecture](middleware-architecture.md)) must survive that, and this helper reproduces it in a Go test without running Traefik.
 
-It copies `RouterFactory.CreateRouters`: cancel the previous generation, then construct every route on one new context. `Serve(routeName, req)` calls that generation's handler. No host, path, or priority matching.
+Test helper at `github.com/david-garcia-garcia/traefik-middleware-utilities/traefikemulator`. Test suites import it and pass `New`. The package does not import this module. Run the tests that use it here with `go test -run TestGeneration .`; they are in `zzz_traefikemulator_test.go`.
+
+Terms: a *generation* is the set of middlewares Traefik builds from one configuration. The *owner* is the middleware that opens a connection and publishes it under an instance name; a *subscriber* uses it by that name. *Grace* is how long an unused connection stays open after a reload ([`reclaimGraceSeconds`](configuration.md#reclaimgraceseconds)).
+
+It copies Traefik's `RouterFactory.CreateRouters`: cancel the previous generation, then construct every route on one new context. `Serve(routeName, w, req)` calls that generation's handler. No host, path, or priority matching.
 
 `Apply` constructs in the order the test lists. Traefik ranges a map, so both orders are production. Tests force each order.
 
@@ -14,7 +20,7 @@ Grace stays where tests already set it (`reclaim.ResetForTestWith`). `Apply` doe
 
 ## Fixture
 
-These tests use a spy constructor. They do not call the plugin.
+What the helper guarantees, whatever constructor it is given:
 
 - Previous generation's context is already cancelled when the next `New` runs.
 - Every route in one generation shares that context. One cancel ends all of them.
@@ -32,11 +38,11 @@ Owner publishes a LAPI instance. Subscriber only watches that name. `Apply` list
 - **Subscriber before owner, within grace.** Reload twice. After each `Apply`, subscriber `Serve` is bound, and both generations share one client pointer. This is the production race: `cancel` drops Watch on another goroutine, then the new `New` calls run immediately. The subscriber must still be bound when it is constructed first.
 - **Owner before subscriber, within grace.** Same outcome. Watch must copy the client already published in this generation.
 - **Reload after grace.** Subscriber `Serve` is bound to a new client pointer.
-- **Owner removed, subscriber kept.** Sleep does not unpublish, so right after `Apply` the subscriber still serves that client. After grace, `Serve` is 503 and the client is closed.
+- **Owner removed, subscriber kept.** Sleep does not unpublish, so right after `Apply` the subscriber still serves that client. After grace, the client is closed and `Serve` is 403, the default LAPI failure action.
 - **Subscriber removed, owner kept.** The owner's client pointer is unchanged within grace. The owner still serves.
 - **Second publisher of the same instance name.** That route's `New` fails and is absent. The first publisher still serves and is still the published client.
-- **Owner reloads with the leg disabled.** `ClearPublisher` runs. Subscriber `Serve` is 503. The client sleeps because this generation did not Open it.
+- **Owner reloads with the leg disabled.** `ClearPublisher` runs. Subscriber `Serve` is 403. The client sleeps because this generation did not Open it.
 - **Two holders, one middleware name.** Both serve. Next generation keeps one. Within grace that holder still has the same client.
 - **AppSec subscriber, owner before and after.** Same bound outcome as the LAPI pair. `ReceiveAppSec` is a separate hook.
 
-`TestNew_ReclaimWithinGrace` and `TestNew_DisposeAfterGrace` stay. They cover one holder. They do not cover a subscriber on the same generation.
+`TestNew_ReclaimWithinGrace` and `TestNew_DisposeAfterGrace` (`zzz_plugin_test.go`) cover one holder without this helper. They do not cover a subscriber on the same generation.

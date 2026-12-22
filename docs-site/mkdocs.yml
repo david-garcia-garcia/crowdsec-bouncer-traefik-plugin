@@ -88,6 +88,7 @@ nav:
       - connect-to-crowdsec.md
       - modsecurity.md
       - rate-limit.md
+      - recaptcha-enterprise.md
   - Scalability and performance:
       - yaegi-vs-compiled.md
       - cost-per-check.md
@@ -108,5 +109,4 @@ nav:
       - how-to/streaming-request-bodies.md
   - Contribute:
       - development.md
-      - recaptcha-enterprise.md
       - traefikemulator.md
