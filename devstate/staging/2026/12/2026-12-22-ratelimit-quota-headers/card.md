@@ -29,7 +29,7 @@ A new boolean, `rateLimitQuotaHeaders`, default `false`, joins the policy of the
 Ready for review. 0 items remain.
 
 Priority: P2 — clients of a rate-limited route only learn their limit by being denied, with `Retry-After` as the workaround
-Reviewed head: ec4e4dfe
+Reviewed head: f41bac5a
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -52,9 +52,14 @@ Owner decision: Required. See Explore Decisions.
 
 ## Specs
 Worktree:
-- [build_e2e_pester_crowdsec-stack](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-ratelimit-quota-headers/openspec/changes/rate-limit-quota-headers/proposal.md) — modified
-- [core_plugin_ratelimit_buckets](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-ratelimit-quota-headers/openspec/changes/rate-limit-quota-headers/proposal.md) — modified
-- [core_plugin_ratelimit_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-ratelimit-quota-headers/openspec/changes/rate-limit-quota-headers/proposal.md) — modified
+- [build_e2e_pester_crowdsec-stack](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-ratelimit-quota-headers/openspec/changes/archive/2026-12-22-rate-limit-quota-headers/proposal.md) — modified
+- [core_plugin_ratelimit_buckets](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-ratelimit-quota-headers/openspec/changes/archive/2026-12-22-rate-limit-quota-headers/proposal.md) — modified
+- [core_plugin_ratelimit_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-ratelimit-quota-headers/openspec/changes/archive/2026-12-22-rate-limit-quota-headers/proposal.md) — modified
+
+Completed:
+- [build_e2e_pester_crowdsec-stack](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-ratelimit-quota-headers/openspec/specs/build_e2e_pester_crowdsec-stack/spec.md) — modified
+- [core_plugin_ratelimit_buckets](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-ratelimit-quota-headers/openspec/specs/core_plugin_ratelimit_buckets/spec.md) — modified
+- [core_plugin_ratelimit_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-ratelimit-quota-headers/openspec/specs/core_plugin_ratelimit_client/spec.md) — modified
 
 
 ## Deviations from the ask
@@ -91,9 +96,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | 0 added / 3 modified | Same list as ## Specs |
+| Specs in this PR | 0 added / 6 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | ec4e4dfe3fc3dbdffe4b36dff65e885968c0592f | Card must match the branch you measured |
+| Reviewed head | f41bac5ad2dd51b551471859331aa496b08e115d | Card must match the branch you measured |
 
 ### Stored data model
 None.
