@@ -131,3 +131,62 @@
 .md-typeset table a code {
   white-space: nowrap;
 }
+
+/* Interactive charts (javascripts/charts.js) */
+.chart {
+  margin: 1.5em 0;
+}
+.chart__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.md-typeset .chart__key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid var(--card-border);
+  border-radius: 1rem;
+  font-size: 0.7rem;
+  color: var(--md-default-fg-color);
+  cursor: pointer;
+}
+.md-typeset .chart__key[aria-pressed="false"] {
+  color: var(--md-default-fg-color--light);
+  text-decoration: line-through;
+}
+.chart__swatch {
+  width: 1rem;
+  height: 0.18rem;
+  border-radius: 1px;
+  background: var(--chart-color);
+}
+.chart__key[aria-pressed="false"] .chart__swatch {
+  opacity: 0.35;
+}
+.md-typeset .chart__note {
+  margin: 0.6em 0 1em;
+  font-size: 0.7rem;
+  color: var(--md-default-fg-color--light);
+}
+.chart__panels--grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1.2rem 1rem;
+}
+.chart__panel {
+  min-width: 0;
+}
+.chart__title {
+  margin-bottom: 0.3rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+.chart__plot {
+  position: relative;
+  height: 12rem;
+}
+.chart__panels:not(.chart__panels--grid) .chart__plot {
+  height: 16rem;
+}

@@ -69,9 +69,9 @@ The memory of Traefik stays under 150 MiB in all of them.
 - **With a WAF, most of the CPU goes to the WAF, not to Traefik.** Per 1,000 requests per second, give CrowdSec about a third of a core for AppSec, or the CRS container about two thirds.
 - **Up to 6,000 requests per second, a WAF adds about 1 ms.** Above that, the response time grows faster with ModSecurity than with AppSec.
 
-The charts show the full test. The gray line is Traefik without the plugin: the closer a line is to it, the less the check costs. Two setups are left out because their lines overlap with others: decisions alone (with the gray line) and the sliding window (with the token bucket).
+The charts show the full test. The gray line is Traefik without the plugin: the closer a line is to it, the less the check costs. Decisions alone and the sliding window are not drawn, because their lines overlap with the gray line and with the token bucket. On the documentation site, a click on their names in the legend shows them.
 
-![CPU and memory of Traefik, response time, and CPU of the service each check asks, from 25 to 1,000 concurrent clients. The rate limit stays close to Traefik without the plugin. The response time of AppSec and ModSecurity rises after 600 clients, more for ModSecurity. The ModSecurity container uses about twice the CPU of CrowdSec.](../.assets/cost-per-check.svg)
+![CPU and memory of Traefik, response time, and CPU of the service each check asks, from 25 to 1,000 concurrent clients. The rate limit stays close to Traefik without the plugin. The response time of AppSec and ModSecurity rises after 600 clients, more for ModSecurity. The ModSecurity container uses about twice the CPU of CrowdSec.](../.assets/charts/cost-per-check.svg)
 
 > [!IMPORTANT]
 > AppSec and ModSecurity do not protect from the same things, so speed alone does not decide between them. In this setup, ModSecurity blocked a generic SQL injection and a generic XSS attempt in the query string, and AppSec let both through. Both blocked a request for `/.env`. What AppSec checks depends on the CrowdSec collections installed.

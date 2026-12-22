@@ -67,7 +67,7 @@ This benchmark shows what the limit changes under load. A growing number of clie
 
 The first test compares the default with two setups that have no maximum: every call that finds no free connection opens a new one, and only some are kept for later. The plugin checks CrowdSec decisions and AppSec. The values are the median of three runs.
 
-![Requests answered per second. With 128 connections, all kept, it grows to about 14,500 at 1,500 clients and holds. With no maximum and 512 kept it falls after 1,000 clients, with 10 kept after 800.](../.assets/connections-appsec.svg)
+![Requests answered per second. With 128 connections, all kept, it grows to about 14,500 at 1,500 clients and holds. With no maximum and 512 kept it falls after 1,000 clients, with 10 kept after 800.](../.assets/charts/connections-appsec.svg)
 
 | Connections to AppSec | 1,000 clients | 1,500 clients | 2,000 clients |
 | --- | ---: | ---: | ---: |

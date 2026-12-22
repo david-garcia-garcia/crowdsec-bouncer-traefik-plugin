@@ -64,7 +64,7 @@ Compiled, the plugin costs about **12 times less CPU than on Yaegi v1** and 5 ti
 
 The charts show the full test, from 25 to 1,000 clients. The gray line is Traefik without the plugin: the closer a line is to it, the less the plugin costs.
 
-![CPU, memory, response time and requests answered from 25 to 1,000 concurrent clients. Compiled stays close to Traefik without the plugin in all four. Yaegi v1 uses both cores from 400 clients and Yaegi v2 from 800.](../.assets/yaegi-vs-compiled.svg)
+![CPU, memory, response time and requests answered from 25 to 1,000 concurrent clients. Compiled stays close to Traefik without the plugin in all four. Yaegi v1 uses both cores from 400 clients and Yaegi v2 from 800.](../.assets/charts/yaegi-vs-compiled.svg)
 
 ### With AppSec or ModSecurity
 

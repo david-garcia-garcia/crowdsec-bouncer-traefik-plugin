@@ -1,0 +1,97 @@
+{
+  "title": "What each check costs as concurrent clients grow, with the plugin compiled into Traefik",
+  "note": "Plugin compiled into Traefik. Every line but the gray one also looks up CrowdSec decisions (stream).",
+  "x": {
+    "title": "concurrent clients",
+    "max": 1000,
+    "values": [25, 50, 100, 200, 400, 600, 800, 1000]
+  },
+  "series": [
+    {
+      "name": "Rate limit (token bucket)",
+      "color": "blue"
+    },
+    {
+      "name": "Rate limit (sliding window)",
+      "color": "violet",
+      "hidden": true
+    },
+    {
+      "name": "AppSec",
+      "color": "orange"
+    },
+    {
+      "name": "ModSecurity",
+      "color": "green"
+    },
+    {
+      "name": "Decisions",
+      "color": "pink",
+      "hidden": true
+    },
+    {
+      "name": "Traefik without the plugin",
+      "color": "gray"
+    }
+  ],
+  "panels": [
+    {
+      "title": "CPU, cores used by Traefik",
+      "unit": "cores",
+      "max": 2,
+      "limit": {
+        "value": 2,
+        "label": "2 cores available"
+      },
+      "values": [
+        [0.07, 0.13, 0.22, 0.36, 0.61, 0.83, 0.99, 1.15],
+        [0.09, 0.15, 0.24, 0.41, 0.67, 0.89, 1.1, 1.23],
+        [0.08, 0.14, 0.25, 0.44, 0.71, 0.94, 1.14, 1.28],
+        [0.08, 0.14, 0.24, 0.41, 0.68, 0.95, 1.23, 1.78],
+        [0.06, 0.1, 0.17, 0.28, 0.47, 0.61, 0.75, 0.89],
+        [0.06, 0.09, 0.17, 0.27, 0.45, 0.59, 0.72, 0.88]
+      ]
+    },
+    {
+      "title": "Memory, MiB used by Traefik",
+      "unit": "MiB",
+      "max": 200,
+      "values": [
+        [35, 36, 37, 37, 40, 41, 67, 51],
+        [37, 39, 42, 45, 56, 59, 81, 95],
+        [36, 37, 37, 39, 57, 94, 110, 143],
+        [36, 37, 37, 37, 66, 80, 102, 145],
+        [36, 37, 39, 39, 45, 79, 87, 87],
+        [32, 35, 34, 35, 38, 39, 107, 83]
+      ]
+    },
+    {
+      "title": "Response time, p95 (log scale)",
+      "unit": "ms",
+      "log": true,
+      "min": 0.1,
+      "max": 1000,
+      "values": [
+        [0.64, 0.63, 0.52, 0.53, 0.56, 0.62, 0.75, 0.78],
+        [0.93, 0.74, 0.73, 0.7, 0.72, 0.84, 1.42, 1.93],
+        [1.07, 0.84, 0.76, 0.89, 0.98, 1.29, 2.23, 7.17],
+        [1.41, 1.4, 1.17, 1.18, 1.42, 1.71, 10.38, 57.48],
+        [0.57, 0.51, 0.46, 0.46, 0.51, 0.56, 0.7, 0.73],
+        [0.46, 0.42, 0.39, 0.38, 0.4, 0.49, 0.58, 0.66]
+      ]
+    },
+    {
+      "title": "CPU of the service it asks, cores",
+      "unit": "cores",
+      "max": 8,
+      "values": [
+        [0.02, 0.04, 0.06, 0.11, 0.18, 0.26, 0.34, 0.41],
+        [0.03, 0.06, 0.09, 0.16, 0.28, 0.39, 0.5, 0.6],
+        [0.09, 0.17, 0.31, 0.61, 1.13, 1.64, 2.21, 2.75],
+        [0.17, 0.33, 0.63, 1.23, 2.44, 3.73, 5.06, 6.14],
+        null,
+        null
+      ]
+    }
+  ]
+}

@@ -15,15 +15,19 @@ for Zensical, adapted to a site:
 - lines between <!-- docs-site:skip --> and <!-- /docs-site:skip --> are
   left out, for content that only makes sense on GitHub.
 
-Files under docs-site/ other than the build tooling (home.md, stylesheets/)
-are site-only and copied as they are.
+- chart images (.assets/charts/*.svg) are marked, so that javascripts/charts.js
+  turns them into interactive charts.
+
+Files under docs-site/ other than the build tooling (home.md, stylesheets/,
+javascripts/) are site-only and copied as they are.
 
 Usage (from the repository root):
 
     uv run --with-requirements docs-site/requirements.txt python docs-site/site.py serve
     uv run --with-requirements docs-site/requirements.txt python docs-site/site.py build
 
-`build` fails on a link to a page or anchor that does not exist.
+`build` fails on a link to a page or anchor that does not exist, and on a chart
+image that does not match its data (see charts.py).
 """
 
 from __future__ import annotations
@@ -36,6 +40,8 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+import charts
 
 SITE_DIR = Path(__file__).resolve().parent
 REPO = SITE_DIR.parent
@@ -55,7 +61,7 @@ RENAMES = {
 }
 
 # Site-only files, copied as they are: docs-site path -> staged path.
-SITE_ONLY = {"home.md": "index.md", "stylesheets": "stylesheets"}
+SITE_ONLY = {"home.md": "index.md", "stylesheets": "stylesheets", "javascripts": "javascripts"}
 
 ALERT_TYPES = {
     "NOTE": "note",
@@ -67,6 +73,7 @@ ALERT_TYPES = {
 
 LINK_RE = re.compile(r"(\]\()([^)\s]+)((?:\s+\"[^\"]*\")?\))")
 HTML_SRC_RE = re.compile(r"((?:src|href)=\")([^\"]+)(\")")
+CHART_RE = re.compile(r"(!\[[^\]]*\]\([^)\s]*/charts/[^)\s]+\.svg\))")
 BREADCRUMB_RE = re.compile(r"^\[[^\]]+\]\([^)]+\).*›")
 ALERT_RE = re.compile(r"^>\s*\[!(\w+)\]\s*$")
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
@@ -172,7 +179,7 @@ def transform(text: str, src_repo_path: str) -> str:
             continue
         line = LINK_RE.sub(lambda m: m.group(1) + rewrite_url(m.group(2), src_repo_path) + m.group(3), line)
         line = HTML_SRC_RE.sub(lambda m: m.group(1) + rewrite_url(m.group(2), src_repo_path) + m.group(3), line)
-        lines[n] = line
+        lines[n] = CHART_RE.sub(r"\1{ data-chart=1 }", line)
 
     return "\n".join(convert_alerts(lines)) + "\n"
 
@@ -271,6 +278,9 @@ def zensical(*args: str) -> list[str]:
 
 
 def build() -> int:
+    if outdated := charts.outdated():
+        print(f"Run `python docs-site/charts.py`: {', '.join(outdated)} does not match its data", file=sys.stderr)
+        return 1
     stage()
     if OUTPUT.exists():
         shutil.rmtree(OUTPUT)
