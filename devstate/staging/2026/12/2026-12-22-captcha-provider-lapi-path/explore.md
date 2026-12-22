@@ -25,6 +25,10 @@
 
 ## Open questions
 
+- Q: Is a missing leading slash (`lapi/`) normalised as well?
+  Rank: additive incidental — not in the requirement
+  Decision: assumed — no; Go's URL type adds the leading slash to the request, so the URL is right. Only the reclaim key differs between `lapi/` and `/lapi/`.
+  By: explore
 - Q: Does another owner already normalise the LAPI address, so the path is not computed twice?
   Rank: additive asked — one assignment in `Prepare`; `## Desired` asks for one normalisation point
   Decision: resolved — `lapi.Prepare` owns the LAPI address and runs before every reader; no other code changes the path.
@@ -32,10 +36,6 @@
 - Q: Does an enabled captcha without a provider work for anyone today, so that rejecting it breaks a running config?
   Rank: bounded asked — one validation function, 0 configs in `tests` and `examples` without a provider; `## Desired` names the rejection
   Decision: resolved — no; the middleware does not load today either, it fails with the nil pointer error.
-  By: explore
-- Q: Is a missing leading slash (`lapi/`) normalised as well?
-  Rank: additive incidental — not in the requirement
-  Decision: assumed — no; Go's URL type adds the leading slash to the request, so the URL is right. Only the reclaim key differs between `lapi/` and `/lapi/`.
   By: explore
 - Q: Does `appsecPath` need the same change?
   Rank: additive incidental — the requirement asks only to check
