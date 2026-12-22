@@ -15,7 +15,8 @@ labels:
 
 ---
 # The CRS sidecar's error log: one line per rule hit, with rule id, message, URI, and client IP.
-# crowdsecurity/modsecurity parses it (type: modsecurity) and bans IPs that keep tripping CRS.
+# crowdsecurity/modsecurity parses it (type: modsecurity), in the Apache and in the nginx format,
+# and bans an IP that trips a critical CRS rule.
 source: docker
 container_name:
   - waf

@@ -86,6 +86,11 @@ $(RUN_EXAMPLES): run_%:
 $(RESTART_EXAMPLES): restart_%:
 	docker compose -f examples/$(DIR_$*)/docker-compose.yml restart
 
+# The modsecurity example with the nginx sidecar instead of the Apache one.
+.PHONY: run_modsecurity_nginx
+run_modsecurity_nginx:
+	docker compose -f examples/modsecurity/docker-compose.yml -f examples/modsecurity/docker-compose.nginx.yml up -d --remove-orphans
+
 # The geoenrich example loads a second plugin from a local clone.
 GEOBLOCK_TAG := v1.2.0
 GEOBLOCK_DIR := examples/geoenrich-decisions/geoblock

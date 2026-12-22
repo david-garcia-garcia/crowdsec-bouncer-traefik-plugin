@@ -1,0 +1,25 @@
+# Swaps the Apache sidecar of docker-compose.yml for the nginx one. Everything else stays the same.
+# Run from the repository root: make run_modsecurity_nginx
+# Needs Docker Compose 2.24.4 or later (the !override tag).
+services:
+  waf:
+    image: owasp/modsecurity-crs:4.25.2-nginx-alpine-202611300311-lts
+    environment: !override
+      # crs-nginx/inspect-only.conf listens on 8080. This moves the image's own server out of the way.
+      PORT: "8081"
+      # nginx logs the rules that matched at level info. With the image default (warn) only the final
+      # "Access denied" line is left, and the CrowdSec scenario never counts it.
+      LOGLEVEL: "info"
+      PARANOIA: "1"
+      ANOMALY_INBOUND: "5"
+      ANOMALY_OUTBOUND: "4"
+      # CRS allows only GET HEAD POST OPTIONS by default (rule 911100). Add what your API uses.
+      ALLOWED_METHODS: "GET HEAD POST OPTIONS PUT PATCH DELETE"
+      MODSEC_RULE_ENGINE: "On"
+      # The image rejects a non-file body over 128 KiB with 413. Align with modsecBodyLimit.
+      MODSEC_REQ_BODY_NOFILES_LIMIT: "1048576"
+      MODSEC_REQ_BODY_LIMIT: "1048576"
+      MODSEC_AUDIT_ENGINE: "Off"
+    volumes: !override
+      - ./crs-nginx/inspect-only.conf:/etc/nginx/conf.d/zz-inspect-only.conf:ro
+      - ./crs-rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:/etc/modsecurity.d/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:ro

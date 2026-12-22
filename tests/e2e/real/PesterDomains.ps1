@@ -39,6 +39,7 @@ $script:PesterDomainFiles = @{
     )
     modsec = @(
         'modsec.Tests.ps1'
+        'modsec_engines.Tests.ps1'
         'waf_dual.Tests.ps1'
         'waf_backoff.Tests.ps1'
         'appsec_full_duplex.Tests.ps1'

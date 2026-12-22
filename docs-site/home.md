@@ -64,7 +64,7 @@ hide:
 
     - Your own paranoia level, anomaly threshold, rules and exclusions.
     - Runs after AppSec on the same router; the body is read once for both.
-    - CrowdSec can read the sidecar log and ban addresses that keep tripping CRS.
+    - CrowdSec can read the sidecar log and ban addresses that trip a critical CRS rule.
 
     <p class="component__setting">Turn on with <code>modsecEnabled</code></p>
 
