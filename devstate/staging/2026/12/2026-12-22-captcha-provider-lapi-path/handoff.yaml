@@ -10,7 +10,7 @@ localTests: none
 requirement: requirement.md
 comments: none
 explore: explore.md
-change: none
+change: reject-captcha-without-provider-and-normalise-lapi-path
 pr: { id: 273, url: https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/273 }
 qualify: qualified
 src: 0125c803b16b69b4
