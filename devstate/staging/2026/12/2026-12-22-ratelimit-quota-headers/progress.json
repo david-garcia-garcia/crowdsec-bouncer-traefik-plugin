@@ -30,8 +30,8 @@
     },
     "devdocsimpact": {
       "work": true,
-      "card": false,
-      "at": null
+      "card": true,
+      "at": "2026-12-22T09:07:38.918Z"
     },
     "archive": {
       "work": false,

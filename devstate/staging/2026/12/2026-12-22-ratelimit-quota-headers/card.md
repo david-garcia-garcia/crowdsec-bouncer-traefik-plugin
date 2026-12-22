@@ -29,7 +29,7 @@ A new boolean, `rateLimitQuotaHeaders`, default `false`, joins the policy of the
 Ready for review. 0 items remain.
 
 Priority: P2 — clients of a rate-limited route only learn their limit by being denied, with `Retry-After` as the workaround
-Reviewed head: 421981c5
+Reviewed head: ec4e4dfe
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -93,7 +93,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 3 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 421981c571b9d2aac5f39d79829998ad2c3ce22e | Card must match the branch you measured |
+| Reviewed head | ec4e4dfe3fc3dbdffe4b36dff65e885968c0592f | Card must match the branch you measured |
 
 ### Stored data model
 None.
