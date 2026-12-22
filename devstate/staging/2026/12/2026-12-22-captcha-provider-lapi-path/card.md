@@ -17,7 +17,7 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: 151c6648
+Reviewed head: 6ea61010
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -35,7 +35,7 @@ Owner decision: Required. See Explore Decisions.
 | OpenSpec | reject-captcha-without-provider-and-normalise-lapi-path | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/273 | pr-host |
 | CI | not seen | caller omitted CI snapshot |
-| Local tests | none | handoff.yaml localTests |
+| Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
 ## Specs
@@ -73,7 +73,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 3 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 151c66487a1c798bbec370870e740018a51d458c | Card must match the branch you measured |
+| Reviewed head | 6ea61010ff824966de05456c8020f4a22f21c54e | Card must match the branch you measured |
 
 ### Stored data model
 None.
