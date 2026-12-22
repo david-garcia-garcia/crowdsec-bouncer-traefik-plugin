@@ -17,7 +17,7 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: 86202dd5
+Reviewed head: 26d0bda8
 Owner decision: None.
 
 ## Review scores
@@ -66,7 +66,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | none | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 86202dd5cbb22aa5fa003b1b7161e505eebeb6ad | Card must match the branch you measured |
+| Reviewed head | 26d0bda8cd879f2379029f0c16b15948af033200 | Card must match the branch you measured |
 
 ### Stored data model
 None.
