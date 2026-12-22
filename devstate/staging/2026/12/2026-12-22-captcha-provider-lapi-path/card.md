@@ -17,7 +17,7 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: 31ff39c9
+Reviewed head: 151c6648
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -32,14 +32,18 @@ Owner decision: Required. See Explore Decisions.
 | Check | Result | Evidence |
 | --- | --- | --- |
 | Branch | 2026-12-22-captcha-provider-lapi-path pushed | `git` |
-| OpenSpec | none | `openspec/` |
+| OpenSpec | reject-captcha-without-provider-and-normalise-lapi-path | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/273 | pr-host |
 | CI | not seen | caller omitted CI snapshot |
 | Local tests | none | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
 ## Specs
-None.
+Worktree:
+- [core_plugin_lapi_connection](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/openspec/changes/reject-captcha-without-provider-and-normalise-lapi-path/proposal.md) — modified
+- [core_plugin_middleware_captcha-enterprise-config](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/openspec/changes/reject-captcha-without-provider-and-normalise-lapi-path/proposal.md) — modified
+- [core_plugin_middleware_config-validation](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-22-captcha-provider-lapi-path/openspec/changes/reject-captcha-without-provider-and-normalise-lapi-path/proposal.md) — modified
+
 
 ## Deviations from the ask
 None.
@@ -67,9 +71,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | none | Same list as ## Specs |
+| Specs in this PR | 0 added / 3 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 31ff39c9149338607ca03806f1eb97f3d256c340 | Card must match the branch you measured |
+| Reviewed head | 151c66487a1c798bbec370870e740018a51d458c | Card must match the branch you measured |
 
 ### Stored data model
 None.
