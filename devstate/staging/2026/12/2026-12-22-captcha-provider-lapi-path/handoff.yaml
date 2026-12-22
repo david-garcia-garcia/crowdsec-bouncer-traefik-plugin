@@ -1,0 +1,16 @@
+issueKey: 2026-12-22-captcha-provider-lapi-path
+jobName: 2026-12-22-captcha-provider-lapi-path
+issueHost: local
+issueRef: none
+prHost: github
+ciHost: github
+repoSlug: crowdsec-bouncer-traefik-plugin
+destBranch: master
+localTests: none
+requirement: requirement.md
+comments: none
+explore: none
+change: none
+pr: none
+qualify: qualified
+src: 0125c803b16b69b4
