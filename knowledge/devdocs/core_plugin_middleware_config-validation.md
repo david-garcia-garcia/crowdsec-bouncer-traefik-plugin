@@ -50,6 +50,7 @@ _Avoid_: `GetVariable` as a feature-flag check
 - When Redis is off, do not Stat or read a leftover `lapiRedisPasswordFile`.
 - When Redis is on, a `lapiRedisPasswordFile` that cannot be read fails validation. Accept an empty password with an empty file path.
 - Do not add an enabled check inside `GetVariable`. Captcha already gates `GetVariable` behind `captchaEnabled` (`validateEnabledCaptchaSettings`).
+- When `captchaEnabled` is true, reject an empty `CaptchaProvider` in `validateCaptcha` before the allowlist: `CaptchaProvider: cannot be empty when CaptchaEnabled is true`. An empty provider is valid when `captchaEnabled` is false.
 - When `captchaEnabled` is true, resolve `CaptchaSiteKey` and `CaptchaSecretKey` with file-then-field lookup (`GetVariable`). Keep lookup errors. Ignore leftover owner-read `captcha*` on a subscriber.
 - After a successful lookup, reject `""` for the site key. Reject an empty secret only when the provider is not `recaptcha-enterprise`. `eucaptcha` stays on the secret-required list. Site first.
 - Use the same trigger as `CaptchaGateSecret`: `captchaEnabled`, not "failure action is captcha" and not a leftover provider.

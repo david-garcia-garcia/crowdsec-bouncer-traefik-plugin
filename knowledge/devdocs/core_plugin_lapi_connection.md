@@ -20,6 +20,7 @@ _Avoid_: stream call, async call, ticker call
 
 ## How to use
 
+- Read `LapiPath` only after `lapi.Prepare`: it appends the missing trailing `/` (empty is `/`; `alone` is always `/`). Append a route without a leading slash (`c.crowdsecPath + "v1/decisions"`) and do not normalise the path again.
 - Declare `transport` in `client_http.go`. Store it on Client as `atomic.Value`. Do not use `atomic.Pointer[T]` (Yaegi v0.16).
 - After `Open` bind, call `AdoptTransport(cfg)`: Store the new transport and idle-close the previous `*http.Client`. Last `New` wins.
 - `newTransport` builds one `*http.Transport` (one pool, one TLS config) and two `http.Client` values over it: `liveClient` (`Timeout` = `lapiHttpTimeout`) and `backgroundClient` (`Timeout` = `lapiStreamTimeout`), and stores both parsed durations (`httpTimeout`, `streamTimeout`) so `fieldsDiffer` and the `lapi transport replaced` INFO line see either change. `sendQuery` takes a `callPath`: `liveQuery` (`queryLiveDecisions`, live and none lookups) uses `pathLive`; `crowdsecQuery` (stream pulls, alone CAPI downloads, the metrics push) and `getToken` use `pathBackground`. The alone 401 replay keeps its path. Both clients share the `lapiMaxConnections` cap, and every connection is kept (`core_plugin_appsec.md`). `closeIdle` closes the shared transport once. Do not inherit from a shared default; do not split the transport.

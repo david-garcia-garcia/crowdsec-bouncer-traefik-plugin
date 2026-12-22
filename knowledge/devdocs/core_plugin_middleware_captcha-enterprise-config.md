@@ -16,7 +16,7 @@ _Avoid_: requiring them on hCaptcha, classic `recaptcha`, Turnstile, `custom`, o
 
 ## How to use
 
-- Allow `captchaProvider` values empty, `hcaptcha`, `recaptcha`, `recaptcha-enterprise`, `turnstile`, `custom`, and `eucaptcha`.
+- When `captchaEnabled` is true, allow `captchaProvider` values `hcaptcha`, `recaptcha`, `recaptcha-enterprise`, `turnstile`, `custom`, and `eucaptcha`. `validateCaptcha` rejects an empty value first (`core_plugin_middleware_config-validation.md`).
 - When the provider is `recaptcha-enterprise`, require `captchaEnterpriseKeyType` `checkbox` or `score`, a non-empty `captchaEnterpriseProjectId` after trim, and a non-empty Cloud API key from `CaptchaEnterpriseAPIKey` / `CaptchaEnterpriseAPIKeyFile` via file-then-field lookup.
 - Do not require those knobs on any other provider. Leftover empty enterprise fields on classic `recaptcha` and `eucaptcha` are ignored.
 - Checkbox: action and min score MAY be empty after trim (omit `expectedAction` / `data-action` and ignore score).
