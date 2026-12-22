@@ -304,6 +304,7 @@ Only two reasons carry an extra member: `lapi` takes `o` (the metrics origin) an
 | `a=ban,r=modsec-backoff` | ModSec gate backing off, backoff action `ban` (sidecar not called; RemediationReason `MODSEC`) |
 | `a=ban,r=ratelimit,b=<bucket>` | A rate-limit bucket with `action: ratelimit` answered, or a `captcha` bucket answered as `ratelimit` (`bypassCaptcha`, or no usable captcha); `b` is the bucket name |
 | `a=ban,r=ratelimit-failure` | Rate-limit counter could not answer, failure action `ban` |
+| `a=ban,r=ratelimit-backoff` | Rate-limit Redis gate backing off, backoff action `ban` |
 | `a=ban,r=captcha-downgrade` | Kind was captcha; this router served a ban page (unsubscribed / unpublished / invalid captcha client) |
 | `a=captcha,r=rules` | Matching action rule applied captcha |
 | `a=captcha,r=lapi` / `a=captcha,r=lapi,o=<origin>` | CrowdSec decision type captcha (same origin encoding) |
@@ -317,6 +318,7 @@ Only two reasons carry an extra member: `lapi` takes `o` (the metrics origin) an
 | `a=captcha,r=modsec-backoff` | ModSec gate backing off, backoff action `captcha` |
 | `a=captcha,r=ratelimit,b=<bucket>` | Router captcha page for a rate-limit bucket with `action: captcha`; `b` is the bucket name |
 | `a=captcha,r=ratelimit-failure` | Rate-limit counter could not answer, failure action `captcha` |
+| `a=captcha,r=ratelimit-backoff` | Rate-limit Redis gate backing off, backoff action `captcha` |
 | `a=captcha,r=ratelimit` | Router captcha page for a challenge-marker POST that the rate-limit leg's captcha gate answered with the challenge again (no bucket answered) |
 | `a=captcha,r=appsec` | Router captcha page for an AppSec JSON `action: captcha`, or for a challenge-marker POST that AppSec let through |
 | `a=captcha,r=challenge` | AppSec bot-detection `action: challenge` with non-empty body |

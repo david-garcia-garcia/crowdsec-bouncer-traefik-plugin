@@ -77,6 +77,8 @@ const (
 	DefaultModsecUnhealthyBackOffPeriodSecs int64 = 10
 	// DefaultLapiUnhealthyBackOffPeriodSecs is the LAPI live/none gate cooldown when omitted.
 	DefaultLapiUnhealthyBackOffPeriodSecs int64 = 10
+	// DefaultRateLimitUnhealthyBackOffPeriodSecs is the rate-limit Redis gate cooldown when omitted.
+	DefaultRateLimitUnhealthyBackOffPeriodSecs int64 = 10
 	// DefaultAppsecMaxConnections is the most connections open to AppSec at once when omitted.
 	DefaultAppsecMaxConnections int64 = 128
 	// DefaultLapiMaxConnections is the most connections open to LAPI at once when omitted.
@@ -228,6 +230,7 @@ type Config struct {
 	ModsecUnhealthyBackOffPeriodSecs    int64                        `json:"modsecUnhealthyBackOffPeriodSecs,omitempty"`
 	ModsecURL                           string                       `json:"modsecUrl,omitempty"`
 	RateLimitAlgorithm                  string                       `json:"rateLimitAlgorithm,omitempty"`
+	RateLimitBackOffAction              string                       `json:"rateLimitBackOffAction,omitempty"`
 	RateLimitBuckets                    []ratelimit.BucketRule       `json:"rateLimitBuckets,omitempty"`
 	RateLimitEnabled                    bool                         `json:"rateLimitEnabled,omitempty"`
 	RateLimitFailureAction              string                       `json:"rateLimitFailureAction,omitempty"`
@@ -241,6 +244,7 @@ type Config struct {
 	RateLimitStatusCode                 int                          `json:"rateLimitStatusCode,omitempty"`
 	RateLimitStore                      string                       `json:"rateLimitStore,omitempty"`
 	RateLimitSyncRate                   string                       `json:"rateLimitSyncRate,omitempty"`
+	RateLimitUnhealthyBackOffPeriodSecs int64                        `json:"rateLimitUnhealthyBackOffPeriodSecs,omitempty"`
 	ReclaimGraceSeconds                 int64                        `json:"reclaimGraceSeconds,omitempty"`
 
 	// CaptchaEnterpriseScoreDelayMilliseconds is the score page's wait, once Google's script is ready, before execute.
@@ -392,6 +396,15 @@ func EffectiveRateLimitFailureAction(action string) string {
 	return action
 }
 
+// EffectiveRateLimitBackOffAction maps empty config to passthrough, the CreateConfig default: while the
+// rate-limit Redis gate is backing off, traffic goes through unless the operator asks otherwise.
+func EffectiveRateLimitBackOffAction(action string) string {
+	if action == "" {
+		return FailureActionPassthrough
+	}
+	return action
+}
+
 // New creates the default plugin configuration.
 func New() *Config {
 	return &Config{
@@ -440,57 +453,59 @@ func New() *Config {
 
 		CaptchaEnterpriseScoreDelayMilliseconds: DefaultCaptchaEnterpriseScoreDelayMilliseconds,
 
-		CaptchaFilePath:                  "/captcha.html",
-		CaptchaGateBindIP:                true,
-		CaptchaGracePeriodSeconds:        86400,
-		CaptchaInstanceName:              "",
-		CaptchaProvider:                  "",
-		CaptchaSecretKey:                 "",
-		CaptchaSiteKey:                   "",
-		CaptchaSiteverifyHTTPTimeout:     DefaultCaptchaSiteverifyHTTPTimeout,
-		LapiDefaultDecisionSeconds:       60,
-		LapiHost:                         "crowdsec:8080",
-		LapiHTTPTimeout:                  DefaultLapiHTTPTimeout,
-		LapiKey:                          "",
-		LapiMaxConnections:               DefaultLapiMaxConnections,
-		LapiMetricsUpdateIntervalSeconds: 600,
-		LapiMode:                         LiveMode,
-		LapiPath:                         "/",
-		LapiRedisDatabase:                "",
-		LapiRedisEnabled:                 false,
-		LapiRedisHost:                    "redis:6379",
-		LapiRedisPassword:                "",
-		LapiRedisReadHosts:               []string{},
-		LapiRemediationFallback:          LapiRemediationFallbackBan,
-		LapiScheme:                       HTTP,
-		LapiStreamScopes:                 []string{},
-		LapiStreamTimeout:                DefaultLapiStreamTimeout,
-		LapiTLSInsecureVerify:            false,
-		LapiUnhealthyBackOffPeriodSecs:   DefaultLapiUnhealthyBackOffPeriodSecs,
-		LapiUpdateIntervalSeconds:        60,
-		LapiUpdateMaxFailure:             0,
-		LogFormat:                        "common",
-		LogLevel:                         LogINFO,
-		ModsecBodyLimit:                  DefaultModsecBodyLimit,
-		ModsecBodyReadTimeout:            DefaultBodyReadTimeoutString,
-		ModsecEnabled:                    false,
-		ModsecHTTPTimeout:                DefaultModsecHTTPTimeout,
-		ModsecMaxConnections:             DefaultModsecMaxConnections,
-		ModsecUnhealthyBackOffPeriodSecs: DefaultModsecUnhealthyBackOffPeriodSecs,
-		RateLimitAlgorithm:               ratelimit.AlgorithmSlidingWindow,
-		RateLimitBuckets:                 []ratelimit.BucketRule{},
-		RateLimitEnabled:                 false,
-		RateLimitFailureAction:           FailureActionPassthrough,
-		RateLimitInstanceName:            "",
-		RateLimitRedisDatabase:           "",
-		RateLimitRedisHost:               "redis:6379",
-		RateLimitRedisMaxConnections:     DefaultRateLimitRedisMaxConnections,
-		RateLimitRedisPassword:           "",
-		RateLimitResponseHeaders:         true,
-		RateLimitStatusCode:              http.StatusTooManyRequests,
-		RateLimitStore:                   RateLimitStoreRedis,
-		RateLimitSyncRate:                "200ms",
-		ReclaimGraceSeconds:              30,
+		CaptchaFilePath:                     "/captcha.html",
+		CaptchaGateBindIP:                   true,
+		CaptchaGracePeriodSeconds:           86400,
+		CaptchaInstanceName:                 "",
+		CaptchaProvider:                     "",
+		CaptchaSecretKey:                    "",
+		CaptchaSiteKey:                      "",
+		CaptchaSiteverifyHTTPTimeout:        DefaultCaptchaSiteverifyHTTPTimeout,
+		LapiDefaultDecisionSeconds:          60,
+		LapiHost:                            "crowdsec:8080",
+		LapiHTTPTimeout:                     DefaultLapiHTTPTimeout,
+		LapiKey:                             "",
+		LapiMaxConnections:                  DefaultLapiMaxConnections,
+		LapiMetricsUpdateIntervalSeconds:    600,
+		LapiMode:                            LiveMode,
+		LapiPath:                            "/",
+		LapiRedisDatabase:                   "",
+		LapiRedisEnabled:                    false,
+		LapiRedisHost:                       "redis:6379",
+		LapiRedisPassword:                   "",
+		LapiRedisReadHosts:                  []string{},
+		LapiRemediationFallback:             LapiRemediationFallbackBan,
+		LapiScheme:                          HTTP,
+		LapiStreamScopes:                    []string{},
+		LapiStreamTimeout:                   DefaultLapiStreamTimeout,
+		LapiTLSInsecureVerify:               false,
+		LapiUnhealthyBackOffPeriodSecs:      DefaultLapiUnhealthyBackOffPeriodSecs,
+		LapiUpdateIntervalSeconds:           60,
+		LapiUpdateMaxFailure:                0,
+		LogFormat:                           "common",
+		LogLevel:                            LogINFO,
+		ModsecBodyLimit:                     DefaultModsecBodyLimit,
+		ModsecBodyReadTimeout:               DefaultBodyReadTimeoutString,
+		ModsecEnabled:                       false,
+		ModsecHTTPTimeout:                   DefaultModsecHTTPTimeout,
+		ModsecMaxConnections:                DefaultModsecMaxConnections,
+		ModsecUnhealthyBackOffPeriodSecs:    DefaultModsecUnhealthyBackOffPeriodSecs,
+		RateLimitAlgorithm:                  ratelimit.AlgorithmSlidingWindow,
+		RateLimitBackOffAction:              FailureActionPassthrough,
+		RateLimitBuckets:                    []ratelimit.BucketRule{},
+		RateLimitEnabled:                    false,
+		RateLimitFailureAction:              FailureActionPassthrough,
+		RateLimitInstanceName:               "",
+		RateLimitRedisDatabase:              "",
+		RateLimitRedisHost:                  "redis:6379",
+		RateLimitRedisMaxConnections:        DefaultRateLimitRedisMaxConnections,
+		RateLimitRedisPassword:              "",
+		RateLimitResponseHeaders:            true,
+		RateLimitStatusCode:                 http.StatusTooManyRequests,
+		RateLimitStore:                      RateLimitStoreRedis,
+		RateLimitSyncRate:                   "200ms",
+		RateLimitUnhealthyBackOffPeriodSecs: DefaultRateLimitUnhealthyBackOffPeriodSecs,
+		ReclaimGraceSeconds:                 30,
 	}
 }
 
@@ -693,7 +708,7 @@ func validateParamsAfterTrustedIPs(config *Config) error {
 }
 
 // validateRateLimit checks every rate-limit setting of the owner (rateLimitEnabled): store, Redis host,
-// Redis connections, password file, algorithm, sync rate, failure action, status, and the bucket list (compiled for the
+// Redis connections, password file, algorithm, sync rate, failure and backoff actions, backoff period, status, and the bucket list (compiled for the
 // algorithm, then discarded).
 func validateRateLimit(config *Config) error {
 	if config.RateLimitStore != RateLimitStoreRedis {
@@ -717,6 +732,12 @@ func validateRateLimit(config *Config) error {
 	// captcha needs no captcha instance here: the subscribing router decides at request time.
 	if err := validateFailureAction("RateLimitFailureAction", config.RateLimitFailureAction, true); err != nil {
 		return err
+	}
+	if err := validateFailureAction("RateLimitBackOffAction", config.RateLimitBackOffAction, true); err != nil {
+		return err
+	}
+	if config.RateLimitUnhealthyBackOffPeriodSecs < 0 {
+		return errors.New("RateLimitUnhealthyBackOffPeriodSecs: cannot be less than 0")
 	}
 	if config.RateLimitStatusCode < 100 || config.RateLimitStatusCode >= 600 {
 		return errors.New("RateLimitStatusCode: cannot be less than 100 and more than 600")

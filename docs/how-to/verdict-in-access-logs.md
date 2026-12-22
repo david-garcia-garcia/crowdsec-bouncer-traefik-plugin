@@ -45,6 +45,7 @@ a=ban,r=appsec-failure
 | `a=ban,r=modsec-backoff` | The ModSecurity sidecar kept failing, so the backoff gate did not call it, and the backoff action is `ban`. |
 | `a=ban,r=ratelimit,b=<bucket>` | A rate-limit bucket with `action: ratelimit` is over its limit, or a bucket with `action: captcha` is and this router has no captcha or a `bypassCaptcha` rule matched. `b` is the bucket name. |
 | `a=ban,r=ratelimit-failure` | The rate-limit Redis could not answer (see [When Redis is down](../rate-limit.md)), and `rateLimitFailureAction` is `ban`. |
+| `a=ban,r=ratelimit-backoff` | The rate-limit backoff gate skipped Redis after repeated failures, and `rateLimitBackOffAction` is `ban`. |
 | `a=ban,r=captcha-downgrade` | A captcha was due, but this router has no captcha configured, so a ban was served. |
 | `a=captcha,r=rules` | Captcha from a `bouncerActionRules` rule. |
 | `a=captcha,r=lapi` / `a=captcha,r=lapi,o=<origin>` | Captcha from a CrowdSec decision. |
@@ -59,6 +60,7 @@ a=ban,r=appsec-failure
 | `a=captcha,r=ratelimit,b=<bucket>` | A rate-limit bucket with `action: captcha` is over its limit, and this router served its captcha page. `b` is the bucket name. |
 | `a=captcha,r=ratelimit` | The rate limit checked a captcha form posted on this router, the answer was wrong, and the captcha page was served again. |
 | `a=captcha,r=ratelimit-failure` | The rate-limit Redis could not answer (see [When Redis is down](../rate-limit.md)), and `rateLimitFailureAction` is `captcha`. |
+| `a=captcha,r=ratelimit-backoff` | The rate-limit backoff gate skipped Redis after repeated failures, and `rateLimitBackOffAction` is `captcha`. |
 | `a=captcha,r=appsec` | AppSec asked for a captcha, and this router served its own captcha page. |
 | `a=captcha,r=challenge` | AppSec served a bot-detection challenge. |
 | `a=captcha,r=solved` | The visitor just solved the captcha and is being redirected back. |
