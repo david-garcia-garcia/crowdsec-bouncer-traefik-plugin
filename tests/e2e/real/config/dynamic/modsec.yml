@@ -13,6 +13,11 @@ http:
       entryPoints: [web]
       middlewares: [bouncer-modsec]
       service: whoami@docker
+    modsec-nginx:
+      rule: PathPrefix(`/modsec-nginx`)
+      entryPoints: [web]
+      middlewares: [bouncer-modsec-nginx]
+      service: whoami@docker
     modsec-body:
       rule: PathPrefix(`/modsec-body`)
       entryPoints: [web]
@@ -63,6 +68,22 @@ http:
           modsecEnabled: "true"
           modsecHttpTimeout: "10s"
           modsecUrl: http://waf:8080
+          reclaimGraceSeconds: "2"
+    # The nginx sidecar (ModSecurity v3).
+    bouncer-modsec-nginx:
+      plugin:
+        bouncer:
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          lapiEnabled: "false"
+          logFormat: json
+          logLevel: DEBUG
+          modsecEnabled: "true"
+          modsecHttpTimeout: "10s"
+          modsecUrl: http://waf-nginx:8080
           reclaimGraceSeconds: "2"
     bouncer-modsec-body:
       plugin:

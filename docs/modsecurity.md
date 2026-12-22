@@ -2,7 +2,7 @@
 
 # ModSecurity (OWASP CRS)
 
-Optional. Next to CrowdSec AppSec, the plugin can send each request to an [OWASP CRS](https://coreruleset.org/) container that runs ModSecurity: the **sidecar**. Use it when you want the full ModSecurity engine and CRS tuning (paranoia level, anomaly threshold, your own `SecRule`s and exclusions) at the edge. Decisions, AppSec, captcha, and CRS then live in one middleware; you do not need a second WAF plugin. A complete, runnable setup is in [examples/modsecurity](../examples/modsecurity/README.md) (`make run_modsecurity`).
+Optional. Next to CrowdSec AppSec, the plugin can send each request to an [OWASP CRS](https://coreruleset.org/) container that runs ModSecurity: the **sidecar**. Use it when you want the full ModSecurity engine and CRS tuning (paranoia level, anomaly threshold, your own `SecRule`s and exclusions) at the edge. Decisions, AppSec, captcha, and CRS then live in one middleware; you do not need a second WAF plugin. The sidecar comes in two flavours, Apache with ModSecurity v2 and nginx with ModSecurity v3; both work, and [their logs differ](#read-why-a-request-was-blocked). A complete, runnable setup of each is in [examples/modsecurity](../examples/modsecurity/README.md) (`make run_modsecurity` and `make run_modsecurity_nginx`).
 
 ## How the ModSec leg works
 
@@ -11,15 +11,15 @@ flowchart LR
   Visitor["Visitor"] --> Plugin["Traefik + this plugin"]
   Plugin -->|"1. decision lookup"| LAPI["CrowdSec LAPI"]
   Plugin -->|"2. copy of the request"| AppSec["CrowdSec AppSec"]
-  Plugin -->|"3. copy of the request"| Sidecar["CRS sidecar<br/>Apache + ModSecurity"]
+  Plugin -->|"3. copy of the request"| Sidecar["CRS sidecar<br/>Apache or nginx + ModSecurity"]
   Plugin -->|"4. original request,<br/>if every check allowed it"| App["Your application"]
   Sidecar -->|"error log: rule id, message, URI, client IP"| Engine["CrowdSec engine<br/>crowdsecurity/modsecurity"]
-  Engine -->|"ban for IPs that keep tripping CRS"| LAPI
+  Engine -->|"ban for IPs that trip a critical CRS rule"| LAPI
 ```
 
 The checks run in that order, and the first one that blocks answers: a request AppSec blocks never reaches the sidecar. When the router applies a [rate limit](rate-limit.md), it runs between steps 1 and 2. `bouncerClientTrustedIps` skips all of them. `bypassModsec` in [BouncerActionRules](configuration.md#bounceractionrules) skips only the sidecar; `bypass` skips LAPI, AppSec, and the sidecar, not the rate limit. The full order is in [Order of the checks](how-it-works.md#order-of-the-checks).
 
-The sidecar only inspects. After the CRS request phases (headers and body), Apache answers HTTP 200 itself; it never proxies to your application. The plugin reads its status:
+The sidecar only inspects. After the CRS request phases (headers and body), it answers HTTP 200 itself; it never proxies to your application. The plugin reads its status:
 
 | Sidecar answer | What the plugin does | Verdict header |
 | --- | --- | --- |
@@ -47,22 +47,36 @@ A ballpark, not a promise. Throughput of the CRS sidecar alone (HTTP 200 allow),
 | Apache | ~5200 req/s (10 ms) | ~1350 req/s (37 ms) |
 | nginx | ~3600 req/s (14 ms) | ~2550 req/s (20 ms) |
 
-Every inspected request costs one more HTTP round trip from Traefik to the sidecar. Large bodies cost much more: on the e2e stack, CRS at paranoia level 1 took about 0.04 s for a 10 KB JSON body and about 3.3 s for a 100 KB one. So:
+The nginx row was measured with a configuration that runs CRS twice on each allowed request; [inspect-only.conf](../examples/modsecurity/crs-nginx/inspect-only.conf) runs it once, so expect better figures than those.
+
+The gap grows with the body. A 40 KB JSON body took about 0.32 s on Apache and 0.025 s on nginx, both with the 4.3.0 image at paranoia level 1 (median of 15 requests, one at a time, on a developer machine).
+
+Every inspected request costs one more HTTP round trip from Traefik to the sidecar. Large bodies cost much more: on the e2e stack, CRS at paranoia level 1 on Apache took about 0.04 s for a 10 KB JSON body and about 3.3 s for a 100 KB one. So:
 
 - Keep `modsecBodyLimit` close to what your application really accepts.
 - Keep [`modsecHttpTimeout`](configuration.md#modsechttptimeout) (`10s` by default) above the time CRS needs for your largest body. A timeout is a failure, and with the default `bouncerModsecFailureAction: passthrough` the request then reaches your application without a CRS verdict. Set `ban` where that is not acceptable.
 - Skip upload endpoints with `bypassModsec` if CRS adds nothing there.
 
-## Use Apache, answering itself
+## Choose the sidecar: Apache or nginx
 
-Use the Apache flavour of `owasp/modsecurity-crs`, with a vhost that answers 200 itself once CRS allowed the request.
+Both are flavours of the `owasp/modsecurity-crs` image, run the same CRS rules, and give the plugin the same answers.
 
-- **Apache.** ModSecurity runs as an Apache module on every request. One `RewriteRule .* - [R=200]` inside `<Location />` turns an allow into a local 200 after the request phases, body included. One process, one port, no second backend.
-- **nginx.** The nginx image runs ModSecurity only inside a proxied `location`, and a `return 200` there skips request-body inspection. The 200 must come from a second backend (an internal server on a Unix socket), and the image applies `REAL_IP_*` too late for ModSecurity, so the client IP needs another override at `http` level. That is three extra files to keep in sync with the image.
+| | Apache | nginx |
+| --- | --- | --- |
+| ModSecurity | v2 (2.9), a module of Apache | v3 (libmodsecurity), through a connector |
+| Image the example pins | `4.3.0-apache-alpine-202406090906` | `4.25.2-nginx-alpine-202611300311-lts` |
+| Speed ([measured](#what-to-expect-speed)) | Ahead on `GET` in the table above | Faster for bodies, by a wide margin on large ones |
+| How it answers 200 | A `RewriteRule` in the same server | An internal server on a loopback port |
+| Matching rules in the log | Always | Only with `LOGLEVEL=info` |
+| Setup file | [crs-apache/httpd-vhosts.conf](../examples/modsecurity/crs-apache/httpd-vhosts.conf) | [crs-nginx/inspect-only.conf](../examples/modsecurity/crs-nginx/inspect-only.conf) |
 
-nginx is faster for POST in the table above. Choose it only if that matters more to you than the simpler setup; the files it needs are in [traefik-modsecurity/crs-nginx](https://github.com/david-garcia-garcia/traefik-modsecurity/tree/main/crs-nginx).
+Take nginx when the application receives JSON or form bodies of more than a few kilobytes. Take Apache when most requests carry no body, or when you already run ModSecurity v2 rules: v3 does not support every v2 directive.
 
 ## Set it up
+
+Steps 1 and 2 depend on the flavour. The middleware is the same for both.
+
+### Apache
 
 **1. The inspect-only vhost.** Mount [examples/modsecurity/crs-apache/httpd-vhosts.conf](../examples/modsecurity/crs-apache/httpd-vhosts.conf) over `/usr/local/apache2/conf/extra/httpd-vhosts.conf`. The lines that matter:
 
@@ -72,7 +86,7 @@ nginx is faster for POST in the table above. Choose it only if that matters more
 RemoteIPHeader X-Real-IP
 RemoteIPInternalProxy ${REMOTEIP_INT_PROXY}
 
-# Without these, Apache answers the tiny 200 with 304, 412, or 416,
+# Without these, Apache answers the tiny 200 with 304 or 416,
 # and the plugin treats any 3xx or 4xx as a block.
 RequestHeader unset Range early
 RequestHeader unset If-Range early
@@ -87,8 +101,6 @@ RequestHeader unset If-None-Match early
     ProxyPass !
 </Location>
 ```
-
-Traefik fills `X-Real-IP` with the address that connects to it when the header is missing. Behind Cloudflare or another proxy that does not send `X-Real-IP`, that is the proxy's address: the log then names the proxy, and CrowdSec decisions made from it target the proxy instead of the visitor. Set `RemoteIPHeader` to the header your proxy sends (Cloudflare: `CF-Connecting-IP`), the same one as in [Remediate the visitor, not the proxy](how-to/behind-proxy.md), and accept connections to Traefik only from that proxy: a visitor who connects directly could write any address in that header.
 
 **2. The sidecar container.**
 
@@ -114,7 +126,67 @@ waf:
     - ./crs-rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:/etc/modsecurity.d/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:ro
 ```
 
-Do not publish its port: only Traefik talks to it.
+### nginx
+
+**1. The inspect-only servers.** Mount [examples/modsecurity/crs-nginx/inspect-only.conf](../examples/modsecurity/crs-nginx/inspect-only.conf) as `/etc/nginx/conf.d/zz-inspect-only.conf`. No other file of the image changes. It adds two servers:
+
+```nginx
+# Public: CRS inspects the request here, because the location proxies.
+server {
+    listen 8080 default_server;
+    client_max_body_size 0;
+    location / {
+        # Also cleared: Range, If-Range, If-None-Match, If-Modified-Since, If-Unmodified-Since.
+        proxy_set_header If-Match "";
+        proxy_pass http://127.0.0.1:8082;
+    }
+}
+
+# Internal: answers the requests CRS allowed.
+server {
+    listen 127.0.0.1:8082;
+    modsecurity off;
+    location / { return 200 "OK"; }
+}
+```
+
+Each part has a reason. Keep them if you write your own file:
+
+- **Two servers.** nginx runs the CRS body phase only in front of a proxied `location`. A `return 200` in the public server skips the inspection.
+- **`modsecurity off` in the internal server.** The image turns ModSecurity on for every server. Without this line, each allowed request runs through CRS twice.
+- **The cleared headers.** Otherwise nginx compares them with its own tiny answer. A `PUT` with `If-Match` then gets 412, which the plugin takes for a block.
+- **A loopback port, not a Unix socket.** nginx leaves the socket file behind when the container stops, and cannot start again on a restart. With the default `passthrough`, traffic then goes through without CRS.
+- **`PORT: "8081"` on the container.** It moves the image's own server away from 8080. That server answers `/healthz` and `/metrics/nginx` itself, without CRS.
+- **`set_real_ip_from` and `real_ip_header X-Real-IP` at `http` level.** The image's `REAL_IP_*` variables apply too late: ModSecurity would log Traefik's address. The file lists the private networks; narrow them to the ones Traefik uses, and never write `0.0.0.0/0`.
+
+**2. The sidecar container.**
+
+```yaml
+waf:
+  image: owasp/modsecurity-crs:4.25.2-nginx-alpine-202611300311-lts
+  environment:
+    PORT: "8081"
+    # nginx logs the rules that matched at level info. The image default is warn.
+    LOGLEVEL: "info"
+    PARANOIA: "1"
+    ANOMALY_INBOUND: "5"
+    ANOMALY_OUTBOUND: "4"
+    ALLOWED_METHODS: "GET HEAD POST OPTIONS PUT PATCH DELETE"
+    MODSEC_RULE_ENGINE: "On"
+    # Set both at or above modsecBodyLimit, as with Apache.
+    MODSEC_REQ_BODY_NOFILES_LIMIT: "1048576"
+    MODSEC_REQ_BODY_LIMIT: "1048576"
+    MODSEC_AUDIT_ENGINE: "Off"
+  volumes:
+    - ./crs-nginx/inspect-only.conf:/etc/nginx/conf.d/zz-inspect-only.conf:ro
+    - ./crs-rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:/etc/modsecurity.d/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:ro
+```
+
+### Both flavours
+
+Do not publish the sidecar's port: only Traefik talks to it.
+
+Traefik fills `X-Real-IP` with the address that connects to it when the header is missing. Behind Cloudflare or another proxy that does not send `X-Real-IP`, that is the proxy's address: the log then names the proxy, and CrowdSec decisions made from it target the proxy instead of the visitor. Set `RemoteIPHeader` (Apache) or `real_ip_header` (nginx) to the header your proxy sends (Cloudflare: `CF-Connecting-IP`), the same one as in [Remediate the visitor, not the proxy](how-to/behind-proxy.md), and accept connections to Traefik only from that proxy: a visitor who connects directly could write any address in that header.
 
 **3. The middleware.** `modsecEnabled` and `modsecUrl` go on the middleware that connects; other routers reuse the connection by name and keep their own failure action.
 
@@ -177,23 +249,50 @@ SecRule REQUEST_URI "@beginsWith /api/search" \
     "id:1000200,phase:1,pass,nolog,ctl:ruleRemoveById=920170"
 ```
 
+Both flavours load the same file from the same path.
+
+The CRS version matters more than the flavour. CRS 4.25 blocks a request that carries an `Expect` header (rule 920450), which `curl` and some HTTP clients send with larger bodies; CRS 4.3.0 does not. Read the CRS release notes, and watch the log, when you change the image tag.
+
 The 400 of the first rule reaches the visitor as a block (`a=ban,r=modsec`), like any 4xx from the sidecar. Raise the paranoia level or lower the anomaly threshold only after watching the log for false positives.
 
 ## Read why a request was blocked
 
-The plugin only learns allow or block. The details are in the sidecar's error log, one line per rule that matched, then one `Access denied` line:
+The plugin only learns allow or block. The details are in the sidecar's error log (`docker logs waf`): one line per rule that matched, then one `Access denied` line. The two flavours write them differently.
+
+**Apache, ModSecurity v2:**
 
 ```text
-[...] [security2:error] [...] [client 203.0.113.7] ModSecurity: Warning. Pattern match "..." at ARGS:file. [file ".../REQUEST-930-APPLICATION-ATTACK-LFI.conf"] [line "86"] [id "930110"] [msg "Path Traversal Attack (/../) or (/.../)"] [...] [uri "/"] [unique_id "avtUb94RHragih0miJe3pAAAAEI"]
-[...] [security2:error] [...] [client 203.0.113.7] ModSecurity: Access denied with code 403 (phase 2). Operator GE matched 5 at TX:blocking_inbound_anomaly_score. [...] [id "949110"] [msg "Inbound Anomaly Score Exceeded (Total Score: 10)"] [...] [uri "/"] [unique_id "avtUb94RHragih0miJe3pAAAAEI"]
+[...] [security2:error] [...] [client 203.0.113.7:0] [client 203.0.113.7] ModSecurity: Warning. Matched phrase "etc/passwd" at ARGS:file. [file ".../REQUEST-930-APPLICATION-ATTACK-LFI.conf"] [line "116"] [id "930120"] [msg "OS File Access Attempt"] [data "Matched Data: etc/passwd found within ARGS:file: ../../etc/passwd"] [severity "CRITICAL"] [...] [hostname "app.example.com"] [uri "/lfi"] [unique_id "ayqvw9gDByRh2Fc8IvGurAAAAIA"]
+[...] [security2:error] [...] [client 203.0.113.7:0] [client 203.0.113.7] ModSecurity: Access denied with code 403 (phase 2). Operator GE matched 5 at TX:blocking_inbound_anomaly_score. [...] [id "949110"] [msg "Inbound Anomaly Score Exceeded (Total Score: 40)"] [...] [uri "/lfi"] [unique_id "ayqvw9gDByRh2Fc8IvGurAAAAIA"]
 ```
 
-`id` and `msg` name the rule, `uri` the path, `unique_id` ties the lines of one request together, and `[client ...]` is the visitor (only when `RemoteIPHeader` is set as above; otherwise it is Traefik).
+**nginx, ModSecurity v3** (with `LOGLEVEL=info`):
 
-Parse these logs. Two uses:
+```text
+2026/12/22 17:13:37 [info] 635#635: *2 ModSecurity: Warning. Matched "Operator `PmFromFile' with parameter `lfi-os-files.data' against variable `ARGS:file' (Value: `../../etc/passwd' ) [file ".../REQUEST-930-APPLICATION-ATTACK-LFI.conf"] [line "104"] [id "930120"] [rev ""] [msg "OS File Access Attempt"] [data "Matched Data: etc/passwd found within ARGS:file: ../../etc/passwd"] [severity "2"] [...] [hostname "app.example.com"] [uri "/lfi"] [unique_id "179795961713.870899"] [ref "..."], client: 203.0.113.7, server: _, request: "GET /lfi?file=../../etc/passwd HTTP/1.1", host: "app.example.com"
+2026/12/22 17:13:37 [error] 635#635: *2 [client 203.0.113.7] ModSecurity: Access denied with code 403 (phase 2). Matched "Operator `Ge' with parameter `5' against variable `TX:BLOCKING_INBOUND_ANOMALY_SCORE' (Value: `30' ) [...] [id "949110"] [...] [msg "Inbound Anomaly Score Exceeded (Total Score: 30)"] [...] [uri "/lfi"] [unique_id "179795961713.870899"] [ref ""], client: 203.0.113.7, server: _, request: "GET /lfi?file=../../etc/passwd HTTP/1.1", host: "app.example.com"
+```
+
+What a parser or an alert has to know:
+
+| | Apache, v2 | nginx, v3 |
+| --- | --- | --- |
+| Level of a matching rule | `security2:error` | `info`: hidden with the image default `LOGLEVEL=warn`, which leaves only the `Access denied` line |
+| Level of `Access denied` | `security2:error` | `error` |
+| Visitor's IP | `[client ...]` before `ModSecurity:`, on every line | `client: ...` at the end, on every line. `[client ...]` before `ModSecurity:` only on `Access denied` |
+| Severity | A word: `[severity "CRITICAL"]` | A number: `[severity "2"]` is critical, `3` error, `4` warning, `5` notice |
+| What matched | `Pattern match ... at ARGS:file` | ``Matched "Operator `Rx' with parameter ... against variable `ARGS:file'`` |
+| Extra fields | none | `rev`, `maturity`, `accuracy`, `ref`, and the request line |
+| Summary of the scores | Rule 980170, after `Access denied` | Not logged by the image pinned here |
+
+In both, `id` and `msg` name the rule, `uri` is the path, and `unique_id` ties the lines of one request together. The address is the visitor's only when the sidecar reads `X-Real-IP` as set above; otherwise it is Traefik's.
+
+nginx cuts a log line at 2048 bytes. On a request with a very long URL, the end of the line is missing, with the client address in it, and CrowdSec cannot parse that line.
+
+Two uses for these logs:
 
 - **Tuning.** Group by `id` to find false positives, then write an exclusion for that rule and path.
-- **Banning.** Let CrowdSec read them with the [crowdsecurity/modsecurity](https://app.crowdsec.net/hub/author/crowdsecurity/collections/modsecurity) collection. Its scenario turns repeated CRS hits from one IP into a CrowdSec decision, and from then on the plugin bans that IP at the LAPI check, before any WAF runs. With the sidecar in Docker:
+- **Banning.** Let CrowdSec read them with the [crowdsecurity/modsecurity](https://app.crowdsec.net/hub/author/crowdsecurity/collections/modsecurity) collection, which reads both formats. Its scenario turns a match of one critical rule into a CrowdSec decision, and from then on the plugin bans that IP at the LAPI check, before any WAF runs. With the sidecar in Docker:
 
   ```yaml
   # acquis.yaml on the CrowdSec engine (the engine needs the Docker socket)
@@ -205,6 +304,11 @@ Parse these logs. Two uses:
   ```
 
   `cscli metrics show acquisition` then shows a `docker:waf` source with its lines parsed.
+
+  - **One match is enough.** A false positive on a critical rule bans the visitor, for 4 hours with CrowdSec's default profile. Tune CRS on your traffic before you connect its log to CrowdSec.
+  - **nginx needs `LOGLEVEL=info`.** The `Access denied` line carries `[severity "0"]`, which the scenario ignores. With `warn`, CrowdSec parses the log and never bans.
+
+To check a line by hand: `cscli explain --type modsecurity --log '<the line>'`. The scenario appears under `Scenarios` when the line counts.
 
 ## When the sidecar is down
 

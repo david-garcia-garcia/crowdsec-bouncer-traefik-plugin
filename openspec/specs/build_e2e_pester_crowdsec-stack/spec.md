@@ -176,12 +176,32 @@ The repository SHALL provide `tests/e2e/real/instance_severance.Tests.ps1` exerc
 - **THEN** the second `New` fails and logs `crowdsec instance name taken` at ERROR without the API key
 
 ### Requirement: Real stack covers ModSecurity CRS inspect
-The Pester suite SHALL include domain `modsec` with `modsec.Tests.ps1`, `waf_dual.Tests.ps1`, and `waf_backoff.Tests.ps1`. Compose SHALL start an inspect-only Apache CRS sidecar `waf` (OWASP CRS image, drain/inspect-only, not a reverse-proxy to a second origin) and a second one, `waf-flaky`, that only the ModSec backoff route uses. A Traefik route SHALL send traffic through this plugin with `modsecEnabled` / `modsecUrl` (or bounce `modsecInstanceName`). Client identity SHALL remain `X-Forwarded-For`. The partition in `PesterDomains.ps1` SHALL list every `*.Tests.ps1`, including the ModSec files. Nginx-drain MAY be added when the same whoami/Traefik harness can switch. Bombardier benches MUST NOT be product tests.
+The Pester suite SHALL include domain `modsec` with `modsec.Tests.ps1`, `modsec_engines.Tests.ps1`, `waf_dual.Tests.ps1`, and `waf_backoff.Tests.ps1`. Compose SHALL start an inspect-only Apache CRS sidecar `waf` (OWASP CRS image, drain/inspect-only, not a reverse-proxy to a second origin) and a second one, `waf-flaky`, that only the ModSec backoff route uses. A Traefik route SHALL send traffic through this plugin with `modsecEnabled` / `modsecUrl` (or bounce `modsecInstanceName`). Client identity SHALL remain `X-Forwarded-For`. The partition in `PesterDomains.ps1` SHALL list every `*.Tests.ps1`, including the ModSec files. Compose SHALL also start an inspect-only nginx CRS sidecar `waf-nginx` (ModSecurity v3) that mounts `examples/modsecurity/crs-nginx/inspect-only.conf`, and `modsec_engines.Tests.ps1` SHALL hold `waf` and `waf-nginx` to the same contract. Bombardier benches MUST NOT be product tests.
 
 #### Scenario: Clean GET is allowed
 - **WHEN** the ModSec route receives a benign GET
 - **THEN** the backend whoami response is allowed
 - **AND** the response has no remediation header
+
+#### Scenario: Each engine inspects an allowed request once
+- **WHEN** a request that matches CRS rule 920350 below the threshold goes through the Apache or the nginx sidecar
+- **THEN** the request is allowed
+- **AND** that sidecar's log names rule 920350 exactly once for that URI
+
+#### Scenario: Conditional and range headers are not a block
+- **WHEN** a clean request carries `If-Match`, `If-None-Match`, `If-Modified-Since`, `If-Unmodified-Since`, or `Range`
+- **THEN** it reaches whoami with either sidecar
+
+#### Scenario: CrowdSec counts both log formats
+- **WHEN** a CRS critical rule matches on the Apache (ModSecurity v2) or the nginx (ModSecurity v3) sidecar
+- **THEN** the logged line carries the rule id, the client address, and that engine's severity format
+- **AND** `cscli explain --type modsecurity` parses it and feeds scenario `crowdsecurity/modsecurity`
+- **AND** the `Access denied` line parses without feeding the scenario
+
+#### Scenario: The nginx sidecar inspects every path and survives a restart
+- **WHEN** a traversal is sent to `/healthz` on `waf-nginx`
+- **THEN** the sidecar answers 403
+- **AND** after `docker restart` it blocks again
 
 #### Scenario: CRS traversal is blocked
 - **WHEN** the ModSec route receives `?test=../etc`
