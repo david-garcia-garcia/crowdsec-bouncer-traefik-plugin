@@ -198,10 +198,10 @@ The Pester suite SHALL include domain `modsec` with `modsec.Tests.ps1`, `modsec_
 - **AND** `cscli explain --type modsecurity` parses it and feeds scenario `crowdsecurity/modsecurity`
 - **AND** the `Access denied` line parses without feeding the scenario
 
-#### Scenario: The nginx sidecar inspects every path and survives a restart
+#### Scenario: The nginx sidecar inspects every path and survives a kill
 - **WHEN** a traversal is sent to `/healthz` on `waf-nginx`
 - **THEN** the sidecar answers 403
-- **AND** after `docker restart` it blocks again
+- **AND** after `docker kill` and `docker start` it blocks again
 
 #### Scenario: CRS traversal is blocked
 - **WHEN** the ModSec route receives `?test=../etc`

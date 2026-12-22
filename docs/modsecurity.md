@@ -155,7 +155,7 @@ Each part has a reason. Keep them if you write your own file:
 - **Two servers.** nginx runs the CRS body phase only in front of a proxied `location`. A `return 200` in the public server skips the inspection.
 - **`modsecurity off` in the internal server.** The image turns ModSecurity on for every server. Without this line, each allowed request runs through CRS twice.
 - **The cleared headers.** Otherwise nginx compares them with its own tiny answer. A `PUT` with `If-Match` then gets 412, which the plugin takes for a block.
-- **A loopback port, not a Unix socket.** nginx leaves the socket file behind when the container stops, and cannot start again on a restart. With the default `passthrough`, traffic then goes through without CRS.
+- **A loopback port, not a Unix socket.** When nginx is killed (out of memory, or a stop that runs out of time), it leaves the socket file behind. If the same container starts again, nginx finds the file and does not start (`Address in use`). With the default `passthrough`, traffic then goes through without CRS.
 - **`PORT: "8081"` on the container.** It moves the image's own server away from 8080. That server answers `/healthz` and `/metrics/nginx` itself, without CRS.
 - **`set_real_ip_from` and `real_ip_header X-Real-IP` at `http` level.** The image's `REAL_IP_*` variables apply too late: ModSecurity would log Traefik's address. The file lists the private networks; narrow them to the ones Traefik uses, and never write `0.0.0.0/0`.
 
