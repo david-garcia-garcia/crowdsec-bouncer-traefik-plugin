@@ -14,6 +14,8 @@ Nested maps (`bouncerDecisionScopeHeaders`, geoblock `databaseSources`) live in 
 
 ## Run
 
+You need Docker with Compose, `git`, `make`, and free ports 8000 and 8080.
+
 From the repository root (clones geoblock `v1.2.0` into `examples/geoenrich-decisions/geoblock` if missing):
 
 ```bash
@@ -39,13 +41,15 @@ Probe a public IP and read the country geoblock wrote (whoami echoes request hea
 curl -s -H "X-Forwarded-For: 8.8.8.8" http://localhost:8000/foo
 ```
 
+On the first start, CrowdSec needs some time to download its collection, and requests get a 403 until it answers.
+
 Look for `X-Ipcountry: US` (or whatever the seed DB returns for that address). Ban that country in CrowdSec:
 
 ```bash
 docker exec crowdsec cscli decisions add --scope Country --value US -d 1h --type ban
 ```
 
-The same public IP is then forbidden:
+The same public IP is then forbidden. It can take up to 60 seconds, because in `live` mode the plugin keeps the previous answer for `lapiDefaultDecisionSeconds`.
 
 ```bash
 curl -s -o /dev/null -w "%{http_code}\n" -H "X-Forwarded-For: 8.8.8.8" http://localhost:8000/foo
@@ -59,10 +63,11 @@ curl -s -o /dev/null -w "%{http_code}\n" -H "X-Forwarded-For: 10.0.0.20" http://
 # 200
 ```
 
-Delete the decision when done:
+Delete the decision and stop the containers when done:
 
 ```bash
 docker exec crowdsec cscli decisions delete --scope Country --value US
+docker compose -f examples/geoenrich-decisions/docker-compose.yml down -v
 ```
 
 ## Configuration that matters

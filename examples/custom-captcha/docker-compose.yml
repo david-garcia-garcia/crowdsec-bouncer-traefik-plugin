@@ -53,6 +53,9 @@ services:
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.captchaGracePeriodSeconds=20"
       # Choose captcha provider
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.captchaProvider=custom"
+      # Required for every provider; Wicketkeeper does not issue any, so any non-empty value
+      - "traefik.http.middlewares.crowdsec.plugin.bouncer.captchaSiteKey=wicketkeeper"
+      - "traefik.http.middlewares.crowdsec.plugin.bouncer.captchaSecretKey=wicketkeeper"
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.bouncerEnabled=true"
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.captchaEnabled=true"
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.lapiEnabled=true"

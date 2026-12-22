@@ -12,13 +12,13 @@ One Traefik middleware checks every request against CrowdSec decisions (LAPI), C
 
 ## Run it
 
-From the repository root:
+You need Docker with Compose, `make`, and free port 8000. From the repository root:
 
 ```bash
 make run_modsecurity
 ```
 
-Give CrowdSec about 20 seconds to install its collections on the first start.
+Give CrowdSec about 20 seconds to install its collections on the first start. Until the plugin has downloaded the decisions, every request gets a 403 with `X-Crowdsec-Remediation: a=ban,r=stream-unhealthy`. A failed download is tried again after 60 seconds, so this can last about a minute.
 
 ## Try it
 
@@ -49,6 +49,22 @@ curl -i -X DELETE -H 'Content-Type: application/json' --data '{"a":1}' http://lo
 # CrowdSec AppSec virtual patching runs before the sidecar. 403, a=ban,r=appsec
 curl -i http://localhost:8000/.env
 ```
+
+## See what happens when the sidecar is down
+
+```bash
+docker stop waf
+
+# The default is passthrough: 200
+curl -i http://localhost:8000/
+
+# /admin sets bouncerModsecFailureAction: ban. 403, a=ban,r=modsec-failure
+curl -i http://localhost:8000/admin
+
+docker start waf
+```
+
+After 5 failures in a row the plugin stops calling the sidecar for 30 seconds, and `/admin` answers `a=ban,r=modsec-backoff`. See [Failure modes](../../docs/failure-modes.md).
 
 ## See why a request was blocked
 
