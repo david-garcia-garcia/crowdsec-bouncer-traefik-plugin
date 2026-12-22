@@ -87,6 +87,7 @@ nav:
       - rate-limit.md
   - Scalability and performance:
       - yaegi-vs-compiled.md
+      - cost-per-check.md
       - scalability.md
       - connections.md
   - How-to:

@@ -29,6 +29,7 @@ Start with the [README](../README.md) for what the plugin does and a minimal set
 | Page | What it covers |
 | ---- | -------------- |
 | [Yaegi vs compiled](yaegi-vs-compiled.md) | CPU, memory and response time of the plugin interpreted by Yaegi and compiled into Traefik |
+| [What each check costs](cost-per-check.md) | CPU, memory and response time of the rate limit, AppSec and ModSecurity |
 | [Plan for load](scalability.md) | What to decide before a busy deployment: how to run the plugin, which checks to turn on, connections, replicas |
 | [Connections and load](connections.md) | How many connections the plugin opens to AppSec, LAPI, ModSecurity and Redis, how that behaves under load, and how to size it |
 

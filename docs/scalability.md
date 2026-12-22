@@ -14,6 +14,8 @@ Traefik runs a catalog or local plugin through an interpreter, on every request.
 - **AppSec and ModSecurity** add one call to another service per request. Skip them where they add nothing, such as static files, with [`bouncerActionRules`](configuration.md#bounceractionrules).
 - **The rate limit** with the default `rateLimitSyncRate` counts in memory, reads each new counter from Redis once, and writes in the background. `tokenBucket` and `rateLimitSyncRate: 0` ask Redis on every counted request. See [Rate limit](rate-limit.md).
 
+What each one costs, measured: [What each check costs](cost-per-check.md).
+
 ## 3. Size the connections
 
 Every check that asks another service needs a free connection to it. The defaults suit services next to Traefik; a slow or distant one needs more. See [Connections and load](connections.md).
