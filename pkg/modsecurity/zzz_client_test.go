@@ -148,7 +148,7 @@ func TestNew_positiveBackoffBuildsGateAndCloseClosesIt(t *testing.T) {
 }
 
 // TestOpen_connectionKnobsSplitClient mirrors TestKey_TimeoutKnobsChangeIdentity: a router that changes
-// the sidecar URL, the timeout, or the body limit gets its own Client.
+// the sidecar URL, the timeout, the connections, or the body limit gets its own Client.
 func TestOpen_connectionKnobsSplitClient(t *testing.T) {
 	reclaim.ResetForTestWith(0)
 	t.Cleanup(func() { reclaim.ResetForTest() })
@@ -162,6 +162,7 @@ func TestOpen_connectionKnobsSplitClient(t *testing.T) {
 		"timeout":         func(c *configuration.Config) { c.ModsecHTTPTimeout = "30s" },
 		"bodyLimit":       func(c *configuration.Config) { c.ModsecBodyLimit = 1024 },
 		"bodyReadTimeout": func(c *configuration.Config) { c.ModsecBodyReadTimeout = "5s" },
+		"maxConnections":  func(c *configuration.Config) { c.ModsecMaxConnections = 7 },
 	} {
 		cfg := testModsecConfig("http://127.0.0.1:1")
 		change(cfg)

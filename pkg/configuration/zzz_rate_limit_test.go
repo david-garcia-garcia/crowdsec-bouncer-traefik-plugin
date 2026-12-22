@@ -60,6 +60,7 @@ func Test_ValidateParams_rateLimit(t *testing.T) {
 		{name: "empty password with no file", config: with(func(c *Config) { c.RateLimitRedisPassword = "" })},
 		{name: "memory store", config: with(func(c *Config) { c.RateLimitStore = "memory" }), wantErr: []string{"RateLimitStore", "memory"}},
 		{name: "empty host", config: with(func(c *Config) { c.RateLimitRedisHost = " " }), wantErr: []string{"RateLimitRedisHost"}},
+		{name: "no Redis connection", config: with(func(c *Config) { c.RateLimitRedisMaxConnections = 0 }), wantErr: []string{"RateLimitRedisMaxConnections", "less than 1"}},
 		{name: "missing password file", config: with(func(c *Config) { c.RateLimitRedisPasswordFile = missingFile }), wantErr: []string{"RateLimitRedisPassword"}},
 		{name: "sync rate not a duration", config: with(func(c *Config) { c.RateLimitSyncRate = "fast" }), wantErr: []string{"RateLimitSyncRate"}},
 		{name: "negative sync rate", config: with(func(c *Config) { c.RateLimitSyncRate = "-1s" }), wantErr: []string{"RateLimitSyncRate", "negative"}},

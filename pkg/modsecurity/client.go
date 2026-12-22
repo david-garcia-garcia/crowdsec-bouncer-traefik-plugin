@@ -79,7 +79,7 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, m
 		bodyLimit:       config.ModsecBodyLimit,
 		bodyReadTimeout: bodyReadTimeout,
 		gate:            gate,
-		httpClient:      newHTTPClient(httpTimeout),
+		httpClient:      newHTTPClient(httpTimeout, int(config.ModsecMaxConnections)),
 		instanceName:    config.ModsecInstanceName,
 		log:             log,
 		middlewareName:  middlewareName,

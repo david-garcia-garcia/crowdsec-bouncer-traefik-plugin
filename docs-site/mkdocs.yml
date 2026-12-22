@@ -49,6 +49,9 @@ extra:
 extra_css:
   - stylesheets/extra.css
 
+extra_javascript:
+  - javascripts/charts.js
+
 markdown_extensions:
   - admonition
   - attr_list
@@ -85,6 +88,11 @@ nav:
       - connect-to-crowdsec.md
       - modsecurity.md
       - rate-limit.md
+  - Scalability and performance:
+      - yaegi-vs-compiled.md
+      - cost-per-check.md
+      - scalability.md
+      - connections.md
   - How-to:
       - how-to/index.md
       - how-to/test-ban-or-captcha.md

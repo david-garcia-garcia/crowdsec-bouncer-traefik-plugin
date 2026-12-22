@@ -55,6 +55,7 @@ type transport struct {
 	key                         string
 	httpTimeout                 time.Duration
 	streamTimeout               time.Duration
+	maxConnections              int
 	lapiTLSInsecureVerify       bool
 	lapiTLSCertificateAuthority string
 	TLSClientCertificate        string
@@ -82,9 +83,13 @@ func newTransport(config *configuration.Config, log *slog.Logger) (*transport, e
 	if err != nil {
 		return nil, err
 	}
+	// Every connection the cap allows is kept for reuse. Keeping fewer closes and redials them under load,
+	// until Traefik runs out of local ports.
+	maxConnections := int(config.LapiMaxConnections)
 	shared := &http.Transport{
-		MaxIdleConns:        10,
-		MaxIdleConnsPerHost: 10,
+		MaxConnsPerHost:     maxConnections,
+		MaxIdleConns:        maxConnections,
+		MaxIdleConnsPerHost: maxConnections,
 		IdleConnTimeout:     30 * time.Second,
 		TLSClientConfig:     tlsConfig,
 	}
@@ -95,6 +100,7 @@ func newTransport(config *configuration.Config, log *slog.Logger) (*transport, e
 		key:                         config.LapiKey,
 		httpTimeout:                 httpTimeout,
 		streamTimeout:               streamTimeout,
+		maxConnections:              maxConnections,
 		lapiTLSInsecureVerify:       config.LapiTLSInsecureVerify,
 		lapiTLSCertificateAuthority: config.LapiTLSCertificateAuthority,
 		TLSClientCertificate:        config.LapiTLSClientCertificate,
@@ -113,13 +119,14 @@ func (t *transport) clientCertCount() int {
 	return len(httpTransport.TLSClientConfig.Certificates)
 }
 
-// fieldsDiffer reports whether a timeout or LAPI TLS extras changed.
+// fieldsDiffer reports whether a timeout, the connections, or LAPI TLS extras changed.
 func (t *transport) fieldsDiffer(other *transport) bool {
 	if t == nil || other == nil {
 		return t != other
 	}
 	return t.httpTimeout != other.httpTimeout ||
 		t.streamTimeout != other.streamTimeout ||
+		t.maxConnections != other.maxConnections ||
 		t.lapiTLSInsecureVerify != other.lapiTLSInsecureVerify ||
 		t.lapiTLSCertificateAuthority != other.lapiTLSCertificateAuthority ||
 		t.TLSClientCertificate != other.TLSClientCertificate
@@ -184,7 +191,7 @@ func (c *Client) currentTransport() *transport {
 }
 
 // AdoptTransport replaces LAPI HTTP+auth with cfg and idle-closes the previous client.
-// Last Store wins. Returns whether a timeout or TLS extras changed.
+// Last Store wins. Returns whether a timeout, the connections, or TLS extras changed.
 func (c *Client) AdoptTransport(cfg *configuration.Config) (bool, error) {
 	next, err := newTransport(cfg, c.log)
 	if err != nil {
@@ -204,6 +211,7 @@ func (c *Client) AdoptTransport(cfg *configuration.Config) (bool, error) {
 		c.log.Info("lapi transport replaced",
 			"httpTimeout", next.httpTimeout.String(),
 			"streamTimeout", next.streamTimeout.String(),
+			"maxConnections", next.maxConnections,
 			"lapiTlsInsecureVerify", next.lapiTLSInsecureVerify,
 			"lapiTlsCa", next.lapiTLSCertificateAuthority != "",
 			"lapiTlsCert", next.TLSClientCertificate != "",

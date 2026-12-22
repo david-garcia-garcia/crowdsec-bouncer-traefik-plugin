@@ -13,7 +13,7 @@
 - **AND** the call does not go through `appsec.Client`
 
 ### Requirement: ModSecurity is reclaimed by sidecar identity
-When `modsecEnabled` is true, the owning middleware SHALL reclaim a `modsecurity.Client` with `reclaim.Open` on the process table. The reclaim ownership key SHALL be derived from the Traefik middleware name plus `modsecUrl`, `modsecHttpTimeout` (parsed `time.Duration`), `modsecBodyLimit`, `modsecBodyReadTimeout` (parsed `time.Duration`), and `modsecUnhealthyBackOffPeriodSecs`. Slot name, `bouncerEnabled`, bounce knobs, LAPI fields, AppSec fields, captcha fields, and per-router `bouncerModsecFailureAction` MUST NOT be in that key. Two `Open` calls with different middleware names and otherwise identical ModSec knobs SHALL produce two Clients. A change to any keyed ModSec knob SHALL Open a new Client.
+When `modsecEnabled` is true, the owning middleware SHALL reclaim a `modsecurity.Client` with `reclaim.Open` on the process table. The reclaim ownership key SHALL be derived from the Traefik middleware name plus `modsecUrl`, `modsecHttpTimeout` (parsed `time.Duration`), `modsecMaxConnections`, `modsecBodyLimit`, `modsecBodyReadTimeout` (parsed `time.Duration`), and `modsecUnhealthyBackOffPeriodSecs`. Slot name, `bouncerEnabled`, bounce knobs, LAPI fields, AppSec fields, captcha fields, and per-router `bouncerModsecFailureAction` MUST NOT be in that key. Two `Open` calls with different middleware names and otherwise identical ModSec knobs SHALL produce two Clients. A change to any keyed ModSec knob SHALL Open a new Client.
 
 #### Scenario: Two middleware names do not share ModSec
 - **WHEN** two owners Open ModSec with different Traefik names and identical `modsecUrl`
@@ -97,3 +97,11 @@ The ModSec gate SHALL log one WARN `crowdsec modsec backoff started` (with `retr
 - **WHEN** the ModSec gate trips and several later requests are skipped
 - **THEN** exactly one `crowdsec modsec backoff started` line is logged
 - **AND** after a probe succeeds exactly one `crowdsec modsec backoff ended` line is logged
+
+### Requirement: Sidecar connections are capped and all kept
+The sidecar `http.Transport` SHALL set `MaxConnsPerHost`, `MaxIdleConns`, and `MaxIdleConnsPerHost` to `modsecMaxConnections`, so at most that many connections are open at once and every one of them is kept for the next call. A call that finds all of them busy SHALL wait for one within `modsecHttpTimeout`.
+
+#### Scenario: Bursts over the cap reuse the same connections
+- **WHEN** `modsecMaxConnections` is 4 and three bursts of 32 concurrent `Inspect` calls run one after another
+- **THEN** every call is answered
+- **AND** the sidecar sees at most 4 connections opened

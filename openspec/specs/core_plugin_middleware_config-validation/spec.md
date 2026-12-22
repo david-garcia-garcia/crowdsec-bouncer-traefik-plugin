@@ -450,6 +450,7 @@ When `rateLimitEnabled` is true, `ValidateParams` SHALL fail, with an error that
 
 - `rateLimitStore` is not `redis` (default `redis`).
 - `rateLimitRedisHost` is empty after trim (default `redis:6379`).
+- `rateLimitRedisMaxConnections` is below 1 (default 64).
 - `rateLimitRedisPasswordFile` is set and cannot be read (file-then-field lookup, as for `lapiRedisPasswordFile`). An empty password with no file SHALL pass.
 - `rateLimitAlgorithm` is not `slidingWindow` or `tokenBucket` (default `slidingWindow`).
 - `rateLimitSyncRate` is not a Go duration or is negative (default `200ms`; `0` is valid; validated under both algorithms, read only by `slidingWindow`).
@@ -636,3 +637,14 @@ When `bouncerEnabled` is true and either `appsecEnabled` is true or `appsecInsta
 #### Scenario: One body read knob does not move the other
 - **WHEN** `appsecBodyReadTimeout` is `5s` and `modsecBodyReadTimeout` is omitted
 - **THEN** the AppSec body read timeout is 5 seconds and the ModSec one stays 30 seconds
+
+### Requirement: Connection limits are one positive number per leg
+`CreateConfig` SHALL default `appsecMaxConnections`, `lapiMaxConnections`, and `modsecMaxConnections` to 128 and `rateLimitRedisMaxConnections` to 64. `ValidateParams` SHALL fail, with an error that starts with the Go field name, when `appsecMaxConnections` or `lapiMaxConnections` is below 1, and, on the middleware that owns the leg, when `modsecMaxConnections` or `rateLimitRedisMaxConnections` is below 1. There SHALL be no value for "no limit" and no separate setting for the connections kept idle.
+
+#### Scenario: Zero connections fail startup
+- **WHEN** `appsecMaxConnections` is 0
+- **THEN** `ValidateParams` returns an error that starts with `AppsecMaxConnections`
+
+#### Scenario: A subscriber's leftover is ignored
+- **WHEN** `modsecEnabled` is false and `modsecMaxConnections` is 0
+- **THEN** `ValidateParams` returns no error from that setting

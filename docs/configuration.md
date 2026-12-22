@@ -116,6 +116,7 @@ http:
           appsecHost: crowdsec:7422
           appsecHttpTimeout: 1s
           appsecInstanceName: ""
+          appsecMaxConnections: 128
           appsecPath: "/"
           appsecScheme: ""
           bouncerAppsecFailureAction: passthrough
@@ -170,6 +171,7 @@ http:
           lapiHttpTimeout: 2s
           lapiInstanceName: ""
           lapiKey: privateKey-foo
+          lapiMaxConnections: 128
           lapiMetricsUpdateIntervalSeconds: 600
           lapiMode: live
           lapiPath: "/"
@@ -222,6 +224,7 @@ http:
           rateLimitInstanceName: ""
           rateLimitRedisDatabase: ""
           rateLimitRedisHost: "redis-primary:6379"
+          rateLimitRedisMaxConnections: 64
           rateLimitRedisPassword: password
           rateLimitResponseHeaders: true
           rateLimitStatusCode: 429
@@ -504,6 +507,12 @@ Path appended to `lapiHost`. Ignored in `alone`.
 
 Timeout of one LAPI lookup on the request path: the `live` and `none` lookups. A lookup that takes longer fails and gets [`bouncerLapiFailureAction`](#bouncerlapifailureaction). Must be more than `0`. Background calls use [`lapiStreamTimeout`](#lapistreamtimeout).
 
+#### `lapiMaxConnections`
+
+`int64` · default `128`
+
+Most connections open to LAPI at once, all of them kept for reuse. When they are all busy, the next lookup waits, within `lapiHttpTimeout`. Must be at least `1`. See [Connections and load](connections.md).
+
 #### `lapiStreamTimeout`
 
 `string` (Go duration) · default `60s`
@@ -664,6 +673,12 @@ Path appended to `appsecHost`.
 
 Timeout of one AppSec call. Must be more than `0`. For example, `500ms` with `bouncerAppsecFailureAction: passthrough` lets requests through after half a second if AppSec hangs.
 
+#### `appsecMaxConnections`
+
+`int64` · default `128`
+
+Most connections open to AppSec at once, all of them kept for reuse. When they are all busy, the next request waits, within `appsecHttpTimeout`. Must be at least `1`. See [Connections and load](connections.md).
+
 #### `appsecBodyLimit`
 
 `int64` · default `10485760` (10 MB)
@@ -725,6 +740,12 @@ Absolute `http` or `https` URL of the inspect-only sidecar, for example `http://
 `string` (Go duration) · default `10s`
 
 Timeout of one sidecar call. Must be more than `0`. CRS can take seconds on a large body; a timeout is a failure, not an allow.
+
+#### `modsecMaxConnections`
+
+`int64` · default `128`
+
+Most connections open to the sidecar at once, all of them kept for reuse. When they are all busy, the next request waits, within `modsecHttpTimeout`. Must be at least `1`. See [Connections and load](connections.md).
 
 #### `modsecBodyLimit`
 
@@ -795,6 +816,12 @@ Where counters are kept. Only `redis` in this version.
 `string` · default `redis:6379`
 
 Redis (or Dragonfly) `host:port` that holds the rate-limit counters. It does not fall back to `lapiRedisHost`.
+
+#### `rateLimitRedisMaxConnections`
+
+`int64` · default `64`
+
+Most connections open to the rate limit Redis at once, all of them kept for reuse. When they are all busy, the next request waits up to 200 ms for one, then gets `rateLimitFailureAction`. Must be at least `1`. See [Connections and load](connections.md).
 
 #### `rateLimitRedisPassword`
 

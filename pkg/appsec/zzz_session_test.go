@@ -50,6 +50,7 @@ func TestOpen_P2KnobChangeSplitsClient(t *testing.T) {
 		{name: "bodyReadTimeout", mut: func(c *configuration.Config) { c.AppsecBodyReadTimeout = "5s" }},
 		{name: "tls", mut: func(c *configuration.Config) { c.AppsecTLSInsecureVerify = false }},
 		{name: "timeout", mut: func(c *configuration.Config) { c.AppsecHTTPTimeout = "30s" }},
+		{name: "maxConnections", mut: func(c *configuration.Config) { c.AppsecMaxConnections = 7 }},
 		{name: "backoff", mut: func(c *configuration.Config) { c.AppsecUnhealthyBackOffPeriodSecs = 30 }},
 	}
 	for _, tc := range cases {
