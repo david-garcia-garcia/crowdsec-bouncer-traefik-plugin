@@ -47,8 +47,8 @@ func quotaTestBucket(name, action string) BucketRule {
 // answers, else the counted ratelimit or captcha bucket with the fewest requests left, first in list order
 // on a tie; never a log bucket, a skipped bucket, or a walk that ended in a counter error.
 func TestCharge_oneBucketSuppliesTheQuota(t *testing.T) {
-	header := quotaTestBucket("skipped", ActionRateLimit)
-	header.Key = []KeyPart{{From: KeyFromHeader, Name: "X-Api-Key"}}
+	headerKeyedBucket := quotaTestBucket("skipped", ActionRateLimit)
+	headerKeyedBucket.Key = []KeyPart{{From: KeyFromHeader, Name: "X-Api-Key"}}
 	for _, tc := range []struct {
 		name        string
 		buckets     []BucketRule
@@ -105,7 +105,7 @@ func TestCharge_oneBucketSuppliesTheQuota(t *testing.T) {
 		},
 		{
 			name:    "bucket skipped for a missing key value",
-			buckets: []BucketRule{header, quotaTestBucket("per-ip", ActionRateLimit)},
+			buckets: []BucketRule{headerKeyedBucket, quotaTestBucket("per-ip", ActionRateLimit)},
 			counter: scriptedTestCounter{"skipped": quotaTestStatus(true, 10, 1), "per-ip": quotaTestStatus(true, 20, 9)}, wantLimit: 20, wantRemains: 9,
 		},
 		{
@@ -136,17 +136,17 @@ func TestCharge_oneBucketSuppliesTheQuota(t *testing.T) {
 // TestCharge_quotaRoundsPeriodAndResetUp proves Period and Reset are whole seconds, rounded up, on an
 // allowed hit and on a hit the bucket answers.
 func TestCharge_quotaRoundsPeriodAndResetUp(t *testing.T) {
-	for _, tc := range []struct{ counter, want time.Duration }{
+	for _, tc := range []struct{ unrounded, want time.Duration }{
 		{7*time.Second + 300*time.Millisecond, 8 * time.Second},
 		{time.Microsecond, time.Second},
 		{15 * time.Second, 15 * time.Second},
 	} {
 		for _, allowed := range []bool{true, false} {
 			set := mustNewTestBucketSet(t, []BucketRule{quotaTestBucket("per-ip", ActionRateLimit)})
-			counter := scriptedTestCounter{"per-ip": {Allowed: allowed, Limit: 5, Period: tc.counter, Reset: tc.counter}}
+			counter := scriptedTestCounter{"per-ip": {Allowed: allowed, Limit: 5, Period: tc.unrounded, Reset: tc.unrounded}}
 			verdict := chargeTest(set, counter, http.MethodGet, "/", "198.51.100.91")
 			if verdict.Quota.Period != tc.want || verdict.Quota.Reset != tc.want {
-				t.Fatalf("counter %s allowed=%v: Period=%s Reset=%s want %s", tc.counter, allowed, verdict.Quota.Period, verdict.Quota.Reset, tc.want)
+				t.Fatalf("unrounded %s allowed=%v: Period=%s Reset=%s want %s", tc.unrounded, allowed, verdict.Quota.Period, verdict.Quota.Reset, tc.want)
 			}
 		}
 	}

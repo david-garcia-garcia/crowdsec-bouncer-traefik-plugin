@@ -34,8 +34,9 @@ const testRateLimitRetryAfter = 7*time.Second + 300*time.Millisecond
 const testRateLimitReset = 14*time.Second + 300*time.Millisecond
 
 // testRateLimitCounter is an in-memory ratelimit.Counter. err makes every Take fail, failBucket only the
-// Takes of that bucket; block makes every Take wait for its context. A Take over the limit carries testRateLimitRetryAfter. Every Take that counts
-// carries the quota: the bucket's requests, the requests left, its window, and testRateLimitReset.
+// Takes of that bucket; block makes every Take wait for its context. A Take over the limit carries
+// testRateLimitRetryAfter. Every Take that counts carries the quota: the bucket's requests, the requests
+// left, its window, and testRateLimitReset.
 type testRateLimitCounter struct {
 	block      bool
 	counts     map[string]int64

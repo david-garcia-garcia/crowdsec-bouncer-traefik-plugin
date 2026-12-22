@@ -24,7 +24,8 @@ When the owner's `rateLimitQuotaHeaders` is true (default false), every response
 
 #### Scenario: Later answer to a counted request
 - **WHEN** `rateLimitQuotaHeaders` is true, every bucket lets the request through, and AppSec, ModSecurity, or a `captcha` action rule then answers it
-- **THEN** that answer has the four headers
+- **THEN** that answer has the four headers, each once
+- **AND** when the relayed AppSec answer or the ModSecurity block has its own `X-RateLimit-Remaining: 77`, that value replaces the plugin's
 
 #### Scenario: Request that no bucket counted
 - **WHEN** `rateLimitQuotaHeaders` is true and a request is answered before the rate-limit step, matches a `bypassRateLimit` rule, matches no bucket, posts the captcha challenge form to the gate, or arrives while the owner is not published
