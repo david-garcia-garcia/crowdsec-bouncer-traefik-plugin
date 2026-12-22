@@ -11,7 +11,7 @@ circle{stroke:#fff;stroke-width:1.5}circle.o{fill:#f47230}circle.g{fill:#00b894}
 <path class="l o" d="M141.0 22h20"/><text class="h" x="168.0" y="26">AppSec</text>
 <path class="l g" d="M236.4 22h20"/><text class="h" x="263.4" y="26">ModSecurity</text>
 <path class="l n" d="M368.8 22h20"/><text class="h" x="395.8" y="26">Traefik without the plugin</text>
-<text x="16" y="48">Plugin compiled into Traefik. Every line but the gray one also looks up CrowdSec decisions (stream).</text>
+<text x="16" y="48"><tspan class="h">Plugin compiled into Traefik.</tspan> Every line but the gray one also looks up CrowdSec decisions (stream).</text>
 <text class="h" x="16" y="84">CPU, cores used by Traefik</text>
 <path class="ax" d="M58 294.0H364"/><text x="51" y="298.0" text-anchor="end">0</text>
 <path class="grid" d="M58 247.5H364"/><text x="51" y="251.5" text-anchor="end">0.5</text>

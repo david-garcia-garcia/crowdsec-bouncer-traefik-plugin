@@ -6,6 +6,11 @@ The plugin can check a request in several ways: against the CrowdSec decisions, 
 
 ## Benchmark
 
+> [!NOTE]
+> **Every number in this benchmark is with the plugin compiled into Traefik**
+>
+> Interpreted by Yaegi, which is how Traefik runs plugins by default, the plugin needs more CPU and handles less traffic. See [Yaegi vs compiled](yaegi-vs-compiled.md) for the difference.
+
 A group of clients sends requests to a small web server through Traefik. The test starts with 25 clients at once and grows to 1,000, and at each step it records the CPU and memory of Traefik, the CPU of the other service, how long the requests take, and how many are answered. The same test is done with each of these setups:
 
 | Setup | What happens to each request | Service it asks |
@@ -19,14 +24,14 @@ The decisions are 20,000 banned IPs in memory (`lapiMode: stream`), so looking o
 
 ### Test conditions
 
-- Traefik 3.8.3 has 2 CPU cores and the plugin [compiled in](yaegi-vs-compiled.md). The other services and the clients run on the same machine, on other cores.
+- **The plugin is compiled into Traefik**, not interpreted. Traefik is version 3.8.3 and has 2 CPU cores. The other services and the clients run on the same machine, on other cores.
 - Each client sends 10 small GET requests per second, one at a time: 1,000 clients are 10,000 requests per second.
 - No request is banned, blocked or over the limit, so every one should be answered.
 - AppSec uses the CrowdSec collections `appsec-virtual-patching` and `appsec-generic-rules`. ModSecurity uses CRS at paranoia level 1.
 - AppSec may open 128 connections and ModSecurity 100. See [Connections and load](connections.md).
 - Values are the median of three runs.
 
-### Results
+### Results, plugin compiled
 
 All the setups keep up with 10,000 requests per second, the most this test sends, and no request fails. The difference is in the CPU and in the response time:
 

@@ -45,9 +45,14 @@ This is the ceiling that the connections set. The CPU of Traefik or of the servi
 
 ## Benchmark
 
+> [!NOTE]
+> **Every number in this benchmark is with the plugin compiled into Traefik**
+>
+> Interpreted by Yaegi, which is how Traefik runs plugins by default, the plugin needs more CPU and handles less traffic. See [Yaegi vs compiled](yaegi-vs-compiled.md) for the difference.
+
 This benchmark shows what the limit changes under load. A growing number of clients sends requests through Traefik, and the plugin asks one service about each request. The same test is repeated with a different number of connections.
 
-- Traefik 3.8.3 has 2 CPU cores and the plugin [compiled in](yaegi-vs-compiled.md). The services run on the same machine, on other cores.
+- **The plugin is compiled into Traefik**, not interpreted. Traefik is version 3.8.3 and has 2 CPU cores. The services run on the same machine, on other cores.
 - Each client sends 10 small GET requests per second, one at a time: 1,000 clients are 10,000 requests per second.
 - No request is a threat or over a limit, so every one should be answered. A request the plugin could not check is blocked and counts as failed.
 

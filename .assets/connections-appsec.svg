@@ -6,7 +6,7 @@
 .a{stroke:#257de0}.b{stroke:#f47230}.c{stroke:#00b894}.d.a{fill:#257de0;stroke:#fff}.d.b{fill:#f47230;stroke:#fff}.d.c{fill:#00b894;stroke:#fff}
 </style>
 <rect class="bg" width="760" height="384" rx="6"/>
-<text class="n" x="16" y="24">Requests answered per second</text>
+<text class="n" x="16" y="24">Requests answered per second, plugin compiled into Traefik</text>
 <path class="ax" d="M64 336.0H564"/><text x="56" y="340.0" text-anchor="end">0</text>
 <path class="g" d="M64 263.0H564"/><text x="56" y="267.0" text-anchor="end">4,000</text>
 <path class="g" d="M64 190.0H564"/><text x="56" y="194.0" text-anchor="end">8,000</text>
