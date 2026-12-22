@@ -33,6 +33,9 @@ func Test_New_rateLimitDefaults(t *testing.T) {
 	if cfg.RateLimitRedisHost != "redis:6379" || cfg.RateLimitRedisDatabase != "" || cfg.RateLimitRedisPassword != "" || cfg.RateLimitRedisPasswordFile != "" {
 		t.Fatalf("redis host=%q database=%q", cfg.RateLimitRedisHost, cfg.RateLimitRedisDatabase)
 	}
+	if cfg.RateLimitQuotaHeaders {
+		t.Fatal("rateLimitQuotaHeaders must default to false")
+	}
 	if !cfg.RateLimitResponseHeaders || cfg.RateLimitStatusCode != http.StatusTooManyRequests || cfg.RateLimitSyncRate != "200ms" {
 		t.Fatalf("responseHeaders=%v status=%d syncRate=%q", cfg.RateLimitResponseHeaders, cfg.RateLimitStatusCode, cfg.RateLimitSyncRate)
 	}

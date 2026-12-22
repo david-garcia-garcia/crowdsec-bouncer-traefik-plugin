@@ -47,9 +47,11 @@ type RedisSettings struct {
 }
 
 // Policy is how every subscriber of the owner's Client answers: the failure action when the counter
-// errors, the status of a rate-limited request, and whether it carries Retry-After.
+// errors, the status of a rate-limited request, whether it carries Retry-After, and whether every response to
+// a counted request carries the quota headers.
 type Policy struct {
 	FailureAction   string `json:"failureAction"`
+	QuotaHeaders    bool   `json:"quotaHeaders"`
 	ResponseHeaders bool   `json:"responseHeaders"`
 	StatusCode      int    `json:"statusCode"`
 }
@@ -185,7 +187,8 @@ func (c *Client) Buckets() *BucketSet {
 	return c.buckets
 }
 
-// Policy is the owner's failure action, status code, and Retry-After switch every subscriber answers with.
+// Policy is the owner's failure action, status code, and Retry-After and quota-header switches every
+// subscriber answers with.
 func (c *Client) Policy() Policy {
 	return c.policy
 }
@@ -198,8 +201,8 @@ func (c *Client) Incarnation() string {
 	return c.incarnation
 }
 
-// Take counts one hit on key with the owner's algorithm and returns whether it is within limit, with
-// RetryAfter on a deny (Counter).
+// Take counts one hit on key with the owner's algorithm and returns whether it is within limit, the
+// quota left, and RetryAfter on a deny (Counter).
 func (c *Client) Take(ctx context.Context, key string, limit Limit) (Status, error) {
 	return c.counter.Take(ctx, key, limit)
 }

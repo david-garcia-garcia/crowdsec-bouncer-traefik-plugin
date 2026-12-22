@@ -3,6 +3,7 @@ package ratelimit
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"log/slog"
 	"net"
 	"strings"
@@ -66,6 +67,7 @@ func TestOpen_sharesOneClientPerMiddlewareAndSettings(t *testing.T) {
 		"bucket path":     func(settings *Settings, _ *string) { settings.Buckets[0].Path = "^/login" },
 		"failureAction":   func(settings *Settings, _ *string) { settings.Policy.FailureAction = "ban" },
 		"statusCode":      func(settings *Settings, _ *string) { settings.Policy.StatusCode = 503 },
+		"quotaHeaders":    func(settings *Settings, _ *string) { settings.Policy.QuotaHeaders = true },
 		"responseHeaders": func(settings *Settings, _ *string) { settings.Policy.ResponseHeaders = false },
 	}
 	for name, change := range changes {
@@ -258,6 +260,8 @@ func TestOpen_deadRedisBufferedKeepsTheLocalLimit(t *testing.T) {
 		if want := hit <= 2; status.Allowed != want {
 			t.Fatalf("hit %d: allowed=%v, want %v (local limit 2)", hit, status.Allowed, want)
 		}
+		// The four quota values reach the caller: 1, 0, then still 0 left of 2.
+		assertQuotaTestStatus(t, fmt.Sprintf("hit %d", hit), status, 2, max(int64(2-hit), 0), time.Minute, time.Minute)
 	}
 }
 

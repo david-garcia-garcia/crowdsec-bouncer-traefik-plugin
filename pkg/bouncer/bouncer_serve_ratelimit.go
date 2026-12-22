@@ -24,6 +24,12 @@ const (
 	msgRateLimitCaptchaUnavailable = "crowdsec bouncer rate limit captcha unavailable"
 	// msgRateLimitCaptchaDowngrade is the DEBUG line of each request whose rate-limit captcha answer was downgraded.
 	msgRateLimitCaptchaDowngrade = "rateLimitCaptchaDowngrade"
+	// The quota headers of a counted request, sent when the owner's policy says so (writeQuotaHeaders).
+	// X-RateLimit-* in Go's canonical spelling, which is the one HTTP/1.1 clients receive.
+	headerQuotaLimit     = "X-Ratelimit-Limit"
+	headerQuotaPeriod    = "X-Ratelimit-Period"
+	headerQuotaRemaining = "X-Ratelimit-Remaining"
+	headerQuotaReset     = "X-Ratelimit-Reset"
 	// rateLimitCaptchaUnusableInterval is how often the ERROR for a subscribed but unusable captcha may repeat.
 	rateLimitCaptchaUnusableInterval = 5 * time.Second
 )
@@ -61,7 +67,7 @@ func (b *Bouncer) serveRateLimit(rw http.ResponseWriter, req clientrequest.Reque
 	// One budget for every bucket and every Redis command of this request.
 	ctx, cancel := context.WithTimeout(req.Context(), ratelimit.StepBudget)
 	defer cancel()
-	verdict := buckets.Charge(ctx, rateLimitClient, b.name, req, gateCleared)
+	verdict := buckets.Charge(ctx, rateLimitClient, b.name, req, gateCleared, policy.QuotaHeaders)
 
 	// Log buckets over their limit: the dry run exists to be read.
 	for _, exceeded := range verdict.Exceeded {
@@ -74,6 +80,11 @@ func (b *Bouncer) serveRateLimit(rw http.ResponseWriter, req clientrequest.Reque
 		b.log.Debug("serveRateLimit", "ip", req.IPAddrString(), "error", verdict.Err)
 		return b.applyRateLimitFailureAction(rw, req, match, policy.FailureAction, captchaClient)
 	}
+	// Set before any answer, so whatever answers the counted request (this step, a later leg, the backend) sends them.
+	// Charge fills the quota only when the owner's policy sends the headers.
+	if verdict.Quota.Limit > 0 {
+		writeQuotaHeaders(rw.Header(), verdict.Quota)
+	}
 	if verdict.RateLimit.Name != "" {
 		logger.Trace(b.log, "serveRateLimit", "ip", req.IPAddrString(), "bucket", verdict.RateLimit.Name)
 		b.answerRateLimit(rw, req, match, verdict.RateLimit, policy)
@@ -84,6 +95,14 @@ func (b *Bouncer) serveRateLimit(rw http.ResponseWriter, req clientrequest.Reque
 		return b.answerCaptchaBucket(rw, req, match, verdict.Captcha, policy, captchaClient)
 	}
 	return false
+}
+
+// writeQuotaHeaders sets the four quota headers on header: requests, and whole seconds for Period and Reset.
+func writeQuotaHeaders(header http.Header, quota ratelimit.Quota) {
+	header.Set(headerQuotaLimit, strconv.FormatInt(quota.Limit, 10))
+	header.Set(headerQuotaRemaining, strconv.FormatInt(quota.Remaining, 10))
+	header.Set(headerQuotaPeriod, strconv.FormatInt(int64(quota.Period/time.Second), 10))
+	header.Set(headerQuotaReset, strconv.FormatInt(int64(quota.Reset/time.Second), 10))
 }
 
 // isRateLimitChallengeFormAnswer reports whether req is a challenge-form POST that this router's captcha

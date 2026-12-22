@@ -9,6 +9,7 @@
 # /rate-limit-token-bucket/ owns a tokenBucket policy (burst 3, one token per 5s) and keeps the default
 # sync rate, which the token bucket does not read. /rate-limit-bad-row/ sets algorithm on a bucket, so its
 # middleware fails at startup and Traefik does not serve that router.
+# /rate-limit/ and /rate-limit-token-bucket/ send the quota headers; the other routers leave them off.
 http:
   routers:
     rate-limit:
@@ -76,6 +77,7 @@ http:
               key:
                 - from: ip
           rateLimitEnabled: "true"
+          rateLimitQuotaHeaders: "true"
           rateLimitRedisHost: dragonfly:6379
           rateLimitSyncRate: "0"
           reclaimGraceSeconds: "2"
@@ -181,6 +183,7 @@ http:
               key:
                 - from: ip
           rateLimitEnabled: "true"
+          rateLimitQuotaHeaders: "true"
           rateLimitRedisHost: dragonfly:6379
           reclaimGraceSeconds: "2"
     bouncer-rate-limit-bad-row:

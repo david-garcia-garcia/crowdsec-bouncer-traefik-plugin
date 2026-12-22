@@ -222,6 +222,7 @@ http:
           rateLimitEnabled: false
           rateLimitFailureAction: passthrough
           rateLimitInstanceName: ""
+          rateLimitQuotaHeaders: false
           rateLimitRedisDatabase: ""
           rateLimitRedisHost: "redis-primary:6379"
           rateLimitRedisMaxConnections: 64
@@ -798,6 +799,12 @@ HTTP status of a `ratelimit` answer. Separate from `bouncerRemediationStatusCode
 `bool` · default `true`
 
 Send `Retry-After` on a `ratelimit` answer. Read only on the middleware with `rateLimitEnabled`.
+
+#### `rateLimitQuotaHeaders`
+
+`bool` · default `false`
+
+Send `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Period`, and `X-RateLimit-Reset` on every response to a request that a `ratelimit` or `captcha` bucket counted, allowed or not. It does not change `Retry-After`. Read only on the middleware with `rateLimitEnabled`. See [Limit how often a client calls a route](rate-limit.md), "Quota headers".
 
 #### `rateLimitSyncRate`
 
