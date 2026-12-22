@@ -253,7 +253,7 @@ func TestNew_RateLimitSharesOneCounter(t *testing.T) {
 
 // TestNew_RateLimitTokenBucketDeadRedisAppliesFailureAction proves a tokenBucket owner has no buffered
 // local count: with the default sync rate an unreachable Redis answers the first request with the failure
-// action (ban:ratelimit-failure), where the sliding window would keep counting locally.
+// action (a=ban,r=ratelimit-failure), where the sliding window would keep counting locally.
 func TestNew_RateLimitTokenBucketDeadRedisAppliesFailureAction(t *testing.T) {
 	reclaim.ResetForTestWith(0)
 	t.Cleanup(func() { reclaim.ResetForTest() })
@@ -267,8 +267,8 @@ func TestNew_RateLimitTokenBucketDeadRedisAppliesFailureAction(t *testing.T) {
 	}
 	rw := httptest.NewRecorder()
 	handler.ServeHTTP(rw, reqForIP("203.0.113.47"))
-	if rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "ban:ratelimit-failure" {
-		t.Fatalf("status %d header %q, want 403 ban:ratelimit-failure", rw.Code, rw.Header().Get("X-Remediation"))
+	if rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "a=ban,r=ratelimit-failure" {
+		t.Fatalf("status %d header %q, want 403 a=ban,r=ratelimit-failure", rw.Code, rw.Header().Get("X-Remediation"))
 	}
 }
 
@@ -294,7 +294,7 @@ func TestNew_RateLimitReleasedWhenNewFailsAfterOpen(t *testing.T) {
 
 // TestNew_RateLimitDeadRedisFailureAction proves an unreachable Redis does not fail New, and that in exact
 // mode (rateLimitSyncRate 0) the returned handler applies the failure action: passthrough reaches the
-// backend, ban answers ban:ratelimit-failure.
+// backend, ban answers a=ban,r=ratelimit-failure.
 func TestNew_RateLimitDeadRedisFailureAction(t *testing.T) {
 	reclaim.ResetForTestWith(0)
 	t.Cleanup(func() { reclaim.ResetForTest() })
@@ -320,8 +320,8 @@ func TestNew_RateLimitDeadRedisFailureAction(t *testing.T) {
 	}
 	rw = httptest.NewRecorder()
 	ban.ServeHTTP(rw, reqForIP("203.0.113.42"))
-	if rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "ban:ratelimit-failure" {
-		t.Fatalf("ban: status %d header %q, want 403 ban:ratelimit-failure", rw.Code, rw.Header().Get("X-Remediation"))
+	if rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "a=ban,r=ratelimit-failure" {
+		t.Fatalf("ban: status %d header %q, want 403 a=ban,r=ratelimit-failure", rw.Code, rw.Header().Get("X-Remediation"))
 	}
 }
 
@@ -346,17 +346,17 @@ func TestNew_RateLimitDeadRedisBufferedKeepsTheLocalLimit(t *testing.T) {
 	}
 	rw := httptest.NewRecorder()
 	handler.ServeHTTP(rw, reqForIP("203.0.113.43"))
-	if rw.Code != http.StatusTooManyRequests || rw.Header().Get("X-Remediation") != "ban:ratelimit:per-ip" {
-		t.Fatalf("hit 6: status %d header %q, want 429 ban:ratelimit:per-ip", rw.Code, rw.Header().Get("X-Remediation"))
+	if rw.Code != http.StatusTooManyRequests || rw.Header().Get("X-Remediation") != "a=ban,r=ratelimit,b=per-ip" {
+		t.Fatalf("hit 6: status %d header %q, want 429 a=ban,r=ratelimit,b=per-ip", rw.Code, rw.Header().Get("X-Remediation"))
 	}
 }
 
-// countRateLimitOwnerLines is how many lines of logFilePath carry msg at level for subscriber app-a of
+// countRateLimitOwnerLines is how many lines of logPath carry msg at level for subscriber app-a of
 // rate-limit instance shared.
-func countRateLimitOwnerLines(t *testing.T, logFilePath, msg, level string) int {
+func countRateLimitOwnerLines(t *testing.T, logPath, msg, level string) int {
 	t.Helper()
 	total := 0
-	for _, entry := range readLogEntries(t, logFilePath, msg) {
+	for _, entry := range readLogEntries(t, logPath, msg) {
 		// fmt.Sprint, not comma-ok assertions: yaegi runs this file.
 		if fmt.Sprint(entry["level"]) == level && fmt.Sprint(entry["traefikName"]) == "app-a" && fmt.Sprint(entry["instanceName"]) == "shared" {
 			total++
@@ -374,35 +374,40 @@ func countRateLimitOwnerLines(t *testing.T, logFilePath, msg, level string) int 
 func TestNew_RateLimitOwnerUnavailableWarnsOnTransitions(t *testing.T) {
 	bouncer.ResetRateLimitOwnerWarningsForTest()
 	t.Cleanup(bouncer.ResetRateLimitOwnerWarningsForTest)
-	logFilePath := newTestLogFile(t)
+	logPath := newTestLogFile(t)
 	const warnMsg = "crowdsec bouncer rate limit owner unavailable"
 	const infoMsg = "crowdsec bouncer rate limit owner available"
+	// The owner logs to the same captured file, so it logs JSON too.
+	jsonOwner := func() *configuration.Config {
+		config := cfgRateLimitOwnerOnly("shared", 3, http.StatusTooManyRequests)
+		config.LogFormat = "json"
+		return config
+	}
 
 	// Subscribe before any owner publishes.
 	subscriberConfig := cfgRateLimitSubscriber("shared")
 	subscriberConfig.LogLevel = "INFO"
 	subscriberConfig.LogFormat = "json"
-	subscriberConfig.LogFilePath = logFilePath
 	appA, err := New(context.Background(), testNextOK(), subscriberConfig, "app-a")
 	if err != nil {
 		t.Fatal(err)
 	}
-	warnedBeforeOwner := countRateLimitOwnerLines(t, logFilePath, warnMsg, "WARN")
+	warnedBeforeOwner := countRateLimitOwnerLines(t, logPath, warnMsg, "WARN")
 	if warnedBeforeOwner > 1 {
 		t.Fatalf("subscribe before publish logged %d WARN lines, want at most one", warnedBeforeOwner)
 	}
 	t.Logf("subscribe before publish: %d WARN (1 under Yaegi, 0 in compiled Go)", warnedBeforeOwner)
 
 	// The owner publishes: one INFO per WARN before it.
-	if _, err := New(context.Background(), testNextOK(), cfgRateLimitOwnerOnly("shared", 3, http.StatusTooManyRequests), "rl-owner"); err != nil {
+	if _, err := New(context.Background(), testNextOK(), jsonOwner(), "rl-owner"); err != nil {
 		t.Fatal(err)
 	}
-	if got := countRateLimitOwnerLines(t, logFilePath, infoMsg, "INFO"); got != warnedBeforeOwner {
+	if got := countRateLimitOwnerLines(t, logPath, infoMsg, "INFO"); got != warnedBeforeOwner {
 		t.Fatalf("first bind: INFO lines=%d want %d", got, warnedBeforeOwner)
 	}
 
 	// The owner is dropped: one WARN, and requests pass without another.
-	dropped := cfgRateLimitOwnerOnly("shared", 3, http.StatusTooManyRequests)
+	dropped := jsonOwner()
 	dropped.RateLimitEnabled = false
 	dropped.RateLimitInstanceName = ""
 	if _, err := New(context.Background(), testNextOK(), dropped, "rl-owner"); err != nil {
@@ -411,7 +416,7 @@ func TestNew_RateLimitOwnerUnavailableWarnsOnTransitions(t *testing.T) {
 	if status := serveTestRequests(appA, "203.0.113.70", 5); status != http.StatusOK {
 		t.Fatalf("no owner: status %d, want 200", status)
 	}
-	if got := countRateLimitOwnerLines(t, logFilePath, warnMsg, "WARN"); got != warnedBeforeOwner+1 {
+	if got := countRateLimitOwnerLines(t, logPath, warnMsg, "WARN"); got != warnedBeforeOwner+1 {
 		t.Fatalf("owner dropped: WARN lines=%d want %d", got, warnedBeforeOwner+1)
 	}
 
@@ -420,18 +425,18 @@ func TestNew_RateLimitOwnerUnavailableWarnsOnTransitions(t *testing.T) {
 	if _, err := New(context.Background(), testNextOK(), subscriberConfig, "app-a"); err != nil {
 		t.Fatal(err)
 	}
-	if got := countRateLimitOwnerLines(t, logFilePath, warnMsg, "WARN"); got != warnedBeforeOwner+1 {
+	if got := countRateLimitOwnerLines(t, logPath, warnMsg, "WARN"); got != warnedBeforeOwner+1 {
 		t.Fatalf("app-a rebuilt without the owner: WARN lines=%d want %d", got, warnedBeforeOwner+1)
 	}
 
 	// The owner returns: one INFO although both app-a instances bind, and the limit answers again.
-	if _, err := New(context.Background(), testNextOK(), cfgRateLimitOwnerOnly("shared", 3, http.StatusTooManyRequests), "rl-owner"); err != nil {
+	if _, err := New(context.Background(), testNextOK(), jsonOwner(), "rl-owner"); err != nil {
 		t.Fatal(err)
 	}
-	if got := countRateLimitOwnerLines(t, logFilePath, infoMsg, "INFO"); got != warnedBeforeOwner+1 {
+	if got := countRateLimitOwnerLines(t, logPath, infoMsg, "INFO"); got != warnedBeforeOwner+1 {
 		t.Fatalf("owner restored: INFO lines=%d want %d", got, warnedBeforeOwner+1)
 	}
-	if got := countRateLimitOwnerLines(t, logFilePath, warnMsg, "WARN"); got != warnedBeforeOwner+1 {
+	if got := countRateLimitOwnerLines(t, logPath, warnMsg, "WARN"); got != warnedBeforeOwner+1 {
 		t.Fatalf("owner restored: WARN lines=%d want %d", got, warnedBeforeOwner+1)
 	}
 }
@@ -453,7 +458,7 @@ func countRateLimitClientWarns(t *testing.T, logFilePath, msg, traefikName strin
 // owner whose failure action ban cannot reach a Redis outage (buffered sliding window) logs one WARN at load
 // and is not rejected; and that in exact mode, with the default rateLimitUnhealthyBackOffPeriodSecs (10), a
 // dead Redis answers the failure action for the first admission.TripFailures requests, then the backoff
-// action: the default passthrough, or ban with header ban:ratelimit-backoff. The outage logs one debounced
+// action: the default passthrough, or ban with header a=ban,r=ratelimit-backoff. The outage logs one debounced
 // ERROR "crowdsec ratelimit redis unavailable" and, per owner, one WARN "crowdsec ratelimit backoff started";
 // the owner whose backoff action is laxer than its failure action logs one WARN at load.
 func TestNew_RateLimitRedisOutageBacksOffAtDefaultLevel(t *testing.T) {
@@ -466,7 +471,6 @@ func TestNew_RateLimitRedisOutageBacksOffAtDefaultLevel(t *testing.T) {
 	withLog := func(cfg *configuration.Config) *configuration.Config {
 		cfg.LogLevel = "INFO"
 		cfg.LogFormat = "json"
-		cfg.LogFilePath = logFilePath
 		cfg.RateLimitFailureAction = configuration.FailureActionBan
 		return cfg
 	}
@@ -496,7 +500,7 @@ func TestNew_RateLimitRedisOutageBacksOffAtDefaultLevel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	assertRateLimitTripThenBackoff(t, backOffBan, "203.0.113.49", http.StatusForbidden, "ban:ratelimit-backoff")
+	assertRateLimitTripThenBackoff(t, backOffBan, "203.0.113.49", http.StatusForbidden, "a=ban,r=ratelimit-backoff")
 
 	for _, name := range []string{"rl-exact-ban", "rl-exact-backoff-ban"} {
 		if got := countRateLimitClientWarns(t, logFilePath, ratelimit.MsgBackoffStarted, name); got != 1 {
@@ -518,15 +522,15 @@ func TestNew_RateLimitRedisOutageBacksOffAtDefaultLevel(t *testing.T) {
 }
 
 // assertRateLimitTripThenBackoff sends admission.TripFailures requests from clientIP that must answer
-// 403 ban:ratelimit-failure, then two that must answer wantStatus with header wantHeader (the backoff action).
+// 403 a=ban,r=ratelimit-failure, then two that must answer wantStatus with header wantHeader (the backoff action).
 func assertRateLimitTripThenBackoff(t *testing.T, handler http.Handler, clientIP string, wantStatus int, wantHeader string) {
 	t.Helper()
 	// A slice, not range-over-int, because yaegi runs this file.
 	for range make([]struct{}, admission.TripFailures) {
 		rw := httptest.NewRecorder()
 		handler.ServeHTTP(rw, reqForIP(clientIP))
-		if rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "ban:ratelimit-failure" {
-			t.Fatalf("before the trip: status %d header %q, want 403 ban:ratelimit-failure", rw.Code, rw.Header().Get("X-Remediation"))
+		if rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "a=ban,r=ratelimit-failure" {
+			t.Fatalf("before the trip: status %d header %q, want 403 a=ban,r=ratelimit-failure", rw.Code, rw.Header().Get("X-Remediation"))
 		}
 	}
 	for range make([]struct{}, 2) {

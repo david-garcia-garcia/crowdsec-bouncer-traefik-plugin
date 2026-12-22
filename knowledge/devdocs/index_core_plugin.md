@@ -28,7 +28,7 @@ description: How Traefik loads this fork (import equals go.mod; localPlugins fro
 ## Config validation
 priority: normal
 local: core_plugin_middleware_config-validation.md
-description: How New rejects invalid Traefik Config (ValidateParams) before opening LAPI, including the LogFilePath writability-check handle.
+description: How New rejects invalid Traefik Config (ValidateParams) before opening LAPI.
 
 ## Decision scopes
 priority: normal
@@ -48,7 +48,7 @@ description: How this plugin stores trusted hop and client CIDRs and answers mem
 ## Inbound request
 priority: normal
 local: core_plugin_clientrequest_inbound-request.md
-description: How this plugin holds one inbound request plus GetRemoteIP address plus constructor scheme.
+description: How this plugin holds one inbound request plus GetRemoteIP address, constructor scheme, host name, and origin-form request URI.
 
 ## HTTP request rules
 priority: normal
@@ -79,6 +79,11 @@ description: How one DecisionStore skips a stream poll that is already running a
 priority: normal
 local: core_plugin_lapi_stream-apply.md
 description: How this plugin writes one CrowdSec stream payload (deleted before new) into the DecisionStore.
+
+## Remediation fallback
+priority: normal
+local: core_plugin_lapi_remediation-fallback.md
+description: How the LAPI connection stores, deletes, or skips a decision type that is neither ban nor captcha (lapiRemediationFallback).
 
 ## OriginBasedDecisionRemap
 priority: normal
@@ -148,7 +153,7 @@ description: How this plugin copies an inbound request to the CRS sidecar and cl
 ## WAF-leg shared request rules
 priority: normal
 local: core_plugin_wafhop_shared-request.md
-description: How AppSec and ModSec share body buffering, client-gone classification, and the hop-by-hop list through pkg/wafhop while keeping their own limits and fallbacks.
+description: How AppSec and ModSec share body buffering, the body read deadline, client-gone classification, and the hop-by-hop list through pkg/wafhop while keeping their own limits, timeouts, and fallbacks, and when the bouncer enables full duplex for a body AppSec truncated.
 
 ## Rate-limit leg
 priority: normal

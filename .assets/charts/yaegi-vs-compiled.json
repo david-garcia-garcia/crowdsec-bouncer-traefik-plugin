@@ -1,0 +1,79 @@
+{
+  "title": "Traefik with the plugin on Yaegi v1, on Yaegi v2, and compiled, as concurrent clients grow",
+  "note": "Checks on: CrowdSec decisions (stream) and rate limit (token bucket). AppSec, ModSecurity and captcha are off.",
+  "x": {
+    "title": "concurrent clients",
+    "max": 1000,
+    "values": [25, 50, 100, 200, 400, 600, 800, 1000]
+  },
+  "series": [
+    {
+      "name": "Yaegi v1",
+      "color": "orange"
+    },
+    {
+      "name": "Yaegi v2",
+      "color": "green"
+    },
+    {
+      "name": "Compiled",
+      "color": "blue"
+    },
+    {
+      "name": "Traefik without the plugin",
+      "color": "gray"
+    }
+  ],
+  "panels": [
+    {
+      "title": "CPU, cores used by Traefik",
+      "unit": "cores",
+      "max": 2,
+      "limit": {
+        "value": 2,
+        "label": "2 cores available"
+      },
+      "values": [
+        [0.23, 0.42, 0.8, 1.37, 1.94, 1.9, 1.95, 1.95],
+        [0.13, 0.24, 0.44, 0.77, 1.3, 1.7, 1.91, 1.95],
+        [0.07, 0.13, 0.22, 0.36, 0.61, 0.83, 0.99, 1.15],
+        [0.06, 0.09, 0.17, 0.27, 0.45, 0.59, 0.72, 0.88]
+      ]
+    },
+    {
+      "title": "Memory, MiB used by Traefik",
+      "unit": "MiB",
+      "max": 500,
+      "values": [
+        [119, 119, 143, 176, 274, 348, 408, 463],
+        [114, 116, 117, 120, 174, 256, 360, 421],
+        [35, 36, 37, 37, 40, 41, 67, 51],
+        [32, 35, 34, 35, 38, 39, 107, 83]
+      ]
+    },
+    {
+      "title": "Response time, p95 (log scale)",
+      "unit": "ms",
+      "log": true,
+      "min": 0.1,
+      "max": 1000,
+      "values": [
+        [1.69, 1.65, 5.55, 16.74, 118.2, 174.71, 240.02, 287.9],
+        [0.93, 0.84, 0.86, 1.21, 8.18, 54.81, 105.77, 123.85],
+        [0.64, 0.63, 0.52, 0.53, 0.56, 0.62, 0.75, 0.78],
+        [0.46, 0.42, 0.39, 0.38, 0.4, 0.49, 0.58, 0.66]
+      ]
+    },
+    {
+      "title": "Requests answered per second",
+      "unit": "per second",
+      "max": 10000,
+      "values": [
+        [247, 495, 989, 1972, 3053, 3006, 2944, 1576],
+        [247, 495, 989, 1979, 3955, 5917, 6943, 7254],
+        [248, 495, 990, 1980, 3957, 5936, 7919, 9898],
+        [247, 495, 990, 1978, 3954, 5930, 7917, 9893]
+      ]
+    }
+  ]
+}

@@ -24,15 +24,16 @@ The sidecar only inspects. After the CRS request phases (headers and body), Apac
 | Sidecar answer | What the plugin does | Verdict header |
 | --- | --- | --- |
 | 2xx | Continues to your application. | none |
-| 3xx or 4xx | Blocks. The visitor gets the sidecar's response: its status, its page, and its headers except hop-by-hop ones and `Server`. Redirects are not followed. | `ban:modsec` |
-| 5xx, timeout, or unreachable | No verdict: applies `bouncerModsecFailureAction`, or `bouncerModsecBackOffAction` while the backoff gate skips the sidecar (see [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff)). | `ban:modsec-failure`, `captcha:modsec-failure`, `ban:modsec-backoff`, `captcha:modsec-backoff`, or none |
-| Not called: body over `modsecBodyLimit` | HTTP 413. | none |
+| 3xx or 4xx | Blocks. The visitor gets the sidecar's response: its status, its page, and its headers except hop-by-hop ones and `Server`. When the sidecar sends no `Cache-Control`, the response carries `Cache-Control: no-cache, no-store`, so a cache in front of Traefik does not store the block. Redirects are not followed. | `a=ban,r=modsec` |
+| 5xx, timeout, or unreachable | No verdict: applies `bouncerModsecFailureAction`, or `bouncerModsecBackOffAction` while the backoff gate skips the sidecar (see [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff)). | `a=ban,r=modsec-failure`, `a=captcha,r=modsec-failure`, `a=ban,r=modsec-backoff`, `a=captcha,r=modsec-backoff`, or none |
+| Not called: body over `modsecBodyLimit` | HTTP 413 with `Cache-Control: no-cache, no-store`. | none |
+| Not called: a body without `Content-Length` that does not arrive within `modsecBodyReadTimeout` | HTTP 400 with `Cache-Control: no-cache, no-store`, whatever `bouncerModsecFailureAction` says. | `a=error,r=body-read-timeout` |
 
 Request bodies:
 
 - The plugin holds the body in memory, up to `modsecBodyLimit` (8 MiB by default), sends it to the sidecar with its `Content-Length`, and hands the same bytes to your application.
 - With AppSec on the same router, the body is read once and shared. `appsecBodyLimit` still cuts what AppSec sees; `modsecBodyLimit` rejects a larger body with 413.
-- A POST, PUT, or PATCH body streamed over HTTP/2 or HTTP/3 without a length (gRPC, for example) is never buffered. With `passthrough` the sidecar sees its headers only; with `ban` or `captcha` the failure action applies, and the backoff action while the backoff gate skips the sidecar.
+- A body without `Content-Length` (HTTP/1.1 chunked, or HTTP/2 and HTTP/3 without the header) is read and sent to the sidecar like any other, so leaving out `Content-Length` never skips CRS. It must arrive within [`modsecBodyReadTimeout`](configuration.md#modsecbodyreadtimeout) (`30s` by default), or the request gets HTTP 400. A gRPC stream or another body that never ends is always blocked: exclude its route with a `bypassModsec` rule (see [Run streaming request bodies through the WAF legs](how-to/streaming-request-bodies.md)).
 - WebSocket handshakes are inspected like any GET. After an allow, the upgraded connection goes straight to your application.
 
 The plugin itself has no list of methods that may carry a body. CRS decides: a body on `GET` or `HEAD` is blocked by rules 920170 and 920171 at paranoia level 1, and you can add your own rule for other methods (see [Tune CRS](#tune-crs)).
@@ -49,7 +50,7 @@ A ballpark, not a promise. Throughput of the CRS sidecar alone (HTTP 200 allow),
 Every inspected request costs one more HTTP round trip from Traefik to the sidecar. Large bodies cost much more: on the e2e stack, CRS at paranoia level 1 took about 0.04 s for a 10 KB JSON body and about 3.3 s for a 100 KB one. So:
 
 - Keep `modsecBodyLimit` close to what your application really accepts.
-- Keep `modsecHttpTimeoutSeconds` above the time CRS needs for your largest body. A timeout is a failure, not an allow.
+- Keep `modsecHttpTimeout` above the time CRS needs for your largest body. A timeout is a failure, not an allow.
 - Skip upload endpoints with `bypassModsec` if CRS adds nothing there.
 
 ## Use Apache, answering itself
@@ -155,7 +156,7 @@ The ModSec leg works without LAPI or AppSec too: `lapiEnabled: false` with only 
 **4. Check it.**
 
 ```bash
-curl -i "http://localhost:8000/?file=../../etc/passwd"   # 403, X-Crowdsec-Remediation: ban:modsec
+curl -i "http://localhost:8000/?file=../../etc/passwd"   # 403, X-Crowdsec-Remediation: a=ban,r=modsec
 curl -i http://localhost:8000/                          # 200, no header
 ```
 
@@ -174,7 +175,7 @@ SecRule REQUEST_URI "@beginsWith /api/search" \
     "id:1000200,phase:1,pass,nolog,ctl:ruleRemoveById=920170"
 ```
 
-The 400 of the first rule reaches the visitor as a block (`ban:modsec`), like any 4xx from the sidecar. Raise the paranoia level or lower the anomaly threshold only after watching the log for false positives.
+The 400 of the first rule reaches the visitor as a block (`a=ban,r=modsec`), like any 4xx from the sidecar. Raise the paranoia level or lower the anomaly threshold only after watching the log for false positives.
 
 ## Read why a request was blocked
 

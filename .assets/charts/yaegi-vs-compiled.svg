@@ -1,0 +1,232 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 620" role="img" aria-labelledby="t">
+<title id="t">Traefik with the plugin on Yaegi v1, on Yaegi v2, and compiled, as concurrent clients grow</title>
+<style>
+text{font:12px system-ui,-apple-system,"Segoe UI",sans-serif;fill:#5f6368}.h{fill:#202124;font-weight:600;font-size:13px}
+.grid{stroke:#e3e5e8}.axis{stroke:#9aa0a6}.limit{stroke:#9aa0a6;stroke-dasharray:5 4}
+.line{fill:none;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}circle{stroke:#fff;stroke-width:1.5}
+</style>
+<rect width="760" height="620" rx="6" fill="#fff"/>
+<path class="line" stroke="#f47230" d="M16 22h20"/>
+<text class="h" x="43" y="26">Yaegi v1</text>
+<path class="line" stroke="#00b894" d="M124.6 22h20"/>
+<text class="h" x="151.6" y="26">Yaegi v2</text>
+<path class="line" stroke="#257de0" d="M233.2 22h20"/>
+<text class="h" x="260.2" y="26">Compiled</text>
+<path class="line" stroke="#7a7f8c" d="M341.8 22h20"/>
+<text class="h" x="368.8" y="26">Traefik without the plugin</text>
+<text x="16" y="48">Checks on: CrowdSec decisions (stream) and rate limit (token bucket). AppSec, ModSecurity and captcha are off.</text>
+<text class="h" x="16" y="84">CPU, cores used by Traefik</text>
+<path class="axis" d="M60 294.0H364"/>
+<text x="53" y="298.0" text-anchor="end">0</text>
+<path class="grid" d="M60 247.5H364"/>
+<text x="53" y="251.5" text-anchor="end">0.5</text>
+<path class="grid" d="M60 201.0H364"/>
+<text x="53" y="205.0" text-anchor="end">1</text>
+<path class="grid" d="M60 154.5H364"/>
+<text x="53" y="158.5" text-anchor="end">1.5</text>
+<path class="grid" d="M60 108.0H364"/>
+<text x="53" y="112.0" text-anchor="end">2</text>
+<text x="60.0" y="311" text-anchor="middle">0</text>
+<text x="136.0" y="311" text-anchor="middle">250</text>
+<text x="212.0" y="311" text-anchor="middle">500</text>
+<text x="288.0" y="311" text-anchor="middle">750</text>
+<text x="364.0" y="311" text-anchor="middle">1,000</text>
+<text x="212" y="328" text-anchor="middle">concurrent clients</text>
+<path class="limit" d="M60 108.0H364"/>
+<text x="364" y="102.0" text-anchor="end">2 cores available</text>
+<path class="line" stroke="#7a7f8c" d="M67.6 288.4L75.2 285.6L90.4 278.2L120.8 268.9L181.6 252.2L242.4 239.1L303.2 227.0L364.0 212.2"/>
+<circle fill="#7a7f8c" cx="67.6" cy="288.4" r="3.6"/>
+<circle fill="#7a7f8c" cx="75.2" cy="285.6" r="3.6"/>
+<circle fill="#7a7f8c" cx="90.4" cy="278.2" r="3.6"/>
+<circle fill="#7a7f8c" cx="120.8" cy="268.9" r="3.6"/>
+<circle fill="#7a7f8c" cx="181.6" cy="252.2" r="3.6"/>
+<circle fill="#7a7f8c" cx="242.4" cy="239.1" r="3.6"/>
+<circle fill="#7a7f8c" cx="303.2" cy="227.0" r="3.6"/>
+<circle fill="#7a7f8c" cx="364.0" cy="212.2" r="3.6"/>
+<path class="line" stroke="#257de0" d="M67.6 287.5L75.2 281.9L90.4 273.5L120.8 260.5L181.6 237.3L242.4 216.8L303.2 201.9L364.0 187.1"/>
+<circle fill="#257de0" cx="67.6" cy="287.5" r="3.6"/>
+<circle fill="#257de0" cx="75.2" cy="281.9" r="3.6"/>
+<circle fill="#257de0" cx="90.4" cy="273.5" r="3.6"/>
+<circle fill="#257de0" cx="120.8" cy="260.5" r="3.6"/>
+<circle fill="#257de0" cx="181.6" cy="237.3" r="3.6"/>
+<circle fill="#257de0" cx="242.4" cy="216.8" r="3.6"/>
+<circle fill="#257de0" cx="303.2" cy="201.9" r="3.6"/>
+<circle fill="#257de0" cx="364.0" cy="187.1" r="3.6"/>
+<path class="line" stroke="#00b894" d="M67.6 281.9L75.2 271.7L90.4 253.1L120.8 222.4L181.6 173.1L242.4 135.9L303.2 116.4L364.0 112.7"/>
+<circle fill="#00b894" cx="67.6" cy="281.9" r="3.6"/>
+<circle fill="#00b894" cx="75.2" cy="271.7" r="3.6"/>
+<circle fill="#00b894" cx="90.4" cy="253.1" r="3.6"/>
+<circle fill="#00b894" cx="120.8" cy="222.4" r="3.6"/>
+<circle fill="#00b894" cx="181.6" cy="173.1" r="3.6"/>
+<circle fill="#00b894" cx="242.4" cy="135.9" r="3.6"/>
+<circle fill="#00b894" cx="303.2" cy="116.4" r="3.6"/>
+<circle fill="#00b894" cx="364.0" cy="112.7" r="3.6"/>
+<path class="line" stroke="#f47230" d="M67.6 272.6L75.2 254.9L90.4 219.6L120.8 166.6L181.6 113.6L242.4 117.3L303.2 112.7L364.0 112.7"/>
+<circle fill="#f47230" cx="67.6" cy="272.6" r="3.6"/>
+<circle fill="#f47230" cx="75.2" cy="254.9" r="3.6"/>
+<circle fill="#f47230" cx="90.4" cy="219.6" r="3.6"/>
+<circle fill="#f47230" cx="120.8" cy="166.6" r="3.6"/>
+<circle fill="#f47230" cx="181.6" cy="113.6" r="3.6"/>
+<circle fill="#f47230" cx="242.4" cy="117.3" r="3.6"/>
+<circle fill="#f47230" cx="303.2" cy="112.7" r="3.6"/>
+<circle fill="#f47230" cx="364.0" cy="112.7" r="3.6"/>
+<text class="h" x="396" y="84">Memory, MiB used by Traefik</text>
+<path class="axis" d="M440 294.0H744"/>
+<text x="433" y="298.0" text-anchor="end">0</text>
+<path class="grid" d="M440 247.5H744"/>
+<text x="433" y="251.5" text-anchor="end">125</text>
+<path class="grid" d="M440 201.0H744"/>
+<text x="433" y="205.0" text-anchor="end">250</text>
+<path class="grid" d="M440 154.5H744"/>
+<text x="433" y="158.5" text-anchor="end">375</text>
+<path class="grid" d="M440 108.0H744"/>
+<text x="433" y="112.0" text-anchor="end">500</text>
+<text x="440.0" y="311" text-anchor="middle">0</text>
+<text x="516.0" y="311" text-anchor="middle">250</text>
+<text x="592.0" y="311" text-anchor="middle">500</text>
+<text x="668.0" y="311" text-anchor="middle">750</text>
+<text x="744.0" y="311" text-anchor="middle">1,000</text>
+<text x="592" y="328" text-anchor="middle">concurrent clients</text>
+<path class="line" stroke="#7a7f8c" d="M447.6 282.1L455.2 281.0L470.4 281.4L500.8 281.0L561.6 279.9L622.4 279.5L683.2 254.2L744.0 263.1"/>
+<circle fill="#7a7f8c" cx="447.6" cy="282.1" r="3.6"/>
+<circle fill="#7a7f8c" cx="455.2" cy="281.0" r="3.6"/>
+<circle fill="#7a7f8c" cx="470.4" cy="281.4" r="3.6"/>
+<circle fill="#7a7f8c" cx="500.8" cy="281.0" r="3.6"/>
+<circle fill="#7a7f8c" cx="561.6" cy="279.9" r="3.6"/>
+<circle fill="#7a7f8c" cx="622.4" cy="279.5" r="3.6"/>
+<circle fill="#7a7f8c" cx="683.2" cy="254.2" r="3.6"/>
+<circle fill="#7a7f8c" cx="744.0" cy="263.1" r="3.6"/>
+<path class="line" stroke="#257de0" d="M447.6 281.0L455.2 280.6L470.4 280.2L500.8 280.2L561.6 279.1L622.4 278.7L683.2 269.1L744.0 275.0"/>
+<circle fill="#257de0" cx="447.6" cy="281.0" r="3.6"/>
+<circle fill="#257de0" cx="455.2" cy="280.6" r="3.6"/>
+<circle fill="#257de0" cx="470.4" cy="280.2" r="3.6"/>
+<circle fill="#257de0" cx="500.8" cy="280.2" r="3.6"/>
+<circle fill="#257de0" cx="561.6" cy="279.1" r="3.6"/>
+<circle fill="#257de0" cx="622.4" cy="278.7" r="3.6"/>
+<circle fill="#257de0" cx="683.2" cy="269.1" r="3.6"/>
+<circle fill="#257de0" cx="744.0" cy="275.0" r="3.6"/>
+<path class="line" stroke="#00b894" d="M447.6 251.6L455.2 250.8L470.4 250.5L500.8 249.4L561.6 229.3L622.4 198.8L683.2 160.1L744.0 137.4"/>
+<circle fill="#00b894" cx="447.6" cy="251.6" r="3.6"/>
+<circle fill="#00b894" cx="455.2" cy="250.8" r="3.6"/>
+<circle fill="#00b894" cx="470.4" cy="250.5" r="3.6"/>
+<circle fill="#00b894" cx="500.8" cy="249.4" r="3.6"/>
+<circle fill="#00b894" cx="561.6" cy="229.3" r="3.6"/>
+<circle fill="#00b894" cx="622.4" cy="198.8" r="3.6"/>
+<circle fill="#00b894" cx="683.2" cy="160.1" r="3.6"/>
+<circle fill="#00b894" cx="744.0" cy="137.4" r="3.6"/>
+<path class="line" stroke="#f47230" d="M447.6 249.7L455.2 249.7L470.4 240.8L500.8 228.5L561.6 192.1L622.4 164.5L683.2 142.2L744.0 121.8"/>
+<circle fill="#f47230" cx="447.6" cy="249.7" r="3.6"/>
+<circle fill="#f47230" cx="455.2" cy="249.7" r="3.6"/>
+<circle fill="#f47230" cx="470.4" cy="240.8" r="3.6"/>
+<circle fill="#f47230" cx="500.8" cy="228.5" r="3.6"/>
+<circle fill="#f47230" cx="561.6" cy="192.1" r="3.6"/>
+<circle fill="#f47230" cx="622.4" cy="164.5" r="3.6"/>
+<circle fill="#f47230" cx="683.2" cy="142.2" r="3.6"/>
+<circle fill="#f47230" cx="744.0" cy="121.8" r="3.6"/>
+<text class="h" x="16" y="360">Response time, p95 (log scale)</text>
+<path class="axis" d="M60 570.0H364"/>
+<text x="53" y="574.0" text-anchor="end">0.1 ms</text>
+<path class="grid" d="M60 523.5H364"/>
+<text x="53" y="527.5" text-anchor="end">1 ms</text>
+<path class="grid" d="M60 477.0H364"/>
+<text x="53" y="481.0" text-anchor="end">10 ms</text>
+<path class="grid" d="M60 430.5H364"/>
+<text x="53" y="434.5" text-anchor="end">100 ms</text>
+<path class="grid" d="M60 384.0H364"/>
+<text x="53" y="388.0" text-anchor="end">1 s</text>
+<text x="60.0" y="587" text-anchor="middle">0</text>
+<text x="136.0" y="587" text-anchor="middle">250</text>
+<text x="212.0" y="587" text-anchor="middle">500</text>
+<text x="288.0" y="587" text-anchor="middle">750</text>
+<text x="364.0" y="587" text-anchor="middle">1,000</text>
+<text x="212" y="604" text-anchor="middle">concurrent clients</text>
+<path class="line" stroke="#7a7f8c" d="M67.6 539.2L75.2 541.0L90.4 542.5L120.8 543.0L181.6 542.0L242.4 537.9L303.2 534.5L364.0 531.9"/>
+<circle fill="#7a7f8c" cx="67.6" cy="539.2" r="3.6"/>
+<circle fill="#7a7f8c" cx="75.2" cy="541.0" r="3.6"/>
+<circle fill="#7a7f8c" cx="90.4" cy="542.5" r="3.6"/>
+<circle fill="#7a7f8c" cx="120.8" cy="543.0" r="3.6"/>
+<circle fill="#7a7f8c" cx="181.6" cy="542.0" r="3.6"/>
+<circle fill="#7a7f8c" cx="242.4" cy="537.9" r="3.6"/>
+<circle fill="#7a7f8c" cx="303.2" cy="534.5" r="3.6"/>
+<circle fill="#7a7f8c" cx="364.0" cy="531.9" r="3.6"/>
+<path class="line" stroke="#257de0" d="M67.6 532.5L75.2 532.8L90.4 536.7L120.8 536.3L181.6 535.2L242.4 533.2L303.2 529.3L364.0 528.5"/>
+<circle fill="#257de0" cx="67.6" cy="532.5" r="3.6"/>
+<circle fill="#257de0" cx="75.2" cy="532.8" r="3.6"/>
+<circle fill="#257de0" cx="90.4" cy="536.7" r="3.6"/>
+<circle fill="#257de0" cx="120.8" cy="536.3" r="3.6"/>
+<circle fill="#257de0" cx="181.6" cy="535.2" r="3.6"/>
+<circle fill="#257de0" cx="242.4" cy="533.2" r="3.6"/>
+<circle fill="#257de0" cx="303.2" cy="529.3" r="3.6"/>
+<circle fill="#257de0" cx="364.0" cy="528.5" r="3.6"/>
+<path class="line" stroke="#00b894" d="M67.6 525.0L75.2 527.0L90.4 526.5L120.8 519.7L181.6 481.1L242.4 442.6L303.2 429.4L364.0 426.2"/>
+<circle fill="#00b894" cx="67.6" cy="525.0" r="3.6"/>
+<circle fill="#00b894" cx="75.2" cy="527.0" r="3.6"/>
+<circle fill="#00b894" cx="90.4" cy="526.5" r="3.6"/>
+<circle fill="#00b894" cx="120.8" cy="519.7" r="3.6"/>
+<circle fill="#00b894" cx="181.6" cy="481.1" r="3.6"/>
+<circle fill="#00b894" cx="242.4" cy="442.6" r="3.6"/>
+<circle fill="#00b894" cx="303.2" cy="429.4" r="3.6"/>
+<circle fill="#00b894" cx="364.0" cy="426.2" r="3.6"/>
+<path class="line" stroke="#f47230" d="M67.6 512.9L75.2 513.4L90.4 488.9L120.8 466.6L181.6 427.1L242.4 419.2L303.2 412.8L364.0 409.1"/>
+<circle fill="#f47230" cx="67.6" cy="512.9" r="3.6"/>
+<circle fill="#f47230" cx="75.2" cy="513.4" r="3.6"/>
+<circle fill="#f47230" cx="90.4" cy="488.9" r="3.6"/>
+<circle fill="#f47230" cx="120.8" cy="466.6" r="3.6"/>
+<circle fill="#f47230" cx="181.6" cy="427.1" r="3.6"/>
+<circle fill="#f47230" cx="242.4" cy="419.2" r="3.6"/>
+<circle fill="#f47230" cx="303.2" cy="412.8" r="3.6"/>
+<circle fill="#f47230" cx="364.0" cy="409.1" r="3.6"/>
+<text class="h" x="396" y="360">Requests answered per second</text>
+<path class="axis" d="M440 570.0H744"/>
+<text x="433" y="574.0" text-anchor="end">0</text>
+<path class="grid" d="M440 523.5H744"/>
+<text x="433" y="527.5" text-anchor="end">2,500</text>
+<path class="grid" d="M440 477.0H744"/>
+<text x="433" y="481.0" text-anchor="end">5,000</text>
+<path class="grid" d="M440 430.5H744"/>
+<text x="433" y="434.5" text-anchor="end">7,500</text>
+<path class="grid" d="M440 384.0H744"/>
+<text x="433" y="388.0" text-anchor="end">10,000</text>
+<text x="440.0" y="587" text-anchor="middle">0</text>
+<text x="516.0" y="587" text-anchor="middle">250</text>
+<text x="592.0" y="587" text-anchor="middle">500</text>
+<text x="668.0" y="587" text-anchor="middle">750</text>
+<text x="744.0" y="587" text-anchor="middle">1,000</text>
+<text x="592" y="604" text-anchor="middle">concurrent clients</text>
+<path class="line" stroke="#7a7f8c" d="M447.6 565.4L455.2 560.8L470.4 551.6L500.8 533.2L561.6 496.5L622.4 459.7L683.2 422.7L744.0 386.0"/>
+<circle fill="#7a7f8c" cx="447.6" cy="565.4" r="3.6"/>
+<circle fill="#7a7f8c" cx="455.2" cy="560.8" r="3.6"/>
+<circle fill="#7a7f8c" cx="470.4" cy="551.6" r="3.6"/>
+<circle fill="#7a7f8c" cx="500.8" cy="533.2" r="3.6"/>
+<circle fill="#7a7f8c" cx="561.6" cy="496.5" r="3.6"/>
+<circle fill="#7a7f8c" cx="622.4" cy="459.7" r="3.6"/>
+<circle fill="#7a7f8c" cx="683.2" cy="422.7" r="3.6"/>
+<circle fill="#7a7f8c" cx="744.0" cy="386.0" r="3.6"/>
+<path class="line" stroke="#257de0" d="M447.6 565.4L455.2 560.8L470.4 551.6L500.8 533.2L561.6 496.4L622.4 459.6L683.2 422.7L744.0 385.9"/>
+<circle fill="#257de0" cx="447.6" cy="565.4" r="3.6"/>
+<circle fill="#257de0" cx="455.2" cy="560.8" r="3.6"/>
+<circle fill="#257de0" cx="470.4" cy="551.6" r="3.6"/>
+<circle fill="#257de0" cx="500.8" cy="533.2" r="3.6"/>
+<circle fill="#257de0" cx="561.6" cy="496.4" r="3.6"/>
+<circle fill="#257de0" cx="622.4" cy="459.6" r="3.6"/>
+<circle fill="#257de0" cx="683.2" cy="422.7" r="3.6"/>
+<circle fill="#257de0" cx="744.0" cy="385.9" r="3.6"/>
+<path class="line" stroke="#00b894" d="M447.6 565.4L455.2 560.8L470.4 551.6L500.8 533.2L561.6 496.4L622.4 459.9L683.2 440.9L744.0 435.1"/>
+<circle fill="#00b894" cx="447.6" cy="565.4" r="3.6"/>
+<circle fill="#00b894" cx="455.2" cy="560.8" r="3.6"/>
+<circle fill="#00b894" cx="470.4" cy="551.6" r="3.6"/>
+<circle fill="#00b894" cx="500.8" cy="533.2" r="3.6"/>
+<circle fill="#00b894" cx="561.6" cy="496.4" r="3.6"/>
+<circle fill="#00b894" cx="622.4" cy="459.9" r="3.6"/>
+<circle fill="#00b894" cx="683.2" cy="440.9" r="3.6"/>
+<circle fill="#00b894" cx="744.0" cy="435.1" r="3.6"/>
+<path class="line" stroke="#f47230" d="M447.6 565.4L455.2 560.8L470.4 551.6L500.8 533.3L561.6 513.2L622.4 514.1L683.2 515.2L744.0 540.7"/>
+<circle fill="#f47230" cx="447.6" cy="565.4" r="3.6"/>
+<circle fill="#f47230" cx="455.2" cy="560.8" r="3.6"/>
+<circle fill="#f47230" cx="470.4" cy="551.6" r="3.6"/>
+<circle fill="#f47230" cx="500.8" cy="533.3" r="3.6"/>
+<circle fill="#f47230" cx="561.6" cy="513.2" r="3.6"/>
+<circle fill="#f47230" cx="622.4" cy="514.1" r="3.6"/>
+<circle fill="#f47230" cx="683.2" cy="515.2" r="3.6"/>
+<circle fill="#f47230" cx="744.0" cy="540.7" r="3.6"/>
+</svg>

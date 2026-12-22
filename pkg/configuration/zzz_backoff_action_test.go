@@ -77,12 +77,12 @@ func TestValidateParams_backOffActionsAndLapiPeriod(t *testing.T) {
 		"BouncerAppsecBackOffAction": func(cfg *Config, action string) { cfg.BouncerAppsecBackOffAction = action },
 		"BouncerModsecBackOffAction": func(cfg *Config, action string) { cfg.BouncerModsecBackOffAction = action },
 	}
-	log := logger.New("ERROR", "")
+	log := logger.New("ERROR")
 	for field, set := range setters {
 		t.Run(field+" unknown value fails", func(t *testing.T) {
 			cfg := getMinimalConfig()
 			set(cfg, "block")
-			err := ValidateParams(cfg, log)
+			_, err := ValidateParams(cfg, log)
 			if err == nil || !strings.Contains(err.Error(), field) {
 				t.Fatalf("err=%v want one naming %s", err, field)
 			}
@@ -90,7 +90,7 @@ func TestValidateParams_backOffActionsAndLapiPeriod(t *testing.T) {
 		t.Run(field+" captcha without a captcha instance fails", func(t *testing.T) {
 			cfg := getMinimalConfig()
 			set(cfg, FailureActionCaptcha)
-			err := ValidateParams(cfg, log)
+			_, err := ValidateParams(cfg, log)
 			if err == nil || !strings.Contains(err.Error(), field+": captcha requires a captcha instance name") {
 				t.Fatalf("err=%v want the captcha-instance error for %s", err, field)
 			}
@@ -99,14 +99,14 @@ func TestValidateParams_backOffActionsAndLapiPeriod(t *testing.T) {
 			cfg := getMinimalConfig()
 			withCaptchaOwner(cfg)
 			set(cfg, FailureActionCaptcha)
-			if err := ValidateParams(cfg, log); err != nil {
+			if _, err := ValidateParams(cfg, log); err != nil {
 				t.Fatalf("err=%v want nil", err)
 			}
 		})
 		t.Run(field+" empty passes", func(t *testing.T) {
 			cfg := getMinimalConfig()
 			set(cfg, "")
-			if err := ValidateParams(cfg, log); err != nil {
+			if _, err := ValidateParams(cfg, log); err != nil {
 				t.Fatalf("err=%v want nil", err)
 			}
 		})
@@ -114,7 +114,7 @@ func TestValidateParams_backOffActionsAndLapiPeriod(t *testing.T) {
 	t.Run("negative LAPI period fails", func(t *testing.T) {
 		cfg := getMinimalConfig()
 		cfg.LapiUnhealthyBackOffPeriodSecs = -1
-		err := ValidateParams(cfg, log)
+		_, err := ValidateParams(cfg, log)
 		if err == nil || !strings.Contains(err.Error(), "LapiUnhealthyBackOffPeriodSecs: cannot be less than 0") {
 			t.Fatalf("err=%v want LapiUnhealthyBackOffPeriodSecs below 0", err)
 		}
@@ -122,7 +122,7 @@ func TestValidateParams_backOffActionsAndLapiPeriod(t *testing.T) {
 	t.Run("zero LAPI period passes", func(t *testing.T) {
 		cfg := getMinimalConfig()
 		cfg.LapiUnhealthyBackOffPeriodSecs = 0
-		if err := ValidateParams(cfg, log); err != nil {
+		if _, err := ValidateParams(cfg, log); err != nil {
 			t.Fatalf("err=%v want nil", err)
 		}
 	})
@@ -130,7 +130,7 @@ func TestValidateParams_backOffActionsAndLapiPeriod(t *testing.T) {
 		cfg := getMinimalConfig()
 		cfg.LapiMode = StreamMode
 		cfg.LapiUnhealthyBackOffPeriodSecs = 30
-		if err := ValidateParams(cfg, log); err != nil {
+		if _, err := ValidateParams(cfg, log); err != nil {
 			t.Fatalf("err=%v want nil", err)
 		}
 	})

@@ -21,7 +21,7 @@ http:
         bouncer:
           appsecEnabled: "true"
           appsecHost: crowdsec:7422
-          appsecHttpTimeoutSeconds: "30"
+          appsecHttpTimeout: "30s"
           bouncerActionRules:
             - name: api-no-captcha
               path: ^/bypass-captcha/api/
@@ -45,7 +45,7 @@ http:
           captchaSiteKey: e2e-dummy-site
           lapiEnabled: "true"
           lapiHost: crowdsec:8080
-          lapiHttpTimeoutSeconds: "30"
+          lapiHttpTimeout: "30s"
           lapiKey: "c51a1c7000000000000000000000001c"
           lapiMetricsUpdateIntervalSeconds: "10"
           lapiMode: none
@@ -79,7 +79,7 @@ http:
           captchaSiteKey: e2e-dummy-site
           lapiEnabled: "true"
           lapiHost: crowdsec:8080
-          lapiHttpTimeoutSeconds: "30"
+          lapiHttpTimeout: "30s"
           lapiKey: "c51a1c7000000000000000000000001d"
           lapiMode: none
           lapiUpdateIntervalSeconds: "5"

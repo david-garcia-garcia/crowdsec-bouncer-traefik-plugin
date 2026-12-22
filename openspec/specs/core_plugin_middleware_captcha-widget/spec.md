@@ -31,17 +31,17 @@ Captcha construction SHALL pair one widget with one verifier. `New` SHALL be the
 - **THEN** `Validate` returns `Reject`
 
 ### Requirement: ServeHTTP render, retry, and omit-boot
-On `Pass`, the challenge handler SHALL mint `crowdsec_captcha_gate`, set the remediation header to `captcha:solved` when configured, and respond `302 Found` to the request URL. `captcha:solved` SHALL NOT take a third field. On `None` or error, it SHALL render the challenge with the boot script and set the remediation header to the caller-supplied challenge-page value when configured. On `Reject` when the widget allows retry, it SHALL render the challenge with the boot script and the same caller-supplied header value. On `Reject` when the widget does not allow retry, it SHALL render the same page with the boot script omitted and the same caller-supplied header value. ServeHTTP MUST NOT hard-code `captcha` or `solved-captcha` as the challenge-page value. ServeHTTP MUST NOT import plugin origins or the closed reason table.
+On `Pass`, the challenge handler SHALL mint `crowdsec_captcha_gate`, set the remediation header to `a=captcha,r=solved` when configured, and respond `302 Found` to the request URL. On `None` or error, it SHALL render the challenge with the boot script and set the remediation header to the caller-supplied challenge-page value when configured. On `Reject` when the widget allows retry, it SHALL render the challenge with the boot script and the same caller-supplied header value. On `Reject` when the widget does not allow retry, it SHALL render the same page with the boot script omitted and the same caller-supplied header value. ServeHTTP MUST NOT hard-code `captcha` or `solved-captcha` as the challenge-page value. ServeHTTP MUST NOT import plugin origins or the closed reason table.
 
 #### Scenario: Pass still mints the gate and redirects
 - **WHEN** `Validate` returns `Pass`
 - **THEN** the response status is 302
 - **AND** the response sets `crowdsec_captcha_gate`
 
-#### Scenario: Pass header is captcha:solved
+#### Scenario: Pass header is a=captcha,r=solved
 - **WHEN** `Validate` returns `Pass`
 - **AND** the remediation header name is configured
-- **THEN** that header value is `captcha:solved`
+- **THEN** that header value is `a=captcha,r=solved`
 
 #### Scenario: Checkbox reject re-renders with boot
 - **WHEN** `Validate` returns `Reject`
@@ -75,7 +75,7 @@ When the provider is `recaptcha-enterprise` and the key type is `checkbox`, the 
 - **AND** the page does not draw a `g-recaptcha` checkbox
 
 ### Requirement: Stock template placeholders
-The stock `captcha.html` SHALL stay one file. Template data SHALL keep `SiteKey`, `FrontendJS`, `FrontendKey`, and `ChallengeURL`, and SHALL gain `BootScript`, `Action`, and `DrawCheckbox`. `DrawCheckbox` SHALL be non-empty when the checkbox div should render. A replaced template that omits the new keys SHALL still work for checkbox when `FrontendJS` is the enterprise script. A replaced template that wants a score key MUST include the boot placeholder.
+The stock `captcha.html` SHALL stay one file. Template data SHALL have `SiteKey`, `FrontendJS`, `FrontendKey`, `ChallengeURL`, `BootScript`, `Action`, and `DrawCheckbox`. `DrawCheckbox` SHALL be non-empty when the checkbox div should render. A replaced template that omits `BootScript`, `Action`, and `DrawCheckbox` SHALL work for checkbox when `FrontendJS` is the enterprise script. A replaced template that wants a score key MUST include the boot placeholder.
 
 #### Scenario: Checkbox still works without new placeholders
 - **WHEN** the operator uses a template that only has `SiteKey`, `FrontendJS`, `FrontendKey`, and the `g-recaptcha` div
@@ -87,7 +87,7 @@ The stock `captcha.html` SHALL stay one file. Template data SHALL keep `SiteKey`
 - **THEN** the page includes the score boot script from `BootScript`
 
 ### Requirement: New pairs eucaptcha widget with the eucaptcha verifier
-When the provider is `eucaptcha`, captcha construction SHALL pair a Widget with script URL `https://cdn.eu-captcha.eu/verify.js`, class `eu-captcha`, token field `eu-captcha-response`, and retry after reject, together with the eucaptcha verifier. `New` SHALL be the only switch that names `eucaptcha`. The request path MUST NOT compare the provider string. Construction MUST NOT store `eucaptcha` in the siteverify `infoProviders` map. Stock `captcha.html` SHALL stay one file and MUST NOT gain a hardcoded `eu-captcha-response` input. Eucaptcha verify HTTP stays on `core_plugin_middleware_captcha-eucaptcha-verify`.
+When the provider is `eucaptcha`, captcha construction SHALL pair a Widget with script URL `https://cdn.eu-captcha.eu/verify.js`, class `eu-captcha`, token field `eu-captcha-response`, and retry after reject, together with the eucaptcha verifier. `New` SHALL be the only switch that names `eucaptcha`. The request path MUST NOT compare the provider string. Construction MUST NOT store `eucaptcha` in the siteverify `infoProviders` map. Stock `captcha.html` SHALL stay one file and MUST NOT have a hardcoded `eu-captcha-response` input. Eucaptcha verify HTTP stays on `core_plugin_middleware_captcha-eucaptcha-verify`.
 
 #### Scenario: Eucaptcha challenge loads verify.js and eu-captcha
 - **WHEN** the provider is `eucaptcha`

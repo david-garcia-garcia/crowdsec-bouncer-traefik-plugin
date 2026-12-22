@@ -64,7 +64,7 @@ A missing subscribed LAPI client SHALL use this router's LAPI failure action. A 
 #### Scenario: Missing ModSec uses the ModSec failure action
 - **WHEN** the bouncer subscribes to ModSec, ModSec is not published, and `bouncerModsecFailureAction` is `ban`
 - **AND** the request reaches ModSec
-- **THEN** the response is the ban template with `ban:modsec-failure`
+- **THEN** the response is the ban template with `a=ban,r=modsec-failure`
 
 #### Scenario: Missing ModSec with the default passes
 - **WHEN** the bouncer subscribes to ModSec, ModSec is not published, and `bouncerModsecFailureAction` is omitted
@@ -78,7 +78,7 @@ A missing subscribed LAPI client SHALL use this router's LAPI failure action. A 
 - **AND** no WARN is logged for the request itself
 
 ### Requirement: Bouncer does not own the stream ticker
-The per-router bouncer SHALL handle request policy (trusted IPs, ban/captcha pages, whether AppSec runs on pass, action rules, LAPI failure action, Redis fail-closed, and live-cache TTL) and MUST NOT start a process-wide stream ticker. Stream polling remains on the LAPI Client opened by an owner middleware.
+The per-router bouncer SHALL handle request policy (trusted IPs, ban/captcha pages, whether AppSec runs on pass, action rules, LAPI failure action, LAPI Redis failure action, and live-cache TTL) and MUST NOT start a process-wide stream ticker. Stream polling remains on the LAPI Client opened by an owner middleware.
 
 #### Scenario: Second subscriber does not start a second ticker
 - **WHEN** two bouncing middlewares subscribe to the same published LAPI stream client
@@ -115,11 +115,11 @@ The per-router bouncer SHALL handle request policy (trusted IPs, ban/captcha pag
 - **WHEN** `New` succeeds with a `lapiKey` that resolves from a file and a lower-case `logLevel`
 - **THEN** the caller's `*Config` still holds the unresolved key and the original `logLevel`
 
-### Requirement: Captcha siteverify Timeout is the effective captcha seconds
-When an owning middleware constructs the captcha provider `http.Client`, that client’s `Timeout` SHALL be `config.CaptchaSiteverifyHTTPTimeoutSeconds` seconds. It MUST NOT read a shared or inherited timeout. Subscribers SHALL use the published client and MUST NOT construct a second siteverify client from leftover keys. `pkg/captcha` SHALL keep local parameter names (`siteKey`, `secretKey`, `gateSecret`); the owner SHALL pass `CaptchaSiteKey` into those arguments and MUST NOT grow a `bouncer` field on captcha.
+### Requirement: Captcha siteverify Timeout is the captcha duration
+When an owning middleware constructs the captcha provider `http.Client`, that client’s `Timeout` SHALL be the parsed `config.CaptchaSiteverifyHTTPTimeout`. The captcha instance identity SHALL carry that parsed `time.Duration`. It MUST NOT read a shared or inherited timeout. Subscribers SHALL use the published client and MUST NOT construct a second siteverify client from leftover keys. `pkg/captcha` SHALL keep local parameter names (`siteKey`, `secretKey`, `gateSecret`); the owner SHALL pass `CaptchaSiteKey` into those arguments and MUST NOT grow a `bouncer` field on captcha.
 
 #### Scenario: Captcha knob sets siteverify Timeout
-- **WHEN** a captcha owner Opens with a captcha provider set and `CaptchaSiteverifyHTTPTimeoutSeconds` 1
+- **WHEN** a captcha owner Opens with a captcha provider set and `captchaSiteverifyHttpTimeout` `1s`
 - **THEN** the stored captcha siteverify `http.Client` Timeout is 1 second
 
 #### Scenario: Captcha omit uses the captcha default
@@ -160,23 +160,23 @@ When `lapiMode` is live, stream, or alone, and no matching action rule skipped L
 - **AND** it calls `LiveLookup` for kind and origin
 
 ### Requirement: Client disconnect during AppSec body buffer is not a ban
-When AppSec `Query` returns `ErrClientDisconnected`, the bouncer SHALL stop without calling origin, SHALL NOT write a ban template or `BouncerRemediationStatusCode`, and SHALL NOT increment LAPI dropped-request metrics. It SHALL log the disconnect at TRACE only. When `bouncerRemediationHeadersCustomName` is set, it SHALL set that response header to `error:client-disconnected` (kind `error`, reason `client-disconnected`; no third field) and MUST NOT call `WriteHeader`. `bouncerAppsecFailureAction` SHALL NOT change this path.
+When AppSec `Query` returns `ErrClientDisconnected`, the bouncer SHALL stop without calling origin, SHALL NOT write a ban template or `BouncerRemediationStatusCode`, and SHALL NOT increment LAPI dropped-request metrics. It SHALL log the disconnect at TRACE only. When `bouncerRemediationHeadersCustomName` is set, it SHALL set that response header to `a=error,r=client-disconnected` (kind `error`, reason `client-disconnected`) and MUST NOT call `WriteHeader`. `bouncerAppsecFailureAction` SHALL NOT change this path.
 
 #### Scenario: Canceled upload is not a CrowdSec 403
 - **WHEN** AppSec is enabled and the client disconnects while the readable body is buffered
 - **THEN** origin is not called
 - **AND** the response is not a ban
-- **AND** if `bouncerRemediationHeadersCustomName` is `X-Remediation` the response header value is `error:client-disconnected`
+- **AND** if `bouncerRemediationHeadersCustomName` is `X-Remediation` the response header value is `a=error,r=client-disconnected`
 
 ### Requirement: Client body read failure during AppSec body buffer is a 400, not a ban
-When AppSec `Query` returns `ErrClientBodyRead`, the bouncer SHALL answer HTTP 400 `Bad Request` without calling origin. It SHALL NOT write a ban template or `BouncerRemediationStatusCode`, and SHALL NOT increment LAPI dropped-request metrics. It SHALL log the read error at DEBUG. When `bouncerRemediationHeadersCustomName` is set, it SHALL set that response header to `error:client-body-read` (kind `error`, reason `client-body-read`; no third field). `bouncerAppsecFailureAction` SHALL NOT change this path.
+When AppSec `Query` returns `ErrClientBodyRead`, the bouncer SHALL answer HTTP 400 `Bad Request` without calling origin. It SHALL NOT write a ban template or `BouncerRemediationStatusCode`, and SHALL NOT increment LAPI dropped-request metrics. It SHALL log the read error at DEBUG. When `bouncerRemediationHeadersCustomName` is set, it SHALL set that response header to `a=error,r=client-body-read` (kind `error`, reason `client-body-read`). `bouncerAppsecFailureAction` SHALL NOT change this path.
 
 #### Scenario: Slow upload past the read timeout is not a CrowdSec 403
 - **WHEN** AppSec is enabled and the readable body cannot be read whole while the client is still connected
 - **THEN** origin is not called
 - **AND** the response is HTTP 400, not a ban
 - **AND** no dropped request is counted
-- **AND** if `bouncerRemediationHeadersCustomName` is `X-Remediation` the response header value is `error:client-body-read`
+- **AND** if `bouncerRemediationHeadersCustomName` is `X-Remediation` the response header value is `a=error,r=client-body-read`
 
 ### Requirement: Captcha verdict without a published client is a ban
 When the remediation kind is captcha and the loaded captcha binding is empty or not valid, the bouncer SHALL remediate as a ban. It MUST NOT construct a fallback local captcha client on the request path or in `bouncer.New`. A bounce-only middleware MUST NOT build a captcha client from leftover `captcha*` owner-read keys.
@@ -192,7 +192,7 @@ When the remediation kind is captcha and the loaded captcha binding is empty or 
 - **AND** a captcha verdict remediates as a ban
 
 ### Requirement: Remediation header is not stored on the shared captcha client
-The remediation header name SHALL stay on the Bouncer (`bouncerRemediationHeadersCustomName`). Challenge page, solved redirect, and captcha-kind responses SHALL write this router's header. The published `captcha.Client` MUST NOT store a remediation header copied from the owner. The bouncer SHALL pass the already-formatted challenge-page value into `ServeHTTP`. Pass 302 and Check-true form POST SHALL write `captcha:solved` inside captcha. Captcha MUST NOT import plugin origins or the closed reason table.
+The remediation header name SHALL stay on the Bouncer (`bouncerRemediationHeadersCustomName`). Challenge page, solved redirect, and captcha-kind responses SHALL write this router's header. The published `captcha.Client` MUST NOT store a remediation header copied from the owner. The bouncer SHALL pass the already-formatted challenge-page value into `ServeHTTP`. Pass 302 and Check-true form POST SHALL write `a=captcha,r=solved` inside captcha. Captcha MUST NOT import plugin origins or the closed reason table.
 
 #### Scenario: Subscriber uses its own header name
 - **WHEN** the owner sets `bouncerRemediationHeadersCustomName` to `X-Owner` and a subscriber of that captcha name sets `X-Route`
@@ -251,87 +251,117 @@ When the bouncer writes the operator ban page, the response SHALL set `Cache-Con
 - **WHEN** `handleBanServeHTTP` writes a ban and the ban template is nil
 - **THEN** `Cache-Control` is `no-cache, no-store`
 
+### Requirement: Bans carry no Retry-After
+The bouncer MUST NOT add `Retry-After` to a ban it writes (`handleBanServeHTTP`, `handleBanStatusServeHTTP`), whatever the status code, 429 included, and whatever decided the ban: a LAPI decision in any mode and scope, an AppSec ban verdict (including `http_status` 429 from AppSec `RateLimit()`), a failure or backoff action, an action rule, or a captcha served as a ban. The plugin MUST NOT derive a retry time from a decision's `duration`.
+
+The plugin sends `Retry-After` only when its source gives a retry time: a rate-limit bucket's `ratelimit` answer carries the counter's next admit (`core_plugin_ratelimit_buckets`), and `answerRateLimit` sets it before it calls `handleBanStatusServeHTTP`. A response relayed from AppSec (`user_headers`) or from the ModSecurity sidecar keeps the headers that source sent, `Retry-After` included.
+
+This is a design decision. Sending the time left on a LAPI ban was evaluated and not adopted: fork PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/229, upstream PRs https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/pull/439 and https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/pull/443, upstream issue https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/issues/444. The reasons:
+- A decision's time left is not a retry time. It is too short when another decision outlives the one served: the lookup keeps one decision per request, and an Ip ban hides a longer Range or header-scope ban. It is too long when a decision is deleted early (`cscli decisions delete`), so a client that honours it stays away after an unban.
+- It tells an attacker exactly when the ban ends.
+- RFC 6585 makes `Retry-After` optional on 429.
+- It needs the decision end carried through the store (memory slot, Redis value, lookup signatures) for a header that only routers answering bans with 429 would send.
+
+A change that sends `Retry-After` on a ban needs a source that gives a real retry time, not a decision end.
+
+#### Scenario: LAPI ban answered 429 has no Retry-After
+- **WHEN** `bouncerRemediationStatusCode` is 429
+- **AND** a stored Ip ban with an hour left matches the client
+- **THEN** the response is 429
+- **AND** it has no `Retry-After` header, on GET and on HEAD
+
+#### Scenario: AppSec rate-limit ban has no Retry-After
+- **WHEN** AppSec answers `{"action":"ban","http_status":429}`
+- **THEN** the response is 429 with the operator ban page
+- **AND** it has no `Retry-After` header
+
+#### Scenario: A rate-limit answer keeps its Retry-After
+- **WHEN** a `ratelimit` bucket answers a request over its limit with `rateLimitResponseHeaders` true
+- **THEN** the response carries `Retry-After` with the counter's next admit (`core_plugin_ratelimit_buckets`)
+
 ### Requirement: Structured remediation header values
 
-When `bouncerRemediationHeadersCustomName` is non-empty, each remediating response this bouncer writes SHALL set that header to a structured value `kind:reason` or `kind:reason:origin`. `:` is the field separator. Consumers SHALL split at most three fields. There is no space after `:`. Empty header name SHALL still omit the header. Pass, skip-to-next from action rules, trusted IP, failure-action passthrough, backoff-action passthrough, remap-to-pass, widget-asset passthrough, valid gate-cookie origin GET, disabled bouncer, and startup 503 MUST NOT set this header. The plugin MUST NOT emit `allow: pass`. The plugin MUST NOT add a public config key for this header.
+When `bouncerRemediationHeadersCustomName` is non-empty, each remediating response this bouncer writes SHALL set that header to a Structured Fields Dictionary (RFC 9651) with one-letter keys, members joined by `,` with no space: `a=<kind>,r=<reason>`, then `o=<origin>` or `b=<bucket>` when the reason carries one. Each value SHALL be a token when it is one (a letter or `*` first, then tchar, `:` or `/`), otherwise a quoted string with `\` and `"` escaped. Bytes a string cannot hold (controls, DEL, non-ASCII) SHALL be dropped and surrounding spaces trimmed; a member left empty SHALL be omitted, and an empty kind or reason SHALL omit the header. An AppSec action outside the closed table SHALL be the `a` value, serialized the same way. Consumers SHALL read members by key, not by position. Empty header name SHALL still omit the header. Pass, skip-to-next from action rules, trusted IP, failure-action passthrough, backoff-action passthrough, remap-to-pass, widget-asset passthrough, valid gate-cookie origin GET, disabled bouncer, and startup 503 MUST NOT set this header. The plugin MUST NOT emit `allow: pass`. The plugin MUST NOT add a public config key for this header.
 
-Closed reasons never take a third field, except `lapi` (the metrics origin) and `ratelimit` (the bucket name). The closed vocabulary is:
+Only two reasons carry an extra member: `lapi` takes `o` (the metrics origin) and `ratelimit` takes `b` (the bucket name). The closed vocabulary is:
 
 | Header | Meaning |
 | ------ | ------- |
-| `ban:rules` | Matching action rule applied ban |
-| `ban:lapi` | CrowdSec decision type ban, empty metrics origin |
-| `ban:lapi:<origin>` | CrowdSec decision type ban; third field is header-safe metrics origin |
-| `ban:lapi-failure` | LAPI down / unpublished, fail-closed ban |
-| `ban:lapi-backoff` | LAPI live/none gate backing off, backoff action `ban` (no GET sent) |
-| `ban:stream-unhealthy` | Stream miss + unhealthy, fail-closed ban |
-| `ban:cache-fail` | Redis/cache fail-closed |
-| `ban:appsec` | AppSec JSON `action: ban` |
-| `ban:appsec-challenge-empty` | AppSec `action: challenge` with empty body (fail-closed to ban page) |
-| `ban:appsec-action-empty` | AppSec action other than `allow` / `ban` / `captcha` / `challenge` with empty body (fail-closed to ban page) |
-| `ban:appsec-failure` | AppSec down / unusable verdict, fail-closed ban |
-| `ban:appsec-backoff` | AppSec gate backing off, backoff action `ban` (AppSec not called) |
-| `ban:modsec` | CRS sidecar copied 3xx/4xx block |
-| `ban:modsec-failure` | ModSec sidecar down / unpublished, failure action `ban` (RemediationReason `MODSEC`) |
-| `ban:modsec-backoff` | ModSec gate backing off, backoff action `ban` (sidecar not called; RemediationReason `MODSEC`) |
-| `ban:ratelimit:<bucket>` | A rate-limit bucket with `action: ratelimit` answered, or a `captcha` bucket answered as `ratelimit` (`bypassCaptcha`, or no usable captcha); third field is the bucket name |
-| `ban:ratelimit-failure` | Rate-limit counter could not answer, failure action `ban` |
-| `ban:ratelimit-backoff` | Rate-limit Redis gate backing off, backoff action `ban` |
-| `ban:captcha-downgrade` | Kind was captcha; this router served a ban page (unsubscribed / unpublished / invalid captcha client) |
-| `captcha:rules` | Matching action rule applied captcha |
-| `captcha:lapi` / `captcha:lapi:<origin>` | CrowdSec decision type captcha (same origin encoding) |
-| `captcha:lapi-failure` | LAPI fail-closed captcha |
-| `captcha:lapi-backoff` | LAPI live/none gate backing off, backoff action `captcha` |
-| `captcha:stream-unhealthy` | Stream fail-closed captcha |
-| `captcha:appsec-failure` | AppSec fail-closed captcha |
-| `captcha:appsec-backoff` | AppSec gate backing off, backoff action `captcha` |
-| `captcha:modsec-failure` | ModSec sidecar down / unpublished, failure action `captcha` |
-| `captcha:modsec-backoff` | ModSec gate backing off, backoff action `captcha` |
-| `captcha:ratelimit:<bucket>` | Router captcha page for a rate-limit bucket with `action: captcha`; third field is the bucket name |
-| `captcha:ratelimit-failure` | Rate-limit counter could not answer, failure action `captcha` |
-| `captcha:ratelimit-backoff` | Rate-limit Redis gate backing off, backoff action `captcha` |
-| `captcha:ratelimit` | Router captcha page for a challenge-marker POST that the rate-limit leg's captcha gate answered with the challenge again (no bucket answered) |
-| `captcha:appsec` | Router captcha page for an AppSec JSON `action: captcha`, or for a challenge-marker POST that AppSec let through |
-| `captcha:challenge` | AppSec bot-detection `action: challenge` with non-empty body |
-| `captcha:solved` | 302 after a successful solve (token pass or second-tab captcha-form POST) |
-| `error:client-disconnected` | Client gone during an AppSec or ModSec body copy |
-| `error:client-body-read` | Client body could not be read whole during an AppSec or ModSec body copy (HTTP 400) |
+| `a=ban,r=rules` | Matching action rule applied ban |
+| `a=ban,r=lapi` | CrowdSec decision type ban, empty metrics origin |
+| `a=ban,r=lapi,o=<origin>` | CrowdSec decision type ban; `o` is the metrics origin |
+| `a=ban,r=lapi-failure` | LAPI down / unpublished, fail-closed ban |
+| `a=ban,r=lapi-backoff` | LAPI live/none gate backing off, backoff action `ban` (no GET sent) |
+| `a=ban,r=stream-unhealthy` | Stream miss + unhealthy, fail-closed ban |
+| `a=ban,r=cache-fail` | LAPI Redis cache read failed (any error), failure action `ban` |
+| `a=ban,r=appsec` | AppSec JSON `action: ban` |
+| `a=ban,r=appsec-challenge-empty` | AppSec `action: challenge` with empty body (fail-closed to ban page) |
+| `a=ban,r=appsec-action-empty` | AppSec action other than `allow` / `ban` / `captcha` / `challenge` with empty body (fail-closed to ban page) |
+| `a=ban,r=appsec-failure` | AppSec down / unusable verdict, fail-closed ban |
+| `a=ban,r=appsec-backoff` | AppSec gate backing off, backoff action `ban` (AppSec not called) |
+| `a=ban,r=modsec` | CRS sidecar copied 3xx/4xx block |
+| `a=ban,r=modsec-failure` | ModSec sidecar down / unpublished, failure action `ban` (RemediationReason `MODSEC`) |
+| `a=ban,r=modsec-backoff` | ModSec gate backing off, backoff action `ban` (sidecar not called; RemediationReason `MODSEC`) |
+| `a=ban,r=ratelimit,b=<bucket>` | A rate-limit bucket with `action: ratelimit` answered, or a `captcha` bucket answered as `ratelimit` (`bypassCaptcha`, or no usable captcha); `b` is the bucket name |
+| `a=ban,r=ratelimit-failure` | Rate-limit counter could not answer, failure action `ban` |
+| `a=ban,r=ratelimit-backoff` | Rate-limit Redis gate backing off, backoff action `ban` |
+| `a=ban,r=captcha-downgrade` | Kind was captcha; this router served a ban page (unsubscribed / unpublished / invalid captcha client) |
+| `a=captcha,r=rules` | Matching action rule applied captcha |
+| `a=captcha,r=lapi` / `a=captcha,r=lapi,o=<origin>` | CrowdSec decision type captcha (same origin encoding) |
+| `a=captcha,r=lapi-failure` | LAPI fail-closed captcha |
+| `a=captcha,r=lapi-backoff` | LAPI live/none gate backing off, backoff action `captcha` |
+| `a=captcha,r=stream-unhealthy` | Stream fail-closed captcha |
+| `a=captcha,r=cache-fail` | LAPI Redis cache read failed (any error), failure action `captcha` |
+| `a=captcha,r=appsec-failure` | AppSec fail-closed captcha |
+| `a=captcha,r=appsec-backoff` | AppSec gate backing off, backoff action `captcha` |
+| `a=captcha,r=modsec-failure` | ModSec sidecar down / unpublished, failure action `captcha` |
+| `a=captcha,r=modsec-backoff` | ModSec gate backing off, backoff action `captcha` |
+| `a=captcha,r=ratelimit,b=<bucket>` | Router captcha page for a rate-limit bucket with `action: captcha`; `b` is the bucket name |
+| `a=captcha,r=ratelimit-failure` | Rate-limit counter could not answer, failure action `captcha` |
+| `a=captcha,r=ratelimit-backoff` | Rate-limit Redis gate backing off, backoff action `captcha` |
+| `a=captcha,r=ratelimit` | Router captcha page for a challenge-marker POST that the rate-limit leg's captcha gate answered with the challenge again (no bucket answered) |
+| `a=captcha,r=appsec` | Router captcha page for an AppSec JSON `action: captcha`, or for a challenge-marker POST that AppSec let through |
+| `a=captcha,r=challenge` | AppSec bot-detection `action: challenge` with non-empty body |
+| `a=captcha,r=solved` | 302 after a successful solve (token pass or second-tab captcha-form POST) |
+| `a=error,r=client-disconnected` | Client gone during an AppSec or ModSec body copy |
+| `a=error,r=client-body-read` | Client body could not be read whole during an AppSec or ModSec body copy (HTTP 400) |
+| `a=error,r=body-read-timeout` | A body of unknown length did not arrive within the leg's `appsecBodyReadTimeout` or `modsecBodyReadTimeout` (HTTP 400), whatever the leg's failure action |
 
-LAPI third field SHALL be the usage-metrics origin already returned by `LookupRemediation` / `LiveLookup` (`MetricsOrigin`), after strip of CR/LF/TAB and rewriting only the prefix `lists:` → `lists_`. Empty origin omits the third field. The plugin MUST NOT globally replace remaining colons. The plugin MUST NOT change `MetricsOrigin` or DecisionStore packing. Plugin origins, including `plugin:rules:<name>`, and AppSec specials are reason tokens, never a third field. A metrics origin that starts with `plugin:rules:` SHALL map to closed reason `rules` (no third field). A metrics origin that starts with `plugin:ratelimit:` SHALL map to reason `ratelimit` with the rest of the origin (the bucket name) as the third field, after the same CR/LF/TAB strip. Bucket names cannot contain `:`, so the value still splits into at most three fields. Origin `plugin:ratelimit_failure` SHALL map to closed reason `ratelimit-failure` (no third field). Origin `plugin:ratelimit` (no bucket) SHALL map to reason `ratelimit` with no third field. A `*-backoff` reason SHALL be passed to the writer by the leg that answered the gate skip, never derived from the metrics origin: a backoff answer shares its leg's failure origin (`plugin:lapi_failure`, `plugin:appsec_failure`, `plugin:modsec_failure`), and that origin SHALL keep mapping to `<leg>-failure`. Client address stays `pkg/ip.GetRemoteIP` on `clientRequest`; this header MUST NOT reconstruct identity.
+The LAPI `o` member SHALL be the usage-metrics origin already returned by `LookupRemediation` / `LiveLookup` (`MetricsOrigin`), serialized as above; `lists:<name>` stays a token. Empty origin omits `o`. The plugin MUST NOT change `MetricsOrigin` or DecisionStore packing. Plugin origins, including `plugin:rules:<name>`, and AppSec specials are reason tokens, never an `o` member. A metrics origin that starts with `plugin:rules:` SHALL map to closed reason `rules`. A metrics origin that starts with `plugin:ratelimit:` SHALL map to reason `ratelimit` with the rest of the origin (the bucket name) as `b`, serialized as above. Origin `plugin:ratelimit_failure` SHALL map to closed reason `ratelimit-failure`. Origin `plugin:ratelimit` (no bucket) SHALL map to reason `ratelimit` with no `b`. A `*-backoff` reason SHALL be passed to the writer by the leg that answered the gate skip, never derived from the metrics origin: a backoff answer shares its leg's failure origin (`plugin:lapi_failure`, `plugin:appsec_failure`, `plugin:modsec_failure`), and that origin SHALL keep mapping to `<leg>-failure`. Client address stays `pkg/ip.GetRemoteIP` on `clientRequest`; this header MUST NOT reconstruct identity.
 
-The bouncer SHALL format ban, AppSec relay, disconnect, captcha-downgrade, and captcha challenge-page values. `pkg/captcha` MUST NOT own the closed table. Challenge page SHALL receive the already-formatted value. Pass 302 and Check-true form POST SHALL write `captcha:solved` with no third field.
+The bouncer SHALL format ban, AppSec relay, disconnect, client-body, captcha-downgrade, and captcha challenge-page values. `pkg/captcha` MUST NOT own the closed table. Challenge page SHALL receive the already-formatted value. Pass 302 and Check-true form POST SHALL write `a=captcha,r=solved`.
 
 #### Scenario: LAPI crowdsec origin on a ban
 - **WHEN** `bouncerRemediationHeadersCustomName` is `X-Remediation`
 - **AND** lookup is CrowdSec ban with metrics origin `crowdsec`
-- **THEN** the response header `X-Remediation` is `ban:lapi:crowdsec`
+- **THEN** the response header `X-Remediation` is `a=ban,r=lapi,o=crowdsec`
 
-#### Scenario: Lists origin uses lists_ only
+#### Scenario: Lists origin stays a token
 - **WHEN** `bouncerRemediationHeadersCustomName` is set
 - **AND** lookup is CrowdSec ban with metrics origin `lists:firehol_level1`
-- **THEN** the header value is `ban:lapi:lists_firehol_level1`
+- **THEN** the header value is `a=ban,r=lapi,o=lists:firehol_level1`
 
-#### Scenario: Empty LAPI origin omits the third field
+#### Scenario: Empty LAPI origin omits o
 - **WHEN** `bouncerRemediationHeadersCustomName` is set
 - **AND** lookup is CrowdSec ban with empty metrics origin
-- **THEN** the header value is `ban:lapi`
+- **THEN** the header value is `a=ban,r=lapi`
 
 #### Scenario: Action-rule ban is rules
 - **WHEN** `bouncerRemediationHeadersCustomName` is set
 - **AND** a matching action rule applies ban
-- **THEN** the header value is `ban:rules`
+- **THEN** the header value is `a=ban,r=rules`
 
 #### Scenario: Action-rule captcha is rules
 - **WHEN** `bouncerRemediationHeadersCustomName` is set
 - **AND** a matching action rule applies captcha
-- **THEN** the header value is `captcha:rules`
+- **THEN** the header value is `a=captcha,r=rules`
 
 #### Scenario: Captcha-downgrade on an unsubscribed router
 - **WHEN** `bouncerRemediationHeadersCustomName` is set
 - **AND** the remediation kind is captcha
 - **AND** this bouncer did not subscribe to captcha
 - **THEN** the response is a ban
-- **AND** the header value is `ban:captcha-downgrade`
+- **AND** the header value is `a=ban,r=captcha-downgrade`
 
 #### Scenario: GetRemoteIP error is HTTP 502
 - **WHEN** `GetRemoteIP` returns an error
@@ -349,37 +379,37 @@ The bouncer SHALL format ban, AppSec relay, disconnect, captcha-downgrade, and c
 - **AND** the bouncer writes a ban page
 - **THEN** no structured remediation header is set
 
-#### Scenario: AppSec captcha verdict is captcha:appsec
+#### Scenario: AppSec captcha verdict is a=captcha,r=appsec
 - **WHEN** `bouncerRemediationHeadersCustomName` is set
 - **AND** AppSec returns `action` `captcha` and this router serves its captcha challenge page
-- **THEN** the header value is `captcha:appsec`
+- **THEN** the header value is `a=captcha,r=appsec`
 
-#### Scenario: Bodyless unknown AppSec action is ban:appsec-action-empty
+#### Scenario: Bodyless unknown AppSec action is a=ban,r=appsec-action-empty
 - **WHEN** `bouncerRemediationHeadersCustomName` is set
 - **AND** AppSec returns an action other than `allow`, `ban`, `captcha`, or `challenge` with empty `user_body_content`
-- **THEN** the header value is `ban:appsec-action-empty`
+- **THEN** the header value is `a=ban,r=appsec-action-empty`
 
-#### Scenario: ModSec copied block is ban:modsec
+#### Scenario: ModSec copied block is a=ban,r=modsec
 - **WHEN** `bouncerRemediationHeadersCustomName` is set
 - **AND** the sidecar returns HTTP 403
-- **THEN** the header value is `ban:modsec`
+- **THEN** the header value is `a=ban,r=modsec`
 
-#### Scenario: ModSec failure ban is ban:modsec-failure
+#### Scenario: ModSec failure ban is a=ban,r=modsec-failure
 - **WHEN** `bouncerRemediationHeadersCustomName` is set
 - **AND** the sidecar is unreachable and `bouncerModsecFailureAction` is `ban`
-- **THEN** the header value is `ban:modsec-failure`
+- **THEN** the header value is `a=ban,r=modsec-failure`
 - **AND** the usage-metrics origin is `plugin:modsec_failure`
 
 #### Scenario: Backoff ban is labelled per leg
 - **WHEN** `bouncerRemediationHeadersCustomName` is set
 - **AND** the LAPI, AppSec, or ModSec gate is backing off and that leg's backoff action is `ban`
-- **THEN** the header value is `ban:lapi-backoff`, `ban:appsec-backoff`, or `ban:modsec-backoff`
+- **THEN** the header value is `a=ban,r=lapi-backoff`, `a=ban,r=appsec-backoff`, or `a=ban,r=modsec-backoff`
 - **AND** the usage-metrics origin is that leg's failure origin
 
 #### Scenario: Backoff captcha is labelled per leg
 - **WHEN** `bouncerRemediationHeadersCustomName` is set
 - **AND** the AppSec gate is backing off, `bouncerAppsecBackOffAction` is `captcha`, and the router serves its captcha page
-- **THEN** the header value is `captcha:appsec-backoff`
+- **THEN** the header value is `a=captcha,r=appsec-backoff`
 
 #### Scenario: Backoff passthrough sets no header
 - **WHEN** `bouncerRemediationHeadersCustomName` is set
@@ -389,22 +419,27 @@ The bouncer SHALL format ban, AppSec relay, disconnect, captcha-downgrade, and c
 #### Scenario: Rate-limit deny carries the bucket name
 - **WHEN** `bouncerRemediationHeadersCustomName` is set
 - **AND** bucket `login` with `action: ratelimit` is over its limit
-- **THEN** the header value is `ban:ratelimit:login`
+- **THEN** the header value is `a=ban,r=ratelimit,b=login`
 
 #### Scenario: Captcha bucket challenge carries the bucket name
 - **WHEN** `bouncerRemediationHeadersCustomName` is set
 - **AND** bucket `per-ip-soft` with `action: captcha` answers with this router's captcha challenge page
-- **THEN** the header value is `captcha:ratelimit:per-ip-soft`
+- **THEN** the header value is `a=captcha,r=ratelimit,b=per-ip-soft`
 
 #### Scenario: Rate-limit failure is a closed reason
 - **WHEN** `bouncerRemediationHeadersCustomName` is set
 - **AND** the rate-limit counter returns an error and `rateLimitFailureAction` is `ban`
-- **THEN** the header value is `ban:ratelimit-failure`
+- **THEN** the header value is `a=ban,r=ratelimit-failure`
 
 #### Scenario: Rate-limit log bucket sets no header
 - **WHEN** `bouncerRemediationHeadersCustomName` is set
 - **AND** only a `log` bucket is over its limit
 - **THEN** the response from the backend does not carry the remediation header
+
+#### Scenario: Body read timeout header
+- **WHEN** `bouncerRemediationHeadersCustomName` is `X-Remediation`
+- **AND** a WAF leg's body read deadline expires
+- **THEN** the response header `X-Remediation` is `a=error,r=body-read-timeout`
 
 ### Requirement: Action rules fold every matching row
 
@@ -416,14 +451,14 @@ All matching rows SHALL contribute. This is not first-match-wins. List order SHA
 
 After a `GetRemoteIP` error (HTTP 502, not a ban), `IncProcessed`, and the trusted-IP skip, ServeHTTP SHALL collect every matching row. Trusted clients MUST NOT hit these rules. A `GetRemoteIP` error MUST NOT be saved by a matching skip.
 
-- Any matching `ban` SHALL remediate immediately as ban. LAPI, the rate limit, AppSec, and ModSec MUST NOT run. Metrics origin SHALL be `plugin:rules:<name>` where `<name>` is the first matching ban row. `remediation=ban`. A skip on another matching row MUST NOT weaken this ban. Closed remediation-header reason SHALL be `rules` (no third field) when that header is configured.
+- Any matching `ban` SHALL remediate immediately as ban. LAPI, the rate limit, AppSec, and ModSec MUST NOT run. Metrics origin SHALL be `plugin:rules:<name>` where `<name>` is the first matching ban row. `remediation=ban`. A skip on another matching row MUST NOT weaken this ban. Closed remediation-header reason SHALL be `rules` when that header is configured.
 - Else fold every match: `bypass` or `bypassLapi` SHALL skip LAPI; `bypass` or `bypassAppsec` SHALL skip AppSec; `bypass` or `bypassModsec` SHALL skip ModSec; `bypassRateLimit` SHALL skip the rate limit; any `captcha` token SHALL set a captcha flag. Skips SHALL add; they MUST NOT cancel each other or a captcha flag. Any `bypassCaptcha` token SHALL set a captcha-bypass flag, and that flag SHALL clear the captcha flag (requirement "bypassCaptcha lets a request through where a captcha would be served"). `bypassCaptcha` skips no leg. Two exceptions drop a skip: a row with a `path` predicate skips nothing (LAPI, AppSec, ModSec, or the rate limit) on a path with more than one reading (requirement "Action-rule skips need a single-reading path"), and no row skips AppSec under `/crowdsec-internal/challenge/` (`core_plugin_appsec_bot-detection`, "Action rules cannot skip AppSec on the challenge prefix").
 - A LAPI skip SHALL skip `LookupRemediation`, `LiveLookup`, missing-subscribed-LAPI failure action, and stream/alone unhealthy failure action.
 - An AppSec skip SHALL skip AppSec `Query` and the AppSec body buffer on that path.
 - A ModSec skip SHALL skip sidecar inspect, body buffer, the admission gate, and the missing-subscribed-ModSec failure action.
 - A rate-limit skip SHALL skip every bucket: no bucket is charged, none can deny, and the rate-limit failure action does not apply.
 - `captcha` MUST NOT return immediately. Legs that were not skipped SHALL still run. An active LAPI ban, or a fail-closed ban from that leg (lookup error, stream/alone unhealthy, failure action `ban`), SHALL prevail over the captcha rule and SHALL keep that leg's origin, not `plugin:rules:`. An AppSec `ban` verdict, or an AppSec failure-action `ban`, SHALL prevail over the captcha rule and SHALL keep origin `appsec` / `plugin:appsec_failure`. Those drops SHALL log WARN `warnCaptchaSuperseded` with attributes `name` (the first matching captcha row that lost) and dest `ip`. The plugin MUST NOT log attr `header` for this WARN.
-- An AppSec `challenge` with non-empty body is not a ban and MUST NOT override the captcha rule (MUST NOT relay; apply the plugin gate). An AppSec `challenge` with empty `UserBodyContent` SHALL stay dest fail-closed ban (`ban:appsec-challenge-empty`, origin `appsec`) and therefore SHALL prevail over the captcha rule like `ban`. Empty-challenge dest when no captcha rule matched MUST NOT change.
+- An AppSec `challenge` with non-empty body is not a ban and MUST NOT override the captcha rule (MUST NOT relay; apply the plugin gate). An AppSec `challenge` with empty `UserBodyContent` SHALL stay dest fail-closed ban (`a=ban,r=appsec-challenge-empty`, origin `appsec`) and therefore SHALL prevail over the captcha rule like `ban`. Empty-challenge dest when no captcha rule matched MUST NOT change.
 - A CrowdSec captcha decision SHALL be unchanged: the rule MUST NOT replace that outcome, the metrics origin SHALL stay the CrowdSec origin, and AppSec for that decision SHALL stay after a valid captcha gate cookie, not before the challenge page.
 - If no leg banned and a captcha rule matched, ServeHTTP SHALL serve the existing captcha gate. Origin `plugin:rules:<name>` of the first matching captcha row, `remediation=captcha`, only when that rule is what is applied. A valid gate cookie SHALL still pass. After the cookie is valid, AppSec SHALL still run unless a matching `bypass` or `bypassAppsec` skipped it.
 - When a captcha rule matched and AppSec was not skipped, AppSec Query SHALL run before serving the plugin captcha gate so an AppSec ban can stop an unsolved visitor.
@@ -447,7 +482,7 @@ Cookies SHALL use the same predicate shape as headers against that cookie's valu
 #### Scenario: Empty list still looks up
 - **WHEN** `bouncerActionRules` is omitted or empty
 - **AND** the bouncer subscribed to LAPI
-- **THEN** ServeHTTP still consults `LookupRemediation` or `LiveLookup` as today
+- **THEN** ServeHTTP still consults `LookupRemediation` or `LiveLookup`
 
 #### Scenario: Bypass LAPI path skips stream store and unhealthy failure
 - **WHEN** `bouncerActionRules` contains `{name: healthz, path: "^/healthz$", action: [bypassLapi]}`
@@ -683,9 +718,9 @@ A bypassed captcha MUST NOT increment `dropped`, MUST NOT set the remediation he
 
 When a captcha-bypass flag is set, `ActionMatch.CaptchaName` SHALL be empty even when another matching row carries `captcha`. No captcha rule applies to that request, and WARN `warnCaptchaSuperseded` MUST NOT be logged for it.
 
-A rate-limit bucket with `action: captcha` is the one exception: on a request a `bypassCaptcha` row matches, that bucket SHALL answer as a `ratelimit` bucket (`rateLimitStatusCode`, `Retry-After`, `ban:ratelimit:<bucket>`) instead of letting the request through, so a rate limit does not become unlimited (`core_plugin_ratelimit_buckets`).
+A rate-limit bucket with `action: captcha` is the one exception: on a request a `bypassCaptcha` row matches, that bucket SHALL answer as a `ratelimit` bucket (`rateLimitStatusCode`, `Retry-After`, `a=ban,r=ratelimit,b=<bucket>`) instead of letting the request through, so a rate limit does not become unlimited (`core_plugin_ratelimit_buckets`).
 
-Everything that is not this router's captcha gate SHALL be unchanged: a `ban` row; a LAPI ban; a fail-closed ban from the LAPI leg (failure action or backoff action `ban`); an AppSec `ban` verdict, failure-action `ban`, or backoff-action `ban`; a ModSec failure-action or backoff-action `ban`; an AppSec `challenge` (relayed when it carries a page, `ban:appsec-challenge-empty` when it does not, although its header value starts with `captcha:`); and any other AppSec action.
+Everything that is not this router's captcha gate SHALL be unchanged: a `ban` row; a LAPI ban; a fail-closed ban from the LAPI leg (failure action or backoff action `ban`); an AppSec `ban` verdict, failure-action `ban`, or backoff-action `ban`; a ModSec failure-action or backoff-action `ban`; an AppSec `challenge` (relayed when it carries a page, `a=ban,r=appsec-challenge-empty` when it does not, although its relayed header value has `a=captcha`); and any other AppSec action.
 
 A row with a `path` predicate SHALL apply `bypassCaptcha` on every request its regex matches. The single-reading path requirement ("Action-rule skips need a single-reading path") covers `bypass`, `bypassLapi`, `bypassAppsec`, and `bypassModsec` only. On a path with more than one reading, a row `{action: [bypassCaptcha, bypassLapi]}` SHALL still bypass the captcha and SHALL NOT skip LAPI. The operator relies on Traefik for the path: Traefik resolves `.` and `..` segments and decodes `%2e` before the plugin runs, and by default does not reject `%2F`, `%5C`, `%3B`, or double encoding (`knowledge/research/ext_traefik_entrypoints_request-path/`).
 
@@ -724,7 +759,7 @@ A row with a `path` predicate SHALL apply `bypassCaptcha` on every request its r
 
 #### Scenario: Backoff action ban still bans
 - **WHEN** the same rule matches, the LAPI gate is backing off, and `bouncerLapiBackOffAction` is `ban`
-- **THEN** ServeHTTP remediates as ban with `ban:lapi-backoff`
+- **THEN** ServeHTTP remediates as ban with `a=ban,r=lapi-backoff`
 
 #### Scenario: Router without a usable captcha is not banned
 - **WHEN** the same rule matches, the client has an active LAPI `captcha` decision, and this router did not subscribe to a captcha
@@ -740,7 +775,7 @@ A row with a `path` predicate SHALL apply `bypassCaptcha` on every request its r
 #### Scenario: Captcha bucket answers as a rate limit
 - **WHEN** the rule `{name: api, path: "^/api/", action: [bypassCaptcha]}` matches
 - **AND** a rate-limit bucket `per-ip-soft` with `action: captcha` is over its limit for the client
-- **THEN** the response is `rateLimitStatusCode` with `ban:ratelimit:per-ip-soft`
+- **THEN** the response is `rateLimitStatusCode` with `a=ban,r=ratelimit,b=per-ip-soft`
 - **AND** `next` is not called
 
 #### Scenario: Request outside the rule still gets the captcha
@@ -786,19 +821,53 @@ The rate-limit step SHALL NOT increment `processed` a second time.
 - **THEN** it publishes its rate-limit client
 - **AND** requests through it reach `next` without being charged
 
+### Requirement: Body read deadline on a WAF leg is a 400, not a ban
+When AppSec `Query` or ModSec `Inspect` returns `ErrBodyReadTimeout`, the bouncer SHALL answer HTTP 400 `Bad Request` and MUST NOT call `next`, whatever that leg's failure action says. It SHALL NOT write a ban template or `bouncerRemediationStatusCode`, SHALL NOT count a dropped request, and SHALL NOT record the leg's gate. With `bouncerRemediationHeadersCustomName` set, the header SHALL be `a=error,r=body-read-timeout`.
+
+#### Scenario: Passthrough does not let a stalled AppSec body through
+- **WHEN** `bouncerAppsecFailureAction` is `passthrough`
+- **AND** a POST without `Content-Length` does not arrive within `appsecBodyReadTimeout`
+- **THEN** the response is HTTP 400
+- **AND** origin is not called
+- **AND** no dropped request is counted
+
+#### Scenario: The deadline is not a ban on either leg
+- **WHEN** the AppSec or ModSec body read deadline expires
+- **AND** that leg's failure action is `ban` or `captcha`
+- **THEN** the response is HTTP 400, not the ban template and not a captcha page
+- **AND** if `bouncerRemediationHeadersCustomName` is `X-Remediation` the response header value is `a=error,r=body-read-timeout`
+
+#### Scenario: A bypass rule skips the read
+- **WHEN** a matching action rule carries `bypassAppsec` (or `bypassModsec` for ModSec)
+- **AND** the request body has no `Content-Length` and never ends
+- **THEN** that leg does not read the body and starts no deadline
+
+### Requirement: Body read deadline is logged at WARN once per window per leg
+On `ErrBodyReadTimeout` the bouncer SHALL log WARN through `logger.Debounced` with a 5 second window, keyed by the message text, so each leg logs at most one line per window. AppSec SHALL use `AppSec request body not received within appsecBodyReadTimeout; request blocked. Exclude streaming routes with a bouncerActionRules bypassAppsec (or bypass) rule`. ModSec SHALL use the same text with `ModSec`, `modsecBodyReadTimeout`, and `bypassModsec`.
+
+#### Scenario: Two timeouts in one window log once
+- **WHEN** two AppSec body reads hit the deadline within 5 seconds
+- **THEN** one WARN line with the AppSec message is logged
+- **AND** both requests are answered HTTP 400
+
+#### Scenario: The WARN names the request without the query string
+- **WHEN** the AppSec body read deadline expires for `POST https://example.com/upload?token=secret`
+- **THEN** the WARN carries attrs `ip` (the client address chosen by `pkg/ip.GetRemoteIP`), `method`, `host`, `path` `/upload`, and `timeout` (the leg's body read timeout as a Go duration string, for example `30s`)
+- **AND** it does not contain `secret`
+
 ### Requirement: A gate skip answers with that leg's backoff action
-When the LAPI, AppSec, or ModSec Client reports a gate skip, the router SHALL apply its own `bouncer<Leg>BackOffAction`, resolved in `bouncer.New` like the failure action. `ban` SHALL write the ban template with that leg's RemediationReason. `captcha` SHALL serve the router's captcha gate; with no usable captcha client it SHALL ban (`ban:captcha-downgrade`). The failure action MUST NOT apply to a skip.
+When the LAPI, AppSec, or ModSec Client reports a gate skip, the router SHALL apply its own `bouncer<Leg>BackOffAction`, resolved in `bouncer.New` like the failure action. `ban` SHALL write the ban template with that leg's RemediationReason. `captcha` SHALL serve the router's captcha gate; with no usable captcha client it SHALL ban (`a=ban,r=captcha-downgrade`). The failure action MUST NOT apply to a skip.
 
 #### Scenario: Two routers on one gate answer differently
 - **WHEN** two routers subscribe to the same AppSec instance and its gate is backing off
 - **AND** one router sets `bouncerAppsecBackOffAction: ban` and the other omits it
-- **THEN** the first router answers `ban:appsec-backoff`
+- **THEN** the first router answers `a=ban,r=appsec-backoff`
 - **AND** the second router passes the request on
 
 #### Scenario: Captcha backoff without a usable captcha bans
 - **WHEN** the ModSec gate is backing off and `bouncerModsecBackOffAction` is `captcha`
 - **AND** the router's captcha instance is not published
-- **THEN** the response is a ban with `ban:captcha-downgrade`
+- **THEN** the response is a ban with `a=ban,r=captcha-downgrade`
 
 ### Requirement: A backoff ban outranks a captcha action rule
 A backoff-action `ban` on any leg SHALL prevail over a matching `captcha` action rule, as that leg's failure-action `ban` does. It SHALL keep that leg's failure origin, not `plugin:rules:`, and SHALL log WARN `warnCaptchaSuperseded` with attrs `name` and `ip`.
@@ -806,7 +875,7 @@ A backoff-action `ban` on any leg SHALL prevail over a matching `captcha` action
 #### Scenario: LAPI backoff ban beats a captcha rule
 - **WHEN** a matching row is `{name: gate, action: [captcha]}`
 - **AND** the LAPI gate is backing off and `bouncerLapiBackOffAction` is `ban`
-- **THEN** the response is a ban with `ban:lapi-backoff` and origin `plugin:lapi_failure`
+- **THEN** the response is a ban with `a=ban,r=lapi-backoff` and origin `plugin:lapi_failure`
 - **AND** WARN `warnCaptchaSuperseded` is logged with `name` `gate`
 
 ### Requirement: A backoff action stricter than the failure action warns at startup
@@ -828,3 +897,53 @@ A backoff-action `ban` on any leg SHALL prevail over a matching `captcha` action
 #### Scenario: Unsubscribed leg does not warn
 - **WHEN** a router does not subscribe to ModSec and sets `bouncerModsecBackOffAction: ban`
 - **THEN** no stricter-than WARN is logged for ModSec
+
+### Requirement: A router with AppSec drops client AppSec control headers from every request
+On a router with `bouncerEnabled` true that subscribes to AppSec, the bouncer SHALL remove every inbound header whose name starts with `X-Crowdsec-Appsec-` (any casing) on every request, before client IP resolution, the trusted-client bypass, action rules, and every leg, whatever their outcome. The backend and the legs MUST NOT receive those headers. A router without AppSec MUST NOT remove them.
+
+#### Scenario: Backend does not receive a client control header
+- **WHEN** a router with AppSec lets a request through that carries `X-Crowdsec-Appsec-Foo: bar` and `X-Custom: 1`
+- **THEN** `next` receives the request without `X-Crowdsec-Appsec-Foo`
+- **AND** `next` still receives `X-Custom: 1`
+
+#### Scenario: A non-canonical key is removed
+- **WHEN** the inbound header map of a request on a router with AppSec holds the key `x-crowdsec-appsec-transaction-id`
+- **THEN** `next` receives no header in the `X-Crowdsec-Appsec-` namespace
+
+#### Scenario: Removal does not depend on the AppSec call
+- **WHEN** a request on a router with AppSec carries `X-Crowdsec-Appsec-Foo: bar`
+- **AND** a `bypassAppsec` action rule matches it, or the client IP is in `bouncerClientTrustedIps`, or the AppSec gate skips it with backoff action `passthrough`, or no AppSec client is published and `bouncerAppsecFailureAction` is `passthrough`
+- **THEN** `next` receives the request without `X-Crowdsec-Appsec-Foo`
+
+#### Scenario: Router without AppSec keeps the headers
+- **WHEN** a router that does not subscribe to AppSec lets through a request that carries `X-Crowdsec-Appsec-Foo: bar`
+- **THEN** `next` receives `X-Crowdsec-Appsec-Foo: bar`
+
+#### Scenario: Disabled bouncer keeps the headers
+- **WHEN** `bouncerEnabled` is false and a request carries `X-Crowdsec-Appsec-Foo: bar`
+- **THEN** `next` receives `X-Crowdsec-Appsec-Foo: bar`
+
+### Requirement: Ban page and AppSec share one trace id
+When `bouncerTraceHeadersCustomName` is set, the bouncer SHALL derive one trace id per request from the first value of that request header: the value when it is 1 to 200 characters of letters, digits, `_`, `.`, `:`, or `-`, otherwise empty. The ban page `{{ .TraceID }}` and the AppSec policy transaction id SHALL both be that value. When the setting is empty, the AppSec policy transaction id SHALL be empty. A change of `bouncerTraceHeadersCustomName` MUST NOT open a new AppSec client.
+
+#### Scenario: Valid trace value reaches AppSec
+- **WHEN** `bouncerTraceHeadersCustomName` is `X-Request-Id` and a request carries `X-Request-Id: req-42` on a router with AppSec
+- **THEN** the AppSec request carries `X-Crowdsec-Appsec-Transaction-Id: req-42`
+
+#### Scenario: Invalid trace value is dropped
+- **WHEN** `bouncerTraceHeadersCustomName` is `X-Request-Id` and a request carries `X-Request-Id: bad value<x>`
+- **THEN** the AppSec request has no `X-Crowdsec-Appsec-Transaction-Id` header
+- **AND** a ban page for that request renders `{{ .TraceID }}` empty
+
+#### Scenario: Empty trace value is dropped
+- **WHEN** `bouncerTraceHeadersCustomName` is `X-Request-Id` and the request carries no `X-Request-Id`
+- **THEN** the AppSec request has no `X-Crowdsec-Appsec-Transaction-Id` header
+
+#### Scenario: Trace header not configured
+- **WHEN** `bouncerTraceHeadersCustomName` is empty and a request carries `X-Request-Id: req-42`
+- **THEN** the AppSec request has no `X-Crowdsec-Appsec-Transaction-Id` header
+
+#### Scenario: AppSec ban shows the id AppSec used
+- **WHEN** `bouncerTraceHeadersCustomName` is `X-Request-Id`, a request carries `X-Request-Id: req-42`, and AppSec answers `ban`
+- **THEN** the ban page renders `{{ .TraceID }}` as `req-42`
+- **AND** the AppSec request for that request carried `X-Crowdsec-Appsec-Transaction-Id: req-42`

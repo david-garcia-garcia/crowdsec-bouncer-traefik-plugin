@@ -74,6 +74,7 @@ type Client struct {
 	instanceName         string
 	incarnation          string
 	lapiKey              string
+	remediationFallback  string // opener lapiRemediationFallback; store letter for a type that is neither ban nor captcha
 
 	transport     atomic.Value // *transport; not atomic.Pointer[T] (Yaegi v0.16)
 	decisionStore *decisionstore.Store
@@ -178,6 +179,7 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, s
 		middlewareName:          middlewareName,
 		instanceName:            config.LapiInstanceName,
 		lapiKey:                 config.LapiKey,
+		remediationFallback:     configuration.EffectiveLapiRemediationFallback(config.LapiRemediationFallback),
 		log:                     log,
 		pluginVersion:           pluginVersion,
 		isCrowdsecStreamStartup: startup,
@@ -189,9 +191,7 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, s
 	client.metricsReporter = newMetricsReporter(client, time.Now())
 	client.transport.Store(next)
 
-	if err := client.startStream(config, log); err != nil {
-		return nil, err
-	}
+	client.startStream(config, log)
 
 	if config.LapiMetricsUpdateIntervalSeconds > 0 {
 		client.metricsReporter.lastMetricsPush = time.Now()
@@ -248,7 +248,7 @@ func (c *Client) Close() {
 	defer c.mu.Unlock()
 	c.gate.Close()
 	if current := c.currentTransport(); current != nil {
-		closeIdle(current.httpClient)
+		closeIdle(current.liveClient)
 	}
 	c.log.Info(MsgConnectionClosed, "incarnation", c.incarnation, "mode", c.crowdsecMode, "host", c.crowdsecHost, "reason", "closed")
 	dropStreamOwner(c.crowdsecHost, c.lapiKey, c.middlewareName)
@@ -285,9 +285,8 @@ func (c *Client) Wake() {
 	c.sleeping = false
 	resumeStream := c.crowdsecMode == configuration.StreamMode || c.crowdsecMode == configuration.AloneMode
 	if resumeStream && c.streamTimer == nil {
-		c.streamTimer = startPollTimer("stream", c.updateInterval, c.log, func() {
-			c.handleStreamTicker()
-		})
+		// The timer's first poll runs now.
+		c.streamTimer = startRetryPollTimer("stream", c.updateInterval, c.log, c.handleStreamTicker)
 	}
 	if c.metricsInterval > 0 && c.metricsTimer == nil {
 		c.metricsTimer = startPollTimer("metrics", c.metricsInterval, c.log, func() {
@@ -296,9 +295,6 @@ func (c *Client) Wake() {
 	}
 	c.mu.Unlock()
 	c.log.Debug(MsgConnectionWaking, "incarnation", c.incarnation, "mode", c.crowdsecMode, "host", c.crowdsecHost, "reason", "waking")
-	if resumeStream {
-		go c.handleStreamTicker()
-	}
 }
 
 // Mode is the fetch strategy this Client was opened with.

@@ -27,8 +27,23 @@ func rangeIndexCIDR(cidr string) string {
 	return network
 }
 
+// RangeUpsertCIDR is the range-index key for a Range value, or empty when it is not a CIDR.
+// A bare IP becomes its host CIDR first. Removals do not use it: an unparseable removal still
+// drops only an identical raw line.
+func RangeUpsertCIDR(cidr string) string {
+	network := rangeIndexCIDR(cidr)
+	if network == "" {
+		return ""
+	}
+	if _, _, err := net.ParseCIDR(network); err != nil {
+		return ""
+	}
+	return network
+}
+
 // ApplyRangeIndex applies removals then upserts to a range-index blob.
 // Removals run first so a CIDR present in both maps remains the replacement.
+// An upsert that is not a CIDR is skipped.
 func ApplyRangeIndex(index string, upserts map[string]string, removals []string) string {
 	records := parseRangeRecords(index)
 	for _, cidr := range removals {
@@ -39,7 +54,7 @@ func ApplyRangeIndex(index string, upserts map[string]string, removals []string)
 		records = removeRangeRecord(records, network)
 	}
 	for cidr, stored := range upserts {
-		network := rangeIndexCIDR(cidr)
+		network := RangeUpsertCIDR(cidr)
 		if network == "" || !decisionscope.IsActiveRemediation(stored) {
 			continue
 		}

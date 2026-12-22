@@ -1,0 +1,16 @@
+issueKey: 2026-12-21-validate-ip-range-values
+jobName: 2026-12-21-validate-ip-range-values
+issueHost: local
+issueRef: none
+prHost: github
+ciHost: github
+repoSlug: crowdsec-bouncer-traefik-plugin
+destBranch: master
+qualify: qualified
+src: aa7cb4af3b073e21
+localTests: passed
+requirement: requirement.md
+comments: none
+explore: explore.md
+change: skip-invalid-ip-and-range-values
+pr: { id: 256, url: https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/256 }

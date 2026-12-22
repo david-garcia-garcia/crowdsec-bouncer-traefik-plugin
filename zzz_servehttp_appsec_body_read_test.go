@@ -71,15 +71,15 @@ func TestServeHTTP_AppsecClientBodyReadIsNotABan(t *testing.T) {
 	if slow.Code != http.StatusBadRequest {
 		t.Fatalf("live client body read status=%d body=%q, want 400", slow.Code, slow.Body.String())
 	}
-	if got := slow.Header().Get("X-Remediation"); got != "error:client-body-read" {
-		t.Fatalf("live client body read X-Remediation=%q, want error:client-body-read", got)
+	if got := slow.Header().Get("X-Remediation"); got != "a=error,r=client-body-read" {
+		t.Fatalf("live client body read X-Remediation=%q, want a=error,r=client-body-read", got)
 	}
 
 	canceled, cancel := context.WithCancel(context.Background())
 	cancel()
 	reset := upload(canceled, errors.New("stream error: stream ID 1; CANCEL"))
-	if got := reset.Header().Get("X-Remediation"); got != "error:client-disconnected" {
-		t.Fatalf("stream reset X-Remediation=%q, want error:client-disconnected", got)
+	if got := reset.Header().Get("X-Remediation"); got != "a=error,r=client-disconnected" {
+		t.Fatalf("stream reset X-Remediation=%q, want a=error,r=client-disconnected", got)
 	}
 	if reset.Code == http.StatusForbidden {
 		t.Fatalf("stream reset served a ban (status %d)", reset.Code)

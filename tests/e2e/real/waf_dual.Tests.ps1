@@ -1,8 +1,8 @@
 #!/usr/bin/env pwsh
 
 # AppSec and ModSec on one router (dynamic/waf-dual.yml).
-# AppSec is listener 7424: no CRS, drops any path containing "appsec-drop" (ban:appsec).
-# ModSec is the CRS sidecar waf-modsec-test (ban:modsec). The origin echo-ws echoes the request.
+# AppSec is listener 7424: no CRS, drops any path containing "appsec-drop" (a=ban,r=appsec).
+# ModSec is the CRS sidecar waf-modsec-test (a=ban,r=modsec). The origin echo-ws echoes the request.
 # Order on the request path: LAPI -> AppSec -> ModSec -> origin. "The sidecar was not called" is
 # proven by a CRS payload carrying a unique marker: CRS logs a rule for any request it sees.
 
@@ -17,7 +17,7 @@ BeforeAll {
     $result = Wait-ForCondition -Description "dual AppSec + ModSec route" -TimeoutSeconds 120 -RetryIntervalSeconds 3 -Condition {
         $clean = Test-HttpRequest -Endpoint "/dual/ready" -IP $script:ClientIP -TraefikUrl $script:TraefikUrl
         $drop = Test-HttpRequest -Endpoint "/dual/appsec-drop" -IP $script:ClientIP -TraefikUrl $script:TraefikUrl
-        return ($clean.StatusCode -eq 200 -and (Get-ResponseHeader $drop $script:Header) -eq "ban:appsec")
+        return ($clean.StatusCode -eq 200 -and (Get-ResponseHeader $drop $script:Header) -eq "a=ban,r=appsec")
     }
     if (-not $result.Success) {
         throw "dual route (AppSec listener 7424 + CRS sidecar) failed to become ready"
@@ -44,7 +44,7 @@ Describe "AppSec and ModSec on the same router" {
             $marker = "dual-modsec-$(Get-Random)"
             $response = Test-HttpRequest -Endpoint "/dual/$($marker)?test=../etc" -IP $script:ClientIP -TraefikUrl $script:TraefikUrl
             $response.StatusCode | Should -Be 403
-            Get-ResponseHeader $response $script:Header | Should -Be "ban:modsec"
+            Get-ResponseHeader $response $script:Header | Should -Be "a=ban,r=modsec"
             (Wait-ForCondition -Description "sidecar log for $marker" -TimeoutSeconds 10 -Silent -Condition {
                 Test-SidecarSaw -Since $since -Marker $marker
             }).Success | Should -Be $true
@@ -62,7 +62,7 @@ Describe "AppSec and ModSec on the same router" {
             $marker = "dual-appsec-$(Get-Random)"
             $response = Test-HttpRequest -Endpoint "/dual/appsec-drop/$($marker)?test=../etc" -IP $script:ClientIP -TraefikUrl $script:TraefikUrl
             $response.StatusCode | Should -Be 403
-            Get-ResponseHeader $response $script:Header | Should -Be "ban:appsec" -Because "AppSec runs before ModSec and its verdict is final"
+            Get-ResponseHeader $response $script:Header | Should -Be "a=ban,r=appsec" -Because "AppSec runs before ModSec and its verdict is final"
             Start-Sleep -Seconds 2
             Test-SidecarSaw -Since $since -Marker $marker | Should -Be $false -Because "a request AppSec blocked must never reach the sidecar"
         }
@@ -72,7 +72,7 @@ Describe "AppSec and ModSec on the same router" {
             $appsecOnly.StatusCode | Should -Be 200 -Because "the AppSec drop path is not checked under bypassAppsec"
             $crs = Test-HttpRequest -Endpoint "/dual/no-appsec/x?test=../etc" -IP $script:ClientIP -TraefikUrl $script:TraefikUrl
             $crs.StatusCode | Should -Be 403
-            Get-ResponseHeader $crs $script:Header | Should -Be "ban:modsec" -Because "ModSec still runs under bypassAppsec"
+            Get-ResponseHeader $crs $script:Header | Should -Be "a=ban,r=modsec" -Because "ModSec still runs under bypassAppsec"
         }
 
         It "Should skip only ModSec with bypassModsec" {
@@ -80,7 +80,7 @@ Describe "AppSec and ModSec on the same router" {
             $crs.StatusCode | Should -Be 200 -Because "listener 7424 has no CRS, and ModSec is bypassed"
             $drop = Test-HttpRequest -Endpoint "/dual/no-modsec/appsec-drop" -IP $script:ClientIP -TraefikUrl $script:TraefikUrl
             $drop.StatusCode | Should -Be 403
-            Get-ResponseHeader $drop $script:Header | Should -Be "ban:appsec" -Because "AppSec still runs under bypassModsec"
+            Get-ResponseHeader $drop $script:Header | Should -Be "a=ban,r=appsec" -Because "AppSec still runs under bypassModsec"
         }
     }
 
@@ -92,7 +92,7 @@ Describe "AppSec and ModSec on the same router" {
                 -Method POST -Body "q=%3Cscript%3Ealert(1)%3C%2Fscript%3E" `
                 -ExtraHeaders @{ "Content-Type" = "application/x-www-form-urlencoded" }
             $response.StatusCode | Should -Be 403
-            Get-ResponseHeader $response $script:Header | Should -Be "ban:modsec" -Because "the XSS is only in the body, so the sidecar got the body after AppSec"
+            Get-ResponseHeader $response $script:Header | Should -Be "a=ban,r=modsec" -Because "the XSS is only in the body, so the sidecar got the body after AppSec"
             (Wait-ForCondition -Description "CRS XSS rule for $marker" -TimeoutSeconds 10 -Silent -Condition {
                 $lines = Get-ContainerLogLines -Container $script:Sidecar -Since $since -Contains @($marker, 'attack-xss')
                 return $lines.Count -gt 0

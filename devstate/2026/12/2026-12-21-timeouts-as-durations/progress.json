@@ -1,0 +1,47 @@
+{
+  "issueKey": "2026-12-21-timeouts-as-durations",
+  "jobName": "2026-12-21-timeouts-as-durations",
+  "startedAt": "2026-12-21T06:39:38.579Z",
+  "phases": {
+    "prepare": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-21T06:42:11.208Z"
+    },
+    "explore": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-21T06:47:20.368Z"
+    },
+    "propose": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-21T06:52:45.781Z"
+    },
+    "implement": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-21T07:21:19.858Z"
+    },
+    "codereview": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-21T07:34:01.436Z"
+    },
+    "devdocsimpact": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-21T07:37:28.409Z"
+    },
+    "archive": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-21T07:40:02.552Z"
+    },
+    "pullrequest": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-21T07:41:30.202Z"
+    }
+  }
+}

@@ -1,7 +1,7 @@
 # Stock captcha.html for each built-in provider. Dummy site key and secret.
 # The Pester case only GETs the page; it does not call a vendor.
 x-captcha-page: &captcha-page
-  appsecHttpTimeoutSeconds: "30"
+  appsecHttpTimeout: "30s"
   bouncerEnabled: "true"
   bouncerForwardedHeadersCustomName: X-Forwarded-For
   bouncerForwardedHeadersTrustedIps:
@@ -14,7 +14,7 @@ x-captcha-page: &captcha-page
   captchaSiteKey: e2e-dummy-site
   lapiEnabled: "true"
   lapiHost: crowdsec:8080
-  lapiHttpTimeoutSeconds: "30"
+  lapiHttpTimeout: "30s"
   lapiMode: none
   lapiUpdateIntervalSeconds: "5"
   logFormat: json

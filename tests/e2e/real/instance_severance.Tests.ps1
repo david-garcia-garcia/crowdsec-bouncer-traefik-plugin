@@ -863,8 +863,8 @@ $svc
           lapiInstanceName: $(Get-SevSlot)
           lapiKey: "$script:OwnerKey"
           lapiHost: crowdsec:9
-          lapiHttpTimeoutSeconds: "2"
-          appsecHttpTimeoutSeconds: "2"
+          lapiHttpTimeout: "2s"
+          appsecHttpTimeout: "2s"
           logLevel: DEBUG
           logFormat: json
           reclaimGraceSeconds: "2"
@@ -916,7 +916,7 @@ $svc
           lapiInstanceName: $(Get-SevSlot)
           lapiKey: "$script:OwnerKey"
           lapiHost: crowdsec:8080
-          lapiHttpTimeoutSeconds: 10
+          lapiHttpTimeout: 10s
 $knobs
 "@
         $up = Wait-SevCodes -Path "/sev-r3" -IP $ip -Codes @(200) -TimeoutSeconds 15
@@ -944,7 +944,7 @@ $svc
           lapiInstanceName: $(Get-SevSlot)
           lapiKey: "$script:OwnerKey"
           lapiHost: crowdsec:8080
-          lapiHttpTimeoutSeconds: 20
+          lapiHttpTimeout: 20s
 $knobs
 "@
         $still = Wait-SevCodes -Path "/sev-r3" -IP $ip -Codes @(403, 429) -TimeoutSeconds 15
@@ -1187,8 +1187,8 @@ $svc
           lapiInstanceName: $(Get-SevSlot)-other
           lapiKey: "$script:OwnerKey"
           lapiHost: crowdsec:9
-          lapiHttpTimeoutSeconds: "2"
-          appsecHttpTimeoutSeconds: "2"
+          lapiHttpTimeout: "2s"
+          appsecHttpTimeout: "2s"
           logLevel: DEBUG
           logFormat: json
           reclaimGraceSeconds: "2"

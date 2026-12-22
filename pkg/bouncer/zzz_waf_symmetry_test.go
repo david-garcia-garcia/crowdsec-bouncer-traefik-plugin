@@ -45,12 +45,12 @@ func countingAppsec(t *testing.T, hits *atomic.Int32) *appsec.Client {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return appsec.NewTestClient(u, srv.Client(), logger.New("ERROR", ""))
+	return appsec.NewTestClient(u, srv.Client(), logger.New("ERROR"))
 }
 
 // withTestMetrics binds a LAPI client that only counts drops. continueAfterLAPIForTest never queries it.
 func withTestMetrics(b *Bouncer) *lapi.Client {
-	lapiClient, _ := lapi.NewTestClient(logger.New("ERROR", ""))
+	lapiClient, _ := lapi.NewTestClient(logger.New("ERROR"))
 	lapi.AttachTestMetricsReporter(lapiClient)
 	bindTestLAPI(b, lapiClient)
 	return lapiClient
@@ -101,8 +101,8 @@ func TestServeHTTP_appsecFailureDropCountsUnderFailureOrigin(t *testing.T) {
 	b.appsecLeg.subscribed = true
 	lapiClient := withTestMetrics(b)
 	rw := serveModsecAfterLAPI(b, "/")
-	if rw.Header().Get("X-Remediation") != "ban:appsec-failure" {
-		t.Fatalf("header=%q want ban:appsec-failure", rw.Header().Get("X-Remediation"))
+	if rw.Header().Get("X-Remediation") != "a=ban,r=appsec-failure" {
+		t.Fatalf("header=%q want a=ban,r=appsec-failure", rw.Header().Get("X-Remediation"))
 	}
 	if got := lapiClient.TestDroppedCount(lapi.OriginPluginAppsecFailure, "ipv4", "ban"); got != 1 {
 		t.Fatalf("%s ban count=%d want 1", lapi.OriginPluginAppsecFailure, got)
@@ -176,7 +176,7 @@ func TestServeHTTP_unsolvedCaptchaRuleDoesNotCallModsec(t *testing.T) {
 	bindTestModSec(b, countingModsec(t, &hits))
 	rw := httptest.NewRecorder()
 	b.ServeHTTP(rw, testModsecRequest("/?test=../etc"))
-	if *passed || hits.Load() != 0 || rw.Header().Get("X-Remediation") != "captcha:rules" {
+	if *passed || hits.Load() != 0 || rw.Header().Get("X-Remediation") != "a=captcha,r=rules" {
 		t.Fatalf("unsolved captcha: passed=%v sidecar=%d header=%q", *passed, hits.Load(), rw.Header().Get("X-Remediation"))
 	}
 }
@@ -191,8 +191,8 @@ func TestServeModSec_clientBodyErrorsAreNotBans(t *testing.T) {
 			readErr    error
 			wantHeader string
 		}{
-			{"body-read", errors.New("i/o timeout"), "error:client-body-read"},
-			{"disconnect", context.Canceled, "error:client-disconnected"},
+			{"body-read", errors.New("i/o timeout"), "a=error,r=client-body-read"},
+			{"disconnect", context.Canceled, "a=error,r=client-disconnected"},
 		} {
 			t.Run(failureAction+"/"+tc.name, func(t *testing.T) {
 				var hits atomic.Int32

@@ -8,14 +8,14 @@ import (
 )
 
 func TestValidateOriginBasedDecisionRemap(t *testing.T) {
-	log := logger.New("ERROR", "")
+	log := logger.New("ERROR")
 	ok := getMinimalConfig()
 	ok.BouncerOriginBasedDecisionRemap = map[string]map[string]string{
 		"CAPI":                 {"ban": "captcha"},
 		"lists:firehol_level1": {"ban": "pass"},
 		"crowdsec":             {"captcha": "pass"},
 	}
-	if err := ValidateParams(ok, log); err != nil {
+	if _, err := ValidateParams(ok, log); err != nil {
 		t.Fatalf("valid remap must pass: %v", err)
 	}
 
@@ -63,7 +63,7 @@ func TestValidateOriginBasedDecisionRemap(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg := getMinimalConfig()
 			cfg.BouncerOriginBasedDecisionRemap = tc.remap
-			err := ValidateParams(cfg, log)
+			_, err := ValidateParams(cfg, log)
 			if err == nil {
 				t.Fatal("want error")
 			}

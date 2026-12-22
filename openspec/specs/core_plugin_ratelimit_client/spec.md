@@ -117,8 +117,8 @@ With `tokenBucket` there is no buffered mode: every take is one Redis round trip
 When counting a hit returns an error (in exact mode or with `tokenBucket`: Redis unreachable or timeout; in every mode: the deadline or the request context), the step SHALL stop evaluating buckets and SHALL apply the owner's `rateLimitFailureAction`, even when a `captcha` bucket was already over its limit in that walk:
 
 - `passthrough` (default): the request continues to the AppSec step as if no bucket answered. No remediation header. No drop is counted.
-- `ban`: the ban page with `bouncerRemediationStatusCode`, remediation header `ban:ratelimit-failure`, drop origin `plugin:ratelimit_failure`.
-- `captcha`: the subscribing router's captcha gate, remediation header `captcha:ratelimit-failure`, drop origin `plugin:ratelimit_failure`. A valid gate cookie lets the request continue. A request matched by a `bypassCaptcha` action rule continues. A router without a usable captcha client serves a ban (`ban:captcha-downgrade`) and logs it as `core_plugin_ratelimit_buckets` "Rate-limit captcha downgrades log on transitions" says, never WARN `crowdsec bouncer captcha unsubscribed`.
+- `ban`: the ban page with `bouncerRemediationStatusCode`, remediation header `a=ban,r=ratelimit-failure`, drop origin `plugin:ratelimit_failure`.
+- `captcha`: the subscribing router's captcha gate, remediation header `a=captcha,r=ratelimit-failure`, drop origin `plugin:ratelimit_failure`. A valid gate cookie lets the request continue. A request matched by a `bypassCaptcha` action rule continues. A router without a usable captcha client serves a ban (`a=ban,r=captcha-downgrade`) and logs it as `core_plugin_ratelimit_buckets` "Rate-limit captcha downgrades log on transitions" says, never WARN `crowdsec bouncer captcha unsubscribed`.
 
 When the counter returns an error together with a local verdict, the failure action SHALL decide and the local verdict SHALL be ignored.
 
@@ -133,16 +133,16 @@ Each failing request SHALL log at DEBUG with the client address and the error. T
 - **WHEN** `rateLimitSyncRate` is `0`, `rateLimitFailureAction` is `ban`, and Redis is unreachable
 - **AND** `bouncerRemediationHeadersCustomName` is `X-Remediation`
 - **THEN** the response status is `bouncerRemediationStatusCode`
-- **AND** `X-Remediation` is `ban:ratelimit-failure`
+- **AND** `X-Remediation` is `a=ban,r=ratelimit-failure`
 
 #### Scenario: Unreachable Redis with a token bucket applies the failure action
 - **WHEN** `rateLimitAlgorithm` is `tokenBucket`, `rateLimitSyncRate` is `200ms`, `rateLimitFailureAction` is `ban`, and Redis is unreachable
-- **THEN** the response is the ban page with remediation header `ban:ratelimit-failure`
+- **THEN** the response is the ban page with remediation header `a=ban,r=ratelimit-failure`
 
 #### Scenario: Unreachable Redis in buffered mode keeps the local limit
 - **WHEN** `rateLimitSyncRate` is `200ms`, `rateLimitFailureAction` is `ban`, Redis is unreachable, and a `ratelimit` bucket allows 1 request per minute
 - **THEN** the first request from a client reaches the backend
-- **AND** the second is answered with `rateLimitStatusCode` and remediation header `ban:ratelimit:<bucket>`, not `ban:ratelimit-failure`
+- **AND** the second is answered with `rateLimitStatusCode` and remediation header `a=ban,r=ratelimit,b=<bucket>`, not `a=ban,r=ratelimit-failure`
 
 #### Scenario: Failure-action captcha honours bypassCaptcha
 - **WHEN** `rateLimitSyncRate` is `0`, `rateLimitFailureAction` is `captcha`, and Redis is unreachable
@@ -152,7 +152,7 @@ Each failing request SHALL log at DEBUG with the client address and the error. T
 #### Scenario: Failure-action captcha on a router without a captcha does not warn per request
 - **WHEN** the owner's `rateLimitFailureAction` is `captcha`, Redis is unreachable in exact mode, and the subscribing router has no captcha instance name
 - **AND** two requests reach the rate-limit step
-- **THEN** both are answered with `ban:captcha-downgrade`
+- **THEN** both are answered with `a=ban,r=captcha-downgrade`
 - **AND** WARN `crowdsec bouncer captcha unsubscribed` is not logged
 
 #### Scenario: Slow Redis does not hold the request past the budget
@@ -163,7 +163,7 @@ Each failing request SHALL log at DEBUG with the client address and the error. T
 ### Requirement: A Redis that keeps failing is skipped by the owner's backoff gate
 In exact mode (`rateLimitSyncRate` `0`) and with `tokenBucket`, where a successful take proves that Redis answered, the owner's client SHALL hold one `pkg/admission` gate (key `ratelimit`) with cooldown `rateLimitUnhealthyBackOffPeriodSecs` (default `10`), shared by every subscriber of that client. Every take SHALL be admitted by the gate before it calls Redis and reported after it: success when the counter answered or Redis rejected the password (`simpleredis.ErrNoAuth`, a setting to fix, as AppSec reports a 401), failure on any other counter error. A take whose request context was canceled SHALL NOT be reported. The trip rule, the probe, and the fixed cooldown SHALL be the AppSec and ModSec gate's (`admission.TripFailures`, `admission.FailureRatio`).
 
-While the gate backs off, a take SHALL NOT call Redis and SHALL return `ratelimit.ErrGateSkip`. The subscribing router SHALL then stop evaluating buckets and apply the owner's `rateLimitBackOffAction` instead of `rateLimitFailureAction`, with the same three answers and remediation headers `ban:ratelimit-backoff` / `captcha:ratelimit-backoff`, drop origin `plugin:ratelimit_failure`. `passthrough` (default) continues to the AppSec step with no header and no drop.
+While the gate backs off, a take SHALL NOT call Redis and SHALL return `ratelimit.ErrGateSkip`. The subscribing router SHALL then stop evaluating buckets and apply the owner's `rateLimitBackOffAction` instead of `rateLimitFailureAction`, with the same three answers and remediation headers `a=ban,r=ratelimit-backoff` / `a=captcha,r=ratelimit-backoff`, drop origin `plugin:ratelimit_failure`. `passthrough` (default) continues to the AppSec step with no header and no drop.
 
 The gate SHALL log WARN `crowdsec ratelimit backoff started` (with `retryIn`) when it starts skipping and INFO `crowdsec ratelimit backoff ended` when a probe succeeds, once per transition and per client.
 
@@ -173,13 +173,13 @@ When the client is created with a gate, it SHALL log one WARN when `rateLimitBac
 
 #### Scenario: A dead Redis in exact mode trips the gate and the backoff action answers
 - **WHEN** `rateLimitSyncRate` is `0`, `rateLimitFailureAction` is `ban`, `rateLimitBackOffAction` is `passthrough`, `rateLimitUnhealthyBackOffPeriodSecs` is `10`, and Redis is unreachable
-- **THEN** the first 5 requests are answered with `ban:ratelimit-failure`
+- **THEN** the first 5 requests are answered with `a=ban,r=ratelimit-failure`
 - **AND** the next requests reach the backend without calling Redis, until the cooldown ends
 - **AND** WARN `crowdsec ratelimit backoff started` is logged once and ERROR `crowdsec ratelimit redis unavailable` at most once per 5 seconds
 
-#### Scenario: Backoff action ban answers ban:ratelimit-backoff
+#### Scenario: Backoff action ban answers a=ban,r=ratelimit-backoff
 - **WHEN** the gate is backing off and `rateLimitBackOffAction` is `ban`
-- **THEN** the response is the ban page with remediation header `ban:ratelimit-backoff` and drop origin `plugin:ratelimit_failure`
+- **THEN** the response is the ban page with remediation header `a=ban,r=ratelimit-backoff` and drop origin `plugin:ratelimit_failure`
 
 #### Scenario: A probe that succeeds ends the backoff
 - **WHEN** the gate is backing off, the cooldown has elapsed, and Redis answers again
@@ -237,3 +237,11 @@ The owner-unavailable WARN SHALL stay pending per Traefik middleware name for th
 - **WHEN** `app-a` has a WARN pending and a reload builds `app-a` without `rateLimitInstanceName`
 - **THEN** no line is logged and the pending WARN is dropped
 - **AND** a later `app-a` that binds a rate-limit client logs no INFO
+
+### Requirement: Rate-limit Redis connections are capped and all kept
+The rate-limit Redis client SHALL open at most `rateLimitRedisMaxConnections` connections at once and keep every one of them for the next command. The value SHALL be on the ownership key, so an edit opens a new client.
+
+#### Scenario: The setting sizes the pool
+- **WHEN** the owner sets `rateLimitRedisMaxConnections` to 3
+- **THEN** the Redis client has a pool size of 3 and keeps 3 idle connections
+- **AND** the ownership key differs from the one of another value

@@ -52,7 +52,7 @@ The repository SHALL keep `tests/e2e/mock/` and `make e2e_mock` as the mock suit
 - **THEN** a benign `/appsec` request is allowed and a SQL-injection query string is forbidden
 
 ### Requirement: CI runs Pester and mock as separate jobs
-GitHub Actions on pull requests SHALL run `make e2e_mock` in one job and `tests/e2e/real/Test-Integration.ps1` as a matrix of Pester domains `lapi`, `appsec`, `lifecycle`, and `modsec`. Traefik and Crowdsec image tags SHALL match this tree's examples (`traefik:v3.7.11`, `crowdsecurity/crowdsec:v1.8.0`). Each Pester job SHALL boot its own stack. `Assert-PesterDomainPartition` SHALL fail the job when a `*.Tests.ps1` is missing from the partition.
+GitHub Actions on pull requests SHALL run `make e2e_mock` in one job and `tests/e2e/real/Test-Integration.ps1` as a matrix of Pester domains `lapi`, `appsec`, `lifecycle`, and `modsec`. `tests/e2e/real/config/docker-compose.test.yml` SHALL pin the stack's Traefik and Crowdsec image tags (`traefik:v3.8.3`, `crowdsecurity/crowdsec:v1.8.3`), and the mock suite SHALL default to the same Traefik version (`TRAEFIK_VERSION` in `tests/e2e/mock/lib/common.sh`). The examples under `examples/` pin their own tags, which this requirement does not tie to the e2e pins. Each Pester job SHALL boot its own stack. `Assert-PesterDomainPartition` SHALL fail the job when a `*.Tests.ps1` is missing from the partition.
 
 #### Scenario: Pull request runs mock and four Pester domains
 - **WHEN** a pull request is opened against this repository
@@ -89,7 +89,7 @@ The Pester suite SHALL include cases that inject CrowdSec `Range` decisions with
 - **THEN** the real-stack route is forbidden for that public IP, and a private IP (country skipped) is allowed
 
 ### Requirement: Real stack covers AppSec bot-detection challenge
-The Pester suite SHALL boot Crowdsec `v1.8.0` with AppSec bot-detection loaded (`crowdsecurity/appsec-bot-*` or the published 1.8 hub equivalent) in addition to CRS inband. A Traefik route SHALL send `/crowdsec-internal/challenge` through the same AppSec-enabled bouncer middleware, with the service backend on Crowdsec AppSec port 7423 (CRS stays on 7422). Client identity SHALL remain `X-Forwarded-For`. Existing CRS allow/block cases on `/appsec` SHALL remain.
+The Pester suite SHALL boot Crowdsec `v1.8.3` with AppSec bot-detection loaded (`crowdsecurity/appsec-bot-*` or the published 1.8 hub equivalent) in addition to CRS inband. A Traefik route SHALL send `/crowdsec-internal/challenge` through the same AppSec-enabled bouncer middleware, with the service backend on Crowdsec AppSec port 7423 (CRS stays on 7422). Client identity SHALL remain `X-Forwarded-For`. Existing CRS allow/block cases on `/appsec` SHALL remain.
 
 #### Scenario: Challenge is not a silent 403
 - **WHEN** bot-detection is loaded and a client without a solved challenge cookie requests the bot-detection route
@@ -110,6 +110,11 @@ The Pester suite SHALL boot Crowdsec `v1.8.0` with AppSec bot-detection loaded (
 - **THEN** a benign request is allowed
 - **AND** a SQL-injection query string is still forbidden
 
+#### Scenario: Granted challenge cookie follows the client scheme
+- **WHEN** a `pre_eval` hook grants `__crowdsec_challenge` on the origin-scheme route and the trusted `X-Forwarded-Proto` is `https`
+- **THEN** the relayed `__crowdsec_challenge` cookie carries `Secure`
+- **AND** with `X-Forwarded-Proto` `http` it does not
+
 ### Requirement: Real stack covers header-mapped custom scopes
 The Pester suite SHALL include a none-mode route whose `bouncerDecisionScopeHeaders` maps `username`, `AS`, and `Country` to request headers (not geoblock enrich). Username and AS SHALL also be proven on the existing stream scope route.
 
@@ -122,7 +127,7 @@ The Pester suite SHALL include a none-mode route whose `bouncerDecisionScopeHead
 - **THEN** the route is allowed
 
 ### Requirement: Real stack covers LAPI and AppSec failure actions
-The Pester suite SHALL include none-mode routes whose LAPI or AppSec host is unreachable, with `bouncerLapiFailureAction` / `bouncerAppsecFailureAction` set to `ban` and `passthrough`. Those routes SHALL set `lapiHttpTimeoutSeconds` and `appsecHttpTimeoutSeconds` to 60 where the suite previously set `httpTimeoutSeconds: 60`, or to 2 on the unreachable-host routes that previously used a short shared timeout. The suite MUST NOT keep `httpTimeoutSeconds`. The unreachable-LAPI routes SHALL set `lapiUnhealthyBackOffPeriodSecs: 0` and the unreachable-AppSec routes `appsecUnhealthyBackOffPeriodSecs: 0`, so every request exercises the failure action and none is a gate skip.
+The Pester suite SHALL include none-mode routes whose LAPI or AppSec host is unreachable, with `bouncerLapiFailureAction` / `bouncerAppsecFailureAction` set to `ban` and `passthrough`. Those routes SHALL set `lapiHttpTimeout` and `appsecHttpTimeout` to the harness HTTP timeout (`${HTTP_TIMEOUT_SECONDS}s`, 60 seconds in CI), or to `2s` on the unreachable-host routes. Every plugin timeout the suite sets SHALL be a Go duration with a unit. The unreachable-LAPI routes SHALL set `lapiUnhealthyBackOffPeriodSecs: 0` and the unreachable-AppSec routes `appsecUnhealthyBackOffPeriodSecs: 0`, so every request exercises the failure action and none is a gate skip.
 
 #### Scenario: Unreachable LAPI passthrough
 - **WHEN** LAPI is unreachable and `bouncerLapiFailureAction` is `passthrough`
@@ -142,7 +147,7 @@ The Pester suite SHALL include none-mode routes whose LAPI or AppSec host is unr
 
 #### Scenario: Unreachable LAPI passthrough never backs off
 - **WHEN** the readiness probe and the cases have sent more than 5 requests to the unreachable-LAPI passthrough route
-- **THEN** every request is still allowed with no `ban:lapi-backoff`
+- **THEN** every request is still allowed with no `a=ban,r=lapi-backoff`
 
 ### Requirement: Real stack covers captcha POST body, grace, and IPv6 bind
 Captcha solve SHALL succeed from the POST body alone (no query-string token). A dedicated short-grace route SHALL challenge again after `captchaGracePeriodSeconds`. Gate bind SHALL accept a different spelling of the same IPv6 address.
@@ -180,14 +185,14 @@ The Pester suite SHALL include domain `modsec` with `modsec.Tests.ps1`, `waf_dua
 
 #### Scenario: CRS traversal is blocked
 - **WHEN** the ModSec route receives `?test=../etc`
-- **THEN** the response is the sidecar 403 with `ban:modsec`
+- **THEN** the response is the sidecar 403 with `a=ban,r=modsec`
 - **AND** whoami is not called
 - **AND** the sidecar log names CRS rule 930110 for that URI
 
 #### Scenario: CRS judges a body on GET
 - **WHEN** a GET to the ModSec route carries a body
 - **THEN** the plugin forwards that body to the sidecar
-- **AND** the response is HTTP 403 with `ban:modsec`
+- **AND** the response is HTTP 403 with `a=ban,r=modsec`
 - **AND** the sidecar log names CRS rule 920170 for that URI
 
 #### Scenario: A clean OPTIONS body passes
@@ -196,7 +201,7 @@ The Pester suite SHALL include domain `modsec` with `modsec.Tests.ps1`, `waf_dua
 
 #### Scenario: A body payload reaches CRS and the body reaches origin
 - **WHEN** a POST body carries an XSS payload
-- **THEN** the response is HTTP 403 with `ban:modsec` and the sidecar logs a 941xxx rule
+- **THEN** the response is HTTP 403 with `a=ban,r=modsec` and the sidecar logs a 941xxx rule
 - **AND** a clean POST body is echoed by the origin unchanged
 
 #### Scenario: Body over limit is 413
@@ -208,8 +213,8 @@ The Pester suite SHALL include domain `modsec` with `modsec.Tests.ps1`, `waf_dua
 #### Scenario: Failure actions on a down sidecar
 - **WHEN** the sidecar URL is unreachable
 - **THEN** `bouncerModsecFailureAction` `passthrough` lets the request reach whoami with no remediation header
-- **AND** `ban` serves the custom ban page with HTTP 403, reason `MODSEC`, and `ban:modsec-failure`
-- **AND** `captcha` serves the captcha page with `captcha:modsec-failure`
+- **AND** `ban` serves the custom ban page with HTTP 403, reason `MODSEC`, and `a=ban,r=modsec-failure`
+- **AND** `captcha` serves the captcha page with `a=captcha,r=modsec-failure`
 
 #### Scenario: WebSocket through the ModSec leg
 - **WHEN** a client opens a WebSocket on a ModSec route backed by an echo server
@@ -221,29 +226,29 @@ The Pester suite SHALL include domain `modsec` with `modsec.Tests.ps1`, `waf_dua
 - **WHEN** a matching `bypassModsec` (or `bypass`) rule matches
 - **AND** the query string would otherwise trip CRS
 - **THEN** the request is allowed
-- **AND** the same payload on a path the rule does not match is blocked with `ban:modsec`
+- **AND** the same payload on a path the rule does not match is blocked with `a=ban,r=modsec`
 
 ### Requirement: Real stack covers AppSec and ModSec on one router
-Compose SHALL run an AppSec listener on 7424 (`acquis.d/appsec-dual.yaml`) with appsec config `e2e/dual-vpatch`: no CRS, and `DropRequest` when the path contains `appsec-drop`. A file-provider router SHALL use that listener and the CRS sidecar `waf` on one middleware, with an echo origin. The cases SHALL tell the legs apart by `ban:appsec` and `ban:modsec`, and SHALL prove that the sidecar was not called by a unique marker missing from the sidecar log, after a positive control.
+Compose SHALL run an AppSec listener on 7424 (`acquis.d/appsec-dual.yaml`) with appsec config `e2e/dual-vpatch`: no CRS, and `DropRequest` when the path contains `appsec-drop`. A file-provider router SHALL use that listener and the CRS sidecar `waf` on one middleware, with an echo origin. The cases SHALL tell the legs apart by `a=ban,r=appsec` and `a=ban,r=modsec`, and SHALL prove that the sidecar was not called by a unique marker missing from the sidecar log, after a positive control.
 
 #### Scenario: Both legs run in order
 - **WHEN** a clean request hits the dual router
 - **THEN** the origin answers
-- **AND** a CRS payload on a path AppSec allows is blocked with `ban:modsec`
+- **AND** a CRS payload on a path AppSec allows is blocked with `a=ban,r=modsec`
 
 #### Scenario: An AppSec block never reaches the sidecar
 - **WHEN** a path contains `appsec-drop` and a CRS payload
-- **THEN** the response is HTTP 403 with `ban:appsec`
+- **THEN** the response is HTTP 403 with `a=ban,r=appsec`
 - **AND** the sidecar log has no line for that request
 
 #### Scenario: Bypass is per leg
 - **WHEN** `bypassAppsec` matches
-- **THEN** the AppSec drop path is allowed and a CRS payload is still blocked with `ban:modsec`
-- **AND** when `bypassModsec` matches, a CRS payload is allowed and the AppSec drop path is still blocked with `ban:appsec`
+- **THEN** the AppSec drop path is allowed and a CRS payload is still blocked with `a=ban,r=modsec`
+- **AND** when `bypassModsec` matches, a CRS payload is allowed and the AppSec drop path is still blocked with `a=ban,r=appsec`
 
 #### Scenario: Both legs share one body
 - **WHEN** a POST body carries an XSS payload that only CRS detects
-- **THEN** the response is `ban:modsec` and the sidecar logs an XSS rule for that request
+- **THEN** the response is `a=ban,r=modsec` and the sidecar logs an XSS rule for that request
 - **AND** a clean POST body is echoed by the origin after both legs read it
 
 ### Requirement: Real stack covers the admission gate of both WAF legs
@@ -257,36 +262,36 @@ Compose SHALL run an AppSec listener on 7424 (`acquis.d/appsec-dual.yaml`) with 
 
 #### Scenario: AppSec outage and recovery
 - **WHEN** `appsec-flaky-test` is stopped
-- **THEN** 5 requests answer HTTP 403 with `ban:appsec-failure`
-- **AND** the next clean request reaches the origin with no remediation header, while a CRS payload is still blocked with `ban:modsec`
-- **AND** after the container starts and the cooldown ends, AppSec answers `ban:appsec` again
+- **THEN** 5 requests answer HTTP 403 with `a=ban,r=appsec-failure`
+- **AND** the next clean request reaches the origin with no remediation header, while a CRS payload is still blocked with `a=ban,r=modsec`
+- **AND** after the container starts and the cooldown ends, AppSec answers `a=ban,r=appsec` again
 - **AND** Traefik logs exactly one `crowdsec appsec backoff started` and one `crowdsec appsec backoff ended` line for that outage
 
 #### Scenario: Shared gate with a per-router backoff action
 - **WHEN** a second router subscribes to the AppSec instance of the AppSec cycle route and sets `bouncerAppsecBackOffAction: ban`
 - **AND** the AppSec cycle has tripped the shared gate
-- **THEN** a clean request on the second router answers HTTP 403 with `ban:appsec-backoff` while the cycle route's clean request reaches the origin
+- **THEN** a clean request on the second router answers HTTP 403 with `a=ban,r=appsec-backoff` while the cycle route's clean request reaches the origin
 - **AND** `appsec-flaky-test` receives no request from either router while the gate backs off
 
 #### Scenario: ModSec outage and recovery
 - **WHEN** `waf-flaky-test` is stopped
-- **THEN** 5 requests answer HTTP 403 with `ban:modsec-failure`
-- **AND** the next clean request and a CRS payload both reach the origin, while the AppSec drop path is still blocked with `ban:appsec`
-- **AND** after the container starts and the cooldown ends, the sidecar answers `ban:modsec` again
+- **THEN** 5 requests answer HTTP 403 with `a=ban,r=modsec-failure`
+- **AND** the next clean request and a CRS payload both reach the origin, while the AppSec drop path is still blocked with `a=ban,r=appsec`
+- **AND** after the container starts and the cooldown ends, the sidecar answers `a=ban,r=modsec` again
 - **AND** Traefik logs exactly one `crowdsec modsec backoff started` and one `crowdsec modsec backoff ended` line for that outage
 
 ### Requirement: Real stack covers the Redis rate limit
-The real-stack Pester suite SHALL run the rate-limit leg inside Traefik's plugin loader against the stack's Dragonfly service, configured through the file provider (the bucket list is a list of objects with nested lists, which Docker labels do not decode). It SHALL prove: a `ratelimit` bucket answers `rateLimitStatusCode` with `Retry-After` and remediation header `ban:ratelimit:<bucket>` after `requests` hits; a different client address is not limited by that counter; a `bypassRateLimit` action rule lets the over-limit client through; a `log` bucket never answers; an unreachable Redis with `rateLimitFailureAction: passthrough` lets the request through and with `ban` answers `ban:ratelimit-failure`; a `ratelimit` answer reaches `cscli metrics` as a drop with origin `plugin:ratelimit:<bucket>`; and an owner with `rateLimitAlgorithm: tokenBucket` admits `burst` requests at once, answers the next with 429 and a `Retry-After` equal to the refill time of one token, and admits again after that time. Each case SHALL use a client address no other case uses, so counters left in Dragonfly by an earlier run or case cannot change the result. The file SHALL be listed in one CI Pester domain.
+The real-stack Pester suite SHALL run the rate-limit leg inside Traefik's plugin loader against the stack's Dragonfly service, configured through the file provider (the bucket list is a list of objects with nested lists, which Docker labels do not decode). It SHALL prove: a `ratelimit` bucket answers `rateLimitStatusCode` with `Retry-After` and remediation header `a=ban,r=ratelimit,b=<bucket>` after `requests` hits; a different client address is not limited by that counter; a `bypassRateLimit` action rule lets the over-limit client through; a `log` bucket never answers; an unreachable Redis with `rateLimitFailureAction: passthrough` lets the request through and with `ban` answers `a=ban,r=ratelimit-failure`; a `ratelimit` answer reaches `cscli metrics` as a drop with origin `plugin:ratelimit:<bucket>`; and an owner with `rateLimitAlgorithm: tokenBucket` admits `burst` requests at once, answers the next with 429 and a `Retry-After` equal to the refill time of one token, and admits again after that time. Each case SHALL use a client address no other case uses, so counters left in Dragonfly by an earlier run or case cannot change the result. The file SHALL be listed in one CI Pester domain.
 
 #### Scenario: Deny after the limit on real Traefik
 - **WHEN** a client sends `requests + 1` requests to a route whose `ratelimit` bucket allows `requests` per window
 - **THEN** the last response is 429 with `Retry-After` equal to the counter's next admit (for 4 hits on a limit of 3 per minute: the time to the window end plus 30s, within 1s)
-- **AND** the remediation header is `ban:ratelimit:<bucket>`
+- **AND** the remediation header is `a=ban,r=ratelimit,b=<bucket>`
 
 #### Scenario: Token bucket burst and refill on real Traefik
 - **WHEN** a client sends `burst + 1` requests at once to a route whose owner sets `rateLimitAlgorithm: tokenBucket` and whose `ratelimit` bucket has `burst` 3, `requests: 1`, and `window: 5s`
 - **THEN** the first 3 responses come from the backend
-- **AND** the fourth is 429 with `Retry-After: 5` and remediation header `ban:ratelimit:<bucket>`
+- **AND** the fourth is 429 with `Retry-After: 5` and remediation header `a=ban,r=ratelimit,b=<bucket>`
 - **AND** after `Retry-After` seconds the next request from that client reaches the backend
 
 #### Scenario: Redis down with passthrough
@@ -302,7 +307,7 @@ The real-stack Pester suite SHALL run one rate-limit owner without `bouncerEnabl
 
 #### Scenario: One policy on both subscribers
 - **WHEN** a client sends `requests + 1` requests through subscriber A and another client does the same through subscriber B
-- **THEN** both last responses carry the owner's `rateLimitStatusCode` and `ban:ratelimit:<bucket>`
+- **THEN** both last responses carry the owner's `rateLimitStatusCode` and `a=ban,r=ratelimit,b=<bucket>`
 
 #### Scenario: Separate budgets per subscriber
 - **WHEN** a client exhausts the bucket through subscriber A
@@ -326,8 +331,8 @@ The real-stack Pester suite SHALL run a subscriber that also subscribes to the s
 
 #### Scenario: Challenge, solve, hard limit
 - **WHEN** a client passes the `captcha` bucket's limit
-- **THEN** it gets the challenge page with `captcha:ratelimit:<soft bucket>`
-- **AND** after it solves the challenge its requests reach the backend until the `ratelimit` bucket answers with 429 and `ban:ratelimit:<hard bucket>`
+- **THEN** it gets the challenge page with `a=captcha,r=ratelimit,b=<soft bucket>`
+- **AND** after it solves the challenge its requests reach the backend until the `ratelimit` bucket answers with 429 and `a=ban,r=ratelimit,b=<hard bucket>`
 
 #### Scenario: Verification POST is not charged
 - **WHEN** a client over both limits posts the challenge form with the marker
@@ -335,15 +340,15 @@ The real-stack Pester suite SHALL run a subscriber that also subscribes to the s
 
 #### Scenario: Marker POST no gate answers is charged
 - **WHEN** a client posts a form with the marker on a route with a usable captcha whose policy has no captcha answer, or where a `bypassCaptcha` rule matches
-- **THEN** each POST is charged and the client reaches the `ratelimit` answer with `ban:ratelimit:<bucket>`
+- **THEN** each POST is charged and the client reaches the `ratelimit` answer with `a=ban,r=ratelimit,b=<bucket>`
 
 #### Scenario: bypassCaptcha route gets a 429
 - **WHEN** a `bypassCaptcha` rule matches and the `captcha` bucket is over its limit
-- **THEN** the response is 429 with `ban:ratelimit:<soft bucket>`
+- **THEN** the response is 429 with `a=ban,r=ratelimit,b=<soft bucket>`
 
 #### Scenario: Router without a captcha gets a 429
 - **WHEN** a subscriber without a captcha instance name passes the `captcha` bucket's limit
-- **THEN** the response is 429 with `ban:ratelimit:<soft bucket>`
+- **THEN** the response is 429 with `a=ban,r=ratelimit,b=<soft bucket>`
 - **AND** Traefik logs ERROR `crowdsec bouncer rate limit captcha unavailable` once for that router
 
 ### Requirement: Real stack covers the LAPI live admission gate
@@ -351,7 +356,7 @@ The real-stack Pester suite SHALL run a subscriber that also subscribes to the s
 
 #### Scenario: LAPI outage and recovery
 - **WHEN** `lapi-flaky-test` is stopped and each request carries a fresh `X-Forwarded-For`
-- **THEN** 5 requests answer HTTP 403 with `ban:lapi-failure`
-- **AND** the next request answers HTTP 403 with `ban:lapi-backoff` well under the 2 s LAPI timeout
+- **THEN** 5 requests answer HTTP 403 with `a=ban,r=lapi-failure`
+- **AND** the next request answers HTTP 403 with `a=ban,r=lapi-backoff` well under the 2 s LAPI timeout
 - **AND** after the container starts and the cooldown ends, a clean request reaches the origin
 - **AND** Traefik logs exactly one `crowdsec lapi backoff started` and one `crowdsec lapi backoff ended` line for that outage

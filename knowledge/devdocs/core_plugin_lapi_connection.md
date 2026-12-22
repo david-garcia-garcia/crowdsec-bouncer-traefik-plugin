@@ -6,6 +6,14 @@
 LAPI HTTP plus the request header name and the CAPI/LAPI key. Stored on Client as `atomic.Value`.
 _Avoid_: `atomic.Pointer[T]`, a write-once Client `httpClient` field, CrowdsecConnection
 
+**request-path call**:
+A LAPI call made while a request waits: a `live` or `none` lookup (`queryLiveDecisions`, `pathLive`). Uses `liveClient`, timeout `lapiHttpTimeout`.
+_Avoid_: foreground call, lookup timeout
+
+**background call**:
+A LAPI or CAPI call no request waits on: stream pulls (the first one after startup included), the alone CAPI login and downloads, and the metrics push (`pathBackground`). Uses `backgroundClient`, timeout `lapiStreamTimeout`.
+_Avoid_: stream call, async call, ticker call
+
 ## Overview
 
 `package lapi` keeps construct/close in `client.go` and LAPI/CAPI HTTP in `client_http.go`. HTTP+auth lives as unexported `transport`. After `Open` bind, `AdoptTransport` last-wins TLS/timeout on the same Client. Specs: `core_plugin_lapi_connection` (concurrent `AdoptTransport` last-write). Open key: `core_plugin_lapi_reclaim-key.md`.
@@ -14,7 +22,7 @@ _Avoid_: `atomic.Pointer[T]`, a write-once Client `httpClient` field, CrowdsecCo
 
 - Declare `transport` in `client_http.go`. Store it on Client as `atomic.Value`. Do not use `atomic.Pointer[T]` (Yaegi v0.16).
 - After `Open` bind, call `AdoptTransport(cfg)`: Store the new transport and idle-close the previous `*http.Client`. Last `New` wins.
-- `newTransport` sets `http.Client.Timeout` and stored `httpTimeoutSeconds` from `cfg.LapiHTTPTimeoutSeconds`. Do not inherit from a shared default. Store the knob so `fieldsDiffer` sees a timeout change.
+- `newTransport` builds one `*http.Transport` (one pool, one TLS config) and two `http.Client` values over it: `liveClient` (`Timeout` = `lapiHttpTimeout`) and `backgroundClient` (`Timeout` = `lapiStreamTimeout`), and stores both parsed durations (`httpTimeout`, `streamTimeout`) so `fieldsDiffer` and the `lapi transport replaced` INFO line see either change. `sendQuery` takes a `callPath`: `liveQuery` (`queryLiveDecisions`, live and none lookups) uses `pathLive`; `crowdsecQuery` (stream pulls, alone CAPI downloads, the metrics push) and `getToken` use `pathBackground`. The alone 401 replay keeps its path. Both clients share the `lapiMaxConnections` cap, and every connection is kept (`core_plugin_appsec.md`). `closeIdle` closes the shared transport once. Do not inherit from a shared default; do not split the transport.
 - Write the CAPI token on the stored transport (`getToken`). Do not keep a write-once Client key field beside it.
 - Pass `defaultDecisionSeconds` into `LiveLookup`. Do not store that TTL on Client.
 - After `LiveLookup`, the client-address cache key holds the `?ip=` result only. Header remediations stay on `HeaderScopeKey` via `cacheLiveScope`. Do not write the merged PreferRemediation verdict onto the IP key.
@@ -45,10 +53,11 @@ value, err := client.LiveLookup(remoteIP, scopes, defaultDecisionSeconds)
 
 ## Gotchas
 
+- A failed CAPI login at startup must not fail `New`: `startStream` logs ERROR `startStream:getToken` and starts the poll timer. `ensureCapiToken` logs in before the stream GET while the transport has no token, and a failed login is a failed poll (`stream-unhealthy`, retry after `failedPollRetry`).
 - After `sendQuery` returns a 2xx CAPI login body, store `login.Token` when it is non-empty. Do not require JSON `code == 200`. Official `WatcherAuthResponse` marks `code` omitempty (`ext_crowdsec_watchers_login-response`). Keep the existing `getToken statusCode:` error when the token is empty.
 - A clean `?ip=` plus a remediating header writes `NoBannedValue` on the IP key. A later lookup for the same IP and a different header hits that none slot and does not inherit the first identity's ban. A header-scope query error still skips the none IP write (fail-closed).
 - The IP-key TTL follows the IP query: an active `?ip=` result uses `liveCacheTTL` on that result's duration; a clean `?ip=` result uses `defaultDecisionSeconds`. Do not apply a header winner's duration to the IP key.
 - Concurrent `AdoptTransport` last-writes the stored transport and idle-closes the value it replaced. No extra mutex around write-once Client scalars.
-- `sessionKey` is write-once in `New` (`reclaimSessionKey`). Do not assign it after `OpenWithHooks` returns: Wake already started `go handleStreamTicker()`, which reads `sessionKey` for poll/skip logs.
+- `sessionKey` is write-once in `New` (`reclaimSessionKey`). Do not assign it after `OpenWithHooks` returns: Wake already started the stream poll timer, whose first poll runs at once and reads `sessionKey` for poll/skip logs.
 - Redis host/auth/db stay on the Client Open key (`core_plugin_lapi_reclaim-key.md`). Stream intervals, CAPI scenarios, `lapiUpdateMaxFailure`, and `bouncerDecisionScopeHeaders` are not on that key (silent first-wins). Live/none `Key` keeps `LapiMetricsUpdateIntervalSeconds`. Do not call `PeekLivePrefix`.
 - `reclaim_put`, `reclaim_reclaim`, and `reclaim_dispose` stay DEBUG.

@@ -34,7 +34,7 @@ BeforeAll {
 
 Describe "Redis rate limit" {
     Context "ratelimit bucket" -Tag "ratelimit" {
-        It "Should answer 429 with the counter's Retry-After and ban:ratelimit:login after the limit" {
+        It "Should answer 429 with the counter's Retry-After and a=ban,r=ratelimit,b=login after the limit" {
             $ip = Get-RateLimitClientIP -HostNumber 1
             # Keep the four hits in one 1m window: wait out its last 5 seconds.
             $secondsToWindowEnd = 60 - ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() % 60)
@@ -49,7 +49,7 @@ Describe "Redis rate limit" {
             }
             $limited = Test-HttpRequest -Endpoint "/rate-limit/login" -IP $ip -TraefikUrl $script:TraefikUrl
             $limited.StatusCode | Should -Be 429
-            [string]$limited.Headers["X-Crowdsec-Remediation"] | Should -Be "ban:ratelimit:login"
+            [string]$limited.Headers["X-Crowdsec-Remediation"] | Should -Be "a=ban,r=ratelimit,b=login"
             $secondsToWindowEnd = 60 - ([DateTimeOffset]::UtcNow.ToUnixTimeSeconds() % 60)
             $retryAfter = [int]([string]$limited.Headers["Retry-After"])
             # 4 hits on a limit of 3: no admit in this window (no previous count to wait out). In the next one the
@@ -126,12 +126,12 @@ Describe "Redis rate limit" {
             }
         }
 
-        It "Should answer ban:ratelimit-failure with failure action ban" {
+        It "Should answer a=ban,r=ratelimit-failure with failure action ban" {
             $ip = Get-RateLimitClientIP -HostNumber 21
 
             $response = Test-HttpRequest -Endpoint "/rate-limit-down-ban/page" -IP $ip -TraefikUrl $script:TraefikUrl
             $response.StatusCode | Should -Be 403 -Because "the failure action ban uses bouncerRemediationStatusCode"
-            [string]$response.Headers["X-Crowdsec-Remediation"] | Should -Be "ban:ratelimit-failure"
+            [string]$response.Headers["X-Crowdsec-Remediation"] | Should -Be "a=ban,r=ratelimit-failure"
         }
 
         It "Should stop calling Redis after 5 failures and answer the backoff action" {
@@ -146,11 +146,11 @@ Describe "Redis rate limit" {
                 $response.StatusCode | Should -Be 403 -Because "both the failure action and the backoff action are ban"
                 $answers += [string]$response.Headers["X-Crowdsec-Remediation"]
             }
-            $firstBackoff = [array]::IndexOf($answers, "ban:ratelimit-backoff")
+            $firstBackoff = [array]::IndexOf($answers, "a=ban,r=ratelimit-backoff")
             $firstBackoff | Should -BeGreaterOrEqual 0 -Because "the gate trips after 5 failures in a row (answers: $($answers -join ', '))"
             $firstBackoff | Should -BeLessOrEqual 5 -Because "at most 5 failures reach the failure action before the gate skips Redis (answers: $($answers -join ', '))"
-            @($answers[0..($firstBackoff)] | Select-Object -SkipLast 1 | Where-Object { $_ -ne "ban:ratelimit-failure" }).Count | Should -Be 0 -Because "every answer before the trip is the failure action"
-            @($answers[$firstBackoff..($answers.Count - 1)] | Where-Object { $_ -ne "ban:ratelimit-backoff" }).Count | Should -Be 0 -Because "inside the cooldown every request is skipped (answers: $($answers -join ', '))"
+            @($answers[0..($firstBackoff)] | Select-Object -SkipLast 1 | Where-Object { $_ -ne "a=ban,r=ratelimit-failure" }).Count | Should -Be 0 -Because "every answer before the trip is the failure action"
+            @($answers[$firstBackoff..($answers.Count - 1)] | Where-Object { $_ -ne "a=ban,r=ratelimit-backoff" }).Count | Should -Be 0 -Because "inside the cooldown every request is skipped (answers: $($answers -join ', '))"
 
             $lines = (docker logs traefik-test 2>&1 | Out-String) -split "`r?`n"
             $started = @($lines | Where-Object { $_ -match '"traefikName":"bouncer-rate-limit-down-backoff(@file)?"' -and $_.Contains('"msg":"crowdsec ratelimit backoff started"') })
@@ -166,7 +166,7 @@ Describe "Redis rate limit" {
 
             $limited = Test-HttpRequest -Endpoint "/rate-limit-down-local/page" -IP $ip -TraefikUrl $script:TraefikUrl
             $limited.StatusCode | Should -Be 429 -Because "a buffered outage keeps counting locally, so failure action ban never applies"
-            [string]$limited.Headers["X-Crowdsec-Remediation"] | Should -Be "ban:ratelimit:per-ip"
+            [string]$limited.Headers["X-Crowdsec-Remediation"] | Should -Be "a=ban,r=ratelimit,b=per-ip"
         }
     }
 }
@@ -183,7 +183,7 @@ Describe "Redis rate limit with rateLimitAlgorithm tokenBucket" {
             }
             $limited = Test-HttpRequest -Endpoint "/rate-limit-token-bucket/page" -IP $ip -TraefikUrl $script:TraefikUrl
             $limited.StatusCode | Should -Be 429 -Because "the burst of 3 is spent"
-            [string]$limited.Headers["X-Crowdsec-Remediation"] | Should -Be "ban:ratelimit:burst"
+            [string]$limited.Headers["X-Crowdsec-Remediation"] | Should -Be "a=ban,r=ratelimit,b=burst"
             $retryAfter = [int]([string]$limited.Headers["Retry-After"])
             # One token per 5s from an empty bucket, rounded up: 5 (4 only if the three requests took over 1s).
             $retryAfter | Should -BeGreaterOrEqual 4

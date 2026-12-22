@@ -28,13 +28,13 @@ Give CrowdSec about 20 seconds to install its collections on the first start.
 # Clean request: 200, no remediation header.
 curl -i http://localhost:8000/
 
-# Path traversal in the query string: CRS blocks it. 403, X-Crowdsec-Remediation: ban:modsec
+# Path traversal in the query string: CRS blocks it. 403, X-Crowdsec-Remediation: a=ban,r=modsec
 curl -i "http://localhost:8000/?file=../../etc/passwd"
 
-# XSS in a form body: the body reaches CRS. 403, ban:modsec
+# XSS in a form body: the body reaches CRS. 403, a=ban,r=modsec
 curl -i -X POST --data-urlencode 'q=<script>alert(1)</script>' http://localhost:8000/form
 
-# GET with a body: CRS rule 920170 blocks it. 403, ban:modsec
+# GET with a body: CRS rule 920170 blocks it. 403, a=ban,r=modsec
 curl -i -X GET -H 'Content-Type: application/json' --data '{"q":1}' http://localhost:8000/x
 
 # The same on /api/search: the local exception (rule 1000200) lets it through. 200
@@ -43,10 +43,10 @@ curl -i -X GET -H 'Content-Type: application/json' --data '{"q":1}' http://local
 # DELETE is allowed because ALLOWED_METHODS lists it. 200
 curl -i -X DELETE http://localhost:8000/items/1
 
-# DELETE with a body: the local rule 1000100 answers 400. 400, ban:modsec
+# DELETE with a body: the local rule 1000100 answers 400. 400, a=ban,r=modsec
 curl -i -X DELETE -H 'Content-Type: application/json' --data '{"a":1}' http://localhost:8000/items/1
 
-# CrowdSec AppSec virtual patching runs before the sidecar. 403, ban:appsec
+# CrowdSec AppSec virtual patching runs before the sidecar. 403, a=ban,r=appsec
 curl -i http://localhost:8000/.env
 ```
 

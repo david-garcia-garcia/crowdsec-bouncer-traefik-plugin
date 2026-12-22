@@ -148,7 +148,7 @@ func TestNew_positiveBackoffBuildsGateAndCloseClosesIt(t *testing.T) {
 }
 
 // TestOpen_connectionKnobsSplitClient mirrors TestKey_TimeoutKnobsChangeIdentity: a router that changes
-// the sidecar URL, the timeout, or the body limit gets its own Client.
+// the sidecar URL, the timeout, the connections, or the body limit gets its own Client.
 func TestOpen_connectionKnobsSplitClient(t *testing.T) {
 	reclaim.ResetForTestWith(0)
 	t.Cleanup(func() { reclaim.ResetForTest() })
@@ -158,9 +158,11 @@ func TestOpen_connectionKnobsSplitClient(t *testing.T) {
 		t.Fatal(err)
 	}
 	for name, change := range map[string]func(*configuration.Config){
-		"url":       func(c *configuration.Config) { c.ModsecURL = "http://127.0.0.1:2" },
-		"timeout":   func(c *configuration.Config) { c.ModsecHTTPTimeoutSeconds = 30 },
-		"bodyLimit": func(c *configuration.Config) { c.ModsecBodyLimit = 1024 },
+		"url":             func(c *configuration.Config) { c.ModsecURL = "http://127.0.0.1:2" },
+		"timeout":         func(c *configuration.Config) { c.ModsecHTTPTimeout = "30s" },
+		"bodyLimit":       func(c *configuration.Config) { c.ModsecBodyLimit = 1024 },
+		"bodyReadTimeout": func(c *configuration.Config) { c.ModsecBodyReadTimeout = "5s" },
+		"maxConnections":  func(c *configuration.Config) { c.ModsecMaxConnections = 7 },
 	} {
 		cfg := testModsecConfig("http://127.0.0.1:1")
 		change(cfg)
@@ -168,8 +170,23 @@ func TestOpen_connectionKnobsSplitClient(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if other == base {
+		if other == base || other.Incarnation() == base.Incarnation() {
 			t.Fatalf("%s change must open a new Client", name)
 		}
+		if OwnershipKey(cfg, "same") == OwnershipKey(testModsecConfig("http://127.0.0.1:1"), "same") {
+			t.Fatalf("%s change must change the ownership key", name)
+		}
+	}
+}
+
+// TestOwnershipKey_timeoutsAreParsed proves the identity holds parsed durations: the same values
+// written another way keep the ownership key.
+func TestOwnershipKey_timeoutsAreParsed(t *testing.T) {
+	base := testModsecConfig("http://127.0.0.1:1")
+	same := testModsecConfig("http://127.0.0.1:1")
+	same.ModsecHTTPTimeout = "10000ms"
+	same.ModsecBodyReadTimeout = "0.5m"
+	if OwnershipKey(base, "same") != OwnershipKey(same, "same") {
+		t.Fatal("10s / 10000ms and 30s / 0.5m must give the same ownership key")
 	}
 }

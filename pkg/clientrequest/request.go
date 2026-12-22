@@ -1,5 +1,6 @@
 // Package clientrequest holds one inbound HTTP request together with the
-// client address GetRemoteIP already chose and the constructor-owned scheme token.
+// client address GetRemoteIP already chose, the constructor-owned scheme token, the host name,
+// and the origin-form request URI.
 package clientrequest
 
 import (
@@ -18,35 +19,36 @@ const (
 	maxContentLengthContribution = 50 * 1024 * 1024
 )
 
-// Request is one inbound request plus the GetRemoteIP address plus the scheme token.
+// Request is one inbound request plus the GetRemoteIP address, the scheme token, and the host name.
 // Callers keep the name req. Scopes, remediation origin, and captcha state stay off this type.
-// Address, scheme, and absolute URL are fixed by New.
+// Address, scheme, origin-form URI, and host name are fixed by New.
 type Request struct {
 	*http.Request
 	ipAddr       net.IP // copy of the parsed address; nil when unparseable
 	ipType       string // ip.FamilyOfIP(ipAddr): ipv4, ipv6, or empty
 	ipAddrString string // ipAddr.String() when parsed; otherwise the raw extract for fail logs
 	scheme       string // constructor token: http or https
-	absoluteURL  string // constructor snapshot of the client-facing URL
+	originForm   string // constructor snapshot of the origin-form request URI: escaped path plus query
+	hostname     string // hostnameOf(Host): lower case, no port, no trailing dot
 }
 
 // New builds Request from the live request and the address GetRemoteIP already chose.
 // When ipAddr is non-nil, IPAddrString is stored as ipAddr.String(). The family is ip.FamilyOfIP(ipAddr).
-// Scheme and AbsoluteURL are fixed here. Later edits to Host, URL, or the passed net.IP do not change them.
+// Scheme, OriginFormURI, and Hostname are fixed here. Later edits to Host, URL, or the passed net.IP do not change them.
 // New does not write onto the live *http.Request.
 func New(httpReq *http.Request, remoteIP string, ipAddr net.IP) Request {
 	if ipAddr != nil {
 		ipAddr = append(net.IP(nil), ipAddr...)
 		remoteIP = ipAddr.String()
 	}
-	scheme := schemeOf(httpReq)
 	return Request{
 		Request:      httpReq,
 		ipAddr:       ipAddr,
 		ipType:       ip.FamilyOfIP(ipAddr),
 		ipAddrString: remoteIP,
-		scheme:       scheme,
-		absoluteURL:  absoluteURL(httpReq, scheme),
+		scheme:       schemeOf(httpReq),
+		originForm:   originFormURIOf(httpReq.URL),
+		hostname:     hostnameOf(httpReq.Host),
 	}
 }
 
@@ -75,9 +77,20 @@ func (r Request) Scheme() string {
 	return r.scheme
 }
 
-// AbsoluteURL is the client-facing URL captured by New: constructor scheme, URL.Host else Request.Host, path and query preserved.
-func (r Request) AbsoluteURL() string {
-	return r.absoluteURL
+// Hostname is the host name captured by New: Host in lower case, without the port and without one trailing dot.
+// Host names are case-insensitive (RFC 4343) and Traefik routes Host() the same way, so
+// "EXAMPLE.com." and "example.com:443" both read "example.com". Rule and bucket host conditions,
+// the rate-limit host key, and the domain on the captcha and ban pages read it.
+func (r Request) Hostname() string {
+	return r.hostname
+}
+
+// OriginFormURI is the origin-form request URI captured by New: the escaped path (a valid encoded
+// spelling is kept), "/" when the path is empty, plus "?" and the raw query when there is one.
+// It never carries a scheme or a host, whatever form the request target had (origin-form,
+// absolute-form, or HTTP/2 :path).
+func (r Request) OriginFormURI() string {
+	return r.originForm
 }
 
 // EstimatedSize is the inbound request size for dropped / byte usage-metrics.
@@ -107,23 +120,26 @@ func (r Request) EstimatedSize() int64 {
 	return n
 }
 
-// absoluteURL snapshots the client-facing URL. It does not read URL.Scheme.
-func absoluteURL(httpReq *http.Request, scheme string) string {
-	if httpReq == nil || httpReq.URL == nil {
-		return scheme + "://"
+// originFormURIOf builds the origin-form URI from the path, encoded path, and query of requestURL.
+// A fresh url.URL without scheme, host, or opaque part keeps "//x/y" a path. Nil gives "/".
+func originFormURIOf(requestURL *url.URL) string {
+	if requestURL == nil {
+		return "/"
 	}
-	host := httpReq.URL.Host
-	if host == "" {
-		host = httpReq.Host
+	originForm := url.URL{
+		Path:     requestURL.Path,
+		RawPath:  requestURL.RawPath,
+		RawQuery: requestURL.RawQuery,
 	}
-	abs := url.URL{
-		Scheme:   scheme,
-		Host:     host,
-		Path:     httpReq.URL.Path,
-		RawPath:  httpReq.URL.RawPath,
-		RawQuery: httpReq.URL.RawQuery,
+	return originForm.RequestURI()
+}
+
+// hostnameOf drops the port when SplitHostPort succeeds, then one trailing dot, then lowers the case.
+func hostnameOf(host string) string {
+	if withoutPort, _, err := net.SplitHostPort(host); err == nil {
+		host = withoutPort
 	}
-	return abs.String()
+	return strings.ToLower(strings.TrimSuffix(host, "."))
 }
 
 // schemeOf derives the scheme token from proto-then-TLS. It does not re-check hop trust.

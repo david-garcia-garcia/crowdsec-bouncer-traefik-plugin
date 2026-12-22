@@ -74,6 +74,9 @@ func (b *Bouncer) handleAppsecResponseServeHTTP(rw http.ResponseWriter, req clie
 		b.recordDropped(req, originAppsec, "")
 	}
 
+	// A relayed page is not cacheable by default; a Cache-Control in user_headers replaces this
+	// (CrowdSec marks the static challenge scripts public, max-age=3600).
+	rw.Header().Set("Cache-Control", "no-cache, no-store")
 	// Copy AppSec-supplied headers, skipping hop-by-hop names and Set-Cookie (cookies have their own field).
 	for name, values := range decision.UserHeaders {
 		if wafhop.IsHopByHopHeader(name) || strings.EqualFold(name, "Set-Cookie") {
@@ -81,8 +84,10 @@ func (b *Bouncer) handleAppsecResponseServeHTTP(rw http.ResponseWriter, req clie
 		}
 		rw.Header()[http.CanonicalHeaderKey(name)] = values
 	}
+	// Each AppSec cookie is its own Set-Cookie; under https it gets Secure when it lacks it.
+	secure := req.Scheme() == "https"
 	for _, cookie := range decision.UserCookies {
-		rw.Header().Add("Set-Cookie", cookie)
+		rw.Header().Add("Set-Cookie", relayedAppsecCookie(cookie, secure))
 	}
 	if b.remediationCustomHeader != "" {
 		if value := formatAppsecRelayHeader(decision.Action); value != "" {
@@ -109,4 +114,29 @@ func (b *Bouncer) handleAppsecResponseServeHTTP(rw http.ResponseWriter, req clie
 	if _, err := rw.Write([]byte(decision.UserBodyContent)); err != nil {
 		b.log.Warn("handleAppsecResponseServeHTTP could not write appsec response", "ip", req.IPAddrString(), "error", err)
 	}
+}
+
+// relayedAppsecCookie is the Set-Cookie value relayed for one AppSec user_cookies entry.
+// When secure is true and the entry has no Secure attribute, "; Secure" is appended.
+// Nothing else in the entry is rewritten, and Secure is never removed.
+func relayedAppsecCookie(entry string, secure bool) string {
+	if !secure || strings.TrimSpace(entry) == "" || hasSecureCookieAttribute(entry) {
+		return entry
+	}
+	return strings.TrimRight(entry, " \t;") + "; Secure"
+}
+
+// hasSecureCookieAttribute reports whether a Set-Cookie value carries the Secure attribute.
+// Per RFC 6265 section 5.2, each segment after the first is an attribute whose name is the text
+// before its first "=", trimmed and matched case-insensitively. The cookie value and attribute
+// values do not count.
+func hasSecureCookieAttribute(entry string) bool {
+	segments := strings.Split(entry, ";")
+	for _, attribute := range segments[1:] {
+		name, _, _ := strings.Cut(attribute, "=")
+		if strings.EqualFold(strings.Trim(name, " \t"), "Secure") {
+			return true
+		}
+	}
+	return false
 }

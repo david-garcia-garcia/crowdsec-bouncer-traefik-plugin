@@ -7,6 +7,7 @@ import (
 	"hash/fnv"
 	"log/slog"
 	"strconv"
+	"time"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/reclaim"
@@ -16,24 +17,29 @@ const keyPrefix = "appsec:"
 
 // identity is the reclaim-key payload for one AppSec Client: middleware name plus knobs.
 type identity struct {
-	MiddlewareName             string `json:"middlewareName"`
-	Scheme                     string `json:"scheme"`
-	Host                       string `json:"host"`
-	Path                       string `json:"path"`
-	Key                        string `json:"key"`
-	BodyLimit                  int64  `json:"bodyLimit"`
-	TLSInsecureVerify          bool   `json:"tlsInsecureVerify"`
-	TLSCertificateAuthority    string `json:"tlsCertificateAuthority"`
-	TLSClientCertificate       string `json:"tlsClientCertificate"`
-	TLSClientKey               string `json:"tlsClientKey"`
-	HTTPTimeoutSeconds         int64  `json:"httpTimeoutSeconds"`
-	UnhealthyBackOffPeriodSecs int64  `json:"unhealthyBackOffPeriodSecs"`
+	MiddlewareName             string        `json:"middlewareName"`
+	Scheme                     string        `json:"scheme"`
+	Host                       string        `json:"host"`
+	Path                       string        `json:"path"`
+	Key                        string        `json:"key"`
+	BodyLimit                  int64         `json:"bodyLimit"`
+	BodyReadTimeout            time.Duration `json:"bodyReadTimeout"`
+	TLSInsecureVerify          bool          `json:"tlsInsecureVerify"`
+	TLSCertificateAuthority    string        `json:"tlsCertificateAuthority"`
+	TLSClientCertificate       string        `json:"tlsClientCertificate"`
+	TLSClientKey               string        `json:"tlsClientKey"`
+	HTTPTimeout                time.Duration `json:"httpTimeout"`
+	MaxConnections             int64         `json:"maxConnections"`
+	UnhealthyBackOffPeriodSecs int64         `json:"unhealthyBackOffPeriodSecs"`
 }
 
 func identityFrom(cfg *configuration.Config, middlewareName string) identity {
 	ca, _ := configuration.GetVariable(cfg, "AppsecTLSCertificateAuthority")
 	cert, _ := configuration.GetVariable(cfg, "AppsecTLSClientCertificate")
 	certKey, _ := configuration.GetVariable(cfg, "AppsecTLSClientKey")
+	// Parsed durations, so 2s and 2000ms share an instance; ValidateParams already rejected bad values.
+	bodyReadTimeout, _ := configuration.AppsecBodyReadTimeoutDuration(cfg)
+	httpTimeout, _ := configuration.AppsecHTTPTimeoutDuration(cfg)
 	return identity{
 		MiddlewareName:             middlewareName,
 		Scheme:                     cfg.AppsecScheme,
@@ -41,11 +47,13 @@ func identityFrom(cfg *configuration.Config, middlewareName string) identity {
 		Path:                       cfg.AppsecPath,
 		Key:                        cfg.AppsecKey,
 		BodyLimit:                  cfg.AppsecBodyLimit,
+		BodyReadTimeout:            bodyReadTimeout,
 		TLSInsecureVerify:          cfg.AppsecTLSInsecureVerify,
 		TLSCertificateAuthority:    ca,
 		TLSClientCertificate:       cert,
 		TLSClientKey:               certKey,
-		HTTPTimeoutSeconds:         cfg.AppsecHTTPTimeoutSeconds,
+		HTTPTimeout:                httpTimeout,
+		MaxConnections:             cfg.AppsecMaxConnections,
 		UnhealthyBackOffPeriodSecs: cfg.AppsecUnhealthyBackOffPeriodSecs,
 	}
 }

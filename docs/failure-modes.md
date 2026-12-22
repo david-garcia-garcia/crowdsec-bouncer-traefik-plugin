@@ -23,24 +23,15 @@ With the default settings:
 | ------------ | --------------------- | ---------- | -------------- |
 | LAPI, `stream` mode | Decisions already downloaded keep applying. Other clients pass until a refresh fails, then get the failure action. | [`bouncerLapiFailureAction`](configuration.md#bouncerlapifailureaction), [`lapiUpdateMaxFailure`](configuration.md#lapiupdatemaxfailure) | Ban clients without a known decision, from the first failed refresh. |
 | LAPI, `live` / `none` mode | Each lookup LAPI does not answer gets the failure action. After repeated failures, LAPI is not called for a cooldown and lookups get the backoff action. In `live`, answers already cached keep applying until they expire. | `bouncerLapiFailureAction`, [`bouncerLapiBackOffAction`](configuration.md#bouncerlapibackoffaction), [`lapiUnhealthyBackOffPeriodSecs`](configuration.md#lapiunhealthybackoffperiodsecs) | Ban the first failures, then ban at once, without waiting for LAPI, for 10 seconds at a time. |
-| CAPI, `alone` mode | At startup: the middleware does not load. Later: as `stream`, and the next try is 2 hours later. | `bouncerLapiFailureAction`, `lapiUpdateMaxFailure` | Ban clients without a known decision. |
-| Redis cache of LAPI (`lapiRedisEnabled`) | No fallback to memory or to LAPI. | [`bouncerRedisUnreachableBlock`](configuration.md#bouncerredisunreachableblock) | Ban (`ban:cache-fail`). |
+| CAPI, `alone` mode | As `stream`, also at startup. A failed refresh is retried after 60 seconds, not at the 2-hour interval. | `bouncerLapiFailureAction`, `lapiUpdateMaxFailure` | Ban clients without a known decision. |
+| Redis cache of LAPI (`lapiRedisEnabled`) | No fallback to memory or to LAPI. Every failed read counts: down, slower than about 1 second, or an error answer (TLS, password). | [`bouncerLapiRedisFailureAction`](configuration.md#bouncerlapiredisfailureaction) | Ban (`a=ban,r=cache-fail`). |
 | AppSec | The failure action; after repeated failures, AppSec is skipped for a cooldown and requests get the backoff action. | [`bouncerAppsecFailureAction`](configuration.md#bouncerappsecfailureaction), [`bouncerAppsecBackOffAction`](configuration.md#bouncerappsecbackoffaction), [`appsecUnhealthyBackOffPeriodSecs`](configuration.md#appsecunhealthybackoffperiodsecs) | Let requests through without AppSec, and stop calling it for 10 seconds at a time. |
 | ModSecurity sidecar | The failure action; after repeated failures, the sidecar is skipped for a cooldown and requests get the backoff action. | [`bouncerModsecFailureAction`](configuration.md#bouncermodsecfailureaction), [`bouncerModsecBackOffAction`](configuration.md#bouncermodsecbackoffaction), [`modsecUnhealthyBackOffPeriodSecs`](configuration.md#modsecunhealthybackoffperiodsecs) | Let the request through without CRS, and stop calling the sidecar for 10 seconds at a time. |
 | Redis of the rate limit | With the default sliding window, each Traefik replica keeps counting on its own. With `rateLimitSyncRate: 0` or `tokenBucket`, the failure action; after repeated failures, Redis is skipped for a cooldown. | [`rateLimitFailureAction`](configuration.md#ratelimitfailureaction), [`rateLimitSyncRate`](configuration.md#ratelimitsyncrate), [`rateLimitAlgorithm`](configuration.md#ratelimitalgorithm), [`rateLimitUnhealthyBackOffPeriodSecs`](configuration.md#ratelimitunhealthybackoffperiodsecs), [`rateLimitBackOffAction`](configuration.md#ratelimitbackoffaction) | Limit per replica instead of across replicas. |
-| Captcha provider | A visitor who submits the captcha gets the captcha page again. Nobody passes the captcha, nobody is banned for it. | [`captchaSiteverifyHttpTimeoutSeconds`](configuration.md#captchasiteverifyhttptimeoutseconds) | Captcha'd visitors stay blocked until the provider answers. |
+| Captcha provider | A visitor who submits the captcha gets the captcha page again. Nobody passes the captcha, nobody is banned for it. | [`captchaSiteverifyHttpTimeout`](configuration.md#captchasiteverifyhttptimeout) | Captcha'd visitors stay blocked until the provider answers. |
 | A connection no loaded middleware shares | LAPI, AppSec and ModSec apply their failure action; a captcha becomes a ban; the rate limit lets the request through. | The same failure actions | Ban on LAPI, pass on AppSec, ModSec and the rate limit. |
 
-**Changed defaults.** These defaults changed together with the LAPI backoff gate. To keep the earlier behavior, set the key shown:
-
-| What changed | Earlier default | Key that restores it |
-| ------------ | --------------- | -------------------- |
-| AppSec failure action is `passthrough` | `ban` | `bouncerAppsecFailureAction: ban` on each router |
-| AppSec cooldown is 10 seconds | 30 seconds | `appsecUnhealthyBackOffPeriodSecs: 30` on the middleware that connects to AppSec |
-| ModSec gate is on, 10 seconds | Off | `modsecUnhealthyBackOffPeriodSecs: 0` on the middleware that connects to the sidecar |
-| LAPI in `live` / `none` has a gate, 10 seconds | No gate | `lapiUnhealthyBackOffPeriodSecs: 0` on the middleware that connects to LAPI |
-
-The new gates also change what a router that set its own failure action gets while a gate backs off. A router with `bouncerModsecFailureAction: ban` (or `captcha`) now lets requests through without CRS during the cooldown, because `bouncerModsecBackOffAction` defaults to `passthrough`: set `bouncerModsecBackOffAction` to the same value on that router to keep it closed. A router with `bouncerLapiFailureAction: passthrough` now bans during the cooldown, because `bouncerLapiBackOffAction` defaults to `ban`: set `bouncerLapiBackOffAction: passthrough` on that router to keep it open.
+**A router's failure action does not cover the cooldown.** While a gate backs off, each router gets its backoff action, not its failure action. A router with `bouncerModsecFailureAction: ban` (or `captcha`) lets requests through without CRS during the cooldown, because `bouncerModsecBackOffAction` defaults to `passthrough`: set `bouncerModsecBackOffAction` to the same value on that router to keep it closed. A router with `bouncerLapiFailureAction: passthrough` bans during the cooldown, because `bouncerLapiBackOffAction` defaults to `ban`: set `bouncerLapiBackOffAction: passthrough` on that router to keep it open. Each gate's cooldown is set on the middleware that connects to that backend (`lapiUnhealthyBackOffPeriodSecs`, `appsecUnhealthyBackOffPeriodSecs`, `modsecUnhealthyBackOffPeriodSecs`, 10 seconds by default); `0` turns that gate off.
 
 ## Three rules shared by every leg
 
@@ -49,13 +40,14 @@ The new gates also change what a router that set its own failure action gets whi
 | Leg | Setting | Default | Where it is set |
 | --- | ------- | ------- | --------------- |
 | LAPI | `bouncerLapiFailureAction` | `ban` | Each router |
+| LAPI Redis cache | `bouncerLapiRedisFailureAction` | `ban` | Each router |
 | AppSec | `bouncerAppsecFailureAction` | `passthrough` | Each router |
 | ModSec | `bouncerModsecFailureAction` | `passthrough` | Each router |
 | Rate limit | `rateLimitFailureAction` | `passthrough` | The middleware with `rateLimitEnabled`, for every router that uses the policy |
 
 - `ban` serves the ban page with `bouncerRemediationStatusCode` (default 403), not the 429 of the rate limit, and no `Retry-After`.
 - `passthrough` continues with the next check: a LAPI outage still leaves the rate limit, AppSec and ModSec in front of your application.
-- `captcha` serves this router's captcha. A router without a usable captcha serves the ban page instead (`ban:captcha-downgrade`). A request that a [`bypassCaptcha`](how-to/captcha-off-api-routes.md) rule matches, or a visitor who already solved the captcha, goes through.
+- `captcha` serves this router's captcha. A router without a usable captcha serves the ban page instead (`a=ban,r=captcha-downgrade`). A request that a [`bypassCaptcha`](how-to/captcha-off-api-routes.md) rule matches, or a visitor who already solved the captcha, goes through.
 
 Two routers on the same LAPI, AppSec or ModSec connection can choose differently: for example `passthrough` on the public site and `ban` on the admin.
 
@@ -69,26 +61,26 @@ The legs with a backoff gate (rule 3) have a second action, the **backoff action
 
 A router whose backoff action is stricter than its failure action (`passthrough` < `captcha` < `ban`) logs WARN `crowdsec bouncer backoff action stricter than failure action` once at startup, with `leg`, `failureAction` and `backOffAction`. For example `bouncerLapiFailureAction: passthrough` with the default `bouncerLapiBackOffAction: ban` bans during a long LAPI outage; set `bouncerLapiBackOffAction: passthrough` to fail open all the way.
 
-**2. A failure is not a verdict.** A failure is the backend giving no answer: unreachable, a timeout, a 5xx, a connection not published. A block is an answer, and never applies the failure action: AppSec saying `ban`, the sidecar answering 3xx or 4xx, a LAPI ban decision. The client side is neither: a client that disconnects or sends a body that cannot be read gets `error:client-disconnected` or HTTP 400 `error:client-body-read`, with no ban and no failure action.
+**2. A failure is not a verdict.** A failure is the backend giving no answer: unreachable, a timeout, a 5xx, a connection not published. A block is an answer, and never applies the failure action: AppSec saying `ban`, the sidecar answering 3xx or 4xx, a LAPI ban decision. The client side is neither: a client that disconnects or sends a body that cannot be read gets `a=error,r=client-disconnected` or HTTP 400 `a=error,r=client-body-read`, with no ban and no failure action.
 
 **3. LAPI in `live` / `none` and the WAFs back off.** LAPI in `live` and `none`, AppSec and ModSec can stop calling a backend that keeps failing (the [backoff gate](#when-a-waf-is-down-failure-action-and-backoff)). While the gate skips the backend, the router applies its backoff action, not its failure action. LAPI in `stream` and `alone`, the rate limit and the captcha provider have no gate: each request that needs them tries again, bounded by their timeout.
 
 ## LAPI
 
-How LAPI's outage reaches a request depends on [`lapiMode`](concepts.md#lapi-modes). The timeout of one LAPI call is [`lapiHttpTimeoutSeconds`](configuration.md#lapihttptimeoutseconds) (default 10). [Choose what happens when CrowdSec is down](how-to/crowdsec-down.md) is the short how-to.
+How LAPI's outage reaches a request depends on [`lapiMode`](concepts.md#lapi-modes). The timeout of one lookup on the request path is [`lapiHttpTimeout`](configuration.md#lapihttptimeout) (default `2s`); stream pulls, CAPI calls, and the metrics push use [`lapiStreamTimeout`](configuration.md#lapistreamtimeout) (default `60s`). [Choose what happens when CrowdSec is down](how-to/crowdsec-down.md) is the short how-to.
 
 **`stream`.** Requests never call LAPI; they are checked against the decisions in memory.
 
-- The plugin refreshes the decisions every [`lapiUpdateIntervalSeconds`](configuration.md#lapiupdateintervalseconds) (default 60), counted from the end of the previous refresh.
+- The plugin refreshes the decisions every [`lapiUpdateIntervalSeconds`](configuration.md#lapiupdateintervalseconds) (default 60), counted from the end of the previous refresh. After a failed refresh, the next one is 60 seconds later, or one interval if that is shorter.
 - A failed refresh changes nothing in memory. Decisions already downloaded keep applying until each one expires.
-- After `lapiUpdateMaxFailure` + 1 failed refreshes in a row (the first one, with the default `0`), the stream is **unhealthy**: a client with no known decision gets `bouncerLapiFailureAction`, with the verdict header `stream-unhealthy` (`ban:stream-unhealthy`, `captcha:stream-unhealthy`). `-1` never marks the stream unhealthy, so unknown clients keep passing.
+- After `lapiUpdateMaxFailure` + 1 failed refreshes in a row (the first one, with the default `0`), the stream is **unhealthy**: a client with no known decision gets `bouncerLapiFailureAction`, with the verdict header `stream-unhealthy` (`a=ban,r=stream-unhealthy`, `a=captcha,r=stream-unhealthy`). `-1` never marks the stream unhealthy, so unknown clients keep passing.
 - The first refresh that succeeds marks the stream healthy again and downloads the full decision list.
-- The middleware loads even when LAPI is down at startup. Until the first refresh fails (up to `lapiHttpTimeoutSeconds`), unknown clients pass.
+- The middleware loads even when LAPI is down at startup. Until the first refresh fails (up to `lapiStreamTimeout`), unknown clients pass.
 
 **`live`.** Each new client is looked up in LAPI on its request, and the answer is cached for [`lapiDefaultDecisionSeconds`](configuration.md#lapidefaultdecisionseconds) (default 60).
 
 - A lookup LAPI does not answer gets `bouncerLapiFailureAction` right away, with the verdict header `lapi-failure`. It is not cached: the client's next request asks LAPI again.
-- After 5 such lookups in a row, the [backoff gate](#when-a-waf-is-down-failure-action-and-backoff) stops calling LAPI for [`lapiUnhealthyBackOffPeriodSecs`](configuration.md#lapiunhealthybackoffperiodsecs) (default 10). A lookup that needs LAPI then gets [`bouncerLapiBackOffAction`](configuration.md#bouncerlapibackoffaction) (default `ban`) at once, with the verdict header `lapi-backoff`, instead of waiting up to `lapiHttpTimeoutSeconds`. Nothing is cached. When the cooldown ends, one lookup calls LAPI again; if LAPI answers, every lookup calls it again.
+- After 5 such lookups in a row, the [backoff gate](#when-a-waf-is-down-failure-action-and-backoff) stops calling LAPI for [`lapiUnhealthyBackOffPeriodSecs`](configuration.md#lapiunhealthybackoffperiodsecs) (default 10). A lookup that needs LAPI then gets [`bouncerLapiBackOffAction`](configuration.md#bouncerlapibackoffaction) (default `ban`) at once, with the verdict header `lapi-backoff`, instead of waiting up to `lapiHttpTimeout`. Nothing is cached. When the cooldown ends, one lookup calls LAPI again; if LAPI answers, every lookup calls it again.
 - For the gate, a failure is a timeout, a refused connection, a DNS or TLS error, a 5xx (including a 502, 503 or 504 from a proxy in front of LAPI), a 429, or a response that cannot be read. A 401 or 403 (a wrong `lapiKey`) and an answer that cannot be parsed still get the failure action, but do not count: LAPI answered.
 - `lapiUnhealthyBackOffPeriodSecs: 0` turns the gate off: every lookup calls LAPI and every failure gets the failure action. The gate is set on the middleware that connects to LAPI and shared by every router that uses that connection; the backoff action is per router.
 - A cached answer, including "not banned", keeps applying until it expires, without asking LAPI. During an outage, clients seen in the last minute keep their last answer.
@@ -98,8 +90,9 @@ How LAPI's outage reaches a request depends on [`lapiMode`](concepts.md#lapi-mod
 
 **`alone`.** The decisions come from CAPI, without a local CrowdSec.
 
-- The plugin logs in to CAPI when the middleware loads. If CAPI cannot be reached then, the middleware fails to load (ERROR `startStream:getToken`), and Traefik does not run it.
-- After that, CAPI outages behave as in `stream`. The refresh interval is fixed at 2 hours in this mode, so after a failed refresh the next try is 2 hours later.
+- The plugin logs in to CAPI when the middleware loads. If CAPI cannot be reached then, it logs ERROR `startStream:getToken` and the middleware still loads. Each refresh logs in first while it has no token.
+- CAPI outages, at startup or later, behave as in `stream`: from the first failed refresh (with the default `lapiUpdateMaxFailure`), clients without a known decision get `bouncerLapiFailureAction` (`stream-unhealthy`).
+- The refresh interval is fixed at 2 hours in this mode. After a failed refresh the next try is 60 seconds later, and the first refresh that succeeds goes back to 2 hours.
 
 `stream` and `alone` build no backoff gate and ignore `lapiUnhealthyBackOffPeriodSecs` and `bouncerLapiBackOffAction`: requests never call LAPI there, and `lapiUpdateMaxFailure` already decides when the stream is unhealthy.
 
@@ -107,10 +100,11 @@ How LAPI's outage reaches a request depends on [`lapiMode`](concepts.md#lapi-mod
 
 With [`lapiRedisEnabled`](configuration.md#lapiredisenabled), LAPI decisions are kept in Redis instead of memory (see [Cache](concepts.md#cache)). Every request in `live`, `stream` and `alone` reads Redis. There is no fallback: not to memory, not to LAPI.
 
-| Redis | What the request gets |
-| ----- | --------------------- |
-| Cannot be reached (connection refused, no connection available) | With `bouncerRedisUnreachableBlock: true` (default): a ban, verdict header `ban:cache-fail`, reason `TECHNICAL_ISSUE`. With `false`: the LAPI check is skipped and the request goes on to the next checks. Bans stored in Redis do not apply. |
-| Answers too slowly (more than about 1 second) | A ban (`ban:cache-fail`), whatever `bouncerRedisUnreachableBlock` says. |
+A failed read gets [`bouncerLapiRedisFailureAction`](configuration.md#bouncerlapiredisfailureaction) (default `ban`), whatever the cause: Redis cannot be reached (connection refused, no connection available), answers in more than about 1 second, or answers with an error (TLS rejected, wrong or missing password).
+
+- `ban`: the ban page, verdict header `a=ban,r=cache-fail`, reason `TECHNICAL_ISSUE`.
+- `captcha`: the captcha page, verdict header `a=captcha,r=cache-fail`.
+- `passthrough`: the LAPI check is skipped and the request goes on to the next checks. Bans stored in Redis do not apply.
 
 - `bouncerLapiFailureAction` does not apply to a Redis outage.
 - Reads go to [`lapiRedisReadHosts`](configuration.md#lapiredisreadhosts) in turn, and do not fall back to the primary.
@@ -126,7 +120,7 @@ Both WAF checks follow the same two rules. LAPI in `live` and `none` uses the sa
 | --- | --- | --- |
 | Setting (per router) | `bouncerAppsecFailureAction` | `bouncerModsecFailureAction` |
 | Default | `passthrough` | `passthrough` |
-| Verdict header | `ban:appsec-failure` / `captcha:appsec-failure` | `ban:modsec-failure` / `captcha:modsec-failure` |
+| Verdict header | `a=ban,r=appsec-failure` / `a=captcha,r=appsec-failure` | `a=ban,r=modsec-failure` / `a=captcha,r=modsec-failure` |
 
 **Backoff gate.** Without it, every request during an outage waits for the timeout and then gets the failure action. With it, the plugin stops calling a WAF that keeps failing, and the router answers with its backoff action instead:
 
@@ -149,7 +143,7 @@ stateDiagram-v2
 | Default cooldown | `10` (on) | `10` (on) |
 | Backoff action (per router) | `bouncerAppsecBackOffAction` | `bouncerModsecBackOffAction` |
 | Default backoff action | `passthrough` | `passthrough` |
-| Verdict header while skipping | `ban:appsec-backoff` / `captcha:appsec-backoff` | `ban:modsec-backoff` / `captcha:modsec-backoff` |
+| Verdict header while skipping | `a=ban,r=appsec-backoff` / `a=captcha,r=appsec-backoff` | `a=ban,r=modsec-backoff` / `a=captcha,r=modsec-backoff` |
 
 - While the gate skips a WAF, the WAF is not called and the router applies its backoff action. With the default `passthrough`, requests continue as if that WAF were not configured. The other checks still run, so with both WAFs on one router, an AppSec outage still leaves CRS in front of your application, and the other way round.
 - A failed request before the trip still gets the failure action. To answer the whole outage the same way, set the backoff action to the same value as the failure action (for example both `ban`): the WAF is then not called during the cooldown, and nobody waits for the timeout. To call the WAF on every request instead, set the cooldown to `0`.
@@ -163,12 +157,13 @@ The real-stack tests stop the backend container, check each step above, start it
 | Answer | AppSec | ModSec |
 | ------ | ------ | ------ |
 | Allow | HTTP 200 with no action or `allow` | 2xx |
-| Block (a verdict, never the failure action) | HTTP 403, or a 200 whose action is `ban`, `captcha` or a challenge. A 403 AppSec sends without a readable action is still a ban (`ban:appsec-failure`), even with `passthrough`. | 3xx or 4xx, including a 413 of the sidecar's own body limit |
+| Block (a verdict, never the failure action) | HTTP 403, or a 200 whose action is `ban`, `captcha` or a challenge. A 403 AppSec sends without a readable action is still a ban (`a=ban,r=appsec-failure`), even with `passthrough`. | 3xx or 4xx, including a 413 of the sidecar's own body limit |
 | Failure (the failure action, and one failure for the backoff gate) | 500 and any status other than 200, 401 and 403; a timeout; a refused connection, a DNS or TLS error; a response that cannot be read | 5xx; a timeout; a refused connection, a DNS or TLS error |
 | Failure that does not count for the gate | HTTP 401 (a wrong `appsecKey`): the failure action applies on every request, and the gate stays closed, because the listener answered | — |
 | Not called | Body over `appsecBodyLimit`: only the first bytes are sent, not a failure | Body over [`modsecBodyLimit`](configuration.md#modsecbodylimit): HTTP 413 to the client, without the failure action, also while the gate skips the sidecar |
+| Not called, HTTP 400 | A body without `Content-Length` that does not arrive within [`appsecBodyReadTimeout`](configuration.md#appsecbodyreadtimeout) (`a=error,r=body-read-timeout`) | A body without `Content-Length` that does not arrive within [`modsecBodyReadTimeout`](configuration.md#modsecbodyreadtimeout) (`a=error,r=body-read-timeout`) |
 
-A POST, PUT or PATCH body streamed over HTTP/2 or HTTP/3 without a length (gRPC, for example) is never buffered, for either WAF. With the failure action `passthrough` (the default of both WAFs), the WAF is called with the request headers only. With `ban` or `captcha`, the WAF is not called and the failure action applies; while the gate skips that WAF, the backoff action applies instead.
+The failure action covers only a WAF that gave no verdict. The client's own body never triggers it. A body without `Content-Length` (HTTP/1.1 chunked, or HTTP/2 and HTTP/3 without the header) is read and inspected like any other, so leaving out `Content-Length` does not skip inspection on either WAF. If it does not arrive within that WAF's read timeout, the request is blocked with HTTP 400, whatever the failure action says, and also while the gate skips that WAF (the body is read before the gate, so the backoff action does not apply either). A body that never ends (gRPC client streaming, for example) is always blocked: see [Run streaming request bodies through the WAF legs](how-to/streaming-request-bodies.md).
 
 **The gate in detail.**
 
@@ -202,13 +197,14 @@ The full behavior, per algorithm and sync mode, is in [Rate limit › When Redis
 
 ## The captcha provider
 
-The plugin calls the provider only when a visitor submits the captcha form, never to show the page. The call has its own timeout, [`captchaSiteverifyHttpTimeoutSeconds`](configuration.md#captchasiteverifyhttptimeoutseconds) (default 10), and is not retried.
+The plugin calls the provider only when a visitor submits the captcha form, never to show the page. The call has its own timeout, [`captchaSiteverifyHttpTimeout`](configuration.md#captchasiteverifyhttptimeout) (default `10s`), and is not retried.
 
 When the provider does not answer, answers with an error page, or answers something that is not JSON, the visitor gets the captcha page again (HTTP 200) and can try once more. The visitor is not let through and not banned. Only a valid `success: true` sets the captcha cookie.
 
 - Visitors who already solved a captcha keep passing for [`captchaGracePeriodSeconds`](configuration.md#captchagraceperiodseconds): their pass is a signed cookie, checked without the provider.
 - A failure action set to `captcha` therefore blocks during a provider outage too: the visitor can see the captcha but cannot solve it.
-- An unreachable provider logs INFO `captcha:ServeHTTP:validate` with the error, once per submit.
+- A submit the provider cannot decide logs WARN `captcha:ServeHTTP:validate` with the reason in `error`, at most once every 5 seconds: the transport error for an unreachable provider or a timeout; `siteverify: status <code>, content type "<type>"` when the provider answers a body that is not `application/json`, or a status outside 2xx and 4xx; `siteverify: decode response: ...` when a JSON answer cannot be decoded. The secret, the token and the response body are not logged. Those `siteverify:` reasons apply to hCaptcha, reCAPTCHA, Turnstile and `custom`; reCAPTCHA Enterprise and EU CAPTCHA log the same line with their own reasons (for example `enterprise: status 500`, `eucaptcha: empty body`).
+- A 4xx JSON answer is a wrong solve, not a failure: the visitor gets the captcha page again and nothing is logged, whatever `success` says.
 
 ## The connection is not there
 
@@ -219,7 +215,7 @@ A router that names an instance no loaded middleware shares runs that leg withou
 | LAPI | `bouncerLapiFailureAction` (default ban) | `lapi-failure` | None per request |
 | AppSec | `bouncerAppsecFailureAction` (default pass) | `appsec-failure` | None per request |
 | ModSec | `bouncerModsecFailureAction` (default pass) | `modsec-failure` | None per request |
-| Captcha | Any captcha this router should serve becomes a ban | `ban:captcha-downgrade` | None per request |
+| Captcha | Any captcha this router should serve becomes a ban | `a=ban,r=captcha-downgrade` | None per request |
 | Rate limit | Passes: nothing is counted, no failure action | None | WARN `crowdsec bouncer rate limit owner unavailable` once, INFO `crowdsec bouncer rate limit owner available` when it is back |
 
 The rate limit differs because its failure action is part of the policy, and without the middleware that holds the policy there is none to apply.
@@ -236,7 +232,7 @@ A misspelled `lapiInstanceName` bans every request of that router with the defau
 | AppSec | ERROR `appsecQuery:unreachable` per unreachable call, with the transport error in `error`; INFO `appsecQuery:failure` at most every 5 seconds for a 500 (`statusCode`), and per response-body read error (`error`); WARN `crowdsec appsec backoff started` and INFO `crowdsec appsec backoff ended` per trip | `appsec-failure`, `appsec-backoff` | `plugin:appsec_failure` |
 | ModSec | ERROR `crowdsec modsec sidecar unavailable`, debounced, with `reason` plus the transport error in `error` or the `statusCode`; WARN `crowdsec modsec backoff started` and INFO `crowdsec modsec backoff ended` per trip | `modsec-failure`, `modsec-backoff` | `plugin:modsec_failure` |
 | Rate-limit Redis | ERROR `crowdsec ratelimit redis unavailable`, debounced; WARN `crowdsec ratelimit backoff started` and INFO `crowdsec ratelimit backoff ended` per trip, with `rateLimitSyncRate: 0` or `tokenBucket`. With the default buffered sliding window, nothing while each replica counts locally (the ERROR only for a bucket reached after the 250 ms budget). WARN `crowdsec ratelimit failure action does not apply to a redis outage` at load for `ban` or `captcha` on the buffered sliding window | `ratelimit-failure`, `ratelimit-backoff` | `plugin:ratelimit_failure` |
-| Captcha provider | INFO `captcha:ServeHTTP:validate` per failed submit | None | None |
+| Captcha provider | WARN `captcha:ServeHTTP:validate` at most every 5 seconds while submits fail (unreachable, 5xx, non-JSON, undecodable JSON), with the reason in `error` | None | None |
 
 - The verdict header is only sent when [`bouncerRemediationHeadersCustomName`](configuration.md#bouncerremediationheaderscustomname) is set, and only when the failure or backoff action is `ban` or `captcha`. A `passthrough` carries no header. See [See the verdict in access logs](how-to/verdict-in-access-logs.md).
 - A backoff answer counts under its leg's failure origin (`plugin:lapi_failure`, `plugin:appsec_failure`, `plugin:modsec_failure`, `plugin:ratelimit_failure`); only the verdict header tells `-backoff` from `-failure`.

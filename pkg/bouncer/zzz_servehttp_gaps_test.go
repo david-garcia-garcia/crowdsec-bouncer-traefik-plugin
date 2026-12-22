@@ -39,8 +39,8 @@ func TestServeHTTP_UnboundLAPIUsesFailureAction(t *testing.T) {
 		if *passed || rw.Code != http.StatusForbidden {
 			t.Fatalf("unbound LAPI ban passed=%v status=%d", *passed, rw.Code)
 		}
-		if got := rw.Header().Get("X-Remediation"); got != "ban:lapi-failure" {
-			t.Fatalf("remediation %q want ban:lapi-failure", got)
+		if got := rw.Header().Get("X-Remediation"); got != "a=ban,r=lapi-failure" {
+			t.Fatalf("remediation %q want a=ban,r=lapi-failure", got)
 		}
 	})
 	t.Run("passthrough", func(t *testing.T) {
@@ -67,8 +67,8 @@ func TestServeHTTP_StreamUnhealthyUsesFailureAction(t *testing.T) {
 		if *passed || rw.Code != http.StatusForbidden {
 			t.Fatalf("unhealthy stream ban passed=%v status=%d", *passed, rw.Code)
 		}
-		if got := rw.Header().Get("X-Remediation"); got != "ban:stream-unhealthy" {
-			t.Fatalf("remediation %q want ban:stream-unhealthy", got)
+		if got := rw.Header().Get("X-Remediation"); got != "a=ban,r=stream-unhealthy" {
+			t.Fatalf("remediation %q want a=ban,r=stream-unhealthy", got)
 		}
 	})
 	t.Run("passthrough", func(t *testing.T) {
@@ -150,6 +150,33 @@ func TestReceiveLAPI_WarnsWhenHeaderScopeIsNotPolled(t *testing.T) {
 	}
 }
 
+// TestReceiveLAPI_QuietInLiveAndNone proves live and none, which ask LAPI for each header scope per request,
+// do not warn that the stream lacks those scopes.
+func TestReceiveLAPI_QuietInLiveAndNone(t *testing.T) {
+	for _, mode := range []string{configuration.LiveMode, configuration.NoneMode} {
+		log, sink := newTestLogSink(slog.LevelWarn)
+		b, client := newReceiveLAPIBouncer(log)
+		client.SetCrowdsecModeForTest(mode)
+		b.decisionScopeHeaders = map[string]string{decisionscope.ScopeCountry: "CF-IPCountry"}
+		b.ReceiveLAPI(reclaim.Published{Value: client})
+		if strings.Contains(sink.String(), "stream scopes missing") {
+			t.Fatalf("%s must not warn about stream scopes, got %s", mode, sink.String())
+		}
+	}
+}
+
+// TestReceiveLAPI_WarnCarriesTraefikNameOnce proves the WARN does not repeat the traefikName key the
+// route logger already carries: some JSON parsers reject or collapse duplicate keys.
+func TestReceiveLAPI_WarnCarriesTraefikNameOnce(t *testing.T) {
+	log, sink := newTestLogSink(slog.LevelWarn)
+	b, client := newReceiveLAPIBouncer(log.With("traefikName", "edge"))
+	b.decisionScopeHeaders = map[string]string{decisionscope.ScopeCountry: "CF-IPCountry"}
+	b.ReceiveLAPI(reclaim.Published{Value: client})
+	if got := strings.Count(sink.String(), "traefikName"); got != 1 {
+		t.Fatalf("want traefikName once, got %d in %s", got, sink.String())
+	}
+}
+
 func TestReceiveLAPI_QuietWhenNoHeaderScopes(t *testing.T) {
 	log, sink := newTestLogSink(slog.LevelWarn)
 	b, client := newReceiveLAPIBouncer(log)
@@ -166,7 +193,7 @@ func TestHandleNextServeHTTP_UnpublishedAppSecUsesFailureAction(t *testing.T) {
 			appsecLeg:             legBinding{subscribed: true},
 			appsecFailureAction:   action,
 			remediationStatusCode: http.StatusForbidden,
-			log:                   logger.New("ERROR", ""),
+			log:                   logger.New("ERROR"),
 			next: http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 				passed = true
 			}),

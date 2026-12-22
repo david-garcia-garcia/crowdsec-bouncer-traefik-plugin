@@ -9,22 +9,24 @@ import (
 )
 
 // newHTTPClient builds the sidecar HTTP client. CheckRedirect keeps a 3xx as a copied block.
-func newHTTPClient(timeoutSeconds int64) *http.Client {
-	timeout := 10 * time.Second
-	if timeoutSeconds > 0 {
-		timeout = time.Duration(timeoutSeconds) * time.Second
+// At most maxConnections are open at once, and all of them are kept for reuse: keeping fewer closes and
+// redials them under load, until Traefik runs out of local ports.
+// A timeout of 0 or less falls back to 10 seconds (the modsecHttpTimeout default).
+func newHTTPClient(timeout time.Duration, maxConnections int) *http.Client {
+	if timeout <= 0 {
+		timeout = 10 * time.Second
 	}
 	dialer := &net.Dialer{
 		Timeout:   30 * time.Second,
 		KeepAlive: 30 * time.Second,
 	}
 	transport := &http.Transport{
-		MaxIdleConns:          100,
+		MaxIdleConns:          maxConnections,
 		IdleConnTimeout:       90 * time.Second,
 		TLSHandshakeTimeout:   10 * time.Second,
 		ExpectContinueTimeout: 1 * time.Second,
-		MaxConnsPerHost:       100,
-		MaxIdleConnsPerHost:   10,
+		MaxConnsPerHost:       maxConnections,
+		MaxIdleConnsPerHost:   maxConnections,
 		TLSClientConfig: &tls.Config{
 			MinVersion: tls.VersionTLS12,
 		},
