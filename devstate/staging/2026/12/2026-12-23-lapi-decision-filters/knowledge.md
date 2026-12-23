@@ -10,3 +10,4 @@
 - updated knowledge/devdocs/build_e2e_real.md
 - updated knowledge/devdocs/core_plugin_middleware.md
 - updated knowledge/devdocs/core_plugin_decisionscope.md
+- updated knowledge/debt/2026-11-14-lifecycle-e2e-flaky-timeouts.md
