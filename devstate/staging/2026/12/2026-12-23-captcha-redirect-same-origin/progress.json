@@ -4,42 +4,42 @@
   "startedAt": "2026-12-23T13:04:01.681Z",
   "phases": {
     "prepare": {
-      "work": false,
+      "work": true,
       "card": false,
       "at": null
     },
     "explore": {
-      "work": false,
+      "work": true,
       "card": false,
       "at": null
     },
     "propose": {
-      "work": false,
+      "work": true,
       "card": false,
       "at": null
     },
     "implement": {
-      "work": false,
+      "work": true,
       "card": false,
       "at": null
     },
     "codereview": {
-      "work": false,
+      "work": true,
       "card": false,
       "at": null
     },
     "devdocsimpact": {
-      "work": false,
+      "work": true,
       "card": false,
       "at": null
     },
     "archive": {
-      "work": false,
+      "work": true,
       "card": false,
       "at": null
     },
     "pullrequest": {
-      "work": false,
+      "work": true,
       "card": false,
       "at": null
     }
