@@ -23,17 +23,70 @@
     <circle cx="820" cy="170" r="80" fill="none" stroke="#c7d2fe" stroke-opacity="0.12" stroke-width="2"/>
   </g>
 
-  <!-- Shield with check mark -->
-  <g transform="translate(44 44)">
-    <rect width="80" height="80" rx="20" fill="#ffffff" fill-opacity="0.1" stroke="#c7d2fe" stroke-opacity="0.3"/>
-    <path d="M40 16 L60 23 V39 C60 52 51.5 60.5 40 64 C28.5 60.5 20 52 20 39 V23 Z" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round"/>
-    <path d="M31 40 L37.5 46.5 L50 33" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-  </g>
+  <!-- The logo, copied from logo.svg with its ids prefixed: an image cannot load another file. -->
+  <svg x="34" y="28" width="112" height="112" viewBox="0 0 512 512">
+    <defs>
+      <radialGradient id="logo-bg" cx=".5" cy=".42" r=".75"><stop offset="0" stop-color="#2b2670"/><stop offset="1" stop-color="#0d0b24"/></radialGradient>
+      <linearGradient id="logo-lit" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b93ff"/><stop offset="1" stop-color="#4f46e5"/></linearGradient>
+      <linearGradient id="logo-shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b54e6"/><stop offset="1" stop-color="#312a96"/></linearGradient>
+      <filter id="logo-glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="11"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    </defs>
+    <style>
+      @media (prefers-reduced-motion: no-preference) { .run { animation: run 4s linear infinite } }
+      @keyframes run { from { stroke-dashoffset: 0 } to { stroke-dashoffset: -100 } }
+    </style>
+    <rect width="512" height="512" rx="112" fill="url(#logo-bg)"/>
+    <g transform="translate(256 258) scale(0.86) translate(-256 -258)">
+      <path d="M256 84 L392 134 V256 C392 344 336 402 256 432 C176 402 120 344 120 256 V134 Z" fill="url(#logo-shade)"/>
+      <path d="M256 84 L120 134 V256 C120 344 176 402 256 432 Z" fill="url(#logo-lit)"/>
+    </g>
+    <g fill="none" stroke-width="14" stroke-linejoin="round">
+      <path d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" stroke="#4338ca" stroke-opacity=".55"/>
+      <g filter="url(#logo-glow)" stroke-opacity=".15">
+        <path class="run" style="animation-delay:-3.76s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#fbbf24" stroke-dasharray="36 64" stroke-dashoffset="-94"/>
+        <path class="run" style="animation-delay:-3.84s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#fbbf24" stroke-dasharray="34 66" stroke-dashoffset="-96"/>
+        <path class="run" style="animation-delay:-3.92s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#fbbf24" stroke-dasharray="32 68" stroke-dashoffset="-98"/>
+        <path class="run" style="animation-delay:-0.00s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#fbbf24" stroke-dasharray="30 70" stroke-dashoffset="0"/>
+        <path class="run" style="animation-delay:-0.08s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#fbbf24" stroke-dasharray="28 72" stroke-dashoffset="-2"/>
+        <path class="run" style="animation-delay:-0.16s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#fbbf24" stroke-dasharray="26 74" stroke-dashoffset="-4"/>
+        <path class="run" style="animation-delay:-0.24s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#fbbf24" stroke-dasharray="24 76" stroke-dashoffset="-6"/>
+        <path class="run" style="animation-delay:-0.32s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#fbbf24" stroke-dasharray="22 78" stroke-dashoffset="-8"/>
+        <path class="run" style="animation-delay:-0.40s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#fbbf24" stroke-dasharray="20 80" stroke-dashoffset="-10"/>
+        <path class="run" style="animation-delay:-0.48s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#fbbf24" stroke-dasharray="18 82" stroke-dashoffset="-12"/>
+        <path class="run" style="animation-delay:-0.56s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#fbbf24" stroke-dasharray="16 84" stroke-dashoffset="-14"/>
+        <path class="run" style="animation-delay:-0.64s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#fbbf24" stroke-dasharray="14 86" stroke-dashoffset="-16"/>
+        <path class="run" style="animation-delay:-0.72s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#fbbf24" stroke-dasharray="12 88" stroke-dashoffset="-18"/>
+        <path class="run" style="animation-delay:-0.80s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#fbbf24" stroke-dasharray="10 90" stroke-dashoffset="-20"/>
+        <path class="run" style="animation-delay:-0.88s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#fbbf24" stroke-dasharray="8 92" stroke-dashoffset="-22"/>
+        <path class="run" style="animation-delay:-0.96s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#fbbf24" stroke-dasharray="6 94" stroke-dashoffset="-24"/>
+        <path class="run" style="animation-delay:-1.04s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#fbbf24" stroke-dasharray="4 96" stroke-dashoffset="-26"/>
+        <path class="run" style="animation-delay:-1.12s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#fbbf24" stroke-dasharray="2 98" stroke-dashoffset="-28"/>
+        <path class="run" style="animation-delay:-1.76s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#a5b4fc" stroke-dasharray="36 64" stroke-dashoffset="-44"/>
+        <path class="run" style="animation-delay:-1.84s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#a5b4fc" stroke-dasharray="34 66" stroke-dashoffset="-46"/>
+        <path class="run" style="animation-delay:-1.92s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#a5b4fc" stroke-dasharray="32 68" stroke-dashoffset="-48"/>
+        <path class="run" style="animation-delay:-2.00s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#a5b4fc" stroke-dasharray="30 70" stroke-dashoffset="-50"/>
+        <path class="run" style="animation-delay:-2.08s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#a5b4fc" stroke-dasharray="28 72" stroke-dashoffset="-52"/>
+        <path class="run" style="animation-delay:-2.16s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#a5b4fc" stroke-dasharray="26 74" stroke-dashoffset="-54"/>
+        <path class="run" style="animation-delay:-2.24s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#a5b4fc" stroke-dasharray="24 76" stroke-dashoffset="-56"/>
+        <path class="run" style="animation-delay:-2.32s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#a5b4fc" stroke-dasharray="22 78" stroke-dashoffset="-58"/>
+        <path class="run" style="animation-delay:-2.40s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#a5b4fc" stroke-dasharray="20 80" stroke-dashoffset="-60"/>
+        <path class="run" style="animation-delay:-2.48s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#a5b4fc" stroke-dasharray="18 82" stroke-dashoffset="-62"/>
+        <path class="run" style="animation-delay:-2.56s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#a5b4fc" stroke-dasharray="16 84" stroke-dashoffset="-64"/>
+        <path class="run" style="animation-delay:-2.64s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#a5b4fc" stroke-dasharray="14 86" stroke-dashoffset="-66"/>
+        <path class="run" style="animation-delay:-2.72s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#a5b4fc" stroke-dasharray="12 88" stroke-dashoffset="-68"/>
+        <path class="run" style="animation-delay:-2.80s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#a5b4fc" stroke-dasharray="10 90" stroke-dashoffset="-70"/>
+        <path class="run" style="animation-delay:-2.88s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#a5b4fc" stroke-dasharray="8 92" stroke-dashoffset="-72"/>
+        <path class="run" style="animation-delay:-2.96s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#a5b4fc" stroke-dasharray="6 94" stroke-dashoffset="-74"/>
+        <path class="run" style="animation-delay:-3.04s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#a5b4fc" stroke-dasharray="4 96" stroke-dashoffset="-76"/>
+        <path class="run" style="animation-delay:-3.12s" d="M256 70 L405 124 V256 C405 353 343 415 256 447 C169 415 107 353 107 256 V124 Z" pathLength="100" stroke="#a5b4fc" stroke-dasharray="2 98" stroke-dashoffset="-78"/>
+      </g>
+    </g>
+  </svg>
 
   <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
-    <text x="148" y="72" fill="#ffffff" font-size="30" font-weight="700">Documentation</text>
-    <text x="148" y="100" fill="#c7d2fe" font-size="15.5">Quick start, how the middleware works, every setting, how-to guides</text>
-    <text x="148" y="124" fill="#a5b4fc" font-size="13">david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin</text>
+    <text x="172" y="72" fill="#ffffff" font-size="30" font-weight="700">Documentation</text>
+    <text x="172" y="100" fill="#c7d2fe" font-size="15.5">Quick start, how the middleware works, every setting, how-to guides</text>
+    <text x="172" y="124" fill="#a5b4fc" font-size="13">david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin</text>
 
     <rect x="676" y="62" width="168" height="44" rx="22" fill="#ffffff"/>
     <text x="760" y="90" fill="#3730a3" font-size="15.5" font-weight="700" text-anchor="middle">Read the docs →</text>
