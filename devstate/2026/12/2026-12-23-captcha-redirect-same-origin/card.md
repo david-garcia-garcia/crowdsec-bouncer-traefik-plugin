@@ -24,14 +24,14 @@ The new test covers both redirects with double and triple slashes, a backslash, 
 Ready for review. 0 items remain.
 
 Priority: P3 — Traefik's default path cleaning already blocks it, so no current user harm is known; only entry points with `sanitizePath: false` are exposed
-Reviewed head: 5cf33b22
+Reviewed head: 48a011ad
 Owner decision: None.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
 | Overall readiness | 6/6 | Ready |
-| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51340530004 |
+| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51342231899 |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -41,7 +41,7 @@ Owner decision: None.
 | Branch | 2026-12-23-captcha-redirect-same-origin pushed | `git` |
 | OpenSpec | keep-captcha-redirects-on-the-same-origin | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/282 | pr-host |
-| CI | build 51340530004 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51340530004 | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51340530004 |
+| CI | build 51342231899 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51342231899 | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51342231899 |
 | Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
@@ -62,7 +62,7 @@ None.
 None.
 
 ## How this fits together
-Ticket 2026-12-23-captcha-redirect-same-origin on branch 2026-12-23-captcha-redirect-same-origin targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/282; CI build 51340530004 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51340530004.
+Ticket 2026-12-23-captcha-redirect-same-origin on branch 2026-12-23-captcha-redirect-same-origin targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/282; CI build 51342231899 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51342231899.
 
 ## Explore Decisions
 None.
@@ -88,7 +88,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 4 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 5cf33b22b31065c7348d2fc2fa140401c8199a23 | Card must match the branch you measured |
+| Reviewed head | 48a011ad7f3c6d815de41e6e43d371a06d374c5c | Card must match the branch you measured |
 
 ### Stored data model
 None.

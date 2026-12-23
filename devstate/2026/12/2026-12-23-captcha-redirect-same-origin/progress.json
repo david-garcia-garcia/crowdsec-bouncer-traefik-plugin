@@ -5,43 +5,43 @@
   "phases": {
     "prepare": {
       "work": true,
-      "card": false,
-      "at": null
+      "card": true,
+      "at": "2026-12-23T13:29:25.769Z"
     },
     "explore": {
       "work": true,
-      "card": false,
-      "at": null
+      "card": true,
+      "at": "2026-12-23T13:29:25.931Z"
     },
     "propose": {
       "work": true,
-      "card": false,
-      "at": null
+      "card": true,
+      "at": "2026-12-23T13:29:26.094Z"
     },
     "implement": {
       "work": true,
-      "card": false,
-      "at": null
+      "card": true,
+      "at": "2026-12-23T13:29:26.255Z"
     },
     "codereview": {
       "work": true,
-      "card": false,
-      "at": null
+      "card": true,
+      "at": "2026-12-23T13:29:26.431Z"
     },
     "devdocsimpact": {
       "work": true,
-      "card": false,
-      "at": null
+      "card": true,
+      "at": "2026-12-23T13:29:26.591Z"
     },
     "archive": {
       "work": true,
-      "card": false,
-      "at": null
+      "card": true,
+      "at": "2026-12-23T13:29:26.769Z"
     },
     "pullrequest": {
       "work": true,
-      "card": false,
-      "at": null
+      "card": true,
+      "at": "2026-12-23T13:29:26.933Z"
     }
   }
 }
