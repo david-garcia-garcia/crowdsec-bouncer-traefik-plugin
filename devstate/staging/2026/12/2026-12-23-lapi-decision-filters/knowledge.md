@@ -8,3 +8,5 @@
 - updated knowledge/devdocs/core_plugin_decisionstore.md
 - updated knowledge/devdocs/core_plugin_middleware_config-validation.md
 - updated knowledge/devdocs/build_e2e_real.md
+- updated knowledge/devdocs/core_plugin_middleware.md
+- updated knowledge/devdocs/core_plugin_decisionscope.md
