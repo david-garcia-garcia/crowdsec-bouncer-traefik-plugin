@@ -56,7 +56,7 @@ Every filter word SHALL be URL-encoded, so a character such as `&`, `#`, `+`, `%
 - **AND** the other parameters are unchanged
 
 ### Requirement: Blocklist name in lapiOrigins is a startup error
-On a middleware with `lapiEnabled: true`, in every mode, a word of `lapiOrigins` that starts with `lists:` in any case SHALL stop the middleware at startup. The error SHALL name `lapiOrigins` and the word, and SHALL say that LAPI's origin is `lists` and that the `lists:<name>` spelling belongs to `bouncerOriginBasedDecisionRemap`. A middleware with `lapiEnabled: false` SHALL NOT be checked.
+On a middleware with `lapiEnabled: true`, in every mode, a word of `lapiOrigins` that starts with `lists:` in any case SHALL stop the middleware at startup. The error SHALL name `lapiOrigins` and the word, and SHALL say that LAPI's origin is `lists`, that `lapiScenariosContaining` selects one blocklist by name, and that the `lists:<name>` spelling belongs to `bouncerOriginBasedDecisionRemap`. A middleware with `lapiEnabled: false` SHALL NOT be checked.
 
 #### Scenario: Blocklist name on the owner
 - **WHEN** `lapiEnabled` is true and `lapiOrigins` has the entry `cscli,Lists:firehol_level1`

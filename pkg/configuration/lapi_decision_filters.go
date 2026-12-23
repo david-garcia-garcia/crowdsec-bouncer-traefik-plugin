@@ -97,7 +97,8 @@ func isKnownLapiOrigin(origin string) bool {
 func validateLapiOrigins(config *Config) error {
 	for _, origin := range NewLapiDecisionFilters(config).Origins {
 		if strings.HasPrefix(strings.ToLower(origin), lapiBlocklistOriginPrefix) {
-			return fmt.Errorf("LapiOrigins: %q is not a LAPI origin: set lapiOrigins to \"lists\" for blocklist decisions; "+
+			return fmt.Errorf("LapiOrigins: %q is not a LAPI origin: set lapiOrigins to \"lists\" for every blocklist, "+
+				"and lapiScenariosContaining to the name of one to take only that one; "+
 				"the lists:<name> spelling belongs to bouncerOriginBasedDecisionRemap", origin)
 		}
 	}

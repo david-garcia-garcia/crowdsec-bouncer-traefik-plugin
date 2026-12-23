@@ -145,7 +145,7 @@ func TestValidateParams_LapiOriginsRejectsBlocklistName(t *testing.T) {
 				if err == nil {
 					t.Fatal("ValidateParams accepted a blocklist name")
 				}
-				for _, part := range []string{"lapiOrigins", `"` + tc.wantWord + `"`, `"lists"`, "lists:<name>", "bouncerOriginBasedDecisionRemap"} {
+				for _, part := range []string{"lapiOrigins", `"` + tc.wantWord + `"`, `"lists"`, "lapiScenariosContaining", "lists:<name>", "bouncerOriginBasedDecisionRemap"} {
 					if !strings.Contains(err.Error(), part) {
 						t.Errorf("error %q does not contain %s", err, part)
 					}
