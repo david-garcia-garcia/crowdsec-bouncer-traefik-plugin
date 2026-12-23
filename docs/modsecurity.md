@@ -100,6 +100,11 @@ RequestHeader unset If-None-Match early
     ErrorDocument 200 "OK"
     ProxyPass !
 </Location>
+
+# Two spaces after the client field, which the CrowdSec parser needs.
+<VirtualHost *:${PORT}>
+    ErrorLogFormat "[%{u}t] [%-m:%l] [pid %P:tid %T] %7F: %E: [client\ %a]\  %M% ,\ referer\ %{Referer}i"
+</VirtualHost>
 ```
 
 **2. The sidecar container.**
@@ -262,8 +267,8 @@ The plugin only learns allow or block. The details are in the sidecar's error lo
 **Apache, ModSecurity v2:**
 
 ```text
-[...] [security2:error] [...] [client 203.0.113.7:0] [client 203.0.113.7] ModSecurity: Warning. Matched phrase "etc/passwd" at ARGS:file. [file ".../REQUEST-930-APPLICATION-ATTACK-LFI.conf"] [line "116"] [id "930120"] [msg "OS File Access Attempt"] [data "Matched Data: etc/passwd found within ARGS:file: ../../etc/passwd"] [severity "CRITICAL"] [...] [hostname "app.example.com"] [uri "/lfi"] [unique_id "ayqvw9gDByRh2Fc8IvGurAAAAIA"]
-[...] [security2:error] [...] [client 203.0.113.7:0] [client 203.0.113.7] ModSecurity: Access denied with code 403 (phase 2). Operator GE matched 5 at TX:blocking_inbound_anomaly_score. [...] [id "949110"] [msg "Inbound Anomaly Score Exceeded (Total Score: 40)"] [...] [uri "/lfi"] [unique_id "ayqvw9gDByRh2Fc8IvGurAAAAIA"]
+[...] [security2:error] [...] [client 203.0.113.7:0]  ModSecurity: Warning. Matched phrase "etc/passwd" at ARGS:file. [file ".../REQUEST-930-APPLICATION-ATTACK-LFI.conf"] [line "123"] [id "930120"] [msg "OS File Access Attempt"] [data "Matched Data: etc/passwd found within ARGS:file: ../../etc/passwd"] [severity "CRITICAL"] [...] [hostname "app.example.com"] [uri "/lfi"] [unique_id "ayqvw9gDByRh2Fc8IvGurAAAAIA"]
+[...] [security2:error] [...] [client 203.0.113.7:0]  ModSecurity: Access denied with code 403 (phase 2). Operator GE matched 5 at TX:blocking_inbound_anomaly_score. [...] [id "949110"] [msg "Inbound Anomaly Score Exceeded (Total Score: 40)"] [...] [uri "/lfi"] [unique_id "ayqvw9gDByRh2Fc8IvGurAAAAIA"]
 ```
 
 **nginx, ModSecurity v3** (with `LOGLEVEL=info`):
@@ -292,7 +297,7 @@ nginx cuts a log line at 2048 bytes. On a request with a very long URL, the end 
 Two uses for these logs:
 
 - **Tuning.** Group by `id` to find false positives, then write an exclusion for that rule and path.
-- **Banning.** Let CrowdSec read them with the [crowdsecurity/modsecurity](https://app.crowdsec.net/hub/author/crowdsecurity/collections/modsecurity) collection, which reads both formats. Its scenario turns a match of one critical rule into a CrowdSec decision, and from then on the plugin bans that IP at the LAPI check, before any WAF runs. With the sidecar in Docker:
+- **Banning.** Let CrowdSec read them with the [crowdsecurity/modsecurity](https://app.crowdsec.net/hub/author/crowdsecurity/collections/modsecurity) collection, which reads both formats. For Apache it needs the `ErrorLogFormat` of the example vhost: with the default format of the pinned image, the parser rejects every line and CrowdSec never bans. Its scenario turns a match of one critical rule into a CrowdSec decision, and from then on the plugin bans that IP at the LAPI check, before any WAF runs. With the sidecar in Docker:
 
   ```yaml
   # acquis.yaml on the CrowdSec engine (the engine needs the Docker socket)
