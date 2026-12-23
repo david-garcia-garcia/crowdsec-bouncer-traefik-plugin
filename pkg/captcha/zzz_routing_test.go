@@ -390,12 +390,12 @@ func Test_WriteSolvedRedirect_noCookieRemint(t *testing.T) {
 	client := &Client{}
 	req := httptest.NewRequest(http.MethodPost, "http://example.com/protected?x=1", nil)
 	rw := httptest.NewRecorder()
-	client.WriteSolvedRedirect(rw, req, "X-Remediation")
+	client.WriteSolvedRedirect(rw, testCaptchaRequest(req, "1.2.3.4"), "X-Remediation")
 	if rw.Code != http.StatusFound {
 		t.Fatalf("want 302, got %d", rw.Code)
 	}
-	if got := rw.Header().Get("Location"); got != "http://example.com/protected?x=1" {
-		t.Fatalf("want same URL, got %q", got)
+	if got := rw.Header().Get("Location"); got != "/protected?x=1" {
+		t.Fatalf("want the same path and query, got %q", got)
 	}
 	if got := rw.Header().Get("X-Remediation"); got != "a=captcha,r=solved" {
 		t.Fatalf("want a=captcha,r=solved header, got %q", got)

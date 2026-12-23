@@ -140,7 +140,7 @@ func (c *Client) ServeHTTP(rw http.ResponseWriter, req clientrequest.Request, re
 		setGateCookie(rw, req, value, c.gracePeriodSeconds)
 		writeRemediationHeader(rw, remediationHeader, remediationHeaderCaptchaSolved)
 		rw.Header().Set("Cache-Control", "no-cache, no-store")
-		http.Redirect(rw, req.Request, req.URL.String(), http.StatusFound)
+		http.Redirect(rw, req.Request, sameOriginLocation(req), http.StatusFound)
 		return
 	}
 	// status is the reason the page shows: empty on a first render, set after a refusal or a provider error.
@@ -237,11 +237,17 @@ func (*Client) HasChallengeMarker(r *http.Request) bool {
 	return formFieldValue(r.Header.Get("Content-Type"), body, challengeMarkerName) == challengeMarkerValue
 }
 
-// WriteSolvedRedirect issues 302 to the same URL without reminting the gate cookie.
-func (c *Client) WriteSolvedRedirect(rw http.ResponseWriter, r *http.Request, remediationHeader string) {
+// WriteSolvedRedirect issues 302 to the same path and query without reminting the gate cookie.
+func (c *Client) WriteSolvedRedirect(rw http.ResponseWriter, req clientrequest.Request, remediationHeader string) {
 	writeRemediationHeader(rw, remediationHeader, remediationHeaderCaptchaSolved)
 	rw.Header().Set("Cache-Control", "no-cache, no-store")
-	http.Redirect(rw, r, r.URL.String(), http.StatusFound)
+	http.Redirect(rw, req.Request, sameOriginLocation(req), http.StatusFound)
+}
+
+// sameOriginLocation is the Location of a captcha redirect: the path and query of the request, never another host.
+// A browser reads a value that starts with "//" as a host, so the leading slashes become one.
+func sameOriginLocation(req clientrequest.Request) string {
+	return "/" + strings.TrimLeft(req.OriginFormURI(), "/")
 }
 
 // writeRemediationHeader sets this router's captcha-kind header when a name is configured.
