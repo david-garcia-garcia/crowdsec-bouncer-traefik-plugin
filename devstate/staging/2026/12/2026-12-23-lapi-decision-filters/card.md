@@ -17,7 +17,7 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: 52b7b331
+Reviewed head: c1553c5b
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -32,14 +32,18 @@ Owner decision: Required. See Explore Decisions.
 | Check | Result | Evidence |
 | --- | --- | --- |
 | Branch | 2026-12-23-lapi-decision-filters pushed | `git` |
-| OpenSpec | none | `openspec/` |
+| OpenSpec | filter-lapi-decisions-by-origin-and-scenario | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/280 | pr-host |
 | CI | not seen | caller omitted CI snapshot |
 | Local tests | none | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
 ## Specs
-None.
+Worktree:
+- [core_plugin_lapi_decision-filters](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/openspec/changes/filter-lapi-decisions-by-origin-and-scenario/proposal.md) — added
+- [core_plugin_lapi_reclaim-key](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/openspec/changes/filter-lapi-decisions-by-origin-and-scenario/proposal.md) — modified
+- [core_plugin_lapi_scope-union](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/openspec/changes/filter-lapi-decisions-by-origin-and-scenario/proposal.md) — modified
+
 
 ## Deviations from the ask
 - taken: values are de-duplicated and sorted "so equivalent configurations share one connection". → two middlewares with equal filters share one decision store and keep one connection each; equivalent spellings keep one middleware's connection across a reload. — `pkg/lapi/identity.go` — the connection key includes the middleware name for every LAPI setting (`core_plugin_lapi_reclaim-key`).. Requester: not asked.
@@ -68,9 +72,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | none | Same list as ## Specs |
+| Specs in this PR | 1 added / 2 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 52b7b331cf2fe8615443e42878d0138d8cb54b01 | Card must match the branch you measured |
+| Reviewed head | c1553c5be4ffd05c05f82d4bcef0e91063e9c0e0 | Card must match the branch you measured |
 
 ### Stored data model
 None.
