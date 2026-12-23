@@ -13,6 +13,7 @@ How a stream `lapi.Client` builds `scopes=` from the opener list. Spec: `core_pl
 ## How to use
 
 - Pass `cfg.LapiStreamScopes` into `CanonicalStreamScopes` at Open. Do not union bouncer header maps into the poll.
+- `lapi.New` encodes the canonical list once with `encodeQueryWords`: each name is URL-encoded and the names are joined with a literal comma, so the default stays `scopes=ip,range`. Do not join raw names into a query.
 - CAPI (alone) still omits `scopes=`. Live/none still pass scopes per `LiveLookup`.
 - When a bouncing middleware binds, warn once if `bouncerDecisionScopeHeaders` keys are not covered by the opener list. Warn again when Publish swaps the client.
 - Do not use `atomic.Pointer[T]`, `sync.Once`, or a package global union table.
@@ -28,6 +29,7 @@ missing := decisionscope.MissingStreamScopes(client.StreamScopes(), cfg.BouncerD
 
 - `pkg/decisionscope/lookup.go`
 - `pkg/lapi/session.go`
+- `pkg/lapi/decision_query.go`
 - `pkg/lapi/client_decisions.go`
 - `plugin.go` (bind-time coverage WARN)
 

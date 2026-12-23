@@ -329,6 +329,14 @@ services:
       - "traefik.http.routers.scope-stream.entrypoints=web"
       - "traefik.http.routers.scope-stream.middlewares=chain-scope-stream@file"
 
+      # Decision filters in stream and live mode (file provider: list settings)
+      - "traefik.http.routers.decision-filter-stream.rule=PathPrefix(`/decision-filter-stream`)"
+      - "traefik.http.routers.decision-filter-stream.entrypoints=web"
+      - "traefik.http.routers.decision-filter-stream.middlewares=bouncer-decision-filter-stream@file"
+      - "traefik.http.routers.decision-filter-live.rule=PathPrefix(`/decision-filter-live`)"
+      - "traefik.http.routers.decision-filter-live.entrypoints=web"
+      - "traefik.http.routers.decision-filter-live.middlewares=bouncer-decision-filter-live@file"
+
       # Real AppSec CRS inband (PR 333), not the mock rpc2 stand-in
 
       - "traefik.http.routers.appsec.rule=PathPrefix(`/appsec`)"
@@ -551,6 +559,8 @@ services:
       - "traefik.http.routers.custom-ban.service=whoami"
       - "traefik.http.routers.scope-none.service=whoami"
       - "traefik.http.routers.scope-stream.service=whoami"
+      - "traefik.http.routers.decision-filter-stream.service=whoami"
+      - "traefik.http.routers.decision-filter-live.service=whoami"
       - "traefik.http.routers.appsec.service=whoami"
       - "traefik.http.routers.header-none.service=whoami"
       - "traefik.http.routers.lapi-fail-ban.service=whoami"
@@ -720,6 +730,8 @@ services:
       BOUNCER_KEY_BYPASS_CAPTCHA_PATHS: "c51a1c7000000000000000000000001d"
       BOUNCER_KEY_RATE_LIMIT: "c51a1c7000000000000000000000001e"
       BOUNCER_KEY_LAPI_BACKOFF: "c51a1c7000000000000000000000001f"
+      BOUNCER_KEY_DECISION_FILTER_STREAM: "c51a1c70000000000000000000000020"
+      BOUNCER_KEY_DECISION_FILTER_LIVE: "c51a1c70000000000000000000000021"
       # Disable aggressive collections that cause 150k decision issue
       DISABLE_COLLECTIONS: "crowdsecurity/iptables crowdsecurity/linux crowdsecurity/sshd"
       # Enable debugging

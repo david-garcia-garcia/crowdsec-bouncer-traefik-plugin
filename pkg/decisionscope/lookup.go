@@ -95,11 +95,6 @@ func CanonicalStreamScopes(extra []string) []string {
 	return append(out, extras...)
 }
 
-// StreamScopeQuery is the LAPI stream scopes= value from the opener list.
-func StreamScopeQuery(extra []string) string {
-	return strings.Join(CanonicalStreamScopes(extra), ",")
-}
-
 // MissingStreamScopes are decisionScopeHeaders keys the opener list does not cover.
 func MissingStreamScopes(headers map[string]string, extra []string) []string {
 	covered := make(map[string]struct{}, 8)

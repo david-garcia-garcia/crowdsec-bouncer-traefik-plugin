@@ -55,6 +55,9 @@ type ownership struct {
 	DefaultDecisionSeconds       int64         `json:"defaultDecisionSeconds"`
 	UnhealthyBackOffPeriodSecs   int64         `json:"unhealthyBackOffPeriodSecs"` // live/none gate cooldown; 0 in stream/alone
 	RemediationFallback          string        `json:"remediationFallback,omitempty"`
+	Origins                      []string      `json:"origins,omitempty"`
+	ScenariosContaining          []string      `json:"scenariosContaining,omitempty"`
+	ScenariosNotContaining       []string      `json:"scenariosNotContaining,omitempty"`
 }
 
 func identityFrom(cfg *configuration.Config) identity {
@@ -84,6 +87,7 @@ func ownershipFrom(cfg *configuration.Config, middlewareName string) ownership {
 	// Parsed durations, so 2s and 2000ms share an instance; ValidateParams already rejected bad values.
 	httpTimeout, _ := configuration.LapiHTTPTimeoutDuration(cfg)
 	streamTimeout, _ := configuration.LapiStreamTimeoutDuration(cfg)
+	filters := sentDecisionFilters(cfg)
 	return ownership{
 		MiddlewareName:          middlewareName,
 		Mode:                    cfg.LapiMode,
@@ -115,6 +119,9 @@ func ownershipFrom(cfg *configuration.Config, middlewareName string) ownership {
 		DefaultDecisionSeconds:       cfg.LapiDefaultDecisionSeconds,
 		UnhealthyBackOffPeriodSecs:   liveGatePeriodSecs(cfg),
 		RemediationFallback:          nonDefaultRemediationFallback(cfg),
+		Origins:                      filters.Origins,
+		ScenariosContaining:          filters.ScenariosContaining,
+		ScenariosNotContaining:       filters.ScenariosNotContaining,
 	}
 }
 
@@ -135,6 +142,16 @@ func liveGatePeriodSecs(cfg *configuration.Config) int64 {
 		return 0
 	}
 	return cfg.LapiUnhealthyBackOffPeriodSecs
+}
+
+// sentDecisionFilters are the canonical decision filters a connection sends: the configured ones in
+// stream, live and none, empty in alone, so both identities and the query agree on what is filtered.
+func sentDecisionFilters(cfg *configuration.Config) configuration.LapiDecisionFilters {
+	switch cfg.LapiMode {
+	case configuration.StreamMode, configuration.LiveMode, configuration.NoneMode:
+		return configuration.NewLapiDecisionFilters(cfg)
+	}
+	return configuration.LapiDecisionFilters{}
 }
 
 func sortedCopy(values []string) []string {

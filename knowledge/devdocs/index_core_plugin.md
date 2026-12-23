@@ -70,6 +70,11 @@ priority: normal
 local: core_plugin_lapi_scope-union.md
 description: How a stream Client polls opener-only lapiStreamScopes (ip,range plus extras).
 
+## LAPI decision filters
+priority: normal
+local: core_plugin_lapi_decision-filters.md
+description: How a LAPI Client asks only for chosen origins and scenarios (lapiOrigins, lapiScenariosContaining, lapiScenariosNotContaining).
+
 ## Stream single-flight
 priority: normal
 local: core_plugin_lapi_stream-single-flight.md
