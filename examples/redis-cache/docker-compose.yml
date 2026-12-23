@@ -71,7 +71,7 @@ services:
 
 
   crowdsec:
-    image: crowdsecurity/crowdsec:v1.7.8
+    image: crowdsecurity/crowdsec:v1.8.3
     container_name: "crowdsec"
     restart: unless-stopped
     environment:
@@ -87,7 +87,7 @@ services:
       - "traefik.enable=false"
 
   redis-secure:
-    image: "redis:8.10.0-alpine"
+    image: "redis:8.12.2-alpine"
     container_name: "redis-secure"
     hostname: redis-secure
     restart: unless-stopped
@@ -96,7 +96,7 @@ services:
       - redis-secure-data:/data
   
   # redis-insecure:
-  #   image: "redis:7.0.12-alpine"
+  #   image: "redis:8.12.2-alpine"
   #   container_name: "redis-insecure"
   #   hostname: redis-unsecure
   #   restart: unless-stopped

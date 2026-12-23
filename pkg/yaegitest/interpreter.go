@@ -84,7 +84,7 @@ func linkTree(t *testing.T, linkPath, target string) {
 	if runtime.GOOS != "windows" {
 		t.Fatalf("symlink %s -> %s: %v", linkPath, target, symlinkErr)
 	}
-	command := exec.Command("cmd", "/c", "mklink", "/J", linkPath, target)
+	command := exec.Command("cmd", "/c", "mklink", "/J", linkPath, target) //nolint:gosec // G204 test helper, paths come from the test
 	output, err := command.CombinedOutput()
 	if err != nil {
 		t.Fatalf("symlink %s -> %s: %v; junction: %v: %s", linkPath, target, symlinkErr, err, output)

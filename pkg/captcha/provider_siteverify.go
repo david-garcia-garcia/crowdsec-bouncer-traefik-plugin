@@ -25,7 +25,7 @@ type siteverifyBuiltin struct {
 //nolint:gochecknoglobals
 var siteverifyBuiltins = map[string]siteverifyBuiltin{
 	configuration.HcaptchaProvider: {
-		widget: Widget{
+		widget: Widget{ //nolint:gosec // G101 public URLs and form field names
 			ScriptURL:        "https://hcaptcha.com/1/api.js",
 			Class:            "h-captcha",
 			TokenField:       "h-captcha-response",
@@ -34,7 +34,7 @@ var siteverifyBuiltins = map[string]siteverifyBuiltin{
 		validateURL: "https://api.hcaptcha.com/siteverify",
 	},
 	configuration.RecaptchaProvider: {
-		widget: Widget{
+		widget: Widget{ //nolint:gosec // G101 public URLs and form field names
 			ScriptURL:        "https://www.google.com/recaptcha/api.js",
 			Class:            "g-recaptcha",
 			TokenField:       "g-recaptcha-response",
@@ -43,7 +43,7 @@ var siteverifyBuiltins = map[string]siteverifyBuiltin{
 		validateURL: "https://www.google.com/recaptcha/api/siteverify",
 	},
 	configuration.TurnstileProvider: {
-		widget: Widget{
+		widget: Widget{ //nolint:gosec // G101 public URLs and form field names
 			ScriptURL:        "https://challenges.cloudflare.com/turnstile/v0/api.js",
 			Class:            "cf-turnstile",
 			TokenField:       "cf-turnstile-response",
@@ -161,7 +161,7 @@ type siteverifyRequest struct {
 // remoteip is added on both encodings only when remoteIP is non-empty.
 func (v *siteverifyVerifier) postSiteverify(response, remoteIP string) (*http.Response, error) {
 	if v.validateBody == configuration.CaptchaCustomValidateBodyJSON {
-		payload, err := json.Marshal(siteverifyRequest{Secret: v.secretKey, Response: response, RemoteIP: remoteIP})
+		payload, err := json.Marshal(siteverifyRequest{Secret: v.secretKey, Response: response, RemoteIP: remoteIP}) //nolint:gosec // G117 the verify API takes the secret in the body
 		if err != nil {
 			return nil, err
 		}

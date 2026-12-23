@@ -66,7 +66,7 @@ func RequestScopeValues(headers map[string]string, req *http.Request) map[string
 
 // StreamScopeList is the LAPI scopes query value for this bouncer config.
 func StreamScopeList(headers map[string]string) string {
-	parts := []string{"ip", "range"}
+	parts := []string{"ip", "range"} //nolint:prealloc // a handful of scopes, built once
 	mapped := make([]string, 0, len(headers))
 	for scope := range headers {
 		mapped = append(mapped, StreamScopeToken(scope))
@@ -78,7 +78,7 @@ func StreamScopeList(headers map[string]string) string {
 // CanonicalStreamScopes is ip, range, then extra opener names (lowercased, sorted, unique).
 func CanonicalStreamScopes(extra []string) []string {
 	seen := map[string]struct{}{"ip": {}, "range": {}}
-	out := []string{"ip", "range"}
+	out := []string{"ip", "range"} //nolint:prealloc // a handful of scopes, built once
 	extras := make([]string, 0, len(extra))
 	for _, raw := range extra {
 		token := strings.ToLower(strings.TrimSpace(raw))

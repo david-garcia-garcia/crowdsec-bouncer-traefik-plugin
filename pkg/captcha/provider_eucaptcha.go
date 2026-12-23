@@ -69,7 +69,7 @@ func (v *eucaptchaVerifier) Pass(token, remoteIP, userAgent string) (Verdict, er
 	if remoteIP == "" {
 		return rejectVerdict(ReasonRejected, "detail", "no client address"), nil
 	}
-	payload, err := json.Marshal(eucaptchaVerifyRequest{
+	payload, err := json.Marshal(eucaptchaVerifyRequest{ //nolint:gosec // G117 the verify API takes the secret in the body
 		SiteKey:         v.siteKey,
 		Secret:          v.secretKey,
 		ClientIP:        remoteIP,

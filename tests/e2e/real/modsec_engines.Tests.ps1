@@ -58,9 +58,9 @@ Describe "CRS sidecar <Name>" -Tag "modsec" -ForEach @(
         Name     = "Apache, ModSecurity v2"
         Sidecar  = "waf-modsec-test"
         Route    = "/modsec-allow"
-        # [client 203.0.113.7:0] [client 203.0.113.7] ModSecurity: Warning. Pattern match ... [severity "CRITICAL"]
-        RuleLine = '^\[[^\]]+\] \[security2:error\] .*\[client 203\.0\.113\.7\] ModSecurity: Warning\. .*\[severity "CRITICAL"\]'
-        DenyLine = '^\[[^\]]+\] \[security2:error\] .*\[client 203\.0\.113\.7\] ModSecurity: Access denied with code 403 \(phase 2\)\. '
+        # [client 203.0.113.7:0]  ModSecurity: Warning. Pattern match ... [severity "CRITICAL"]
+        RuleLine = '^\[[^\]]+\] \[security2:error\] .*\[client 203\.0\.113\.7:0\]  ModSecurity: Warning\. .*\[severity "CRITICAL"\]'
+        DenyLine = '^\[[^\]]+\] \[security2:error\] .*\[client 203\.0\.113\.7:0\]  ModSecurity: Access denied with code 403 \(phase 2\)\. '
     }
     @{
         Name     = "nginx, ModSecurity v3"

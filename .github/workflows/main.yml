@@ -20,7 +20,7 @@ jobs:
       # v0.16.3, whose stdlib symbols stop at Go 1.22. Building on the floor
       # makes go build / go test reject newer stdlib before yaegi_test does.
       GO_VERSION: 1.22
-      GOLANGCI_LINT_VERSION: v1.63.4
+      GOLANGCI_LINT_VERSION: v2.16.0
       # yaegi_test guard: the yaegi v1 version current Traefik bundles
       # (v0.16.3 in the go.mod of Traefik v3.7.18 to v3.7.23 and v3.8.0 to v3.8.3).
       YAEGI_VERSION: v0.16.3
@@ -53,9 +53,9 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-go-
 
-      # https://golangci-lint.run/usage/install#other-ci
+      # https://golangci-lint.run/docs/welcome/install/ci/
       - name: Install golangci-lint ${{ env.GOLANGCI_LINT_VERSION }}
-        run: curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | sh -s -- -b $(go env GOPATH)/bin ${GOLANGCI_LINT_VERSION}
+        run: curl -sSfL https://golangci-lint.run/install.sh | sh -s -- -b $(go env GOPATH)/bin ${GOLANGCI_LINT_VERSION}
 
       - name: Install Yaegi ${{ env.YAEGI_VERSION }}
         run: curl -sfL https://raw.githubusercontent.com/traefik/yaegi/master/install.sh | bash -s -- -b $(go env GOPATH)/bin ${YAEGI_VERSION}
