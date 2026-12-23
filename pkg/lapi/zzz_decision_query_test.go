@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionstore"
@@ -67,6 +68,21 @@ func (r *queryRecorder) seen() []string {
 	return append([]string(nil), r.queries...)
 }
 
+// waitFor is the first want raw queries, once the server has recorded them. Client.StreamFetches counts
+// a poll before its request is sent, so it cannot tell that the query arrived.
+func (r *queryRecorder) waitFor(t *testing.T, want int) []string {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if queries := r.seen(); len(queries) >= want {
+			return queries[:want]
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("recorded queries = %q, want %d", r.seen(), want)
+	return nil
+}
+
 // newFilteredClient builds a Client in mode against recorder, closed on cleanup.
 func newFilteredClient(t *testing.T, recorder *queryRecorder, mode string, configure func(cfg *configuration.Config)) *Client {
 	t.Helper()
@@ -99,11 +115,10 @@ func parseTestQuery(t *testing.T, rawQuery string) url.Values {
 // TestStreamQuery_NoFilterIsUnchanged proves the exact stream query without filters or extra scopes.
 func TestStreamQuery_NoFilterIsUnchanged(t *testing.T) {
 	recorder := newQueryRecorder(t)
-	client := newFilteredClient(t, recorder, configuration.StreamMode, func(cfg *configuration.Config) {
+	newFilteredClient(t, recorder, configuration.StreamMode, func(cfg *configuration.Config) {
 		cfg.LapiScenariosNotContaining = []string{" ", ","}
 	})
-	waitStreamFetches(t, client, 1)
-	if got := recorder.seen()[0]; got != "startup=true&scopes=ip,range" {
+	if got := recorder.waitFor(t, 1)[0]; got != "startup=true&scopes=ip,range" {
 		t.Fatalf("stream query = %q", got)
 	}
 }
@@ -111,13 +126,12 @@ func TestStreamQuery_NoFilterIsUnchanged(t *testing.T) {
 // TestStreamQuery_EncodesReservedCharacters proves a scope or filter word cannot change the query.
 func TestStreamQuery_EncodesReservedCharacters(t *testing.T) {
 	recorder := newQueryRecorder(t)
-	client := newFilteredClient(t, recorder, configuration.StreamMode, func(cfg *configuration.Config) {
+	newFilteredClient(t, recorder, configuration.StreamMode, func(cfg *configuration.Config) {
 		cfg.LapiStreamScopes = []string{reservedQueryWord}
 		cfg.LapiOrigins = []string{reservedQueryWord}
 		cfg.LapiScenariosContaining = []string{reservedQueryWord}
 		cfg.LapiScenariosNotContaining = []string{reservedQueryWord}
 	})
-	waitStreamFetches(t, client, 1)
 	want := url.Values{
 		"startup":                  {"true"},
 		"scopes":                   {"ip,range," + reservedQueryWord},
@@ -125,7 +139,7 @@ func TestStreamQuery_EncodesReservedCharacters(t *testing.T) {
 		"scenarios_containing":     {reservedQueryWord},
 		"scenarios_not_containing": {reservedQueryWord},
 	}
-	if got := parseTestQuery(t, recorder.seen()[0]); !reflect.DeepEqual(got, want) {
+	if got := parseTestQuery(t, recorder.waitFor(t, 1)[0]); !reflect.DeepEqual(got, want) {
 		t.Fatalf("stream query decodes to %v, want %v", got, want)
 	}
 }
@@ -133,16 +147,15 @@ func TestStreamQuery_EncodesReservedCharacters(t *testing.T) {
 // TestStreamQuery_CarriesFiltersOnEveryPoll proves startup=true and startup=false both send the filters.
 func TestStreamQuery_CarriesFiltersOnEveryPoll(t *testing.T) {
 	recorder := newQueryRecorder(t)
-	client := newFilteredClient(t, recorder, configuration.StreamMode, func(cfg *configuration.Config) {
+	newFilteredClient(t, recorder, configuration.StreamMode, func(cfg *configuration.Config) {
 		cfg.LapiOrigins = []string{"cscli", "crowdsec"}
 		cfg.LapiScenariosContaining = []string{"HTTP"}
 		cfg.LapiScenariosNotContaining = []string{"probing"}
 		cfg.LapiUpdateIntervalSeconds = 1
 	})
-	waitStreamFetches(t, client, 2)
 	const filters = "&scopes=ip,range&origins=crowdsec,cscli&scenarios_containing=http&scenarios_not_containing=probing"
 	want := []string{"startup=true" + filters, "startup=false" + filters}
-	if got := recorder.seen()[:2]; !reflect.DeepEqual(got, want) {
+	if got := recorder.waitFor(t, 2); !reflect.DeepEqual(got, want) {
 		t.Fatalf("stream queries = %q, want %q", got, want)
 	}
 }
@@ -150,15 +163,14 @@ func TestStreamQuery_CarriesFiltersOnEveryPoll(t *testing.T) {
 // TestStreamQuery_AloneSendsOnlyStartup proves CAPI gets neither scopes nor filters.
 func TestStreamQuery_AloneSendsOnlyStartup(t *testing.T) {
 	recorder := newQueryRecorder(t)
-	client := newFilteredClient(t, recorder, configuration.AloneMode, func(cfg *configuration.Config) {
+	newFilteredClient(t, recorder, configuration.AloneMode, func(cfg *configuration.Config) {
 		cfg.LapiOrigins = []string{"cscli"}
 		cfg.LapiScenariosContaining = []string{"http"}
 		cfg.LapiScenariosNotContaining = []string{"probing"}
 		cfg.LapiUpdateIntervalSeconds = 1
 	})
-	waitStreamFetches(t, client, 2)
 	want := []string{"startup=true", "startup=false"}
-	if got := recorder.seen()[:2]; !reflect.DeepEqual(got, want) {
+	if got := recorder.waitFor(t, 2); !reflect.DeepEqual(got, want) {
 		t.Fatalf("CAPI queries = %q, want %q", got, want)
 	}
 }

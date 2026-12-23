@@ -90,12 +90,7 @@ func isKnownLapiOrigin(origin string) bool {
 	if strings.HasPrefix(origin, lapiProfileOriginPrefix) {
 		return len(origin) > len(lapiProfileOriginPrefix)
 	}
-	for _, known := range knownLapiOrigins {
-		if origin == known {
-			return true
-		}
-	}
-	return false
+	return contains(knownLapiOrigins, origin)
 }
 
 // validateLapiOrigins rejects lists:<name> in lapiOrigins: LAPI would match no decision with it.
