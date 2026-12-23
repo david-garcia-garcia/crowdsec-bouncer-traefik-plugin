@@ -30,7 +30,7 @@ One limit comes from LAPI and is documented: in `stream`, LAPI picks the longest
 In progress. 0 items remain.
 
 Priority: P2 — operators download and enforce decisions they want left out, with only a per-router remap by origin as a workaround
-Reviewed head: ffc43b96
+Reviewed head: ee357f2a
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -53,9 +53,14 @@ Owner decision: Required. See Explore Decisions.
 
 ## Specs
 Worktree:
-- [core_plugin_lapi_decision-filters](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/openspec/changes/filter-lapi-decisions-by-origin-and-scenario/proposal.md) — added
-- [core_plugin_lapi_reclaim-key](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/openspec/changes/filter-lapi-decisions-by-origin-and-scenario/proposal.md) — modified
-- [core_plugin_lapi_scope-union](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/openspec/changes/filter-lapi-decisions-by-origin-and-scenario/proposal.md) — modified
+- [core_plugin_lapi_decision-filters](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/openspec/changes/archive/2026-12-23-filter-lapi-decisions-by-origin-and-scenario/proposal.md) — added
+- [core_plugin_lapi_reclaim-key](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/openspec/changes/archive/2026-12-23-filter-lapi-decisions-by-origin-and-scenario/proposal.md) — modified
+- [core_plugin_lapi_scope-union](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/openspec/changes/archive/2026-12-23-filter-lapi-decisions-by-origin-and-scenario/proposal.md) — modified
+
+Completed:
+- [core_plugin_lapi_decision-filters](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/openspec/specs/core_plugin_lapi_decision-filters/spec.md) — added
+- [core_plugin_lapi_reclaim-key](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/openspec/specs/core_plugin_lapi_reclaim-key/spec.md) — modified
+- [core_plugin_lapi_scope-union](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/openspec/specs/core_plugin_lapi_scope-union/spec.md) — modified
 
 
 ## Deviations from the ask
@@ -93,9 +98,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | 1 added / 2 modified | Same list as ## Specs |
+| Specs in this PR | 2 added / 4 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | ffc43b96829385b5ea06d48b67a629619930b5e2 | Card must match the branch you measured |
+| Reviewed head | ee357f2a978fe020424b29e7481b4bb9291a7c55 | Card must match the branch you measured |
 
 ### Stored data model
 - Redis decision cache (`lapiRedisEnabled`): no field added, modified or removed. The key prefix (`SessionHex`) of a connection with decision filters includes those filters, so it starts its own set of keys. Without filters the prefix is the same. No migration is needed.
