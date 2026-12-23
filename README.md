@@ -7,6 +7,10 @@
 
 <!-- docs-site:skip -->
 <p align="center">
+  <img src=".assets/logo.svg" alt="Logo: a shield with two lights running around its edge" width="160">
+</p>
+
+<p align="center">
   <a href="https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/"><img src=".assets/docs-banner.svg" alt="Read the documentation" width="880"></a>
 </p>
 
