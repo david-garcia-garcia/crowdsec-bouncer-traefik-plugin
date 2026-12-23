@@ -11,8 +11,9 @@ site_dir: .site
 
 theme:
   name: material
+  logo: assets/logo.svg
+  favicon: assets/icon.png
   icon:
-    logo: lucide/shield-check
     repo: fontawesome/brands/github
   features:
     - navigation.instant

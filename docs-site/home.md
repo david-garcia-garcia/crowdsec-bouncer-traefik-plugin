@@ -7,6 +7,8 @@ hide:
 
 <div class="hero" markdown>
 
+<img class="hero__logo" src="assets/logo.svg" alt="" width="160" height="160">
+
 <p class="hero__eyebrow">Traefik middleware plugin</p>
 
 # CrowdSec Bouncer for Traefik
