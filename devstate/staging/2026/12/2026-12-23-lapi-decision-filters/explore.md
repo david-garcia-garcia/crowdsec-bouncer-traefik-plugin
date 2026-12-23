@@ -116,8 +116,8 @@ GET …stream?startup=true&…&origins=cscli         new=[203.0.113.1, 203.0.113
   By: explore
 - Q: Is `crowdsec/<origin>` a known origin?
   Rank: additive asked — new lookup; Desired 3
-  Decision: assumed — no. The part after the slash is free text from a profile, so it is kept as written and named in the unknown-origin WARN. The WARN says the origin is not one CrowdSec ships, not that it is wrong.
-  By: explore
+  Decision: resolved — it is legitimate, so it is kept as written and is not named in the unknown-origin WARN. CrowdSec builds it as `crowdsec` + `/` + the origin set in the profile (`pkg/csprofiles/csprofiles.go` at v1.8.3; `ext_crowdsec_lapi_decision-filters`). The match is the exact lowercase prefix `crowdsec/` plus a non-empty name; `crowdsec/` alone and another case such as `CrowdSec/x` are kept and do get the WARN.
+  By: propose
 - Q: Which stream limits do the docs state?
   Rank: additive asked — new text; Desired 6
   Decision: assumed — the confirmed one, plus its two consequences: a decision uncovered by a deletion arrives only with the next full download, and a selected decision deleted while a longer filtered-out one is active stays enforced until it ends. The docs recommend `live` or `none` when that matters. The requirement asks only for the first; its wording is correct.
