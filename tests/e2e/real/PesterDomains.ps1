@@ -19,6 +19,7 @@ $script:PesterDomainFiles = @{
         'trusted_ips.Tests.ps1'
         'custom_ban_page.Tests.ps1'
         'decision_scopes.Tests.ps1'
+        'decision_filters.Tests.ps1'
         'header_scopes.Tests.ps1'
         'failure_action.Tests.ps1'
         'usage_metrics.Tests.ps1'

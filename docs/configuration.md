@@ -201,6 +201,7 @@ http:
           lapiMaxConnections: 128
           lapiMetricsUpdateIntervalSeconds: 600
           lapiMode: live
+          lapiOrigins: []
           lapiPath: "/"
           lapiRedisDatabase: "5"
           lapiRedisEnabled: false
@@ -210,6 +211,8 @@ http:
             - "redis-replica-1:6379"
             - "redis-replica-2:6379"
           lapiRemediationFallback: ban
+          lapiScenariosContaining: []
+          lapiScenariosNotContaining: []
           lapiScheme: http
           lapiStreamScopes: []
           lapiStreamTimeout: 60s
@@ -489,7 +492,7 @@ What to do when the ModSecurity sidecar gives no verdict (5xx, timeout, unreacha
 
 `map[string]map[string]string` · default `{}`
 
-Turn bans or captchas from specific origins into a captcha or a pass on this router. The outer key is the decision's origin (`CAPI`, `lists` for every blocklist, or `lists:<name>` for one), matched with its exact case. Inside it, `ban` maps to `captcha` or `pass`, and `captcha` maps to `pass`; any other pair, or an origin with no pairs, stops the middleware at startup. See [Show a community ban as a captcha](how-to/community-ban-as-captcha.md).
+Turn bans or captchas from specific origins into a captcha or a pass on this router. The outer key is the decision's origin (`CAPI`, `lists` for every blocklist, or `lists:<name>` for one), matched with its exact case. Inside it, `ban` maps to `captcha` or `pass`, and `captcha` maps to `pass`; any other pair, or an origin with no pairs, stops the middleware at startup. See [Show a community ban as a captcha](how-to/community-ban-as-captcha.md). To leave decisions out of the connection altogether, for every router that uses it, see [`lapiOrigins`](#lapiorigins).
 
 #### `bouncerRemediationHeadersCustomName`
 
@@ -598,6 +601,48 @@ What to do with a LAPI decision whose type is neither `ban` nor `captcha` (for e
 `[]string` · default empty
 
 Extra decision scopes to download in `stream` (`country`, `as`, …). IP and range decisions are always included. Set it on the middleware that connects to LAPI. See [Match a country or an ASN](how-to/country-or-asn.md).
+
+#### `lapiOrigins`
+
+`[]string` · default empty
+
+Ask LAPI only for decisions of these origins. Empty asks for every origin. CrowdSec's origins are `cscli`, `crowdsec`, `console`, `cscli-import`, `lists` (every blocklist), `CAPI` (community blocklist) and `remediation_sync`; they can be written in any case. A CrowdSec profile that sets its own origin stores it as `crowdsec/<name>`: write that one exactly. Any other value is sent as written, matches only an identical origin, and logs one warning when the connection opens.
+
+```yaml
+lapiOrigins:
+  - crowdsec
+  - cscli
+```
+
+`lists:<name>` stops the middleware at startup, because LAPI stores every blocklist under the origin `lists`. To take a single blocklist, set `lapiOrigins` to `lists` and [`lapiScenariosContaining`](#lapiscenarioscontaining) to the name of the list. The scenario filter applies to every selected origin, so this fits a connection that only needs that blocklist.
+
+`lapiOrigins`, `lapiScenariosContaining` and `lapiScenariosNotContaining` are the decision filters of a LAPI connection:
+
+- **Where.** Set them on the middleware that connects to LAPI, in `stream`, `live` or `none`. They apply to every router that uses the connection. `alone` ignores them and logs one warning when the connection opens.
+- **How they combine.** A decision must pass all the filters that are set. Within one list, any of the words is enough.
+- **Values.** An entry can hold several words separated by commas. Spaces around a word and empty words are ignored.
+- **Not the same as [`bouncerOriginBasedDecisionRemap`](#bounceroriginbaseddecisionremap).** The filters choose which decisions the connection gets. The remap chooses what one router does with a decision the connection already has.
+- **Two connections with different filters** to the same CrowdSec need [one bouncer key each](middleware-architecture.md#several-lapi-streams-or-crowdsec-engines) in `stream`.
+
+In `stream`, LAPI sends only the longest decision for each combination of scope, value and type, and it picks that one before it applies the filters. This has three effects:
+
+- A longer decision that the filters leave out hides a shorter one that they select. With `lapiOrigins: [cscli]`, an IP banned for 1 hour by `cscli` and for 24 hours by `CAPI` is not blocked.
+- When the longer decision is deleted, the shorter one arrives only with the next full download: when a connection starts with an empty list, or when LAPI answers again after more failed refreshes than [`lapiUpdateMaxFailure`](#lapiupdatemaxfailure) tolerates.
+- When a selected decision is deleted while a longer one that the filters leave out is active, LAPI does not report the deletion, and the selected decision stays enforced until it ends.
+
+Use `live` or `none` when this matters: there LAPI returns every active decision that passes the filters.
+
+#### `lapiScenariosContaining`
+
+`[]string` · default empty
+
+Ask LAPI only for decisions whose scenario contains at least one of these words, in any case: `http` selects `crowdsecurity/http-probing`. For a blocklist decision the scenario is the name of the list. Empty asks for every scenario. See [`lapiOrigins`](#lapiorigins) for what the decision filters have in common and their limits in `stream`.
+
+#### `lapiScenariosNotContaining`
+
+`[]string` · default empty
+
+Leave out decisions whose scenario contains any of these words, in any case. Empty leaves out nothing. See [`lapiOrigins`](#lapiorigins) for what the decision filters have in common and their limits in `stream`.
 
 #### `lapiMetricsUpdateIntervalSeconds`
 

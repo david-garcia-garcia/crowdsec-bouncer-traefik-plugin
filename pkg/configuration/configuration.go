@@ -198,6 +198,7 @@ type Config struct {
 	LapiMaxConnections                  int64                        `json:"lapiMaxConnections,omitempty"`
 	LapiMetricsUpdateIntervalSeconds    int64                        `json:"lapiMetricsUpdateIntervalSeconds,omitempty"`
 	LapiMode                            string                       `json:"lapiMode,omitempty"`
+	LapiOrigins                         []string                     `json:"lapiOrigins,omitempty"`
 	LapiPath                            string                       `json:"lapiPath,omitempty"`
 	LapiRedisDatabase                   string                       `json:"lapiRedisDatabase,omitempty"`
 	LapiRedisEnabled                    bool                         `json:"lapiRedisEnabled,omitempty"`
@@ -206,6 +207,8 @@ type Config struct {
 	LapiRedisPasswordFile               string                       `json:"lapiRedisPasswordFile,omitempty"`
 	LapiRedisReadHosts                  []string                     `json:"lapiRedisReadHosts,omitempty"`
 	LapiRemediationFallback             string                       `json:"lapiRemediationFallback,omitempty"`
+	LapiScenariosContaining             []string                     `json:"lapiScenariosContaining,omitempty"`
+	LapiScenariosNotContaining          []string                     `json:"lapiScenariosNotContaining,omitempty"`
 	LapiScheme                          string                       `json:"lapiScheme,omitempty"`
 	LapiStreamScopes                    []string                     `json:"lapiStreamScopes,omitempty"`
 	LapiStreamTimeout                   string                       `json:"lapiStreamTimeout,omitempty"`
@@ -468,6 +471,7 @@ func New() *Config {
 		LapiMaxConnections:                  DefaultLapiMaxConnections,
 		LapiMetricsUpdateIntervalSeconds:    600,
 		LapiMode:                            LiveMode,
+		LapiOrigins:                         []string{},
 		LapiPath:                            "/",
 		LapiRedisDatabase:                   "",
 		LapiRedisEnabled:                    false,
@@ -475,6 +479,8 @@ func New() *Config {
 		LapiRedisPassword:                   "",
 		LapiRedisReadHosts:                  []string{},
 		LapiRemediationFallback:             LapiRemediationFallbackBan,
+		LapiScenariosContaining:             []string{},
+		LapiScenariosNotContaining:          []string{},
 		LapiScheme:                          HTTP,
 		LapiStreamScopes:                    []string{},
 		LapiStreamTimeout:                   DefaultLapiStreamTimeout,
@@ -952,6 +958,9 @@ func validateCaptchaCredentials(config *Config) error {
 func validateLapiWhenEnabled(config *Config) error {
 	if !config.LapiEnabled {
 		return nil
+	}
+	if err := validateLapiOrigins(config); err != nil {
+		return err
 	}
 	if config.LapiMode == AloneMode {
 		if _, err := GetVariable(config, "LapiCapiMachineID"); err != nil {

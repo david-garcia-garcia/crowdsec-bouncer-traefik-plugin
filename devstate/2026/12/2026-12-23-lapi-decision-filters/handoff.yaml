@@ -1,0 +1,16 @@
+issueKey: 2026-12-23-lapi-decision-filters
+jobName: 2026-12-23-lapi-decision-filters
+issueHost: local
+issueRef: none
+prHost: github
+ciHost: github
+repoSlug: crowdsec-bouncer-traefik-plugin
+destBranch: master
+qualify: qualified-with-gaps
+src: 9c36a435b94dbcd5
+localTests: passed
+requirement: requirement.md
+comments: none
+explore: explore.md
+change: filter-lapi-decisions-by-origin-and-scenario
+pr: { id: 280, url: https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/280 }

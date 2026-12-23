@@ -1,0 +1,49 @@
+# LAPI decision filters (lapiOrigins, lapiScenariosNotContaining) against a real CrowdSec.
+#
+# One stream and one live connection with the same filters, each with its own bouncer key: CrowdSec
+# keeps one stream cursor per key. Console is spelled in another case than CrowdSec stores it.
+# The routers are labels on whoami-test. Metrics reporting is off so only decision requests reach LAPI.
+http:
+  middlewares:
+    bouncer-decision-filter-stream:
+      plugin:
+        bouncer:
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          lapiEnabled: "true"
+          lapiHost: crowdsec:8080
+          lapiHttpTimeout: "30s"
+          lapiKey: c51a1c70000000000000000000000020
+          lapiMetricsUpdateIntervalSeconds: "0"
+          lapiMode: stream
+          lapiOrigins:
+            - Console
+          lapiScenariosNotContaining:
+            - e2e-excluded
+          lapiUpdateIntervalSeconds: "2"
+          logFormat: json
+          logLevel: DEBUG
+          reclaimGraceSeconds: "2"
+    bouncer-decision-filter-live:
+      plugin:
+        bouncer:
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          lapiDefaultDecisionSeconds: "1"
+          lapiEnabled: "true"
+          lapiHost: crowdsec:8080
+          lapiHttpTimeout: "30s"
+          lapiKey: c51a1c70000000000000000000000021
+          lapiMetricsUpdateIntervalSeconds: "0"
+          lapiMode: live
+          lapiOrigins:
+            - Console
+          lapiScenariosNotContaining:
+            - e2e-excluded
+          logFormat: json
+          logLevel: DEBUG
+          reclaimGraceSeconds: "2"

@@ -1,0 +1,47 @@
+{
+  "issueKey": "2026-12-23-lapi-decision-filters",
+  "jobName": "2026-12-23-lapi-decision-filters",
+  "startedAt": "2026-12-23T11:40:38.210Z",
+  "phases": {
+    "prepare": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-23T11:42:36.610Z"
+    },
+    "explore": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-23T11:54:03.165Z"
+    },
+    "propose": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-23T11:57:18.920Z"
+    },
+    "implement": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-23T12:07:34.166Z"
+    },
+    "codereview": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-23T12:23:18.777Z"
+    },
+    "devdocsimpact": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-23T12:27:09.326Z"
+    },
+    "archive": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-23T12:28:21.121Z"
+    },
+    "pullrequest": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-23T12:50:42.091Z"
+    }
+  }
+}

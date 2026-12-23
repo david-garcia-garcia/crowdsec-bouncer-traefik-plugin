@@ -134,6 +134,8 @@ Inside one configuration, the order does not matter: Traefik builds every router
 
 CrowdSec tracks one stream per combination of **bouncer API key and the IP Traefik connects from**. Two LAPI connections with the same key from the same Traefik interfere with each other: a change that one downloads is not sent to the other, so each can miss decisions. The plugin logs WARN `crowdsec lapi stream collision` when two of its middlewares do this. Each separate stream needs its own bouncer key (and its own host if it is another engine).
 
+This includes two connections to the same engine with different [decision filters](configuration.md#lapiorigins) (`lapiOrigins`, `lapiScenariosContaining`, `lapiScenariosNotContaining`): create one bouncer key for each distinct filter. Routers that need the same filter can share one connection by its instance name.
+
 Give each connection its own name, and point each protecting middleware at the one it should use:
 
 ```yaml

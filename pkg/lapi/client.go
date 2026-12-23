@@ -28,6 +28,10 @@ const (
 	MsgBackoffStarted = "crowdsec lapi backoff started"
 	// MsgBackoffEnded is the INFO line when a live/none LAPI probe succeeds after a backoff.
 	MsgBackoffEnded = "crowdsec lapi backoff ended"
+	// MsgUnknownOrigins is the WARN line when lapiOrigins has words that are not a CrowdSec origin.
+	MsgUnknownOrigins = "crowdsec lapi unknown origins in lapiOrigins"
+	// MsgDecisionFiltersIgnored is the WARN line when an alone connection has decision filters.
+	MsgDecisionFiltersIgnored = "crowdsec lapi decision filters ignored in alone mode"
 )
 
 // gateKey is the admission leg name and gate key of the live/none LAPI gate.
@@ -68,7 +72,8 @@ type Client struct {
 	crowdsecStreamRoute  string
 	decisionScopeHeaders map[string]string // write-once first-create residue; not the live union
 	sessionKey           string            // ownership Open key
-	streamScopeQuery     string            // opener crowdsecLapiStreamScopes plus ip,range
+	streamScopeQuery     string            // encoded scopes= value: ip,range plus opener lapiStreamScopes
+	decisionFilterQuery  string            // encoded opener filter parameters, each with a leading &; empty without filters
 	streamScopeSet       map[string]struct{}
 	middlewareName       string
 	instanceName         string
@@ -158,9 +163,11 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, s
 		return nil, err
 	}
 
-	scopeQuery := decisionscope.StreamScopeQuery(config.LapiStreamScopes)
+	warnDecisionFilters(config, log)
+
+	streamScopes := decisionscope.CanonicalStreamScopes(config.LapiStreamScopes)
 	scopeSet := make(map[string]struct{}, 8)
-	for _, name := range decisionscope.CanonicalStreamScopes(config.LapiStreamScopes) {
+	for _, name := range streamScopes {
 		scopeSet[name] = struct{}{}
 		scopeSet[strings.ToLower(name)] = struct{}{}
 	}
@@ -178,7 +185,8 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, s
 		updateMaxFailure:        config.LapiUpdateMaxFailure,
 		decisionScopeHeaders:    decisionscope.NormalizeDecisionScopeHeaders(config.BouncerDecisionScopeHeaders),
 		crowdsecStreamRoute:     crowdsecStreamRoute,
-		streamScopeQuery:        scopeQuery,
+		streamScopeQuery:        encodeQueryWords(streamScopes),
+		decisionFilterQuery:     encodeDecisionFilters(sentDecisionFilters(config)),
 		streamScopeSet:          scopeSet,
 		sessionKey:              bindKey,
 		middlewareName:          middlewareName,
@@ -208,6 +216,21 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, s
 
 	client.log.Info(MsgConnectionStarted, "incarnation", client.incarnation, "mode", client.crowdsecMode, "host", client.crowdsecHost, "reason", "started")
 	return client, nil
+}
+
+// warnDecisionFilters logs at most one WARN about the configured decision filters: that alone ignores
+// them, or in the other modes which origins CrowdSec does not ship.
+func warnDecisionFilters(config *configuration.Config, log *slog.Logger) {
+	filters := configuration.NewLapiDecisionFilters(config)
+	if config.LapiMode == configuration.AloneMode {
+		if !filters.Empty() {
+			log.Warn(MsgDecisionFiltersIgnored, "mode", config.LapiMode)
+		}
+		return
+	}
+	if unknown := filters.UnknownOrigins(); len(unknown) > 0 {
+		log.Warn(MsgUnknownOrigins, "origins", strings.Join(unknown, ","))
+	}
 }
 
 // newLiveGate builds the live/none admission gate, or nil. stream and alone poll LAPI on a ticker
