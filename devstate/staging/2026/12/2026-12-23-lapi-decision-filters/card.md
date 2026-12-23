@@ -1,30 +1,43 @@
 ## Motivation
-Not yet.
+CrowdSec LAPI can narrow the decisions it returns by origin and by scenario, on both the stream and the live endpoint. The plugin sends none of those parameters, so each connection receives every decision LAPI holds.
+
+Take an installation where a firewall bouncer already drops the community blocklist (`CAPI`). The Traefik middleware still downloads, stores and enforces those same decisions, and nothing in its settings can leave them out. `bouncerOriginBasedDecisionRemap` only softens a decision by origin on one router, after the download. No setting selects by scenario, so "only HTTP scenarios here" cannot be expressed at all.
+
+Left alone, such installations keep a duplicate copy of large lists in memory or Redis, and block at the proxy what the operator wanted handled elsewhere.
+
+There is also a gap in how the stream request is built: `lapiStreamScopes` values are joined into the query without encoding, so a value with `&` or `#` changes the request.
+
+Upstream context: [maxlerebourg/crowdsec-bouncer-traefik-plugin#473](https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/pull/473) (open) replaces [maxlerebourg/crowdsec-bouncer-traefik-plugin#430](https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/pull/430) (closed unmerged), for the feature request [maxlerebourg/crowdsec-bouncer-traefik-plugin#312](https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/issues/312). This is a separate implementation for this repository.
+
+Priority: P2 — operators download and enforce decisions they want left out, with only a per-router remap by origin as a workaround
 
 ## Implementation
-Not yet.
+One normalizer turns the three lists into canonical words: split on commas, trimmed, blanks dropped, known origins in CrowdSec's own spelling, scenario words in lowercase, then de-duplicated and sorted. Startup validation, the connection key, the decision store identity and the request all read that result, so two different filters never share stored decisions. Without filters, the requests and both keys stay the same.
+
+The query is encoded once, when the connection opens, and appended to the stream request, the live IP query and the live header-scope query. The `lapiStreamScopes` words go through the same encoder.
+
+`alone` reads CAPI, not LAPI, so it ignores the filters: they are not sent, they are not in either key, and one warning says so when the connection opens. In the other modes an origin CrowdSec does not ship is kept and logged once. `lists:<name>` in `lapiOrigins` stops the middleware that connects at startup.
+
+One limit comes from LAPI and is documented: in `stream`, LAPI picks the longest decision per scope, value and type before it filters, so a longer decision that the filters leave out hides a shorter selected one. `live` and `none` do not have this limit.
 
 ## What this changes
-**Operators.** None.
-
+**Operators.** Three optional list settings on the middleware that connects to LAPI: `lapiOrigins`, `lapiScenariosContaining` and `lapiScenariosNotContaining`; in `stream`, two connections to one CrowdSec with different filters need one bouncer key each.
 **Admin users.** None.
-
-**Developers.** None.
-
+**Developers.** `configuration.NewLapiDecisionFilters` is the one reader of the three settings, and `decisionscope.StreamScopeQuery` is removed.
 **End users.** None.
 
 ## Merge readiness
-In progress. 0 items remain.
+Ready for review. 0 items remain.
 
-Priority: unknown — motivation not written
-Reviewed head: 3084d0ee
+Priority: P2 — operators download and enforce decisions they want left out, with only a per-router remap by origin as a workaround
+Reviewed head: aa20134c
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
-| Overall readiness | 1/6 | Not ready |
-| CI proof | 1/6 | not seen |
+| Overall readiness | 6/6 | Ready |
+| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51329870350 |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -34,7 +47,7 @@ Owner decision: Required. See Explore Decisions.
 | Branch | 2026-12-23-lapi-decision-filters pushed | `git` |
 | OpenSpec | filter-lapi-decisions-by-origin-and-scenario | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/280 | pr-host |
-| CI | not seen | caller omitted CI snapshot |
+| CI | build 51329870350 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51329870350 | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51329870350 |
 | Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
@@ -53,7 +66,7 @@ Worktree:
 None.
 
 ## How this fits together
-Ticket 2026-12-23-lapi-decision-filters on branch 2026-12-23-lapi-decision-filters targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/280; CI not seen.
+Ticket 2026-12-23-lapi-decision-filters on branch 2026-12-23-lapi-decision-filters targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/280; CI build 51329870350 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51329870350.
 
 ## Explore Decisions
 | Question | Rank | Decision | By |
@@ -65,7 +78,15 @@ Ticket 2026-12-23-lapi-decision-filters on branch 2026-12-23-lapi-decision-filte
 None.
 
 ## Axis review
-None.
+[Standards](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/devstate/staging/2026/12/2026-12-23-lapi-decision-filters/codereview_standards.md) — 1 total, 0 pending, 1 completed
+[Nitpicks](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/devstate/staging/2026/12/2026-12-23-lapi-decision-filters/codereview_nitpicks.md) — 0 total, 0 pending, 0 completed
+[Spec](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/devstate/staging/2026/12/2026-12-23-lapi-decision-filters/codereview_spec.md) — 1 total, 0 pending, 0 completed, 1 skipped
+[Scope](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/devstate/staging/2026/12/2026-12-23-lapi-decision-filters/codereview_scope.md) — 0 total, 0 pending, 0 completed
+[Security](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/devstate/staging/2026/12/2026-12-23-lapi-decision-filters/codereview_security.md) — 0 total, 0 pending, 0 completed
+[Performance](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/devstate/staging/2026/12/2026-12-23-lapi-decision-filters/codereview_performance.md) — 0 total, 0 pending, 0 completed
+[Dead](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/devstate/staging/2026/12/2026-12-23-lapi-decision-filters/codereview_dead.md) — 0 total, 0 pending, 0 completed
+[Test coverage](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/devstate/staging/2026/12/2026-12-23-lapi-decision-filters/codereview_coverage.md) — 1 total, 0 pending, 1 completed
+
 
 ## Agent review details
 
@@ -74,7 +95,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 1 added / 2 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 3084d0ee734b050ec623ce2908f5172150764b81 | Card must match the branch you measured |
+| Reviewed head | aa20134cbe89a4af2e299a512775b34e2a5846ff | Card must match the branch you measured |
 
 ### Stored data model
-None.
+- Redis decision cache (`lapiRedisEnabled`): no field added, modified or removed. The key prefix (`SessionHex`) of a connection with decision filters includes those filters, so it starts its own set of keys. Without filters the prefix is the same. No migration is needed.
