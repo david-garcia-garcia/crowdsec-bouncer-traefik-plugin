@@ -565,7 +565,7 @@ services:
       - "traefik.http.routers.origin-scheme.service=whoami"
 
   waf:
-    image: owasp/modsecurity-crs:4.3.0-apache-alpine-202406090906
+    image: owasp/modsecurity-crs:4.25.3-apache-alpine-202612220412-lts
     container_name: "waf-modsec-test"
     restart: unless-stopped
     environment:
@@ -585,7 +585,7 @@ services:
   # The nginx flavour (ModSecurity v3) for modsec_engines.Tests.ps1. It mounts the file the example
   # ships, so the suite tests what operators copy.
   waf-nginx:
-    image: owasp/modsecurity-crs:4.25.2-nginx-alpine-202611300311-lts
+    image: owasp/modsecurity-crs:4.25.3-nginx-alpine-202612220412-lts
     container_name: "waf-nginx-test"
     restart: unless-stopped
     environment:
@@ -606,7 +606,7 @@ services:
   # Second CRS sidecar for the ModSec backoff lifecycle: waf_backoff.Tests.ps1 stops and
   # starts it to simulate a sidecar outage. Same image and inspect-only overlay as waf.
   waf-flaky:
-    image: owasp/modsecurity-crs:4.3.0-apache-alpine-202406090906
+    image: owasp/modsecurity-crs:4.25.3-apache-alpine-202612220412-lts
     container_name: "waf-flaky-test"
     restart: unless-stopped
     environment:
@@ -623,7 +623,7 @@ services:
 
   # AppSec proxy for the AppSec backoff lifecycle (see appsec-flaky.conf).
   appsec-flaky:
-    image: nginx:alpine
+    image: nginx:1.30.9-alpine
     container_name: "appsec-flaky-test"
     restart: unless-stopped
     depends_on:
@@ -635,7 +635,7 @@ services:
 
   # LAPI proxy for the LAPI live backoff lifecycle (see lapi-flaky.conf).
   lapi-flaky:
-    image: nginx:alpine
+    image: nginx:1.30.9-alpine
     container_name: "lapi-flaky-test"
     restart: unless-stopped
     depends_on:
@@ -646,7 +646,7 @@ services:
       - "traefik.enable=false"
 
   waf-5xx:
-    image: nginx:alpine
+    image: nginx:1.30.9-alpine
     container_name: "waf-5xx-test"
     restart: unless-stopped
     volumes:
@@ -666,7 +666,7 @@ services:
       - "traefik.http.services.echo-ws.loadbalancer.server.port=8080"
 
   dragonfly:
-    image: docker.dragonflydb.io/dragonflydb/dragonfly:v1.40.2
+    image: docker.dragonflydb.io/dragonflydb/dragonfly:v2.2.1
     container_name: "dragonfly-test"
     restart: unless-stopped
     ulimits:

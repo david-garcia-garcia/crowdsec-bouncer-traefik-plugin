@@ -3,7 +3,7 @@
 `go test` files with `//go:build realredis` talk to a live Redis-protocol server.
 They do not use the in-process RESP stand-in in `pkg/decisionstore/zzz_testredis_test.go`.
 
-Dragonfly is the same image as the Pester stack (`docker.dragonflydb.io/dragonflydb/dragonfly:v1.40.2`).
+Dragonfly is the same image as the Pester stack (`docker.dragonflydb.io/dragonflydb/dragonfly:v2.2.1`).
 This compose file publishes `6379` so the Go process on the host can dial it. Traefik and Crowdsec stay down.
 
 ```bash

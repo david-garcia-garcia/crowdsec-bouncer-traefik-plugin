@@ -77,6 +77,14 @@
       "datasourceTemplate": "github-releases"
     },
     {
+      "description": "golangci-lint pin in the main workflow (GOLANGCI_LINT_VERSION: vX)",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/main\\.ya?ml$/"],
+      "matchStrings": ["GOLANGCI_LINT_VERSION:\\s*(?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)"],
+      "depNameTemplate": "golangci/golangci-lint",
+      "datasourceTemplate": "github-releases"
+    },
+    {
       "description": "Traefik image tag in compose snippets inside Markdown (example READMEs, docs), which the docker-compose manager does not read",
       "customType": "regex",
       "managerFilePatterns": ["/(^|/)[^/]+\\.md$/"],

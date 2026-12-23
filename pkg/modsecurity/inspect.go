@@ -63,7 +63,7 @@ func (c *Client) Inspect(req *http.Request, ctrl *http.ResponseController) (*htt
 		return nil, ErrGateSkip
 	}
 
-	proxyReq, err := http.NewRequestWithContext(req.Context(), req.Method, c.modsecURL+req.URL.RequestURI(), bytes.NewReader(body))
+	proxyReq, err := http.NewRequestWithContext(req.Context(), req.Method, c.modsecURL+req.URL.RequestURI(), bytes.NewReader(body)) //nolint:gosec // G704 the sidecar URL comes from the operator configuration
 	if err != nil {
 		return nil, fmt.Errorf("%w: build request: %s", ErrUnavailable, err.Error())
 	}
@@ -72,7 +72,7 @@ func (c *Client) Inspect(req *http.Request, ctrl *http.ResponseController) (*htt
 	wafhop.CopyEndToEndHeaders(proxyReq.Header, req.Header, "Content-Length")
 	proxyReq.Host = req.Host
 
-	resp, err := c.httpClient.Do(proxyReq)
+	resp, err := c.httpClient.Do(proxyReq) //nolint:gosec // G704 same request
 	if err != nil {
 		if wafhop.IsInboundCanceled(req, err) {
 			return nil, wafhop.ErrClientDisconnected

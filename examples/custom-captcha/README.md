@@ -49,7 +49,7 @@ let those two exact paths through to the origin. Banned clients never get that p
 
 ```yaml
 wicketkeeper:
-  image: ghcr.io/a-ve/wicketkeeper:latest
+  image: ghcr.io/a-ve/wicketkeeper:v0.1.4
   user: root
   labels:
     - "traefik.enable=true"
@@ -67,7 +67,7 @@ wicketkeeper:
   depends_on:
     - redis
 redis:
-  image: redis/redis-stack-server:latest
+  image: redis/redis-stack-server:7.4.0-v8
 ```
 
 `data-challenge-url` comes from `captchaCustomChallengeUrl`, so the endpoint is configured once

@@ -111,7 +111,7 @@ func (b *Bouncer) handleAppsecResponseServeHTTP(rw http.ResponseWriter, req clie
 	if req.Method == http.MethodHead || decision.UserBodyContent == "" {
 		return
 	}
-	if _, err := rw.Write([]byte(decision.UserBodyContent)); err != nil {
+	if _, err := rw.Write([]byte(decision.UserBodyContent)); err != nil { //nolint:gosec // G705 the body is the page CrowdSec AppSec asks to serve
 		b.log.Warn("handleAppsecResponseServeHTTP could not write appsec response", "ip", req.IPAddrString(), "error", err)
 	}
 }

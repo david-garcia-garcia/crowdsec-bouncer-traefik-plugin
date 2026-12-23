@@ -1,4 +1,4 @@
-package crowdsec_bouncer_traefik_plugin //nolint:revive,stylecheck
+package crowdsec_bouncer_traefik_plugin
 
 // pluginVersion is what the plugin reports to the Crowdsec LAPI.
 // Do not edit by hand: the "Release (1/2) Prepare" workflow bumps it.

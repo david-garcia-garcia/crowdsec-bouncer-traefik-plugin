@@ -73,7 +73,7 @@ services:
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.lapiTlsClientKeyFile=/etc/traefik/crowdsec-certs/bouncer-key.pem"
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.loglevel=DEBUG"
   crowdsec:
-    image: crowdsecurity/crowdsec:v1.7.8
+    image: crowdsecurity/crowdsec:v1.8.3
     container_name: "crowdsec"
     restart: unless-stopped
     environment:

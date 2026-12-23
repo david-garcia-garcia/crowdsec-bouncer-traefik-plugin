@@ -64,7 +64,7 @@ Both are flavours of the `owasp/modsecurity-crs` image, run the same CRS rules, 
 | | Apache | nginx |
 | --- | --- | --- |
 | ModSecurity | v2 (2.9), a module of Apache | v3 (libmodsecurity), through a connector |
-| Image the example pins | `4.3.0-apache-alpine-202406090906` | `4.25.2-nginx-alpine-202611300311-lts` |
+| Image the example pins | `4.25.3-apache-alpine-202612220412-lts` | `4.25.3-nginx-alpine-202612220412-lts` |
 | Speed ([measured](#what-to-expect-speed)) | Ahead on `GET` in the table above | Faster for bodies, by a wide margin on large ones |
 | How it answers 200 | A `RewriteRule` in the same server | An internal server on a loopback port |
 | Matching rules in the log | Always | Only with `LOGLEVEL=info` |
@@ -82,7 +82,7 @@ Steps 1 and 2 depend on the flavour. The middleware is the same for both.
 
 ```apache
 # Client IP in the ModSecurity logs: Traefik sends the visitor's address in X-Real-IP.
-# The pinned image ignores REMOTEIP_HEADER, so set it here.
+# Set here because the image default is X-Forwarded-For.
 RemoteIPHeader X-Real-IP
 RemoteIPInternalProxy ${REMOTEIP_INT_PROXY}
 
@@ -106,7 +106,7 @@ RequestHeader unset If-None-Match early
 
 ```yaml
 waf:
-  image: owasp/modsecurity-crs:4.3.0-apache-alpine-202406090906
+  image: owasp/modsecurity-crs:4.25.3-apache-alpine-202612220412-lts
   environment:
     PARANOIA: "1"
     ANOMALY_INBOUND: "5"
@@ -163,7 +163,7 @@ Each part has a reason. Keep them if you write your own file:
 
 ```yaml
 waf:
-  image: owasp/modsecurity-crs:4.25.2-nginx-alpine-202611300311-lts
+  image: owasp/modsecurity-crs:4.25.3-nginx-alpine-202612220412-lts
   environment:
     PORT: "8081"
     # nginx logs the rules that matched at level info. The image default is warn.
@@ -251,7 +251,7 @@ SecRule REQUEST_URI "@beginsWith /api/search" \
 
 Both flavours load the same file from the same path.
 
-The CRS version matters more than the flavour. CRS 4.25 blocks a request that carries an `Expect` header (rule 920450), which `curl` and some HTTP clients send with larger bodies; CRS 4.3.0 does not. Read the CRS release notes, and watch the log, when you change the image tag.
+The CRS version matters more than the flavour. CRS 4.25, which both examples pin, blocks a request that carries an `Expect` header (rule 920450), which `curl` and some HTTP clients send with larger bodies; CRS 4.3.0 does not. Read the CRS release notes, and watch the log, when you change the image tag.
 
 The 400 of the first rule reaches the visitor as a block (`a=ban,r=modsec`), like any 4xx from the sidecar. Raise the paranoia level or lower the anomaly threshold only after watching the log for false positives.
 

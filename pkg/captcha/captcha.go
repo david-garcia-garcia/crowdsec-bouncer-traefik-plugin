@@ -241,7 +241,7 @@ func (*Client) HasChallengeMarker(r *http.Request) bool {
 func (c *Client) WriteSolvedRedirect(rw http.ResponseWriter, r *http.Request, remediationHeader string) {
 	writeRemediationHeader(rw, remediationHeader, remediationHeaderCaptchaSolved)
 	rw.Header().Set("Cache-Control", "no-cache, no-store")
-	http.Redirect(rw, r, r.URL.String(), http.StatusFound)
+	http.Redirect(rw, r, r.URL.String(), http.StatusFound) //nolint:gosec // G710 new rule in golangci-lint v2, code unchanged
 }
 
 // writeRemediationHeader sets this router's captcha-kind header when a name is configured.
