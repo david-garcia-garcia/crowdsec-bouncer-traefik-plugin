@@ -27,17 +27,17 @@ One limit comes from LAPI and is documented: in `stream`, LAPI picks the longest
 **End users.** None.
 
 ## Merge readiness
-Ready for review. 0 items remain.
+In progress. 0 items remain.
 
 Priority: P2 — operators download and enforce decisions they want left out, with only a per-router remap by origin as a workaround
-Reviewed head: aa20134c
+Reviewed head: ffc43b96
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
-| Overall readiness | 6/6 | Ready |
-| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51329870350 |
+| Overall readiness | 1/6 | Not ready |
+| CI proof | 1/6 | not seen |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -47,7 +47,7 @@ Owner decision: Required. See Explore Decisions.
 | Branch | 2026-12-23-lapi-decision-filters pushed | `git` |
 | OpenSpec | filter-lapi-decisions-by-origin-and-scenario | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/280 | pr-host |
-| CI | build 51329870350 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51329870350 | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51329870350 |
+| CI | not seen | caller omitted CI snapshot |
 | Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
@@ -66,7 +66,7 @@ Worktree:
 None.
 
 ## How this fits together
-Ticket 2026-12-23-lapi-decision-filters on branch 2026-12-23-lapi-decision-filters targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/280; CI build 51329870350 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51329870350.
+Ticket 2026-12-23-lapi-decision-filters on branch 2026-12-23-lapi-decision-filters targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/280; CI not seen.
 
 ## Explore Decisions
 | Question | Rank | Decision | By |
@@ -80,7 +80,7 @@ None.
 ## Axis review
 [Standards](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/devstate/staging/2026/12/2026-12-23-lapi-decision-filters/codereview_standards.md) — 1 total, 0 pending, 1 completed
 [Nitpicks](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/devstate/staging/2026/12/2026-12-23-lapi-decision-filters/codereview_nitpicks.md) — 0 total, 0 pending, 0 completed
-[Spec](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/devstate/staging/2026/12/2026-12-23-lapi-decision-filters/codereview_spec.md) — 1 total, 0 pending, 0 completed, 1 skipped
+[Spec](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/devstate/staging/2026/12/2026-12-23-lapi-decision-filters/codereview_spec.md) — 1 total, 0 pending, 1 completed
 [Scope](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/devstate/staging/2026/12/2026-12-23-lapi-decision-filters/codereview_scope.md) — 0 total, 0 pending, 0 completed
 [Security](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/devstate/staging/2026/12/2026-12-23-lapi-decision-filters/codereview_security.md) — 0 total, 0 pending, 0 completed
 [Performance](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-23-lapi-decision-filters/devstate/staging/2026/12/2026-12-23-lapi-decision-filters/codereview_performance.md) — 0 total, 0 pending, 0 completed
@@ -95,7 +95,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 1 added / 2 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | aa20134cbe89a4af2e299a512775b34e2a5846ff | Card must match the branch you measured |
+| Reviewed head | ffc43b96829385b5ea06d48b67a629619930b5e2 | Card must match the branch you measured |
 
 ### Stored data model
 - Redis decision cache (`lapiRedisEnabled`): no field added, modified or removed. The key prefix (`SessionHex`) of a connection with decision filters includes those filters, so it starts its own set of keys. Without filters the prefix is the same. No migration is needed.
