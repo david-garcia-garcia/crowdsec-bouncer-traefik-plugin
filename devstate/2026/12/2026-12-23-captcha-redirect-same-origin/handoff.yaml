@@ -1,0 +1,16 @@
+issueKey: 2026-12-23-captcha-redirect-same-origin
+jobName: 2026-12-23-captcha-redirect-same-origin
+issueHost: local
+issueRef: none
+prHost: github
+ciHost: github
+repoSlug: crowdsec-bouncer-traefik-plugin
+destBranch: master
+qualify: qualified
+src: 6f0c5a1708e6663a
+localTests: passed
+requirement: requirement.md
+comments: none
+explore: explore.md
+change: keep-captcha-redirects-on-the-same-origin
+pr: { id: 282, url: https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/282 }

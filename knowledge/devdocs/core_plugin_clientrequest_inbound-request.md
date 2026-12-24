@@ -29,9 +29,9 @@ Construct once in `ServeHTTP` after `pkg/ip.GetRemoteIP`. Captcha gate Secure, A
 - Do not assign `IPAddrString`, `IPAddr`, scheme, OriginFormURI, or Hostname after construction. Do not write scheme onto the live `*http.Request`.
 - Pass `req` into captcha `ServeHTTP` / `Check` / `Validate` / `setGateCookie` and AppSec `Query`. Do not pass a parallel `remoteIP` string.
 - Estimate dropped bytes with `req.EstimatedSize()` at drop time. Do not read `Body`. Do not call `httputil.DumpRequest` or `Request.Write`.
-- Leave path-only captcha helpers (`IsCustomResourceRequest`, `HasChallengeMarker`, `WriteSolvedRedirect`, `gateCookieValue`) on `*http.Request`.
+- Leave path-only captcha helpers (`IsCustomResourceRequest`, `HasChallengeMarker`, `gateCookieValue`) on `*http.Request`.
 - Read the host name with `req.Hostname()`: `httprule` host conditions (`Match`, `Matching`, `Fold`), the rate-limit `host` key and bucket conditions (`Charge`), and `captcha.RequestDomain` for the captcha and ban pages. AppSec and ModSec forward `req.Host` unchanged: the WAF sees what the client sent.
-- AppSec copies `OriginFormURI()` onto `X-Crowdsec-Appsec-Uri`. The AppSec relay reads `req.Scheme()` to add `Secure` to relayed cookies. Do not rebuild proto-then-TLS in captcha or AppSec. Do not copy GetRemoteIP hop trust into those packages.
+- AppSec copies `OriginFormURI()` onto `X-Crowdsec-Appsec-Uri`. The captcha redirects read it through `sameOriginLocation`, which reduces leading slashes to one; `OriginFormURI()` itself keeps `//x/y` as the client sent it. The AppSec relay reads `req.Scheme()` to add `Secure` to relayed cookies. Do not rebuild proto-then-TLS in captcha or AppSec. Do not copy GetRemoteIP hop trust into those packages.
 
 ## Pattern snippet
 
