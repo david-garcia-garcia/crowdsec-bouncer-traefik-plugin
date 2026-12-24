@@ -2,4 +2,4 @@ package crowdsec_bouncer_traefik_plugin
 
 // pluginVersion is what the plugin reports to the Crowdsec LAPI.
 // Do not edit by hand: the "Release (1/2) Prepare" workflow bumps it.
-var pluginVersion = "v1.10.0-beta.3" //nolint:gochecknoglobals
+var pluginVersion = "v1.10.0-beta.4" //nolint:gochecknoglobals
