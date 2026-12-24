@@ -227,7 +227,12 @@ When `appsecUnhealthyBackOffPeriodSecs` is greater than 0, `appsec.Client` SHALL
 - **THEN** `Allow` is not called for that request
 
 ### Requirement: AppSec gate records the listener's health
-An admitted transport failure, HTTP 500, any listener status other than 200, 401, 403, and 500, or an AppSec response-body io error SHALL `Report` failure, then apply FailureAction. HTTP 401 SHALL `Report` success (a wrong key is a configuration error, not an outage) and still apply FailureAction. A usable verdict SHALL `Report` success. An inbound cancel MUST NOT Report.
+An admitted transport failure, HTTP 500, any listener status other than 200, 401, 403, and 500, or an AppSec response-body io error SHALL `Report` failure, then apply FailureAction. HTTP 401 SHALL `Report` success (a wrong key is a configuration error, not an outage) and still apply FailureAction. A usable verdict SHALL `Report` success. The AppSec request SHALL run on the inbound request's context, so a client that leaves ends the hop without waiting for `appsecHttpTimeout`. An inbound cancel, before the hop, during it, or while the AppSec response body is read, SHALL return `ErrClientDisconnected`, MUST NOT Report, and MUST NOT apply FailureAction.
+
+#### Scenario: Client leaves during the AppSec hop
+- **WHEN** the client cancels while AppSec has not answered, or while the AppSec response body is read
+- **THEN** the AppSec request ends at once and `Query` returns `ErrClientDisconnected`
+- **AND** the gate is not Reported and `bouncerAppsecFailureAction` does not apply
 
 #### Scenario: HTTP 401 does not spend gate budget
 - **WHEN** the AppSec listener answers HTTP 401 on every request

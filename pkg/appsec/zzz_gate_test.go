@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -141,8 +142,14 @@ func Test_appsecQuery_hopCancelDoesNotTripGate(t *testing.T) {
 		}()
 		<-started
 		cancel()
-		if hopErr := <-done; !errors.Is(hopErr, ErrClientDisconnected) {
-			t.Fatalf("hop cancel #%d want ErrClientDisconnected, got %v", i+1, hopErr)
+		// Well under appsecHttpTimeout: the cancel itself must end the hop.
+		select {
+		case hopErr := <-done:
+			if !errors.Is(hopErr, ErrClientDisconnected) {
+				t.Fatalf("hop cancel #%d want ErrClientDisconnected, got %v", i+1, hopErr)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("hop cancel #%d did not end the AppSec hop", i+1)
 		}
 	}
 	mu.Lock()
@@ -156,6 +163,58 @@ func Test_appsecQuery_hopCancelDoesNotTripGate(t *testing.T) {
 	defer mu.Unlock()
 	if want := admission.TripFailures + 2; hits != want {
 		t.Fatalf("AppSec hits=%d want %d", hits, want)
+	}
+}
+
+// TestQuery_cancelDuringResponseBodyIsClientDisconnected proves a client that leaves while the AppSec
+// verdict body is being read is not an AppSec failure: no FailureAction, and nothing spent on the gate.
+func TestQuery_cancelDuringResponseBodyIsClientDisconnected(t *testing.T) {
+	var stall atomic.Bool
+	stall.Store(true)
+	headersSent := make(chan struct{}, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		if !stall.Load() {
+			return
+		}
+		_, _ = w.Write([]byte(`{"action":`))
+		_ = http.NewResponseController(w).Flush()
+		headersSent <- struct{}{}
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+	u, _ := url.Parse(srv.URL)
+	cfg := testAppsecConfig(u.Host)
+	cfg.AppsecHTTPTimeout = "30s"
+	cfg.AppsecUnhealthyBackOffPeriodSecs = 30
+	client, err := New(cfg, logger.New("ERROR"), "test", "n", "k")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	// More canceled hops than the failure budget.
+	for i := range admission.TripFailures + 1 {
+		ctx, cancel := context.WithCancel(context.Background())
+		httpReq := httptest.NewRequest(http.MethodGet, "http://localhost/", nil).WithContext(ctx)
+		done := make(chan error, 1)
+		go func() {
+			_, hopErr := client.Query(withTestAddress(httpReq), Policy{FailureAction: configuration.FailureActionBan}, nil)
+			done <- hopErr
+		}()
+		<-headersSent
+		cancel()
+		select {
+		case hopErr := <-done:
+			if !errors.Is(hopErr, ErrClientDisconnected) {
+				t.Fatalf("cancel #%d want ErrClientDisconnected, got %v", i+1, hopErr)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("cancel #%d did not end the AppSec hop", i+1)
+		}
+	}
+	stall.Store(false)
+	if _, laterErr := client.Query(buildTestRequest(), Policy{FailureAction: configuration.FailureActionBan}, nil); laterErr != nil {
+		t.Fatalf("later request must reach AppSec, got %v", laterErr)
 	}
 }
 

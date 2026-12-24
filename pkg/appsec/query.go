@@ -57,8 +57,9 @@ type Policy struct {
 // ErrFailureCaptcha tells the bouncer to run pkg/captcha instead of ban or next.
 var ErrFailureCaptcha = errors.New("failureAction captcha")
 
-// ErrClientDisconnected is wafhop.ErrClientDisconnected: the client left while its body was buffered.
-// Query MUST NOT call AppSec or apply FailureAction; the bouncer stops without a ban.
+// ErrClientDisconnected is wafhop.ErrClientDisconnected: the client left while its body was buffered,
+// or during the AppSec hop, which ends with it. Query MUST NOT apply FailureAction or report to the
+// gate; the bouncer stops without a ban.
 var ErrClientDisconnected = wafhop.ErrClientDisconnected
 
 // ErrClientBodyRead is wafhop.ErrClientBodyRead: any other failure reading the client body.
@@ -191,6 +192,10 @@ func (c *Client) Query(req clientrequest.Request, pol Policy, ctrl *http.Respons
 
 	body, err := c.readCappedAppsecBody(res)
 	if err != nil {
+		// The hop runs on the inbound context, so a client that left cuts this read: not an AppSec failure.
+		if wafhop.IsInboundCanceled(req.Request, err) {
+			return nil, ErrClientDisconnected
+		}
 		// Io errors use FailureAction; oversized bodies stay as dest (allow 200 / error otherwise).
 		if errors.Is(err, errAppsecReadBody) {
 			c.log.Info("appsecQuery:failure", "error", err)
@@ -283,7 +288,7 @@ func (c *Client) newAppsecForwardRequest(req clientrequest.Request, transactionI
 
 // newAppsecBodyRequest chooses POST (copied client body, with or without Content-Length) or GET (no
 // body, or a method whose body is not forwarded) toward AppSec. The original verb always travels on
-// X-Crowdsec-Appsec-Verb.
+// X-Crowdsec-Appsec-Verb. The request runs on the inbound context, so a client that leaves ends the hop.
 func (c *Client) newAppsecBodyRequest(target string, httpReq *http.Request, ctrl *http.ResponseController) (*http.Request, error) {
 	switch {
 	case wafhop.HasBody(httpReq) && isMethodWithForwardableBody(httpReq.Method):
@@ -292,11 +297,11 @@ func (c *Client) newAppsecBodyRequest(target string, httpReq *http.Request, ctrl
 		if err != nil {
 			return nil, err
 		}
-		req, _ := http.NewRequest(http.MethodPost, target, bytes.NewReader(bodyBytes))
+		req, _ := http.NewRequestWithContext(httpReq.Context(), http.MethodPost, target, bytes.NewReader(bodyBytes))
 		req.ContentLength = int64(len(bodyBytes))
 		return req, nil
 	default:
-		req, _ := http.NewRequest(http.MethodGet, target, nil)
+		req, _ := http.NewRequestWithContext(httpReq.Context(), http.MethodGet, target, nil)
 		return req, nil
 	}
 }
