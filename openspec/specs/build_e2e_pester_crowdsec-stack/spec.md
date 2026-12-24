@@ -67,7 +67,7 @@ Scenario requests SHALL identify the client only via `X-Forwarded-For`. The stac
 - **THEN** the plugin remediates that request as that IP
 
 ### Requirement: Real stack includes a Dragonfly Redis-protocol cache
-`tests/e2e/real/config/docker-compose.test.yml` SHALL start Dragonfly (`docker.dragonflydb.io/dragonflydb/dragonfly:v1.40.2`, port 6379, `ulimits.memlock: -1`) in addition to Traefik and Crowdsec. At least one Pester route SHALL set `lapiRedisEnabled` and `lapiRedisHost` to that Dragonfly service. Pester SHALL prove live-mode cache hit/miss against Dragonfly. Client identity SHALL remain only `X-Forwarded-For` (Traefik forwarded headers plus plugin `bouncerForwardedHeadersTrustedIps`).
+`tests/e2e/real/config/docker-compose.test.yml` SHALL start Dragonfly (`docker.dragonflydb.io/dragonflydb/dragonfly:v2.2.1`, port 6379, `ulimits.memlock: -1`) in addition to Traefik and Crowdsec. At least one Pester route SHALL set `lapiRedisEnabled` and `lapiRedisHost` to that Dragonfly service. Pester SHALL prove live-mode cache hit/miss against Dragonfly. Client identity SHALL remain only `X-Forwarded-For` (Traefik forwarded headers plus plugin `bouncerForwardedHeadersTrustedIps`).
 
 #### Scenario: Live-mode Redis cache allow then ban after TTL
 - **WHEN** the Dragonfly-backed live-mode route is used, a request is allowed, then a ban is added for that `X-Forwarded-For`

@@ -18,7 +18,7 @@
 //	               The bouncer stores that into its own binding and validates it.
 //	               Watch drops the subscriber when its ctx is done. The backend
 //	               stays up if another holder still Opened it.
-package crowdsec_bouncer_traefik_plugin //nolint:revive,stylecheck
+package crowdsec_bouncer_traefik_plugin
 
 import (
 	"context"

@@ -4,7 +4,7 @@ name: crowdsec-bouncer-go-redis
 # host-side go test -tags realredis can dial it. Do not boot Traefik or Crowdsec.
 services:
   dragonfly:
-    image: docker.dragonflydb.io/dragonflydb/dragonfly:v1.40.2
+    image: docker.dragonflydb.io/dragonflydb/dragonfly:v2.2.1
     container_name: dragonfly-go-test
     restart: unless-stopped
     ports:

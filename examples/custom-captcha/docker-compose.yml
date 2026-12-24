@@ -64,7 +64,7 @@ services:
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.loglevel=DEBUG"
 
   crowdsec:
-    image: crowdsecurity/crowdsec:v1.7.8
+    image: crowdsecurity/crowdsec:v1.8.3
     container_name: "crowdsec"
     restart: unless-stopped
     environment:
@@ -84,7 +84,7 @@ services:
       - "traefik.enable=false"
 
   wicketkeeper:
-    image: ghcr.io/a-ve/wicketkeeper:latest
+    image: ghcr.io/a-ve/wicketkeeper:v0.1.4
     container_name: "wicketkeeper"
     environment:
       - LISTEN_PORT=8080
@@ -106,7 +106,7 @@ services:
       - redis
 
   redis:
-    image: redis/redis-stack-server:latest
+    image: redis/redis-stack-server:7.4.0-v8
 
 volumes:
   logs-custom-captcha-enabled:

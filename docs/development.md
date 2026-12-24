@@ -6,7 +6,7 @@ Run the tests and load the plugin from a checkout.
 
 ## Testing
 
-Unit tests and lint (need Go 1.22 or later and [golangci-lint](https://golangci-lint.run/)):
+Unit tests and lint (need Go 1.22 or later and [golangci-lint v2](https://golangci-lint.run/)):
 
 ```bash
 make test

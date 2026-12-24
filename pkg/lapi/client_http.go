@@ -228,7 +228,7 @@ func (c *Client) getToken() error {
 		Path:   crowdsecCapiLoginRoute,
 	}
 	// Encode stored credentials; interpolation cannot keep quotes and backslashes valid JSON.
-	loginData, err := json.Marshal(loginRequest{
+	loginData, err := json.Marshal(loginRequest{ //nolint:gosec // G117 the CAPI login takes the password in the body
 		MachineID: c.crowdsecMachineID,
 		Password:  c.crowdsecPassword,
 		Scenarios: c.crowdsecScenarios,

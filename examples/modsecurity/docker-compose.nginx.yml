@@ -3,7 +3,7 @@
 # Needs Docker Compose 2.24.4 or later (the !override tag).
 services:
   waf:
-    image: owasp/modsecurity-crs:4.25.2-nginx-alpine-202611300311-lts
+    image: owasp/modsecurity-crs:4.25.3-nginx-alpine-202612220412-lts
     environment: !override
       # crs-nginx/inspect-only.conf listens on 8080. This moves the image's own server out of the way.
       PORT: "8081"
