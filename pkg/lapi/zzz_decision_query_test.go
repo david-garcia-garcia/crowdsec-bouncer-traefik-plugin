@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -218,25 +219,28 @@ func TestLiveLookup_NoFilterIsUnchanged(t *testing.T) {
 	}
 }
 
-// TestOpen_DecisionFilterWarnings proves which single WARN a connection logs about its filters, and
-// that a second Open of the same connection adds none.
+// TestOpen_DecisionFilterWarnings proves which WARN lines a connection logs about its filters, each once,
+// and that a second Open of the same connection adds none.
 func TestOpen_DecisionFilterWarnings(t *testing.T) {
 	for _, tc := range []struct {
-		name    string
-		mode    string
-		origins []string
-		exclude []string
-		wantMsg string
+		name     string
+		mode     string
+		origins  []string
+		exclude  []string
+		wantMsgs []string
 		// wantOrigins is the origins attribute of the WARN, or empty when it has none.
 		wantOrigins string
 	}{
 		{name: "no filter", mode: configuration.StreamMode},
-		{name: "known origins", mode: configuration.StreamMode, origins: []string{"capi", "cscli"}, exclude: []string{"http"}},
+		{name: "stream with blanks", mode: configuration.StreamMode, origins: []string{" , "}, exclude: []string{""}},
+		{name: "known origins in stream", mode: configuration.StreamMode, origins: []string{"capi", "cscli"}, exclude: []string{"http"}, wantMsgs: []string{MsgStreamFiltersHideDecisions}},
+		{name: "scenario in stream", mode: configuration.StreamMode, exclude: []string{"http"}, wantMsgs: []string{MsgStreamFiltersHideDecisions}},
+		{name: "known origins in live", mode: configuration.LiveMode, origins: []string{"capi", "cscli"}, exclude: []string{"http"}},
 		{name: "profile origin", mode: configuration.LiveMode, origins: []string{"crowdsec/my-Profile"}},
-		{name: "unknown origins", mode: configuration.StreamMode, origins: []string{"cscli", "foo", "bar"}, wantMsg: MsgUnknownOrigins, wantOrigins: "bar,foo"},
-		{name: "unknown origin in none", mode: configuration.NoneMode, origins: []string{"crowdsec/"}, wantMsg: MsgUnknownOrigins, wantOrigins: "crowdsec/"},
-		{name: "alone with an unknown origin", mode: configuration.AloneMode, origins: []string{"foo"}, wantMsg: MsgDecisionFiltersIgnored},
-		{name: "alone with a scenario", mode: configuration.AloneMode, exclude: []string{"http"}, wantMsg: MsgDecisionFiltersIgnored},
+		{name: "unknown origins in stream", mode: configuration.StreamMode, origins: []string{"cscli", "foo", "bar"}, wantMsgs: []string{MsgUnknownOrigins, MsgStreamFiltersHideDecisions}, wantOrigins: "bar,foo"},
+		{name: "unknown origin in none", mode: configuration.NoneMode, origins: []string{"crowdsec/"}, wantMsgs: []string{MsgUnknownOrigins}, wantOrigins: "crowdsec/"},
+		{name: "alone with an unknown origin", mode: configuration.AloneMode, origins: []string{"foo"}, wantMsgs: []string{MsgDecisionFiltersIgnored}},
+		{name: "alone with a scenario", mode: configuration.AloneMode, exclude: []string{"http"}, wantMsgs: []string{MsgDecisionFiltersIgnored}},
 		{name: "alone with blanks", mode: configuration.AloneMode, origins: []string{" , "}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -264,9 +268,9 @@ func TestOpen_DecisionFilterWarnings(t *testing.T) {
 			}
 
 			logged := sink.String()
-			for _, msg := range []string{MsgUnknownOrigins, MsgDecisionFiltersIgnored} {
+			for _, msg := range []string{MsgUnknownOrigins, MsgDecisionFiltersIgnored, MsgStreamFiltersHideDecisions} {
 				want := 0
-				if msg == tc.wantMsg {
+				if slices.Contains(tc.wantMsgs, msg) {
 					want = 1
 				}
 				if got := strings.Count(logged, msg); got != want {
@@ -351,6 +355,9 @@ func main() {
 	}
 	if strings.Count(logged.String(), lapi.MsgUnknownOrigins) != 1 || !strings.Contains(logged.String(), "\"origins\":\"foo\"") {
 		exitWithFailure("unknown-origin WARN: " + logged.String())
+	}
+	if strings.Contains(logged.String(), lapi.MsgStreamFiltersHideDecisions) {
+		exitWithFailure("a live connection must not log the stream WARN: " + logged.String())
 	}
 }
 `

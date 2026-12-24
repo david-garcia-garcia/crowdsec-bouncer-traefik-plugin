@@ -624,13 +624,13 @@ lapiOrigins:
 - **Not the same as [`bouncerOriginBasedDecisionRemap`](#bounceroriginbaseddecisionremap).** The filters choose which decisions the connection gets. The remap chooses what one router does with a decision the connection already has.
 - **Two connections with different filters** to the same CrowdSec need [one bouncer key each](middleware-architecture.md#several-lapi-streams-or-crowdsec-engines) in `stream`.
 
-In `stream`, LAPI sends only the longest decision for each combination of scope, value and type, and it picks that one before it applies the filters. This has three effects:
+In `stream`, LAPI sends only the longest decision for each combination of scope, value and type, and it picks that one before it applies the filters. A `stream` connection with filters logs one warning about this when it opens. This has three effects:
 
 - A longer decision that the filters leave out hides a shorter one that they select. With `lapiOrigins: [cscli]`, an IP banned for 1 hour by `cscli` and for 24 hours by `CAPI` is not blocked.
 - When the longer decision is deleted, the shorter one arrives only with the next full download: when a connection starts with an empty list, or when LAPI answers again after more failed refreshes than [`lapiUpdateMaxFailure`](#lapiupdatemaxfailure) tolerates.
 - When a selected decision is deleted while a longer one that the filters leave out is active, LAPI does not report the deletion, and the selected decision stays enforced until it ends.
 
-Use `live` or `none` when this matters: there LAPI returns every active decision that passes the filters.
+Use `live` or `none` when this matters: there LAPI returns every active decision that passes the filters. The limit belongs to LAPI ([crowdsecurity/crowdsec#3373](https://github.com/crowdsecurity/crowdsec/issues/3373)).
 
 #### `lapiScenariosContaining`
 

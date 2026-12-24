@@ -32,6 +32,8 @@ const (
 	MsgUnknownOrigins = "crowdsec lapi unknown origins in lapiOrigins"
 	// MsgDecisionFiltersIgnored is the WARN line when an alone connection has decision filters.
 	MsgDecisionFiltersIgnored = "crowdsec lapi decision filters ignored in alone mode"
+	// MsgStreamFiltersHideDecisions is the WARN line when a stream connection has decision filters.
+	MsgStreamFiltersHideDecisions = "crowdsec lapi stream decision filters can hide decisions"
 )
 
 // gateKey is the admission leg name and gate key of the live/none LAPI gate.
@@ -218,8 +220,9 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, s
 	return client, nil
 }
 
-// warnDecisionFilters logs at most one WARN about the configured decision filters: that alone ignores
-// them, or in the other modes which origins CrowdSec does not ship.
+// warnDecisionFilters logs the WARN lines about the configured decision filters: in alone, only that
+// alone ignores them; in the other modes, which origins CrowdSec does not ship, and in stream that
+// LAPI picks the longest decision before it applies the filters.
 func warnDecisionFilters(config *configuration.Config, log *slog.Logger) {
 	filters := configuration.NewLapiDecisionFilters(config)
 	if config.LapiMode == configuration.AloneMode {
@@ -230,6 +233,11 @@ func warnDecisionFilters(config *configuration.Config, log *slog.Logger) {
 	}
 	if unknown := filters.UnknownOrigins(); len(unknown) > 0 {
 		log.Warn(MsgUnknownOrigins, "origins", strings.Join(unknown, ","))
+	}
+	if config.LapiMode == configuration.StreamMode && !filters.Empty() {
+		log.Warn(MsgStreamFiltersHideDecisions, "mode", config.LapiMode,
+			"detail", "LAPI keeps the longest decision per value and type before it filters: "+
+				"a longer decision the filters leave out hides a shorter one they select; use live or none when that matters")
 	}
 }
 
