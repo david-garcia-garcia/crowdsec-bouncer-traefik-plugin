@@ -24,7 +24,7 @@ How a `lapi.Client` asks CrowdSec for part of the decisions. Spec: `core_plugin_
 - Inside `pkg/lapi`, use `sentDecisionFilters(cfg)` for what a connection sends: the canonical lists in `stream`, `live`, and `none`, empty lists in `alone`. `ownershipFrom`, `sessionFrom`, and `New` all call it (`core_plugin_lapi_reclaim-key.md`).
 - `New` encodes the filters once (`encodeDecisionFilters`) into `decisionFilterQuery`: empty, or `&origins=…&scenarios_containing=…&scenarios_not_containing=…` with only the set ones. `streamQuery` appends it on the LAPI route; `queryLiveDecisions` appends it once for the IP query and the header-scope query.
 - Encode a word list with `encodeQueryWords`: each word through `url.QueryEscape`, joined with a literal comma.
-- `warnDecisionFilters` logs at most one WARN per connection, from `New`: `MsgDecisionFiltersIgnored` in `alone` when a filter has a word, otherwise `MsgUnknownOrigins` with the names in `origins`. A reload that reuses the connection logs nothing.
+- `warnDecisionFilters` logs the filter WARN lines once per connection, from `New`. In `alone`, only `MsgDecisionFiltersIgnored`, when a filter has a word. In the other modes, `MsgUnknownOrigins` with the names in `origins`, and in `stream` also `MsgStreamFiltersHideDecisions` when a filter has a word. A reload that reuses the connection logs nothing.
 - When CrowdSec ships a new origin, add it to `knownLapiOrigins`. Until then the exact spelling works and only the WARN is wrong.
 
 ## Pattern snippet
@@ -47,5 +47,5 @@ suffix := encodeDecisionFilters(filters)
 - Never send an empty parameter: `origins=` returns no decision, and an empty `scenarios_not_containing=` excludes every decision.
 - Never repeat a parameter: LAPI reads only the first value.
 - LAPI splits after decoding, so `%2C` separates like a comma and a word cannot contain one.
-- The stream keeps only the longest decision per scope, value, and type, and picks it before the filters. A longer filtered-out decision hides a shorter selected one; after the longer one is deleted, the shorter one arrives only with `startup=true`; a selected decision deleted while a longer filtered-out one is active is not reported as deleted. `live` and `none` have none of this. `docs/configuration.md` states the three limits.
+- The stream keeps only the longest decision per scope, value, and type, and picks it before the filters. A longer filtered-out decision hides a shorter selected one; after the longer one is deleted, the shorter one arrives only with `startup=true`; a selected decision deleted while a longer filtered-out one is active is not reported as deleted. `live` and `none` have none of this. `docs/configuration.md` states the three limits, and `MsgStreamFiltersHideDecisions` warns once per `stream` connection with filters. The LAPI fix is crowdsecurity/crowdsec#4883 (open on 2026-12-24); when a CrowdSec release ships it, the docs and the WARN must name the version that lifts the limit.
 - Two `stream` connections to one engine with different filters need two bouncer keys: CrowdSec keeps one cursor per key and address.

@@ -36,3 +36,5 @@ Unless the request has `dedup=false`, the stream returns a decision only when no
 3. A deleted decision is reported in `deleted` only when no other row with the same scope, value and type ends later. So a delivered decision that is deleted while a longer one is active, filtered out or not, is never reported. The same rule applies without filters: deleting a 24h decision while a 1h one remains reports nothing. (run)
 
 `GET /v1/decisions` (live) has no such step: it returns every active match. (run)
+
+CrowdSec tracks the limit in [crowdsecurity/crowdsec#1552](https://github.com/crowdsecurity/crowdsec/issues/1552) and [#3373](https://github.com/crowdsecurity/crowdsec/issues/3373). [crowdsecurity/crowdsec#4883](https://github.com/crowdsecurity/crowdsec/pull/4883) applies the origin and scenario filters inside the dedup subquery; it was open and unmerged on 2026-12-24. Upstream review of the same behaviour: maxlerebourg/crowdsec-bouncer-traefik-plugin#473 (reproduced on CrowdSec v1.8.3).
