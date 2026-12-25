@@ -2,6 +2,7 @@
 package captcha
 
 import (
+	"errors"
 	"html"
 	"log/slog"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"text/template"
 	"time"
 
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/answerwriter"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	configuration "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
@@ -172,7 +174,7 @@ func (c *Client) ServeHTTP(rw http.ResponseWriter, req clientrequest.Request, re
 		"Status":       status,
 		"Domain":       html.EscapeString(RequestDomain(req)),
 	})
-	if err != nil {
+	if err != nil && !errors.Is(err, answerwriter.ErrClientWrite) {
 		c.log.Info("captcha:ServeHTTP captchaTemplateServe", "error", err)
 	}
 }

@@ -14,6 +14,7 @@ func timeoutKeys() map[string]func(cfg *Config, raw string) {
 	return map[string]func(cfg *Config, raw string){
 		"AppsecBodyReadTimeout":        func(cfg *Config, raw string) { cfg.AppsecBodyReadTimeout = raw },
 		"AppsecHTTPTimeout":            func(cfg *Config, raw string) { cfg.AppsecHTTPTimeout = raw },
+		"BouncerResponseWriteTimeout":  func(cfg *Config, raw string) { cfg.BouncerResponseWriteTimeout = raw },
 		"CaptchaSiteverifyHTTPTimeout": func(cfg *Config, raw string) { cfg.CaptchaSiteverifyHTTPTimeout = raw },
 		"LapiHTTPTimeout":              func(cfg *Config, raw string) { cfg.LapiHTTPTimeout = raw },
 		"LapiStreamTimeout":            func(cfg *Config, raw string) { cfg.LapiStreamTimeout = raw },
@@ -37,6 +38,7 @@ func TestNew_TimeoutDefaults(t *testing.T) {
 		{"lapiHttpTimeout", cfg.LapiHTTPTimeout, "2s", LapiHTTPTimeoutDuration, 2 * time.Second},
 		{"lapiStreamTimeout", cfg.LapiStreamTimeout, "60s", LapiStreamTimeoutDuration, 60 * time.Second},
 		{"captchaSiteverifyHttpTimeout", cfg.CaptchaSiteverifyHTTPTimeout, "10s", CaptchaSiteverifyHTTPTimeoutDuration, 10 * time.Second},
+		{"bouncerResponseWriteTimeout", cfg.BouncerResponseWriteTimeout, "30s", BouncerResponseWriteTimeoutDuration, 30 * time.Second},
 		{"appsecBodyReadTimeout", cfg.AppsecBodyReadTimeout, "30s", AppsecBodyReadTimeoutDuration, 30 * time.Second},
 		{"modsecBodyReadTimeout", cfg.ModsecBodyReadTimeout, "30s", ModsecBodyReadTimeoutDuration, 30 * time.Second},
 	}

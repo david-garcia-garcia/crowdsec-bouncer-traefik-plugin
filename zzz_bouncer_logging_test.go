@@ -39,6 +39,7 @@ func getTestConfig() *configuration.Config {
 		BouncerLapiRedisFailureAction:       configuration.FailureActionPassthrough,
 		BouncerRemediationHeadersCustomName: "",
 		BouncerRemediationStatusCode:        403,
+		BouncerResponseWriteTimeout:         configuration.DefaultBouncerResponseWriteTimeout,
 		LapiCapiMachineID:                   "",
 		LapiCapiPassword:                    "",
 		LapiCapiScenarios:                   []string{},

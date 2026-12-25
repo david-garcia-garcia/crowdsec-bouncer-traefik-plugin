@@ -71,7 +71,7 @@ _Avoid_: request UUID from the client, trace id on the leg key
 ## Pattern snippet
 
 ```go
-decision, err := appsecClient.Query(req, appsec.Policy{FailureAction: b.appsecFailureAction, TransactionID: b.traceID(req)}, http.NewResponseController(rw))
+decision, err := appsecClient.Query(req, appsec.Policy{FailureAction: b.appsecFailureAction, TransactionID: b.traceID(req)}, answerwriter.Controller(rw))
 if err != nil {
 	return b.answerAppsecQueryError(rw, req, match, err, appsecClient.BodyReadTimeout())
 }

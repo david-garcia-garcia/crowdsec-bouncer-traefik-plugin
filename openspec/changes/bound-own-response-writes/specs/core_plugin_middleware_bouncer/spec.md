@@ -28,7 +28,7 @@ Every response the bouncer writes itself (ban page, captcha page and redirects, 
 - **THEN** the response carries `Content-Length` with the size of the body
 
 ### Requirement: The shortest write limit wins
-The write deadline of an own response SHALL be the earliest of `bouncerResponseWriteTimeout` from the start of the response, the deadline of the request context (the router `writeTimeout`) when it has not passed, and, when the context has no deadline, the start of `ServeHTTP` plus `WriteTimeout` of the `*http.Server` in the request context (the entrypoint `writeTimeout`) when that is more than 0. When that entrypoint limit has already passed, the bouncer SHALL leave the deadline of the connection as it is.
+The write deadline SHALL be the earliest of `bouncerResponseWriteTimeout` from the start of the response and the limit Traefik put on the request: the context deadline when there is one, otherwise the start of `ServeHTTP` plus `WriteTimeout` of the `*http.Server` in the context when that is more than 0. A context deadline that has passed SHALL be ignored. A server limit that has passed SHALL be left on the connection as it is.
 
 #### Scenario: A shorter Traefik limit still applies
 - **WHEN** the entrypoint or the router sets a `writeTimeout` shorter than `bouncerResponseWriteTimeout`

@@ -31,7 +31,11 @@ A relayed page of 288 KB, a 3 s deadline set by the plugin, a client that does n
 | v3.8.3 | HTTP/2 | flow-control window 0 | 3 s |
 | v3.8.3 | HTTP/2 | large window, TCP connection never read | 15.5 s (not cut) |
 
-The last row is a limit of the HTTP/2 server, not of the plugin: the stream reset itself waits for the blocked connection. Traefik's entrypoint `writeTimeout: 3s` does not cut it either (same client, a route without the plugin). HTTP/3 is not measured.
+With no plugin on the route and `writeTimeout: 3s` on the entrypoint, v3.8.3 ends the request after 3 s over HTTP/1.1 and over HTTP/2 with a window of 0, and after 15.5 s in the last case.
+
+Traefik ignores command-line options when `--configFile` is given: set the entrypoint `writeTimeout` in the file, or the measurement runs without it.
+
+The last row of the table is a limit of the HTTP/2 server, not of the plugin: the stream reset itself waits for the blocked connection. Traefik's entrypoint `writeTimeout: 3s` does not cut it either (same client, a route without the plugin). HTTP/3 is not measured.
 
 ## Sources
 

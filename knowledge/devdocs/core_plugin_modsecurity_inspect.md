@@ -27,7 +27,7 @@ _Avoid_: `bouncerModsecFailMode`, `open`/`close`, an empty 502
 - Call `serveModSec` after AppSec. True means the response was written. False means ServeHTTP calls `next`.
 - Skip inspect when `ActionMatch.SkipModsec` or the route did not subscribe. Do not buffer the body, do not consult the Gate, and do not call the sidecar.
 - A missing subscribed Client applies that router's failure action (`applyModsecFailureAction`).
-- `Inspect(req, ctrl)` returns `(*http.Response, error)`. `ctrl` is `http.NewResponseController(rw)` (`nil` in unit tests); the failure action is not an input. `nil, nil` is allow. A non-nil response is a block: set `a=ban,r=modsec` (when `bouncerRemediationHeadersCustomName` is set), `recordDropped` with origin `modsec` and remediation `ban`, then `modsecurity.WriteBlock(rw, resp)`, which closes it.
+- `Inspect(req, ctrl)` returns `(*http.Response, error)`. `ctrl` is `answerwriter.Controller(rw)` (`nil` in unit tests); the failure action is not an input. `nil, nil` is allow. A non-nil response is a block: set `a=ban,r=modsec` (when `bouncerRemediationHeadersCustomName` is set), `recordDropped` with origin `modsec` and remediation `ban`, then `modsecurity.WriteBlock(rw, resp)`, which closes it.
 - Errors: `modsecurity.ErrUnavailable` → failure action. `modsecurity.ErrGateSkip` → the router's backoff action `bouncerModsecBackOffAction` through `applyBackOffAction` (default `passthrough` → `next`; `ban` → `a=ban,r=modsec-backoff`, RemediationReason `MODSEC`, origin `plugin:modsec_failure`; `captcha` → `a=captcha,r=modsec-backoff`), never the failure action. `modsecurity.ErrBodyTooLarge` (= `wafhop.ErrBodyTooLarge`) → HTTP 413 with `Cache-Control: no-cache, no-store` (`writeNoStoreError`), sidecar not called. `wafhop.ErrBodyReadTimeout` → 400 `a=error,r=body-read-timeout` with the ModSec WARN (`handleBodyReadTimeoutServeHTTP`, timeout from `client.BodyReadTimeout()`), sidecar not called. `wafhop.ErrClientDisconnected` and `wafhop.ErrClientBodyRead` → the shared bouncer handlers. None of the three bans or applies the failure action or the backoff action.
 - Order inside Inspect: body (shared rules, `core_plugin_wafhop_shared-request.md`) → Gate `Admit` → sidecar hop. AppSec `Query` uses the same order.
 - Body: there is no method list and no length or HTTP-version check. Any body up to `modsecBodyLimit` goes to the sidecar, GET and OPTIONS included; CRS decides (920170/920171 block a body on GET/HEAD). Every body goes through `wafhop.ReadBody(req, c.bodyLimit, wafhop.RejectOverLimit, ctrl, c.bodyReadTimeout)`; a body without `Content-Length` is read under `modsecBodyReadTimeout`, so leaving the header out does not skip CRS. A whole body AppSec already buffered is reused with no timer.
@@ -41,7 +41,7 @@ _Avoid_: `bouncerModsecFailMode`, `open`/`close`, an empty 502
 ## Pattern snippet
 
 ```go
-blocked, err := client.Inspect(req.Request, http.NewResponseController(rw))
+blocked, err := client.Inspect(req.Request, answerwriter.Controller(rw))
 switch {
 case err == nil && blocked == nil:
 	return false

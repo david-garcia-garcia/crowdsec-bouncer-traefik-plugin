@@ -184,6 +184,7 @@ http:
               ban: captcha
           bouncerRemediationHeadersCustomName: cs-remediation
           bouncerRemediationStatusCode: 403
+          bouncerResponseWriteTimeout: 30s
           bouncerTraceHeadersCustomName: X-Request-ID
           captchaEnabled: true
           lapiCapiMachineId: login
@@ -283,7 +284,7 @@ http:
 
 Names are written as in YAML. In Docker labels, use the same names (`traefik.http.middlewares.<name>.plugin.bouncer.lapiKey=...`).
 
-Timeouts (`appsecHttpTimeout`, `appsecBodyReadTimeout`, `captchaSiteverifyHttpTimeout`, `lapiHttpTimeout`, `lapiStreamTimeout`, `modsecHttpTimeout`, `modsecBodyReadTimeout`) are Go durations: a number with a unit, such as `500ms`, `2s`, `1.5s`, or `1m`. A number without a unit, `0`, or a negative value stops the middleware at startup with an error that names the setting.
+Timeouts (`appsecHttpTimeout`, `appsecBodyReadTimeout`, `bouncerResponseWriteTimeout`, `captchaSiteverifyHttpTimeout`, `lapiHttpTimeout`, `lapiStreamTimeout`, `modsecHttpTimeout`, `modsecBodyReadTimeout`) are Go durations: a number with a unit, such as `500ms`, `2s`, `1.5s`, or `1m`. A number without a unit, `0`, or a negative value stops the middleware at startup with an error that names the setting.
 
 The plugin checks the settings when Traefik loads the middleware. On an invalid value the middleware does not start, and the plugin logs `New:validateParams` at ERROR with the name of the setting (written `LapiKey` for `lapiKey`).
 
@@ -507,6 +508,23 @@ Response header that tells why a request was blocked or challenged. Empty disabl
 HTTP status for a ban from the LAPI, a failure or backoff action, or an action rule. From `100` to `599`. It does not set the status of an AppSec ban. An AppSec ban is answered with the `http_status` of the AppSec response when it is between 200 and 599. CrowdSec sets that value to 403 unless `user_blocked_http_code` or [SetReturnCode()](https://docs.crowdsec.net/docs/appsec/hooks/#on_match) changes it, and to 429 for a `RateLimit()` block (CrowdSec 1.8.2+). To change the status of AppSec bans, set `user_blocked_http_code` in the CrowdSec appsec-config. This value applies only when the AppSec response has no valid `http_status`. A 204 or 304 status is sent without the ban page.
 
 A ban never carries `Retry-After`, not even with 429: the time left on a CrowdSec decision is not a retry time (another decision can outlast it, and an operator can delete it early). Only a rate-limit bucket answer sends `Retry-After` (`rateLimitResponseHeaders`).
+
+#### `bouncerResponseWriteTimeout`
+
+`duration` · default `30s`
+
+Longest time a client may take to receive a response the plugin writes itself: a ban page, a captcha page or redirect, an AppSec page or challenge, a ModSecurity block, or an error. It counts from the start of the response, not from the start of the request. When it ends, the connection is closed (HTTP/1.1) or the stream is reset (HTTP/2), and the request is released. It cannot be turned off. Raise it when slow clients need longer to download a large page.
+
+Requests that reach your application are never cut by this setting. To bound those too, set Traefik's [`writeTimeout`](https://doc.traefik.io/traefik/reference/install-configuration/entrypoints/) on the entry point; Traefik sets no limit by default. When the `writeTimeout` of the entry point or of the router is shorter than this setting, the shorter one applies.
+
+What it does not cover:
+
+- It does not limit how many responses are written at once. A burst of large pages needs the memory of all of them until each one is read or cut. Limit the simultaneous requests per client in front of the plugin, for example with Traefik's [`inFlightReq`](https://doc.traefik.io/traefik/reference/routing-configuration/http/middlewares/inflightreq/) middleware.
+- An HTTP/2 client that announces a large window and then stops reading its TCP connection is not cut, because the stream reset waits for that same connection. Traefik's entry point `writeTimeout` does not cut it either (measured on v3.8.3).
+- It needs Traefik v3.7.17 or later. On v3.7.11 and v3.7.16 the response is written without a limit (measured).
+- A router with `writeTimeout: 0` on an entry point that sets one still follows the entry point for the responses of the plugin.
+
+A cut response logs a WARN, `client did not read the response before the write deadline; response cut`, at most once every 5 seconds. A client that closes the connection first is logged at DEBUG.
 
 #### `bouncerTraceHeadersCustomName`
 

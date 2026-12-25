@@ -1,9 +1,11 @@
 package bouncer
 
 import (
+	"errors"
 	"html"
 	"net/http"
 
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/answerwriter"
 	captcha "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/captcha"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	configuration "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
@@ -54,7 +56,7 @@ func (b *Bouncer) handleBanStatusServeHTTP(rw http.ResponseWriter, req clientreq
 	}
 
 	err := b.banTemplate.Execute(rw, templateData)
-	if err != nil {
+	if err != nil && !errors.Is(err, answerwriter.ErrClientWrite) {
 		b.log.Warn("handleBanServeHTTP could not write template to ResponseWriter", "error", err)
 	}
 }

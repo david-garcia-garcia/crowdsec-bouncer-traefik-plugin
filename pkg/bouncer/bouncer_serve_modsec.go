@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/answerwriter"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	configuration "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionscope"
@@ -29,7 +30,7 @@ func (b *Bouncer) serveModSec(rw http.ResponseWriter, req clientrequest.Request,
 	if client == nil {
 		return b.applyModsecFailureAction(rw, req, match)
 	}
-	blocked, err := client.Inspect(req.Request, http.NewResponseController(rw))
+	blocked, err := client.Inspect(req.Request, answerwriter.Controller(rw))
 	switch {
 	case err == nil && blocked == nil:
 		return false
