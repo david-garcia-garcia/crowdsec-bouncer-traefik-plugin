@@ -91,6 +91,11 @@ $(RESTART_EXAMPLES): restart_%:
 run_modsecurity_nginx:
 	docker compose -f examples/modsecurity/docker-compose.yml -f examples/modsecurity/docker-compose.nginx.yml up -d --remove-orphans
 
+# The modsecurity example with the Coraza sidecar instead of the Apache one.
+.PHONY: run_modsecurity_coraza
+run_modsecurity_coraza:
+	docker compose -f examples/modsecurity/docker-compose.yml -f examples/modsecurity/docker-compose.coraza.yml up -d --remove-orphans
+
 # The geoenrich example loads a second plugin from a local clone.
 GEOBLOCK_TAG := v1.2.0
 GEOBLOCK_DIR := examples/geoenrich-decisions/geoblock

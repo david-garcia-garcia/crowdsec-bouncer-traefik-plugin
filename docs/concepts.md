@@ -16,7 +16,7 @@ A few CrowdSec terms used in this documentation:
 - **LAPI** (Local API): the CrowdSec service that stores decisions ("ban this IP for 4 hours"). This plugin reads decisions from it.
 - **CAPI** (Central API): CrowdSec's cloud service that distributes the community blocklist.
 - **AppSec**: CrowdSec's WAF component. It inspects a single request and answers allow or block.
-- **ModSec**: an optional container next to Traefik (a sidecar) that runs ModSecurity with the OWASP Core Rule Set (CRS), a second WAF separate from CrowdSec AppSec. See [ModSecurity (OWASP CRS)](modsecurity.md).
+- **ModSec**: an optional container next to Traefik (a sidecar) that runs ModSecurity or Coraza with the OWASP Core Rule Set (CRS), a second WAF separate from CrowdSec AppSec. See [ModSecurity (OWASP CRS)](modsecurity.md).
 - **Bouncer**: a component that enforces decisions. This plugin is a bouncer.
 
 This plugin only enforces decisions. It does not read logs; CrowdSec does that and produces the decisions.

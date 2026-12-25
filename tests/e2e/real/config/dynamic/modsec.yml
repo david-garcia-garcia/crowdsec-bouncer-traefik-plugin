@@ -18,6 +18,11 @@ http:
       entryPoints: [web]
       middlewares: [bouncer-modsec-nginx]
       service: whoami@docker
+    modsec-coraza:
+      rule: PathPrefix(`/modsec-coraza`)
+      entryPoints: [web]
+      middlewares: [bouncer-modsec-coraza]
+      service: whoami@docker
     modsec-body:
       rule: PathPrefix(`/modsec-body`)
       entryPoints: [web]
@@ -84,6 +89,22 @@ http:
           modsecEnabled: "true"
           modsecHttpTimeout: "10s"
           modsecUrl: http://waf-nginx:8080
+          reclaimGraceSeconds: "2"
+    # The Caddy sidecar (Coraza).
+    bouncer-modsec-coraza:
+      plugin:
+        bouncer:
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          lapiEnabled: "false"
+          logFormat: json
+          logLevel: DEBUG
+          modsecEnabled: "true"
+          modsecHttpTimeout: "10s"
+          modsecUrl: http://waf-coraza:8080
           reclaimGraceSeconds: "2"
     bouncer-modsec-body:
       plugin:

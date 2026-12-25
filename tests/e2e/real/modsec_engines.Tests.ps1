@@ -1,9 +1,10 @@
 #!/usr/bin/env pwsh
 
-# The two CRS sidecars the documentation offers, held to one contract: Apache with ModSecurity v2
-# (waf-modsec-test) and nginx with ModSecurity v3 (waf-nginx-test). The plugin must get the same
-# answers from both. Their error logs differ, so each engine names its own line format, and
-# CrowdSec's crowdsecurity/modsecurity parser and scenario must accept both.
+# The CRS sidecars the documentation offers, held to one contract: Apache with ModSecurity v2
+# (waf-modsec-test), nginx with ModSecurity v3 (waf-nginx-test) and Caddy with Coraza
+# (waf-coraza-test). The plugin must get the same answers from all of them. Their error logs differ, so
+# each engine names its own line format, and the CrowdSec parser and scenario the documentation names
+# for it: crowdsecurity/modsecurity for both ModSecurity engines, barnoux/caddy-coraza for Coraza.
 
 BeforeAll {
     . "$PSScriptRoot/TestUtils.ps1"
@@ -14,7 +15,7 @@ BeforeAll {
     $script:ClientIP = "203.0.113.7"
     $script:Header = "X-Crowdsec-Remediation"
 
-    foreach ($route in @("/modsec-allow", "/modsec-nginx")) {
+    foreach ($route in @("/modsec-allow", "/modsec-nginx", "/modsec-coraza")) {
         $result = Wait-ForCondition -Description "ModSec route $route" -TimeoutSeconds 90 -RetryIntervalSeconds 3 -Condition {
             $response = Test-HttpRequest -Endpoint $route -IP $script:ClientIP -TraefikUrl $script:TraefikUrl
             return ($response.StatusCode -eq 200)
@@ -26,14 +27,14 @@ BeforeAll {
 
     # What cscli explain needs to read a sidecar line. The stack does not read the sidecar logs, and it
     # disables the linux collection, which takes the parser for raw lines (syslog-logs) with it.
-    $result = Wait-ForCondition -Description "CrowdSec ModSecurity collection" -TimeoutSeconds 60 -RetryIntervalSeconds 3 -Condition {
-        docker exec crowdsec-test cscli collections install crowdsecurity/modsecurity 2>&1 | Out-Null
+    $result = Wait-ForCondition -Description "CrowdSec ModSecurity and Coraza collections" -TimeoutSeconds 60 -RetryIntervalSeconds 3 -Condition {
+        docker exec crowdsec-test cscli collections install crowdsecurity/modsecurity barnoux/caddy-coraza 2>&1 | Out-Null
         if ($LASTEXITCODE -ne 0) { return $false }
         docker exec crowdsec-test cscli parsers install crowdsecurity/syslog-logs crowdsecurity/dateparse-enrich 2>&1 | Out-Null
         return ($LASTEXITCODE -eq 0)
     }
     if (-not $result.Success) {
-        throw "CrowdSec could not install the ModSecurity collection"
+        throw "CrowdSec could not install the ModSecurity and Coraza collections"
     }
 
     # One request through the plugin, with the client IP where Traefik puts it for the sidecar.
@@ -43,13 +44,16 @@ BeforeAll {
         return Test-HttpRequest -Endpoint $Endpoint -IP $script:ClientIP -TraefikUrl $script:TraefikUrl -Method $Method -Body $Body -ExtraHeaders $all
     }
 
-    # ModSecurity lines the sidecar logged for one URI, once $Rule is among them.
+    # Rule lines the sidecar logged for one URI, once $Rule is among them. $Marker opens the message of a
+    # rule line, $Quote is how the log writes a double quote. Coraza logs the query string after the path,
+    # so only the start of the uri field is compared.
     function script:Get-EngineLog {
-        param([string]$Sidecar, [string]$Since, [string]$Uri, [string]$Rule)
+        param([string]$Sidecar, [string]$Marker, [string]$Quote, [string]$Since, [string]$Uri, [string]$Rule)
+        $ofUri = @($Marker, "[uri $Quote$Uri")
         $null = Wait-ForCondition -Description "CRS rule $Rule in the $Sidecar log" -TimeoutSeconds 10 -Silent -Condition {
-            return (Get-ContainerLogLines -Container $Sidecar -Since $Since -Contains @("ModSecurity: ", "[uri `"$Uri`"]", "[id `"$Rule`"]")).Count -gt 0
+            return (Get-ContainerLogLines -Container $Sidecar -Since $Since -Contains ($ofUri + "[id $Quote$Rule$Quote]")).Count -gt 0
         }
-        return @(Get-ContainerLogLines -Container $Sidecar -Since $Since -Contains @("ModSecurity: ", "[uri `"$Uri`"]"))
+        return @(Get-ContainerLogLines -Container $Sidecar -Since $Since -Contains $ofUri)
     }
 }
 
@@ -58,6 +62,9 @@ Describe "CRS sidecar <Name>" -Tag "modsec" -ForEach @(
         Name     = "Apache, ModSecurity v2"
         Sidecar  = "waf-modsec-test"
         Route    = "/modsec-allow"
+        Marker   = "ModSecurity: "
+        Quote    = '"'
+        CrowdSec = @{ Type = "modsecurity"; Parser = "crowdsecurity/modsecurity"; Scenario = "crowdsecurity/modsecurity"; Counts = "rule" }
         # [client 203.0.113.7:0]  ModSecurity: Warning. Pattern match ... [severity "CRITICAL"]
         RuleLine = '^\[[^\]]+\] \[security2:error\] .*\[client 203\.0\.113\.7:0\]  ModSecurity: Warning\. .*\[severity "CRITICAL"\]'
         DenyLine = '^\[[^\]]+\] \[security2:error\] .*\[client 203\.0\.113\.7:0\]  ModSecurity: Access denied with code 403 \(phase 2\)\. '
@@ -66,9 +73,25 @@ Describe "CRS sidecar <Name>" -Tag "modsec" -ForEach @(
         Name     = "nginx, ModSecurity v3"
         Sidecar  = "waf-nginx-test"
         Route    = "/modsec-nginx"
+        Marker   = "ModSecurity: "
+        Quote    = '"'
+        # The final line alone never bans: nginx needs LOGLEVEL=info.
+        CrowdSec = @{ Type = "modsecurity"; Parser = "crowdsecurity/modsecurity"; Scenario = "crowdsecurity/modsecurity"; Counts = "rule" }
         # [info] ... ModSecurity: Warning. Matched ... [severity "2"] ... , client: 203.0.113.7, server: _, request: ...
         RuleLine = '^\S+ \S+ \[info\] .*ModSecurity: Warning\. .*\[severity "2"\].*, client: 203\.0\.113\.7, '
         DenyLine = '^\S+ \S+ \[error\] .*\[client 203\.0\.113\.7\] ModSecurity: Access denied with code 403 \(phase 2\)\. .*, client: 203\.0\.113\.7, '
+    }
+    @{
+        Name     = "Caddy, Coraza"
+        Sidecar  = "waf-coraza-test"
+        Route    = "/modsec-coraza"
+        Marker   = "Coraza: "
+        Quote    = '\"'
+        # The scenario counts the anomaly score line, not the rules that add to it.
+        CrowdSec = @{ Type = "caddy"; Parser = "barnoux/caddy-coraza"; Scenario = "barnoux/crs-anomaly-score"; Counts = "deny" }
+        # {"level":"error",...,"msg":"[client \"203.0.113.7\"] Coraza: Warning. ... [severity \"critical\"]
+        RuleLine = '^\{"level":"error",.*"msg":"\[client \\"203\.0\.113\.7\\"\] Coraza: Warning\. .*\[severity \\"critical\\"\]'
+        DenyLine = '^\{"level":"warn",.*"msg":"\[client \\"203\.0\.113\.7\\"\] Coraza: Access denied \(phase 2\)\. '
     }
 ) {
     It "Should inspect an allowed request exactly once" {
@@ -77,8 +100,8 @@ Describe "CRS sidecar <Name>" -Tag "modsec" -ForEach @(
         $response = Invoke-Engine -Endpoint $uri
         $response.StatusCode | Should -Be 200
         Get-ResponseHeader $response $script:Header | Should -BeNullOrEmpty
-        $lines = Get-EngineLog -Sidecar $Sidecar -Since $since -Uri $uri -Rule "920350"
-        @($lines | Where-Object { $_.Contains('[id "920350"]') }).Count | Should -Be 1 -Because "a second pass through CRS would log the rule again:`n$($lines -join "`n")"
+        $lines = Get-EngineLog -Sidecar $Sidecar -Marker $Marker -Quote $Quote -Since $since -Uri $uri -Rule "920350"
+        @($lines | Where-Object { $_.Contains("[id ${Quote}920350$Quote]") }).Count | Should -Be 1 -Because "a second pass through CRS would log the rule again:`n$($lines -join "`n")"
     }
 
     It "Should allow <Header>, which the loopback answer must not evaluate" -ForEach @(
@@ -97,6 +120,7 @@ Describe "CRS sidecar <Name>" -Tag "modsec" -ForEach @(
         $uri = Invoke-Engine -Endpoint "$Route/lfi?file=../../etc/passwd"
         $uri.StatusCode | Should -Be 403
         Get-ResponseHeader $uri $script:Header | Should -Be "a=ban,r=modsec"
+        $uri.Content | Should -Match "Forbidden" -Because "the visitor must not get a blank page"
         $body = Invoke-Engine -Endpoint "$Route/xss" -Method POST -Body "q=%3Cscript%3Ealert(1)%3C%2Fscript%3E" `
             -Headers @{ "Content-Type" = "application/x-www-form-urlencoded" }
         $body.StatusCode | Should -Be 403
@@ -107,25 +131,28 @@ Describe "CRS sidecar <Name>" -Tag "modsec" -ForEach @(
         $since = Get-LogSince
         $uri = "$Route/log-$(Get-Random)"
         (Invoke-Engine -Endpoint "$($uri)?file=../../etc/passwd").StatusCode | Should -Be 403
-        $lines = Get-EngineLog -Sidecar $Sidecar -Since $since -Uri $uri -Rule "949110"
-        $rule = @($lines | Where-Object { $_.Contains('[id "930120"]') })
+        $lines = Get-EngineLog -Sidecar $Sidecar -Marker $Marker -Quote $Quote -Since $since -Uri $uri -Rule "949110"
+        $rule = @($lines | Where-Object { $_.Contains("[id ${Quote}930120$Quote]") })
         $rule.Count | Should -BeGreaterThan 0 -Because "the rule that matched must be in the log:`n$($lines -join "`n")"
         $rule[0] | Should -Match $RuleLine
-        $deny = @($lines | Where-Object { $_.Contains('[id "949110"]') })
+        $deny = @($lines | Where-Object { $_.Contains("[id ${Quote}949110$Quote]") })
         $deny[0] | Should -Match $DenyLine
 
-        # In cscli explain a bare "crowdsecurity/modsecurity" is the scenario; the parser line ends in "(+n ~n)".
+        # In cscli explain the scenario is a bare name; the parser line ends in "(+n ~n)".
+        $parser = [regex]::Escape($CrowdSec.Parser) + ' \(\+'
+        $scenario = '(?m)' + [regex]::Escape($CrowdSec.Scenario) + '\s*$'
         $explain = {
             param($Line)
             $Line | docker exec -i crowdsec-test sh -c 'cat > /tmp/modsec-line.log'
-            docker exec crowdsec-test cscli explain --file /tmp/modsec-line.log --type modsecurity 2>&1 | Out-String
+            docker exec crowdsec-test cscli explain --file /tmp/modsec-line.log --type $CrowdSec.Type 2>&1 | Out-String
         }
-        $counted = & $explain $rule[0]
-        $counted | Should -Match 'crowdsecurity/modsecurity \(\+' -Because "the parser must read the line"
-        $counted | Should -Match '(?m)crowdsecurity/modsecurity\s*$' -Because "a critical rule must feed the scenario"
-        $final = & $explain $deny[0]
-        $final | Should -Match 'crowdsecurity/modsecurity \(\+' -Because "the parser must read the line"
-        $final | Should -Not -Match '(?m)crowdsecurity/modsecurity\s*$' -Because "the final line alone never bans: nginx needs LOGLEVEL=info"
+        $counted, $ignored = if ($CrowdSec.Counts -eq "rule") { $rule[0], $deny[0] } else { $deny[0], $rule[0] }
+        $output = & $explain $counted
+        $output | Should -Match $parser -Because "the parser must read the line"
+        $output | Should -Match $scenario -Because "the $($CrowdSec.Counts) line must feed the scenario"
+        $output = & $explain $ignored
+        $output | Should -Match $parser -Because "the parser must read the line"
+        $output | Should -Not -Match $scenario -Because "the documentation says only the $($CrowdSec.Counts) line counts"
     }
 }
 
