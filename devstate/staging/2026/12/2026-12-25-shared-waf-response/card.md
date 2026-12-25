@@ -17,7 +17,7 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: 72e9f189
+Reviewed head: a25a6144
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -32,14 +32,17 @@ Owner decision: Required. See Explore Decisions.
 | Check | Result | Evidence |
 | --- | --- | --- |
 | Branch | 2026-12-25-shared-waf-response pushed | `git` |
-| OpenSpec | none | `openspec/` |
+| OpenSpec | read-waf-response-before-relay | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/289 | pr-host |
 | CI | not seen | caller omitted CI snapshot |
 | Local tests | none | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
 ## Specs
-None.
+Worktree:
+- [core_plugin_modsecurity_inspect](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-shared-waf-response/openspec/changes/read-waf-response-before-relay/proposal.md) — modified
+- [core_plugin_wafhop_shared-response](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-shared-waf-response/openspec/changes/read-waf-response-before-relay/proposal.md) — added
+
 
 ## Deviations from the ask
 None.
@@ -67,9 +70,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | none | Same list as ## Specs |
+| Specs in this PR | 1 added / 1 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 72e9f189382d51df2fdb01e770bb70086aec9fcf | Card must match the branch you measured |
+| Reviewed head | a25a61441376adfac3f573f065607a98150a4242 | Card must match the branch you measured |
 
 ### Stored data model
 None.

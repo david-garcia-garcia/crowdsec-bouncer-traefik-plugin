@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -28,7 +27,6 @@ const (
 	crowdsecAppsecUserAgent         = "X-Crowdsec-Appsec-User-Agent"
 	crowdsecAppsecHTTPVersionHeader = "X-Crowdsec-Appsec-Http-Version"
 	crowdsecAppsecTransactionHeader = "X-Crowdsec-Appsec-Transaction-Id"
-	appsecResponseBodyLimit         = 1 << 20 // 1 MiB
 )
 
 // msgUnauthenticated is the debounced WARN for HTTP 401. The text is the AppSec protocol sentence.
@@ -154,8 +152,8 @@ func (c *Client) Query(req clientrequest.Request, pol Policy, ctrl *http.Respons
 		c.gate.Record(ticket, false)
 		return resultForFailureAction(pol.FailureAction, "appsecQuery:unreachable: "+err.Error())
 	}
-	// Drain every live response, including unexpected statuses, so keep-alive can reuse the slot.
-	defer c.drainResponse(res)
+	// Release every live response, including unexpected statuses, so keep-alive can reuse the slot.
+	defer wafhop.ReleaseResponse(res)
 	// CrowdSec AppSec response (https://docs.crowdsec.net/docs/appsec/protocol):
 	//
 	//	Code  Description                                      Body
@@ -197,6 +195,8 @@ func (c *Client) Query(req clientrequest.Request, pol Policy, ctrl *http.Respons
 			c.gate.Record(ticket, false)
 			return resultForFailureAction(pol.FailureAction, err.Error())
 		}
+		// Too large, but the listener answered.
+		c.gate.Record(ticket, true)
 		return nil, err
 	}
 	c.gate.Record(ticket, true)
@@ -301,24 +301,14 @@ func (c *Client) newAppsecBodyRequest(target string, httpReq *http.Request, ctrl
 	}
 }
 
-// drainResponse consumes leftover bytes so the AppSec HTTP connection can be reused.
-func (c *Client) drainResponse(res *http.Response) {
-	if _, errDrain := io.Copy(io.Discard, res.Body); errDrain != nil {
-		c.log.Debug("appsecQuery:drainBody", "error", errDrain)
-	}
-	if errClose := res.Body.Close(); errClose != nil {
-		c.log.Error("appsecQuery:closeBody", "error", errClose)
-	}
-}
-
-// readCappedAppsecBody reads at most 1 MiB. Oversized HTTP 200 is treated as allow; oversized non-200 is an error.
+// readCappedAppsecBody reads the whole response body. Oversized HTTP 200 is treated as allow; oversized non-200 is an error.
 func (c *Client) readCappedAppsecBody(res *http.Response) ([]byte, error) {
-	body, err := io.ReadAll(io.LimitReader(res.Body, appsecResponseBodyLimit+1))
-	if err != nil {
-		return nil, fmt.Errorf("%w %s", errAppsecReadBody, err.Error())
-	}
-	if len(body) <= appsecResponseBodyLimit {
+	body, err := wafhop.ReadResponseBody(res)
+	if err == nil {
 		return body, nil
+	}
+	if !errors.Is(err, wafhop.ErrResponseTooLarge) {
+		return nil, fmt.Errorf("%w %s", errAppsecReadBody, err.Error())
 	}
 	c.log.Debug("appsecQuery:responseBodyTooLarge")
 	if res.StatusCode == http.StatusOK {

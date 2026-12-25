@@ -158,7 +158,7 @@ The real-stack tests stop the backend container, check each step above, start it
 | Answer | AppSec | ModSec |
 | ------ | ------ | ------ |
 | Allow | HTTP 200 with no action or `allow` | 2xx |
-| Block (a verdict, never the failure action) | HTTP 403, or a 200 whose action is `ban`, `captcha` or a challenge. A 403 AppSec sends without a readable action is still a ban (`a=ban,r=appsec-failure`), even with `passthrough`. | 3xx or 4xx, including a 413 of the sidecar's own body limit |
+| Block (a verdict, never the failure action) | HTTP 403, or a 200 whose action is `ban`, `captcha` or a challenge. A 403 AppSec sends without a readable action is still a ban (`a=ban,r=appsec-failure`), even with `passthrough`. | 3xx or 4xx, including a 413 of the sidecar's own body limit. The status is the verdict: when its page is over 1 MiB or does not arrive whole, the visitor gets the ban page (`a=ban,r=modsec`), even with `passthrough`, and the gate counts an answer. |
 | Failure (the failure action, and one failure for the backoff gate) | 500 and any status other than 200, 401 and 403; a timeout; a refused connection, a DNS or TLS error; a response that cannot be read | 5xx; a timeout; a refused connection, a DNS or TLS error |
 | Failure that does not count for the gate | HTTP 401 (a wrong `appsecKey`): the failure action applies on every request, and the gate stays closed, because the listener answered | — |
 | Body over the limit (not a failure) | Over `appsecBodyLimit`: AppSec is called with only the first bytes, up to the limit | Not called. Over [`modsecBodyLimit`](configuration.md#modsecbodylimit): HTTP 413 to the client, without the failure action, also while the gate skips the sidecar |

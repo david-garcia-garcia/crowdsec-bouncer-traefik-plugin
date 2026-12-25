@@ -16,7 +16,7 @@ _Avoid_: truncated body, incomplete body, the rest of the buffer
 
 ## Overview
 
-`pkg/wafhop` is the one place for the request-side business the WAF legs share. Settings stay per leg: AppSec passes `appsecBodyLimit` with `TruncateAtLimit` and `appsecBodyReadTimeout`, ModSec passes `modsecBodyLimit` with `RejectOverLimit` and `modsecBodyReadTimeout`, and each leg applies its own failure action (`bouncerAppsecFailureAction`, `bouncerModsecFailureAction`) to WAF failures only and, on a gate skip, its own backoff action (`bouncerAppsecBackOffAction`, `bouncerModsecBackOffAction`). Spec: `core_plugin_wafhop_shared-request`.
+`pkg/wafhop` is the one place for the business the WAF legs share: the request side, and reading the WAF's response. Settings stay per leg: AppSec passes `appsecBodyLimit` with `TruncateAtLimit` and `appsecBodyReadTimeout`, ModSec passes `modsecBodyLimit` with `RejectOverLimit` and `modsecBodyReadTimeout`, and each leg applies its own failure action (`bouncerAppsecFailureAction`, `bouncerModsecFailureAction`) to WAF failures only and, on a gate skip, its own backoff action (`bouncerAppsecBackOffAction`, `bouncerModsecBackOffAction`). Spec: `core_plugin_wafhop_shared-request`.
 
 ## How to use
 
@@ -26,12 +26,15 @@ _Avoid_: truncated body, incomplete body, the rest of the buffer
 - Return `wafhop.ErrBodyReadTimeout` / `wafhop.ErrClientDisconnected` / `wafhop.ErrClientBodyRead` unwritten to the bouncer, before admission (no gate ticket, no Record). `handleBodyReadTimeoutServeHTTP` (400, `a=error,r=body-read-timeout`, debounced WARN per leg naming its timeout key and bypass action), `handleClientDisconnectedServeHTTP`, and `handleClientBodyReadServeHTTP` (`pkg/bouncer/bouncer_serve_waf.go`) answer them for every leg, whatever the failure action or backoff action. `wafhop.ErrBodyTooLarge` (`modsecurity.ErrBodyTooLarge`) also comes back unwritten; `serveModSec` answers 413. Both 400s and the 413 go through `writeNoStoreError`, so they carry `Cache-Control: no-cache, no-store`.
 - Around the WAF call, classify a cancel with `wafhop.IsInboundCanceled`, not `IsClientGone`: the WAF client's `Client.Timeout` is `context.DeadlineExceeded` and is a WAF failure.
 - Build the WAF copy with `wafhop.CopyEndToEndHeaders(dst, req.Header, "Content-Length")`. Use `wafhop.IsHopByHopHeader` when relaying WAF headers to the client.
+- Read the WAF's response with `wafhop.ReadResponseBody(res)`: the whole body, up to `ResponseBodyLimit` (1 MiB), else `ErrResponseTooLarge`. Defer `wafhop.ReleaseResponse(res)` right after the WAF call (bounded drain, then close), so the connection is free before the bouncer writes to the client. Any other read error comes back as is: check `IsInboundCanceled` first, then apply the leg's own rule. Over the cap, record success on the gate: the WAF answered. Spec: `core_plugin_wafhop_shared-response`.
+- Each leg writes its own page (`handleAppsecResponseServeHTTP`, `modsecurity.WriteBlock`) with the same steps: no-store default, end-to-end headers, `Content-Length`, status, page, WARN when the write fails. They are not one function: AppSec adds cookies, a `Content-Type` default and a status clamp, and its remediation header wins over the envelope's, while the sidecar's wins on ModSec.
 - Record gate outcomes with `admission.Gate.Record`, which logs a failed Report.
 
 ## Key files
 
 - `pkg/wafhop/body.go`
 - `pkg/wafhop/header.go`
+- `pkg/wafhop/response.go`
 - `pkg/appsec/query.go` (`newAppsecBodyRequest`)
 - `pkg/modsecurity/inspect.go` (`Inspect`)
 - `pkg/bouncer/bouncer_serve_waf.go`

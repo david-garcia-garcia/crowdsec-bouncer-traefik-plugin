@@ -4,21 +4,22 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strconv"
 	"time"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/wafhop"
 )
 
-// sidecarBodyDrainLimit caps how much of an unused sidecar body is drained, so keep-alive can reuse the slot.
-const sidecarBodyDrainLimit = 256 << 10
-
-// MsgUnavailable is the debounced ERROR line when the sidecar gives no verdict.
-const MsgUnavailable = "crowdsec modsec sidecar unavailable"
+const (
+	// MsgUnavailable is the debounced ERROR line when the sidecar gives no verdict.
+	MsgUnavailable = "crowdsec modsec sidecar unavailable"
+	// MsgBlockPageUnusable is the debounced WARN line when the sidecar blocks but its page cannot be relayed.
+	MsgBlockPageUnusable = "crowdsec modsec block page unusable"
+)
 
 var (
 	// ErrUnavailable means the sidecar gave no verdict: unreachable, timeout, HTTP 5xx, or a request that
@@ -29,19 +30,31 @@ var (
 	ErrGateSkip = errors.New("modsecInspect:unhealthySkip")
 	// ErrBodyTooLarge means the body is over modsecBodyLimit. The bouncer answers 413.
 	ErrBodyTooLarge = wafhop.ErrBodyTooLarge
+	// ErrBlockPageUnusable means the sidecar blocked the request, but its page is over
+	// wafhop.ResponseBodyLimit or did not arrive whole. The status is the verdict, so the bouncer answers
+	// with its own ban page and never with bouncerModsecFailureAction, whose default lets the request through.
+	ErrBlockPageUnusable = errors.New("modsecInspect:blockPageUnusable")
 )
+
+// Block is a sidecar block read whole. The sidecar connection is already released, so the time the
+// client takes to read the page does not hold it.
+type Block struct {
+	StatusCode int
+	Header     http.Header
+	Page       []byte
+}
 
 // Inspect copies req to the CRS sidecar and classifies its status. It never writes the client response.
 //
 //   - nil, nil: allow (sidecar 2xx). The caller continues to next.
-//   - resp, nil: block (sidecar 3xx or 4xx). The caller sends it with WriteBlock, which closes it.
-//   - nil, err: ErrUnavailable, ErrGateSkip, ErrBodyTooLarge, wafhop.ErrBodyReadTimeout,
-//     wafhop.ErrClientDisconnected, or wafhop.ErrClientBodyRead.
+//   - block, nil: block (sidecar 3xx or 4xx). The caller sends it with WriteBlock.
+//   - nil, err: ErrUnavailable, ErrBlockPageUnusable, ErrGateSkip, ErrBodyTooLarge,
+//     wafhop.ErrBodyReadTimeout, wafhop.ErrClientDisconnected, or wafhop.ErrClientBodyRead.
 //
 // Any body is read before admission, with or without Content-Length. ctrl is the inbound request's
 // response controller: a body without Content-Length is read under modsecBodyReadTimeout, and
 // ctrl cuts that read when the deadline fires (nil falls back to closing the body, which cuts HTTP/2 only).
-func (c *Client) Inspect(req *http.Request, ctrl *http.ResponseController) (*http.Response, error) {
+func (c *Client) Inspect(req *http.Request, ctrl *http.ResponseController) (*Block, error) {
 	var body []byte
 	if wafhop.HasBody(req) {
 		read, err := wafhop.ReadBody(req, c.bodyLimit, wafhop.RejectOverLimit, ctrl, c.bodyReadTimeout)
@@ -82,46 +95,63 @@ func (c *Client) Inspect(req *http.Request, ctrl *http.ResponseController) (*htt
 		return nil, fmt.Errorf("%w: %s", ErrUnavailable, err.Error())
 	}
 
+	// Release every sidecar response here, before the bouncer writes to the client.
+	defer wafhop.ReleaseResponse(resp)
+
 	switch {
 	case resp.StatusCode >= 300 && resp.StatusCode < 500:
+		block, err := c.readBlock(req, resp)
+		if errors.Is(err, wafhop.ErrClientDisconnected) {
+			return nil, err
+		}
+		// The sidecar gave its verdict, also when its page is unusable.
 		c.gate.Record(ticket, true)
-		return resp, nil
+		return block, err
 	case resp.StatusCode >= 500:
-		c.closeSidecarBody(resp.Body)
 		c.gate.Record(ticket, false)
 		logger.Debounced(c.log, slog.LevelError, 5*time.Second, MsgUnavailable, "host", sidecarLogHost(c.modsecURL), "reason", "status", "statusCode", resp.StatusCode)
 		return nil, fmt.Errorf("%w: sidecar status %d", ErrUnavailable, resp.StatusCode)
 	default:
-		c.closeSidecarBody(resp.Body)
 		c.gate.Record(ticket, true)
-		return nil, nil //nolint:nilnil // a nil response with a nil error is the allow verdict
+		return nil, nil //nolint:nilnil // a nil block with a nil error is the allow verdict
 	}
 }
 
-// WriteBlock copies a sidecar block to the visitor and closes it: end-to-end headers except Server,
-// the status, then the page ModSecurity produced. A header already on rw keeps its value unless the
-// sidecar sends the same name. Cache-Control defaults to no-cache, no-store, so a cache in front of
-// Traefik does not store the block; a Cache-Control the sidecar sends replaces it.
-func WriteBlock(rw http.ResponseWriter, resp *http.Response) {
-	defer func() { _ = resp.Body.Close() }()
+// readBlock reads the sidecar's block page whole.
+// A client that leaves meanwhile is wafhop.ErrClientDisconnected; any other failure is ErrBlockPageUnusable.
+func (c *Client) readBlock(req *http.Request, resp *http.Response) (*Block, error) {
+	page, err := wafhop.ReadResponseBody(resp)
+	if err != nil {
+		if wafhop.IsInboundCanceled(req, err) {
+			return nil, wafhop.ErrClientDisconnected
+		}
+		logger.Debounced(c.log, slog.LevelWarn, 5*time.Second, MsgBlockPageUnusable, "host", sidecarLogHost(c.modsecURL), "statusCode", resp.StatusCode, "error", err)
+		return nil, fmt.Errorf("%w: %s", ErrBlockPageUnusable, err.Error())
+	}
+	// A page the sidecar sent chunked has no Content-Length. HEAD and 304 carry no page: the sidecar's value stays.
+	if req.Method != http.MethodHead && resp.StatusCode != http.StatusNotModified {
+		resp.Header.Set("Content-Length", strconv.Itoa(len(page)))
+	}
+	return &Block{StatusCode: resp.StatusCode, Header: resp.Header, Page: page}, nil
+}
+
+// WriteBlock sends a sidecar block to the visitor: end-to-end headers except Server, the status, then
+// the page ModSecurity produced. A header already on rw keeps its value unless the sidecar sends the
+// same name. Cache-Control defaults to no-cache, no-store, so a cache in front of Traefik does not store
+// the block; a Cache-Control the sidecar sends replaces it. The error is the failed write to the visitor.
+func WriteBlock(rw http.ResponseWriter, block *Block) error {
 	dst := rw.Header()
 	dst.Set("Cache-Control", "no-cache, no-store")
-	for name := range resp.Header {
+	for name := range block.Header {
 		dst.Del(name)
 	}
-	wafhop.CopyEndToEndHeaders(dst, resp.Header, "Server")
-	rw.WriteHeader(resp.StatusCode)
-	_, _ = io.Copy(rw, resp.Body)
-}
-
-// closeSidecarBody drains leftover sidecar bytes and closes the body so the HTTP slot can be reused.
-func (c *Client) closeSidecarBody(body io.ReadCloser) {
-	if _, errDrain := io.Copy(io.Discard, io.LimitReader(body, sidecarBodyDrainLimit)); errDrain != nil {
-		c.log.Debug("modsecInspect:drainBody", "error", errDrain)
+	wafhop.CopyEndToEndHeaders(dst, block.Header, "Server")
+	rw.WriteHeader(block.StatusCode)
+	if len(block.Page) == 0 {
+		return nil
 	}
-	if errClose := body.Close(); errClose != nil {
-		c.log.Debug("modsecInspect:closeBody", "error", errClose)
-	}
+	_, err := rw.Write(block.Page) //nolint:gosec // G705 the page is the block page ModSecurity asks to serve
+	return err
 }
 
 // transportCause is the transport error without the request URL. The URL carries the visitor's path

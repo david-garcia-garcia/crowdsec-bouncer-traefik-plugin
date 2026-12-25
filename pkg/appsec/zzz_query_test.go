@@ -15,6 +15,7 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	logger "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/wafhop"
 )
 
 // Test_appsecQuery_clientDisconnected is a regression for
@@ -190,7 +191,7 @@ func Test_appsecQuery_emptyForbiddenErrors(t *testing.T) {
 func Test_appsecQuery_oversizedOKResponsePasses(t *testing.T) {
 	appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		rw.WriteHeader(http.StatusOK)
-		_, _ = io.WriteString(rw, strings.Repeat("x", int(appsecResponseBodyLimit)+1))
+		_, _ = io.WriteString(rw, strings.Repeat("x", wafhop.ResponseBodyLimit+1))
 	}))
 	defer appsecServer.Close()
 	appsecURL, _ := url.Parse(appsecServer.URL)
@@ -446,7 +447,7 @@ func Test_appsecQuery_uriIsOriginForm(t *testing.T) {
 func Test_appsecQuery_oversizedForbiddenResponseBlocks(t *testing.T) {
 	appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		rw.WriteHeader(http.StatusForbidden)
-		_, _ = io.WriteString(rw, strings.Repeat("x", int(appsecResponseBodyLimit)+1))
+		_, _ = io.WriteString(rw, strings.Repeat("x", wafhop.ResponseBodyLimit+1))
 	}))
 	defer appsecServer.Close()
 	appsecURL, _ := url.Parse(appsecServer.URL)
