@@ -28,7 +28,7 @@ Expected conflicts, all small: the separate write-deadline change (the write cal
 In progress. 0 items remain.
 
 Priority: P2 — it affects deployments whose sidecar serves large pages; small pages do not trigger it
-Reviewed head: 3a1ace58
+Reviewed head: 5b6be632
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -91,7 +91,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 1 added / 1 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 3a1ace58afd691f76fed3ef6957181658560e247 | Card must match the branch you measured |
+| Reviewed head | 5b6be632851d3719aa0f9450c02065b921b30506 | Card must match the branch you measured |
 
 ### Stored data model
 None.
