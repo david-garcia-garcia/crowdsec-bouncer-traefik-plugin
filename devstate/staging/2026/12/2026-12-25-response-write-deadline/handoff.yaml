@@ -1,0 +1,16 @@
+issueKey: 2026-12-25-response-write-deadline
+jobName: 2026-12-25-response-write-deadline
+issueHost: local
+issueRef: none
+prHost: github
+ciHost: github
+repoSlug: crowdsec-bouncer-traefik-plugin
+destBranch: master
+qualify: qualified
+src: 275c8f58006bf1c7
+localTests: none
+requirement: requirement.md
+comments: none
+explore: none
+change: none
+pr: none
