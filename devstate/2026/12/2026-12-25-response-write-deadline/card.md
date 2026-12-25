@@ -10,7 +10,7 @@ Priority: P2 — a few clients can hold memory on a proxy that does not set `wri
 ## Implementation
 All responses of the plugin go through one writer, `pkg/answerwriter`, built in `Bouncer.ServeHTTP`. It sets a write deadline when the response starts, flushes the response inside it, and clears it so the connection can be reused. The request passed to the application gets the original writer and has no such limit.
 
-The limit is `bouncerResponseWriteTimeout`, `30s` by default. A shorter Traefik `writeTimeout`, on the entry point or on the router, still applies. Pages of up to 4 KB keep their `Content-Length`.
+The limit is `bouncerResponseWriteTimeout`, `5s` by default. A shorter Traefik `writeTimeout`, on the entry point or on the router, still applies. Pages of up to 4 KB keep their `Content-Length`.
 
 Tested: a client that stops reading, a second request on the same connection after the deadline, and a slow response of the application, over HTTP/1.1 and HTTP/2, compiled and under Yaegi v0.16.3. In Traefik v3.8.3 with a 3 s limit, 100 to 200 stalled requests on each kind of page (AppSec, ModSecurity, ban, captcha) ended after 3 s.
 
@@ -23,9 +23,9 @@ Not covered by the limit:
 A parallel change to how AppSec and ModSecurity responses are read touches the same lines of `handleAppsecResponseServeHTTP`. Expect a small conflict there; neither pull request needs the other.
 
 ## What this changes
-**Operators.** New setting `bouncerResponseWriteTimeout` (`30s`, per router, cannot be turned off). A client that needs more than 30 seconds to download a page of the plugin is now cut; raise the setting for large pages. New WARN `client did not receive the response before the write deadline; response cut`, at most every 5 seconds. A client that closes the connection is now logged at DEBUG, not WARN (AppSec and ban page) or INFO (captcha page).
+**Operators.** New setting `bouncerResponseWriteTimeout` (`5s`, per router, cannot be turned off). A client that needs more than 5 seconds to receive a page of the plugin is now cut; raise the setting for large pages. A response that is cut gets `w=timeout` or `w=closed` in its verdict header, only in the access log; the plugin logs nothing about it.
 **Admin users.** None.
-**Developers.** A new step that answers a request goes in `answerRequest`. It gets its response controller from `answerwriter.Controller(rw)` and does not log client write errors.
+**Developers.** A new step that answers a request goes in `answerRequest`. It gets its response controller from `answerwriter.Controller(rw)` and does not handle client write errors.
 **End users.** None.
 
 ## Merge readiness
