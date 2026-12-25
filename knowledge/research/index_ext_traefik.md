@@ -39,3 +39,8 @@ description: How the Traefik entry point normalizes, sanitizes, and filters the 
 priority: normal
 local: ext_traefik_plugins_body-read-deadline/
 description: Whether a plugin's ResponseController read deadline reaches the client connection through Traefik's writer chain per protocol, the read deadlines Traefik sets itself, and the HTTP/1.1 cut measured per Traefik version.
+
+## Plugin response write deadline
+priority: normal
+local: ext_traefik_plugins_response-write-deadline/
+description: How a plugin's write deadline combines with Traefik's entrypoint and router writeTimeout, why the final flush matters, and which Traefik versions and HTTP/2 cases cut a stalled client.
