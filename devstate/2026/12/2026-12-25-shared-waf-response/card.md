@@ -25,17 +25,17 @@ Expected conflicts, all small: the separate write-deadline change (the write cal
 **End users.** A slow client gets the whole block page.
 
 ## Merge readiness
-In progress. 0 items remain.
+Ready for review. 0 items remain.
 
 Priority: P2 — it affects deployments whose sidecar serves large pages; small pages do not trigger it
-Reviewed head: e088d3aa
+Reviewed head: 478d17b3
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
-| Overall readiness | 1/6 | Not ready |
-| CI proof | 1/6 | not seen |
+| Overall readiness | 6/6 | Ready |
+| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51749362204 |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -45,7 +45,7 @@ Owner decision: Required. See Explore Decisions.
 | Branch | 2026-12-25-shared-waf-response pushed | `git` |
 | OpenSpec | read-waf-response-before-relay | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/289 | pr-host |
-| CI | not seen | caller omitted CI snapshot |
+| CI | build 51749362204 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51749362204 | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51749362204 |
 | Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
@@ -66,7 +66,7 @@ None.
 None.
 
 ## How this fits together
-Ticket 2026-12-25-shared-waf-response on branch 2026-12-25-shared-waf-response targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/289; CI not seen.
+Ticket 2026-12-25-shared-waf-response on branch 2026-12-25-shared-waf-response targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/289; CI build 51749362204 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51749362204.
 
 ## Explore Decisions
 | Question | Rank | Decision | By |
@@ -95,7 +95,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 2 added / 2 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | e088d3aaddd478cb3a304dbced624da869d60eb8 | Card must match the branch you measured |
+| Reviewed head | 478d17b333294c5bc92f5ee8575fcf3d8e6baf11 | Card must match the branch you measured |
 
 ### Stored data model
 None.
