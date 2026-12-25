@@ -16,7 +16,7 @@ _Avoid_: remediation response (an error is not one), the response of `next`, blo
 - Pass the original `rw` to `next` and to `enableFullDuplexForUnreadClientBody`, never the Writer.
 - Build a response controller inside a step with `answerwriter.Controller(rw)`, not `http.NewResponseController(rw)`: under Yaegi `net/http` does not see an `Unwrap` method of an interpreted type.
 - Do not look for a client write error at the write site: `Write` never fails, and `Finish` reports the cut.
-- Set headers before the body. The first 4096 bytes are held, so a small body gets its `Content-Length`; do not set it by hand.
+- Set headers before the status. The flush makes a small HTTP/1.1 response chunked unless the step sets `Content-Length`.
 
 ## Pattern snippet
 

@@ -7,7 +7,7 @@
 
 ## 2. Writer
 
-- [x] 2.1 Add `pkg/answerwriter`; test the deadline choice, the flush, the cleared deadline, `Content-Length`, and a writer without deadlines
+- [x] 2.1 Add `pkg/answerwriter`; test the order of the calls, the flush, the cleared deadline, and a writer without deadlines
 - [x] 2.2 Use it in `Bouncer.ServeHTTP`, read the original writer for the request-body controllers, and mark a cut response in the verdict header; verify with the bouncer tests
 - [x] 2.3 Test through `New` and `ServeHTTP`, natively and under Yaegi, over HTTP/1.1 and HTTP/2: a stalled client is released, a kept-alive connection works after the deadline, a response of `next` longer than the deadline is not cut
 - [x] 2.4 Run the plugin in Traefik v3.8.3 against stalled clients, with and without Traefik `writeTimeout`

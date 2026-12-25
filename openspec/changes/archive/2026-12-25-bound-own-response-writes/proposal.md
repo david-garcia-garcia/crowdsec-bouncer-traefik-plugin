@@ -7,7 +7,7 @@ The plugin writes its own responses (ban page, captcha page and redirects, relay
 ## What Changes
 
 - Every response the plugin writes itself gets a write deadline, `bouncerResponseWriteTimeout`, `5s` by default.
-- A shorter Traefik `writeTimeout`, on the entrypoint or on the router, still applies.
+- For these responses the setting replaces the `writeTimeout` of Traefik.
 - A response that is cut gets `w=timeout` or `w=closed` in its verdict header, for the access log. The plugin logs nothing.
 - Requests passed to the application are not touched.
 

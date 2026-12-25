@@ -10,7 +10,7 @@ Priority: P2 — a few clients can hold memory on a proxy that does not set `wri
 ## Implementation
 All responses of the plugin go through one writer, `pkg/answerwriter`, built in `Bouncer.ServeHTTP`. It sets a write deadline when the response starts, flushes the response inside it, and clears it so the connection can be reused. The request passed to the application gets the original writer and has no such limit.
 
-The limit is `bouncerResponseWriteTimeout`, `5s` by default. A shorter Traefik `writeTimeout`, on the entry point or on the router, still applies. Pages of up to 4 KB keep their `Content-Length`.
+The limit is `bouncerResponseWriteTimeout`, `5s` by default. For these responses it replaces the `writeTimeout` of Traefik. Small pages are sent chunked over HTTP/1.1.
 
 Tested: a client that stops reading, a second request on the same connection after the deadline, and a slow response of the application, over HTTP/1.1 and HTTP/2, compiled and under Yaegi v0.16.3. In Traefik v3.8.3 with a 3 s limit, 100 to 200 stalled requests on each kind of page (AppSec, ModSecurity, ban, captcha) ended after 3 s.
 

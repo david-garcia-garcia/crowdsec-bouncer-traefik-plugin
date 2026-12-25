@@ -23,17 +23,12 @@ Every response the bouncer writes itself (ban page, captcha page and redirects, 
 - **AND** the application streams its response for longer than `bouncerResponseWriteTimeout`
 - **THEN** the client receives the whole response
 
-#### Scenario: A small response keeps its Content-Length
-- **WHEN** the bouncer writes a body of at most 4096 bytes that sets no `Content-Length`
-- **THEN** the response carries `Content-Length` with the size of the body
+### Requirement: The write deadline replaces the one of Traefik
+The write deadline SHALL be `bouncerResponseWriteTimeout` from the start of the response. It SHALL be set after the status, so it replaces the `writeTimeout` of the entrypoint or of the router for that response.
 
-### Requirement: The shortest write limit wins
-The write deadline SHALL be the earliest of `bouncerResponseWriteTimeout` from the start of the response and the limit Traefik put on the request: the context deadline when there is one, otherwise the start of `ServeHTTP` plus `WriteTimeout` of the `*http.Server` in the context when that is more than 0. A context deadline that has passed SHALL be ignored. A server limit that has passed SHALL be left on the connection as it is.
-
-#### Scenario: A shorter Traefik limit still applies
-- **WHEN** the entrypoint or the router sets a `writeTimeout` shorter than `bouncerResponseWriteTimeout`
-- **AND** the client stops reading a response of the bouncer
-- **THEN** the request ends at the Traefik limit
+#### Scenario: A router with its own writeTimeout
+- **WHEN** the client writer sets a write deadline of its own on `WriteHeader`
+- **THEN** the deadline of the bouncer is set after it
 
 ### Requirement: A cut response is marked in the verdict header
 When an own response does not reach the client whole and carries the header named by `bouncerRemediationHeadersCustomName`, the bouncer SHALL append `,w=timeout` to its value when the write deadline had passed, and `,w=closed` otherwise. The client's headers are already sent, so the member is only for the access log. The bouncer MUST NOT add the header to a response that has none, and MUST NOT log the cut.

@@ -48,7 +48,7 @@ func TestFinishOwnAnswer_CutIsInTheVerdictHeader(t *testing.T) {
 			b := &Bouncer{log: log, banTemplate: page, remediationStatusCode: http.StatusForbidden, remediationCustomHeader: tc.header}
 			client := &failingClient{httptest.NewRecorder(), tc.err}
 			httpReq := httptest.NewRequest(http.MethodGet, "/", nil)
-			answer := answerwriter.New(client, httpReq, time.Minute)
+			answer := answerwriter.New(client, time.Minute)
 			b.handleBanServeHTTP(answer, clientrequest.New(httpReq, "192.0.2.1", nil), "", headerReasonLAPI, "CAPI")
 			b.finishOwnAnswer(answer)
 

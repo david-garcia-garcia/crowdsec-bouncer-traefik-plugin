@@ -173,7 +173,7 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 	}
 
 	// Everything the plugin answers itself goes through answer. next gets the original writer.
-	answer := answerwriter.New(rw, httpReq, b.responseWriteTimeout)
+	answer := answerwriter.New(rw, b.responseWriteTimeout)
 
 	// prepare client request
 	remoteIP, ipAddr, err := ip.GetRemoteIP(httpReq, b.trustedHops, b.forwardedCustomHeader, b.forwardedHeadersInsecure)

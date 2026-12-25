@@ -515,7 +515,7 @@ A ban never carries `Retry-After`, not even with 429: the time left on a CrowdSe
 
 Longest time a client may take to receive a response the plugin writes itself: a ban page, a captcha page or redirect, an AppSec page or challenge, a ModSecurity block, or an error. It counts from the start of the response, not from the start of the request. When it ends, the connection is closed (HTTP/1.1) or the stream is reset (HTTP/2), and the request is released. It cannot be turned off. Raise it when slow clients need longer to download a large page.
 
-Requests that reach your application are never cut by this setting. To bound those too, set Traefik's [`writeTimeout`](https://doc.traefik.io/traefik/reference/install-configuration/entrypoints/) on the entry point; Traefik sets no limit by default. When the `writeTimeout` of the entry point or of the router is shorter than this setting, the shorter one applies.
+Requests that reach your application are never cut by this setting. To bound those too, set Traefik's [`writeTimeout`](https://doc.traefik.io/traefik/reference/install-configuration/entrypoints/) on the entry point; Traefik sets no limit by default. For the responses of the plugin, this setting replaces that `writeTimeout`, even a shorter one.
 
 What it does not cover:
 
@@ -523,7 +523,6 @@ What it does not cover:
 - An HTTP/2 client that announces a large window and then stops reading its TCP connection is not cut, because the stream reset waits for that same connection. Traefik's entry point `writeTimeout` does not cut it either (measured on v3.8.3).
 - An HTTP/1.1 client that is still sending a request body of up to 256 KiB gets the response only when the body has arrived. A client that never finishes sending it is released by the entry point `readTimeout` of Traefik, not by this setting, and a client that needs longer than this setting to finish gets no response: the connection is closed.
 - It needs Traefik v3.7.17 or later. On v3.7.11 and v3.7.16 the response is written without a limit (measured).
-- A router with `writeTimeout: 0` on an entry point that sets one still follows the entry point for the responses of the plugin.
 
 A response that does not reach the client whole is marked in the access log, not in the log of the plugin: the verdict header gets `w=timeout` or `w=closed`. See [See the verdict in access logs](how-to/verdict-in-access-logs.md).
 
