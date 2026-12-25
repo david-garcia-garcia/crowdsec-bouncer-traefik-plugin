@@ -17,8 +17,8 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: 0e584adb
-Owner decision: None.
+Reviewed head: 72e9f189
+Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
@@ -51,7 +51,10 @@ None.
 Ticket 2026-12-25-shared-waf-response on branch 2026-12-25-shared-waf-response targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/289; CI not seen.
 
 ## Explore Decisions
-None.
+| Question | Rank | Decision | By |
+| --- | --- | --- | --- |
+| What does ModSec answer when the block page is over the cap, or the sidecar fails in the middle of it? | bounded asked — one call site (`serveModSec`), enumerated; requirement Desired lines 3 and 4 | assumed — the block stands and the visitor gets the plugin's ban page (`bouncerRemediationStatusCode`, reason `MODSEC`, header `a=ban,r=modsec`), with one debounced WARN. The failure action does not apply: the sidecar's status is the verdict, and the default `passthrough` would let a request through that CRS blocked. | explore |
+
 
 ## Findings
 None.
@@ -66,7 +69,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | none | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 0e584adb2045d3866b7d80736871cee414c772e7 | Card must match the branch you measured |
+| Reviewed head | 72e9f189382d51df2fdb01e770bb70086aec9fcf | Card must match the branch you measured |
 
 ### Stored data model
 None.

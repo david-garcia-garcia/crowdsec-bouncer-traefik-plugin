@@ -1,4 +1,4 @@
-# AppSec and ModSec read the WAF response through one rule, and release the WAF connection before writing to the client
+# AppSec and ModSec read the WAF response the same way, and release the WAF connection before writing to the client
 
 Hardening of the two WAF legs. AppSec and ModSec handle the WAF's response through shared code (`pkg/wafhop` is the natural owner; explore decides). Both read the response whole under a cap, release the WAF connection, and only then write to the client.
 
@@ -16,5 +16,7 @@ Asked:
 - A client that left is not a WAF failure.
 - Visitors keep the page and headers they get today for a normal ModSec block, HEAD and redirects included, with a correct `Content-Length`.
 - No new public setting unless explore shows it is needed.
+
+Clarified by the requester: the required outcome is symmetry. Shared code is optional, only where it reads naturally as one thing; the rest may stay as two parallel paths of the same shape.
 
 Out of scope: write deadlines and flushes on the plugin's own responses (separate change). The client write stays in one function per path so a caller can wrap it.

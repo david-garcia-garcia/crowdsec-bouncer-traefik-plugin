@@ -7,12 +7,11 @@ Units:
 - `pkg/wafhop` — rules both WAF legs share for the request side (`body.go`, `header.go`). It never sees the client's `ResponseWriter`.
 - `pkg/appsec/query.go` — `readCappedAppsecBody` (1 MiB), `drainResponse` (reads any leftover to the end), JSON envelope.
 - `pkg/modsecurity/inspect.go` — `Inspect` returns the open sidecar response; `WriteBlock` copies it to the client; `closeSidecarBody` drains 256 KiB on 2xx and 5xx.
-- `pkg/bouncer/bouncer_serve_waf.go` — answers both WAF legs share. The bouncer owns `rw`.
 - `pkg/bouncer/bouncer_serve_appsec_verdict.go` — `handleAppsecResponseServeHTTP` relays the envelope's page.
 
 ```
 WAF ──▶ leg reads whole, cap 1 MiB ──▶ WAF connection back in the pool ──▶ bouncer writes to the client
-        wafhop (shared)                 wafhop (shared)                     bouncer_serve_waf.go (shared)
+        wafhop (shared)                 wafhop (shared)                     one write path per leg, same steps
 ```
 
 Call sites (roots searched: `pkg/`, `zzz_*`, `tests/`): `WriteBlock` 1 in product code and 1 test helper; `Inspect` 1 and its tests; `readCappedAppsecBody` 1; `appsec.drainResponse` 1; `closeSidecarBody` 2.
@@ -30,11 +29,10 @@ Outside facts: in-tree and the probe above; no new research.
 
 - Read side, shared in `pkg/wafhop/response.go`: `ReadResponseBody` (whole, under `ResponseBodyLimit`, 1 MiB) and `ReleaseResponse` (drain at most 256 KiB, then close). Both legs defer the release right after the call, so it always runs before the bouncer writes.
 - `Inspect` returns `*modsecurity.Block` (status, headers, page in memory) in place of an open `*http.Response`.
-- Write side, shared in `pkg/bouncer/bouncer_serve_waf.go`, because the bouncer owns `rw`: `setWAFHeaders` (no-store default, WAF headers replace ours, no hop-by-hop) and `writeWAFPage` (`Content-Length`, status, body, write-error log).
-- Not shared, because the semantics differ: cookies and `Secure`, the `Content-Type` default and the status clamp (only AppSec has them); which side wins on the remediation header (AppSec relay: the plugin; ModSec block: the sidecar, by spec).
+- Write side, one path per leg with the same steps: no-store default, the WAF's end-to-end headers, `Content-Length`, status, page, a WARN when the write fails. Not merged: AppSec adds cookies, a `Content-Type` default and a status clamp, and its remediation header wins over the envelope's, while on ModSec the sidecar's wins by spec. One function would need a flag for each of those.
 - A ModSec block whose page is over the cap or breaks in the middle stays a block and gets the plugin's ban page.
 - `pkg/lapi` keeps its own `drainResponse`: it is not a WAF leg.
-- Rejected: a shared JSON-or-page reader (AppSec's body carries the verdict, ModSec's status does); streaming with a separate connection budget (keeps the client in control of a WAF connection); a public cap setting (a block page is a few hundred bytes with stock CRS).
+- Rejected: a common response type or relay function for both legs; a shared JSON-or-page reader (AppSec's body carries the verdict, ModSec's status does); streaming with a separate connection budget (keeps the client in control of a WAF connection); a public cap setting (a block page is a few hundred bytes with stock CRS).
 
 Live contract: `core_plugin_wafhop_shared-response` (new), `core_plugin_modsecurity_inspect` (changed).
 

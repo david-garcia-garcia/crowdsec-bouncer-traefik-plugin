@@ -18,8 +18,8 @@ Measured on Traefik v3.8.3 with a 1.1 MB block page: 140 stalled clients made an
 
 ## Desired
 - Change name: `read-waf-response-before-relay`.
-- Both legs read the WAF response through one shared unit: whole, under a cap, with the WAF connection released before the client write starts.
-- The write side is shared where the two legs do the same thing.
+- Both legs are symmetric: each reads the WAF response whole, under a cap, releases the WAF connection, and only then writes to the client.
+- Shared code is optional: only what reads naturally as one thing. The rest may stay as two parallel paths of the same shape.
 - A ModSec block over the cap stays a block, and what the visitor gets is documented.
 - A sidecar that fails in the middle of the body is handled before anything is sent to the client, consistently with AppSec.
 - A client that left is not a WAF failure.
