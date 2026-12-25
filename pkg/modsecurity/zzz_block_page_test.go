@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/admission"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
@@ -152,6 +153,27 @@ func TestWriteBlock_contentLengthAndPage(t *testing.T) {
 		if tt.path == "/redirect" && res.Header.Get("Location") != "/denied" {
 			t.Errorf("Location=%q want /denied", res.Header.Get("Location"))
 		}
+	}
+}
+
+// A visitor who takes longer than modsecHttpTimeout to read the page still gets all of it.
+func TestInspect_pageOutlivesModsecHTTPTimeout(t *testing.T) {
+	sidecar := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+		rw.WriteHeader(http.StatusForbidden)
+		_, _ = rw.Write([]byte(strings.Repeat("x", wafhop.ResponseBodyLimit)))
+	}))
+	defer sidecar.Close()
+	cfg := testModsecConfig(sidecar.URL)
+	cfg.ModsecHTTPTimeout = "500ms"
+	client := newTestClient(t, cfg)
+	block, err := client.Inspect(getRequest("http://example.com/"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(600 * time.Millisecond)
+	rw := httptest.NewRecorder()
+	if err := WriteBlock(rw, block); err != nil || rw.Body.Len() != wafhop.ResponseBodyLimit {
+		t.Fatalf("err=%v page=%d bytes want %d", err, rw.Body.Len(), wafhop.ResponseBodyLimit)
 	}
 }
 

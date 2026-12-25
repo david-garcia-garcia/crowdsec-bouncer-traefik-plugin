@@ -17,7 +17,7 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: a25a6144
+Reviewed head: 82c2c876
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -35,7 +35,7 @@ Owner decision: Required. See Explore Decisions.
 | OpenSpec | read-waf-response-before-relay | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/289 | pr-host |
 | CI | not seen | caller omitted CI snapshot |
-| Local tests | none | handoff.yaml localTests |
+| Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
 ## Specs
@@ -72,7 +72,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 1 added / 1 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | a25a61441376adfac3f573f065607a98150a4242 | Card must match the branch you measured |
+| Reviewed head | 82c2c876bbef35273b8bb0d35305de3f817f1a25 | Card must match the branch you measured |
 
 ### Stored data model
 None.
