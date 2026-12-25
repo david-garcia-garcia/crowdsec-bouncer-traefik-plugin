@@ -4,3 +4,8 @@
 phase: prepare
 verdict: in progress
 head: 5daa2ae18932e810bfc025067f2869bd81e5cc38
+
+## explore (2026-12-25)
+phase: explore
+verdict: in progress
+head: 830e1e81f5fbd02bcea471999dbbd4d767d179c4

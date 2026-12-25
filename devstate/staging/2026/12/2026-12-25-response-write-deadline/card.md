@@ -17,8 +17,8 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: 5daa2ae1
-Owner decision: None.
+Reviewed head: 830e1e81
+Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
@@ -51,7 +51,10 @@ None.
 Ticket 2026-12-25-response-write-deadline on branch 2026-12-25-response-write-deadline targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/290; CI not seen.
 
 ## Explore Decisions
-None.
+| Question | Rank | Decision | By |
+| --- | --- | --- | --- |
+| What happens to an HTTP/2 client that opens a large window and never reads the TCP connection? | additive asked — no contract moves; Desired 2 | assumed — not cut. The stream reset waits for the same blocked connection, and Traefik's own entrypoint `writeTimeout` does not cut it either (measured). The docs name this limit and recommend a concurrency limit per client. | explore |
+
 
 ## Findings
 None.
@@ -66,7 +69,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | none | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 5daa2ae18932e810bfc025067f2869bd81e5cc38 | Card must match the branch you measured |
+| Reviewed head | 830e1e81f5fbd02bcea471999dbbd4d767d179c4 | Card must match the branch you measured |
 
 ### Stored data model
 None.

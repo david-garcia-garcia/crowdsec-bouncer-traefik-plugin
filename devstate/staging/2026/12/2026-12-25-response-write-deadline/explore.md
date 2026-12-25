@@ -16,7 +16,7 @@ ServeHTTP(rw) -- answer := answerwriter over rw --> steps(answer) -- true --> an
 ## Decisions
 - Chosen: a writer in its own package that wraps the client writer for the plugin's steps only. It arms the deadline when the response starts, not when the request arrives, so a slow AppSec, captcha or ModSecurity call does not consume it. `next` receives the original writer.
 - Chosen: `Finish` flushes inside the deadline, then clears it. A failed response keeps its deadline: the connection or stream is not reused.
-- Chosen: the writer holds up to 2,048 bytes, as `net/http` does, so a small response keeps the `Content-Length` that the flush would otherwise replace by chunks.
+- Chosen: the writer holds up to 4,096 bytes, the most `net/http` holds (2,048 on HTTP/1.1, 4,096 on HTTP/2), so a small response keeps the `Content-Length` that the flush would otherwise replace by chunks.
 - Chosen: the deadline is the earliest of the setting, the router `writeTimeout` (context deadline) and the entrypoint `writeTimeout` (server in the context, counted from the start of `ServeHTTP`). It is set after `WriteHeader`, because the router arms its own there.
 - Chosen: one log line, in the bouncer. The write sites stop logging client write errors.
 - Rejected: a deadline around each write site. Five sites and two packages would each need the flush and the log.
