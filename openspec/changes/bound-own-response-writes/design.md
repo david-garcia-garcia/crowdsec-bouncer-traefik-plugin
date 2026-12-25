@@ -21,4 +21,5 @@
 - HTTP/2 with a blocked TCP connection is not cut: the stream reset waits for the same connection. Traefik's entrypoint `writeTimeout` has the same limit. Documented.
 - A burst of responses still needs the memory of all of them at once. The docs recommend a concurrency limit.
 - A page that a slow client needs more than 30 seconds to download is cut. The setting can be raised.
+- On HTTP/1.1, `net/http` reads the rest of a small request body (up to 256 KiB) before it sends the response, inside the write deadline. A client that finishes its upload after the deadline loses the page it would have received; the request ends at the same moment as without the deadline. Reading that body in the plugin first would change how `Expect: 100-continue` requests are answered, so this is documented instead.
 - `compress` in front of the plugin compresses pages under its minimum size, because of the flush.

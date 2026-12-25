@@ -521,10 +521,11 @@ What it does not cover:
 
 - It does not limit how many responses are written at once. A burst of large pages needs the memory of all of them until each one is read or cut. Limit the simultaneous requests per client in front of the plugin, for example with Traefik's [`inFlightReq`](https://doc.traefik.io/traefik/reference/routing-configuration/http/middlewares/inflightreq/) middleware.
 - An HTTP/2 client that announces a large window and then stops reading its TCP connection is not cut, because the stream reset waits for that same connection. Traefik's entry point `writeTimeout` does not cut it either (measured on v3.8.3).
+- An HTTP/1.1 client that is still sending a request body of up to 256 KiB gets the response only when the body has arrived. A client that never finishes sending it is released by the entry point `readTimeout` of Traefik, not by this setting, and a client that needs longer than this setting to finish gets no response: the connection is closed.
 - It needs Traefik v3.7.17 or later. On v3.7.11 and v3.7.16 the response is written without a limit (measured).
 - A router with `writeTimeout: 0` on an entry point that sets one still follows the entry point for the responses of the plugin.
 
-A cut response logs a WARN, `client did not read the response before the write deadline; response cut`, at most once every 5 seconds. A client that closes the connection first is logged at DEBUG.
+A cut response logs a WARN, `client did not receive the response before the write deadline; response cut`, at most once every 5 seconds. A client that closes the connection first is logged at DEBUG.
 
 #### `bouncerTraceHeadersCustomName`
 

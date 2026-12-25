@@ -36,7 +36,7 @@ The write deadline SHALL be the earliest of `bouncerResponseWriteTimeout` from t
 - **THEN** the request ends at the Traefik limit
 
 ### Requirement: An expired response write is one debounced WARN
-When writing an own response fails after its deadline, the bouncer SHALL log `client did not read the response before the write deadline; response cut` at WARN through `logger.Debounced` with a 5 second window, with attrs `ip`, `method`, `host`, `path`, `timeout` (the time the response was allowed), and `error`. The line MUST NOT carry the query string.
+When writing an own response fails after its deadline, the bouncer SHALL log `client did not receive the response before the write deadline; response cut` at WARN through `logger.Debounced` with a 5 second window, with attrs `ip`, `method`, `host`, `path`, `timeout` (the time the response was allowed), and `error`. The line MUST NOT carry the query string.
 
 #### Scenario: Two expired deadlines in one window log once
 - **WHEN** two responses reach the write deadline within 5 seconds

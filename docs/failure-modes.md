@@ -225,7 +225,7 @@ A misspelled `lapiInstanceName` bans every request of that router with the defau
 
 ## The client stops reading
 
-A client can ask for a page and never read it. Each response the plugin writes itself has [`bouncerResponseWriteTimeout`](configuration.md#bouncerresponsewritetimeout) (default 30 seconds) to reach the client; then the request is released and a WARN `client did not read the response before the write deadline; response cut` is logged, at most every 5 seconds. Responses of your application are not covered: set Traefik's entry point `writeTimeout` for those. Neither limits how many requests run at once; for that, limit the simultaneous requests per client in front of the plugin.
+A client can ask for a page and never read it. Each response the plugin writes itself has [`bouncerResponseWriteTimeout`](configuration.md#bouncerresponsewritetimeout) (default 30 seconds) to reach the client; then the request is released and a WARN `client did not receive the response before the write deadline; response cut` is logged, at most every 5 seconds. Responses of your application are not covered: set Traefik's entry point `writeTimeout` for those. Neither limits how many requests run at once; for that, limit the simultaneous requests per client in front of the plugin.
 
 ## How you notice an outage
 

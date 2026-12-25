@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	msgAnswerWriteExpired = "client did not read the response before the write deadline; response cut"
+	msgAnswerWriteExpired = "client did not receive the response before the write deadline; response cut"
 	msgAnswerClientLeft   = "client closed the connection before the response ended"
 )
 

@@ -32,6 +32,10 @@ ServeHTTP(rw) -- answer := answerwriter over rw --> steps(answer) -- true --> an
   Rank: additive asked — new code; Desired 5
   Decision: resolved — the shortest wins, for the entrypoint and for the router. One case remains: a router with `writeTimeout: 0` on an entrypoint that has one cannot be told apart, so the plugin's responses still follow the entrypoint limit there.
   By: explore
+- Q: What happens to an HTTP/1.1 client that is still sending a small request body when the plugin answers?
+  Rank: additive incidental — a side effect of the deadline
+  Decision: assumed — `net/http` reads a body of up to 256 KiB before it sends the response, so a client that needs longer than the setting to finish gets no page. The request is released when it was before (body complete, or the entrypoint `readTimeout`). Accepted and documented.
+  By: codereview
 - Q: Can the setting be turned off?
   Rank: additive asked — new setting; Desired 4
   Decision: resolved — no, like the other timeouts: a Go duration of more than 0.

@@ -10,6 +10,8 @@ Fetched and measured: 2026-12-25. Pins: `traefik/traefik@v3.8.3`, Go 1.25.6 `src
 - HTTP/2: a timer per stream. `Server.WriteTimeout` arms it at the start of the stream, `SetWriteDeadline` replaces it, and the zero time stops it. When it fires, the server resets that stream only. (`src/net/http/h2_bundle.go` L5959-5961, L6171-6172, L6809-6824)
 - `net/http` buffers a small response and sends it after the handler returns. A handler that clears its deadline without a flush leaves that send unbounded. Measured on v3.8.3 over HTTP/2 with a flow-control window of 0: 1,000 ban pages of 1.3 KB with a 3 s deadline and no flush keep 1,000 goroutines; with the flush inside the deadline, none.
 
+- HTTP/1.1: the first bytes of a response wait until `net/http` has read the rest of a request body of up to 256 KiB. The write deadline does not end that read; `Server.ReadTimeout` does. When the read ends after the write deadline, the response is lost. Measured with a Go server (1 s write deadline): body sent after 2 s, no response at 2 s; body never sent and `ReadTimeout` 3 s, closed at 3 s; body never sent and no `ReadTimeout`, still held at 6 s.
+
 ## Traefik writeTimeout settings
 
 - Entrypoint `transport.respondingTimeouts.writeTimeout` is `http.Server.WriteTimeout`, 0 by default. A plugin reads it from the request context: `http.ServerContextKey` holds the `*http.Server`. (`pkg/server/server_entrypoint_tcp.go` L796-797)
