@@ -32,14 +32,14 @@ A parallel change to how AppSec and ModSecurity responses are read touches the s
 Ready for review. 0 items remain.
 
 Priority: P2 — a few clients can hold memory on a proxy that does not set `writeTimeout`, and a workaround exists
-Reviewed head: 42c307c1
+Reviewed head: 784e8407
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
 | Overall readiness | 6/6 | Ready |
-| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51748549971 |
+| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51749545378 |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -49,12 +49,19 @@ Owner decision: Required. See Explore Decisions.
 | Branch | 2026-12-25-response-write-deadline pushed | `git` |
 | OpenSpec | bound-own-response-writes | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/290 | pr-host |
-| CI | build 51748549971 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51748549971 | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51748549971 |
+| CI | build 51749545378 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51749545378 | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51749545378 |
 | Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
 ## Specs
-None.
+Worktree:
+- [core_plugin_middleware_bouncer](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-response-write-deadline/openspec/changes/archive/2026-12-25-bound-own-response-writes/proposal.md) — modified
+- [core_plugin_middleware_config-validation](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-response-write-deadline/openspec/changes/archive/2026-12-25-bound-own-response-writes/proposal.md) — modified
+
+Completed:
+- [core_plugin_middleware_bouncer](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-response-write-deadline/openspec/specs/core_plugin_middleware_bouncer/spec.md) — modified
+- [core_plugin_middleware_config-validation](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-response-write-deadline/openspec/specs/core_plugin_middleware_config-validation/spec.md) — modified
+
 
 ## Deviations from the ask
 None.
@@ -63,7 +70,7 @@ None.
 None.
 
 ## How this fits together
-Ticket 2026-12-25-response-write-deadline on branch 2026-12-25-response-write-deadline targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/290; CI build 51748549971 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51748549971.
+Ticket 2026-12-25-response-write-deadline on branch 2026-12-25-response-write-deadline targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/290; CI build 51749545378 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/51749545378.
 
 ## Explore Decisions
 | Question | Rank | Decision | By |
@@ -75,14 +82,14 @@ Ticket 2026-12-25-response-write-deadline on branch 2026-12-25-response-write-de
 None.
 
 ## Axis review
-[Standards](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-response-write-deadline/devstate/staging/2026/12/2026-12-25-response-write-deadline/codereview_standards.md) — 0 total, 0 pending, 0 completed
-[Nitpicks](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-response-write-deadline/devstate/staging/2026/12/2026-12-25-response-write-deadline/codereview_nitpicks.md) — 1 total, 0 pending, 1 completed
-[Spec](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-response-write-deadline/devstate/staging/2026/12/2026-12-25-response-write-deadline/codereview_spec.md) — 0 total, 0 pending, 0 completed
-[Scope](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-response-write-deadline/devstate/staging/2026/12/2026-12-25-response-write-deadline/codereview_scope.md) — 0 total, 0 pending, 0 completed
-[Security](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-response-write-deadline/devstate/staging/2026/12/2026-12-25-response-write-deadline/codereview_security.md) — 0 total, 0 pending, 0 completed
-[Performance](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-response-write-deadline/devstate/staging/2026/12/2026-12-25-response-write-deadline/codereview_performance.md) — 0 total, 0 pending, 0 completed
-[Dead](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-response-write-deadline/devstate/staging/2026/12/2026-12-25-response-write-deadline/codereview_dead.md) — 0 total, 0 pending, 0 completed
-[Test coverage](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-response-write-deadline/devstate/staging/2026/12/2026-12-25-response-write-deadline/codereview_coverage.md) — 1 total, 0 pending, 1 completed
+[Standards](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-response-write-deadline/devstate/2026/12/2026-12-25-response-write-deadline/codereview_standards.md) — 0 total, 0 pending, 0 completed
+[Nitpicks](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-response-write-deadline/devstate/2026/12/2026-12-25-response-write-deadline/codereview_nitpicks.md) — 1 total, 0 pending, 1 completed
+[Spec](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-response-write-deadline/devstate/2026/12/2026-12-25-response-write-deadline/codereview_spec.md) — 0 total, 0 pending, 0 completed
+[Scope](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-response-write-deadline/devstate/2026/12/2026-12-25-response-write-deadline/codereview_scope.md) — 0 total, 0 pending, 0 completed
+[Security](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-response-write-deadline/devstate/2026/12/2026-12-25-response-write-deadline/codereview_security.md) — 0 total, 0 pending, 0 completed
+[Performance](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-response-write-deadline/devstate/2026/12/2026-12-25-response-write-deadline/codereview_performance.md) — 0 total, 0 pending, 0 completed
+[Dead](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-response-write-deadline/devstate/2026/12/2026-12-25-response-write-deadline/codereview_dead.md) — 0 total, 0 pending, 0 completed
+[Test coverage](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-response-write-deadline/devstate/2026/12/2026-12-25-response-write-deadline/codereview_coverage.md) — 1 total, 0 pending, 1 completed
 
 
 ## Agent review details
@@ -90,9 +97,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | none | Same list as ## Specs |
+| Specs in this PR | 0 added / 4 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 42c307c132cc11b3cc17dffa69e990bdc0c25cd6 | Card must match the branch you measured |
+| Reviewed head | 784e840772032d77bb729b15919b7a8967408223 | Card must match the branch you measured |
 
 ### Stored data model
 None.

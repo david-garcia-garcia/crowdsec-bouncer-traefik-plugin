@@ -34,3 +34,8 @@ head: 42c307c132cc11b3cc17dffa69e990bdc0c25cd6
 phase: archive
 verdict: ready for review
 head: 42c307c132cc11b3cc17dffa69e990bdc0c25cd6
+
+## pullrequest (2026-12-25)
+phase: pullrequest
+verdict: ready for review
+head: 784e840772032d77bb729b15919b7a8967408223
