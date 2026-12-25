@@ -25,18 +25,18 @@
     },
     "codereview": {
       "work": true,
-      "card": false,
-      "at": null
+      "card": true,
+      "at": "2026-12-25T07:43:33.928Z"
     },
     "devdocsimpact": {
-      "work": false,
-      "card": false,
-      "at": null
+      "work": true,
+      "card": true,
+      "at": "2026-12-25T07:43:34.579Z"
     },
     "archive": {
-      "work": false,
-      "card": false,
-      "at": null
+      "work": true,
+      "card": true,
+      "at": "2026-12-25T07:43:35.244Z"
     },
     "pullrequest": {
       "work": false,
