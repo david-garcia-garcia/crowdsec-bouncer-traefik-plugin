@@ -1,9 +1,9 @@
 package wafhop
 
 import (
-	"context"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -63,7 +63,12 @@ func TestReadResponseBody_incompleteBodyIsAnError(t *testing.T) {
 	}))
 	defer backend.Close()
 	client := &http.Client{Timeout: 300 * time.Millisecond}
-	for path, want := range map[string]error{"/cut": io.ErrUnexpectedEOF, "/stall": context.DeadlineExceeded} {
+	isCut := func(err error) bool { return errors.Is(err, io.ErrUnexpectedEOF) }
+	isTimeout := func(err error) bool {
+		var netErr net.Error
+		return errors.As(err, &netErr) && netErr.Timeout()
+	}
+	for path, isWant := range map[string]func(error) bool{"/cut": isCut, "/stall": isTimeout} {
 		req, _ := http.NewRequest(http.MethodGet, backend.URL+path, nil)
 		res, err := client.Do(req)
 		if err != nil {
@@ -71,8 +76,8 @@ func TestReadResponseBody_incompleteBodyIsAnError(t *testing.T) {
 		}
 		body, err := ReadResponseBody(res)
 		ReleaseResponse(res)
-		if body != nil || !errors.Is(err, want) {
-			t.Fatalf("%s: body=%q err=%v want no body and %v", path, body, err, want)
+		if body != nil || !isWant(err) {
+			t.Fatalf("%s: body=%q err=%v want no body and the read error of that failure", path, body, err)
 		}
 		if IsInboundCanceled(httptest.NewRequest(http.MethodGet, "/", nil), err) {
 			t.Fatalf("%s: a WAF failure must not look like a client that left", path)

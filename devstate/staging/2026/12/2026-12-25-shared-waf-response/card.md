@@ -28,7 +28,7 @@ Expected conflicts, all small: the separate write-deadline change (the write cal
 In progress. 0 items remain.
 
 Priority: P2 — it affects deployments whose sidecar serves large pages; small pages do not trigger it
-Reviewed head: 5b6be632
+Reviewed head: e088d3aa
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -51,8 +51,12 @@ Owner decision: Required. See Explore Decisions.
 
 ## Specs
 Worktree:
-- [core_plugin_modsecurity_inspect](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-shared-waf-response/openspec/changes/read-waf-response-before-relay/proposal.md) — modified
-- [core_plugin_wafhop_shared-response](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-shared-waf-response/openspec/changes/read-waf-response-before-relay/proposal.md) — added
+- [core_plugin_modsecurity_inspect](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-shared-waf-response/openspec/changes/archive/2026-12-25-read-waf-response-before-relay/proposal.md) — modified
+- [core_plugin_wafhop_shared-response](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-shared-waf-response/openspec/changes/archive/2026-12-25-read-waf-response-before-relay/proposal.md) — added
+
+Completed:
+- [core_plugin_modsecurity_inspect](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-shared-waf-response/openspec/specs/core_plugin_modsecurity_inspect/spec.md) — modified
+- [core_plugin_wafhop_shared-response](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-25-shared-waf-response/openspec/specs/core_plugin_wafhop_shared-response/spec.md) — added
 
 
 ## Deviations from the ask
@@ -89,9 +93,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | 1 added / 1 modified | Same list as ## Specs |
+| Specs in this PR | 2 added / 2 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 5b6be632851d3719aa0f9450c02065b921b30506 | Card must match the branch you measured |
+| Reviewed head | e088d3aaddd478cb3a304dbced624da869d60eb8 | Card must match the branch you measured |
 
 ### Stored data model
 None.
