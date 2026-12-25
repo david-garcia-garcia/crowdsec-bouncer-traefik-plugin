@@ -58,15 +58,17 @@ hide:
 
     [:lucide-arrow-right: AppSec](concepts.md#appsec)
 
--   :lucide-brick-wall-shield:{ .lg } **ModSecurity OWASP CRS WAF**
+-   :lucide-brick-wall-shield:{ .lg } **ModSecurity or Coraza OWASP CRS WAF**
 
     ---
 
-    The full ModSecurity engine and the OWASP Core Rule Set, in a sidecar.
+    <p class="component__logos"><img src="assets/logos/modsecurity.png" alt="ModSecurity" width="1616" height="422"><img src="assets/logos/coraza.png" alt="Coraza" width="890" height="241"></p>
+
+    The OWASP Core Rule Set in a sidecar, on the engine you choose: ModSecurity or Coraza.
 
     - Your own paranoia level, anomaly threshold, rules and exclusions.
     - Runs after AppSec on the same router; the body is read once for both.
-    - CrowdSec can read the sidecar log and ban addresses that trip a critical CRS rule.
+    - CrowdSec can read the sidecar log and ban the addresses that attack.
 
     <p class="component__setting">Turn on with <code>modsecEnabled</code></p>
 

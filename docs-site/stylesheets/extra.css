@@ -160,6 +160,22 @@
 .md-typeset .grid.cards.components > ul > li > p:last-child {
   margin: 0.5rem 0 0;
 }
+/* Third-party logos, unmodified. Both have dark lettering, so they keep a light background. */
+.md-typeset .component__logos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
+}
+.md-typeset .component__logos img {
+  box-sizing: content-box;
+  width: auto;
+  height: 2rem;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  background: #fff;
+}
 .md-typeset .pills {
   margin: 0;
   display: flex;
