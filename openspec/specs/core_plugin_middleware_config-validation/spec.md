@@ -664,11 +664,11 @@ When `captchaEnabled` is true, `ValidateParams` SHALL reject an empty `captchaPr
 - **THEN** `ValidateParams` returns no error from the captcha checks
 
 ### Requirement: The response write timeout is a positive duration
-`Config` SHALL expose `BouncerResponseWriteTimeout` (`bouncerResponseWriteTimeout`) as a Go duration string. `CreateConfig` and `configuration.New` SHALL default it to `30s`. `ValidateParams` SHALL reject a value that does not parse or is 0 or negative, with an error that starts with `BouncerResponseWriteTimeout: `; there is no value that disables the deadline. Each router uses its own value.
+`Config` SHALL expose `BouncerResponseWriteTimeout` (`bouncerResponseWriteTimeout`) as a Go duration string. `CreateConfig` and `configuration.New` SHALL default it to `5s`. `ValidateParams` SHALL reject a value that does not parse or is 0 or negative, with an error that starts with `BouncerResponseWriteTimeout: `; there is no value that disables the deadline. Each router uses its own value.
 
 #### Scenario: Default is thirty seconds
 - **WHEN** the operator omits `bouncerResponseWriteTimeout`
-- **THEN** `CreateConfig` leaves it at `30s`
+- **THEN** `CreateConfig` leaves it at `5s`
 - **AND** `ValidateParams` returns no error
 
 #### Scenario: Zero is invalid

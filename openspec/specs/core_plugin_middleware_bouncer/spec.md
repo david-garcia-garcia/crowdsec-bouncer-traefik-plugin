@@ -983,17 +983,18 @@ The write deadline SHALL be the earliest of `bouncerResponseWriteTimeout` from t
 - **AND** the client stops reading a response of the bouncer
 - **THEN** the request ends at the Traefik limit
 
-### Requirement: An expired response write is one debounced WARN
-When writing an own response fails after its deadline, the bouncer SHALL log `client did not receive the response before the write deadline; response cut` at WARN through `logger.Debounced` with a 5 second window, with attrs `ip`, `method`, `host`, `path`, `timeout` (the time the response was allowed), and `error`. The line MUST NOT carry the query string.
+### Requirement: A cut response is marked in the verdict header
+When an own response does not reach the client whole and carries the header named by `bouncerRemediationHeadersCustomName`, the bouncer SHALL append `,w=timeout` to its value when the write deadline had passed, and `,w=closed` otherwise. The client's headers are already sent, so the member is only for the access log. The bouncer MUST NOT add the header to a response that has none, and MUST NOT log the cut.
 
-#### Scenario: Two expired deadlines in one window log once
-- **WHEN** two responses reach the write deadline within 5 seconds
-- **THEN** one WARN line is logged
+#### Scenario: The deadline cuts a ban page
+- **WHEN** a LAPI ban page with verdict `a=ban,r=lapi,o=CAPI` reaches the write deadline
+- **THEN** the header map holds `a=ban,r=lapi,o=CAPI,w=timeout` when `ServeHTTP` returns
+- **AND** the client was not sent `w`
 
-### Requirement: A client that closed the connection is logged at DEBUG
-When writing an own response fails before its deadline, the bouncer SHALL log `client closed the connection before the response ended` at DEBUG with attrs `ip` and `error`, and MUST NOT log that failure at a higher level.
+#### Scenario: The client leaves first
+- **WHEN** the client closes the connection while the bouncer writes that page
+- **THEN** the header map holds `a=ban,r=lapi,o=CAPI,w=closed`
 
-#### Scenario: A client that closed the connection is not a warning
-- **WHEN** the client closes the connection while the bouncer writes a page
-- **THEN** no WARN line is logged
-- **AND** a DEBUG line names the error
+#### Scenario: A delivered response has no mark
+- **WHEN** the client receives the whole page
+- **THEN** the verdict has no `w`

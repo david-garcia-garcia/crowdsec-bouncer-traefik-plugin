@@ -184,7 +184,7 @@ http:
               ban: captcha
           bouncerRemediationHeadersCustomName: cs-remediation
           bouncerRemediationStatusCode: 403
-          bouncerResponseWriteTimeout: 30s
+          bouncerResponseWriteTimeout: 5s
           bouncerTraceHeadersCustomName: X-Request-ID
           captchaEnabled: true
           lapiCapiMachineId: login
@@ -511,7 +511,7 @@ A ban never carries `Retry-After`, not even with 429: the time left on a CrowdSe
 
 #### `bouncerResponseWriteTimeout`
 
-`duration` · default `30s`
+`duration` · default `5s`
 
 Longest time a client may take to receive a response the plugin writes itself: a ban page, a captcha page or redirect, an AppSec page or challenge, a ModSecurity block, or an error. It counts from the start of the response, not from the start of the request. When it ends, the connection is closed (HTTP/1.1) or the stream is reset (HTTP/2), and the request is released. It cannot be turned off. Raise it when slow clients need longer to download a large page.
 
@@ -525,7 +525,7 @@ What it does not cover:
 - It needs Traefik v3.7.17 or later. On v3.7.11 and v3.7.16 the response is written without a limit (measured).
 - A router with `writeTimeout: 0` on an entry point that sets one still follows the entry point for the responses of the plugin.
 
-A cut response logs a WARN, `client did not receive the response before the write deadline; response cut`, at most once every 5 seconds. A client that closes the connection first is logged at DEBUG.
+A response that does not reach the client whole is marked in the access log, not in the log of the plugin: the verdict header gets `w=timeout` or `w=closed`. See [See the verdict in access logs](how-to/verdict-in-access-logs.md).
 
 #### `bouncerTraceHeadersCustomName`
 

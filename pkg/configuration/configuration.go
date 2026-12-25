@@ -104,7 +104,7 @@ const (
 	// DefaultCaptchaSiteverifyHTTPTimeout is the default of captchaSiteverifyHttpTimeout.
 	DefaultCaptchaSiteverifyHTTPTimeout = "10s"
 	// DefaultBouncerResponseWriteTimeout is the default of bouncerResponseWriteTimeout.
-	DefaultBouncerResponseWriteTimeout = "30s"
+	DefaultBouncerResponseWriteTimeout = "5s"
 	// DefaultBodyReadTimeoutString is the default of appsecBodyReadTimeout and modsecBodyReadTimeout.
 	DefaultBodyReadTimeoutString = "30s"
 	// DefaultBodyReadTimeout is DefaultBodyReadTimeoutString parsed: the total time a WAF leg waits

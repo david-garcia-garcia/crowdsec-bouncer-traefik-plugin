@@ -180,7 +180,7 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 	if err != nil {
 		b.log.Error("ServeHTTP:getRemoteIp", "remoteAddr", httpReq.RemoteAddr, "ip", remoteIP, "error", err)
 		http.Error(answer, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
-		b.finishOwnAnswer(answer, httpReq, remoteIP)
+		b.finishOwnAnswer(answer)
 		return
 	}
 	req := clientrequest.New(httpReq, remoteIP, ipAddr)
@@ -195,7 +195,7 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 	}
 
 	if b.answerRequest(answer, req) {
-		b.finishOwnAnswer(answer, req.Request, req.IPAddrString())
+		b.finishOwnAnswer(answer)
 		return
 	}
 	b.enableFullDuplexForUnreadClientBody(rw, req)

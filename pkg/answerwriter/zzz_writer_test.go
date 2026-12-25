@@ -67,8 +67,8 @@ func TestWriter_FlushesInsideTheDeadlineThenClears(t *testing.T) {
 	if len(client.calls) != 0 {
 		t.Fatalf("a small response was sent before Finish: %v", client.calls)
 	}
-	if failure := answer.Finish(); failure != nil {
-		t.Fatalf("Finish() = %+v", failure)
+	if cut := answer.Finish(); cut != "" {
+		t.Fatalf("Finish() = %q", cut)
 	}
 	if got := strings.Join(client.calls, " "); got != "header set write flush clear" {
 		t.Fatalf("calls = %q", got)
@@ -79,20 +79,19 @@ func TestWriter_FlushesInsideTheDeadlineThenClears(t *testing.T) {
 }
 
 // TestWriter_FailedWriteKeepsTheDeadline proves a failed response is neither flushed nor cleared, the
-// caller sees ErrClientWrite, and a failure before the deadline is not an expiry.
+// caller goes on without an error, and a failure before the deadline is a client that left.
 func TestWriter_FailedWriteKeepsTheDeadline(t *testing.T) {
 	client := newDeadlineRecorder()
 	client.writeErr = errors.New("broken pipe")
 	answer := New(client, getRequest(), time.Minute)
 	page := make([]byte, heldBodyLimit+1)
 	for i := range 2 {
-		if _, err := answer.Write(page); !errors.Is(err, ErrClientWrite) {
-			t.Fatalf("write %d: err = %v, want ErrClientWrite", i, err)
+		if n, err := answer.Write(page); n != len(page) || err != nil {
+			t.Fatalf("write %d = %d, %v", i, n, err)
 		}
 	}
-	failure := answer.Finish()
-	if failure == nil || failure.Expired || failure.Err.Error() != "broken pipe" {
-		t.Fatalf("Finish() = %+v", failure)
+	if cut := answer.Finish(); cut != CutClosed {
+		t.Fatalf("Finish() = %q, want %q", cut, CutClosed)
 	}
 	if got := strings.Join(client.calls, " "); got != "header set write" {
 		t.Fatalf("calls = %q", got)
@@ -102,8 +101,8 @@ func TestWriter_FailedWriteKeepsTheDeadline(t *testing.T) {
 // TestWriter_NothingWrittenSendsNothing covers a client that left during its upload.
 func TestWriter_NothingWrittenSendsNothing(t *testing.T) {
 	client := newDeadlineRecorder()
-	if failure := New(client, getRequest(), time.Minute).Finish(); failure != nil || len(client.calls) != 0 {
-		t.Fatalf("Finish() = %+v, calls = %v", failure, client.calls)
+	if cut := New(client, getRequest(), time.Minute).Finish(); cut != "" || len(client.calls) != 0 {
+		t.Fatalf("Finish() = %q, calls = %v", cut, client.calls)
 	}
 }
 
@@ -137,8 +136,8 @@ func TestWriter_ShortestLimitWins(t *testing.T) {
 			answer := New(client, getRequest().WithContext(ctx), time.Minute)
 			answer.arrived = time.Now().Add(-tc.arrivedAgo)
 			answer.WriteHeader(http.StatusForbidden)
-			if failure := answer.Finish(); failure != nil {
-				t.Fatal(failure.Err)
+			if cut := answer.Finish(); cut != "" {
+				t.Fatalf("Finish() = %q", cut)
 			}
 			if tc.want == 0 {
 				if len(client.deadlines) != 0 {
@@ -175,8 +174,8 @@ func TestWriter_ContentLength(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 				answer := New(rw, req, time.Minute)
 				tc.answer(answer)
-				if failure := answer.Finish(); failure != nil {
-					t.Errorf("Finish() = %+v", failure)
+				if cut := answer.Finish(); cut != "" {
+					t.Errorf("Finish() = %q", cut)
 				}
 			}))
 			defer srv.Close()
@@ -201,8 +200,8 @@ func TestWriter_NoDeadlineSupport(t *testing.T) {
 	client := httptest.NewRecorder()
 	answer := New(client, getRequest(), time.Minute)
 	http.Error(answer, "blocked", http.StatusForbidden)
-	if failure := answer.Finish(); failure != nil {
-		t.Fatalf("Finish() = %+v", failure)
+	if cut := answer.Finish(); cut != "" {
+		t.Fatalf("Finish() = %q", cut)
 	}
 	if client.Code != http.StatusForbidden || client.Body.String() != "blocked\n" {
 		t.Fatalf("got %d %q", client.Code, client.Body.String())
@@ -223,7 +222,7 @@ func TestController_ReachesTheClientWriter(t *testing.T) {
 // only the flush inside the deadline ends the request.
 func TestWriter_HTTP2ClosedWindowSmallPage(t *testing.T) {
 	const timeout = 300 * time.Millisecond
-	ended := make(chan *Failure, 1)
+	ended := make(chan string, 1)
 	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		answer := New(rw, req, timeout)
 		http.Error(answer, "blocked", http.StatusForbidden)
@@ -236,9 +235,9 @@ func TestWriter_HTTP2ClosedWindowSmallPage(t *testing.T) {
 	defer func() { _ = conn.Close() }()
 
 	select {
-	case failure := <-ended:
-		if failure == nil || !failure.Expired || failure.Allowed != timeout {
-			t.Fatalf("Finish() = %+v, want an expired deadline of %v", failure, timeout)
+	case cut := <-ended:
+		if cut != CutTimeout {
+			t.Fatalf("Finish() = %q, want %q", cut, CutTimeout)
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("the request is still held after its deadline")

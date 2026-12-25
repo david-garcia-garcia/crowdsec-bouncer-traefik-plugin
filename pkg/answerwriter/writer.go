@@ -7,7 +7,6 @@ package answerwriter
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"os"
 	"strconv"
@@ -19,9 +18,11 @@ import (
 // HTTP/1.1 and 4096 on HTTP/2.
 const heldBodyLimit = 4096
 
-// ErrClientWrite is a write that did not reach the client. Finish reports its cause, so the code that
-// writes the page does not log it again.
-var ErrClientWrite = errors.New("answerwriter:clientWrite")
+// What Finish returns for a response that did not reach the client whole.
+const (
+	CutTimeout = "timeout" // the write deadline had passed
+	CutClosed  = "closed"  // the client left before it
+)
 
 // Writer is the http.ResponseWriter for one response the plugin writes itself.
 // The write deadline is set when the response starts, not when the request arrives.
@@ -34,20 +35,8 @@ type Writer struct {
 	status   int
 	held     []byte
 	started  bool
-	allowed  time.Duration // from the start of the response to deadline
-	deadline time.Time     // zero when this Writer set none
+	deadline time.Time // zero when this Writer set none
 	writeErr error
-}
-
-// Failure says why a response did not reach the client whole.
-type Failure struct {
-	// Err is the error of the client connection or stream.
-	Err error
-	// Expired reports that the write deadline had passed. Otherwise the client left.
-	Expired bool
-	// Allowed is the time the response had to be written. It is zero when the deadline that expired
-	// was already on the connection.
-	Allowed time.Duration
 }
 
 // New wraps client for the request that just arrived. timeout bounds the response from its first byte.
@@ -76,38 +65,33 @@ func (w *Writer) WriteHeader(status int) {
 	}
 }
 
-// Write holds a small body and sends a larger one. An error is ErrClientWrite.
+// Write holds a small body and sends a larger one. It never fails: Finish reports a client that did not
+// get the response, and what is written after that is dropped.
 func (w *Writer) Write(p []byte) (int, error) {
-	if w.writeErr != nil {
-		return 0, ErrClientWrite
-	}
 	w.WriteHeader(http.StatusOK)
 	if !w.started && len(w.held)+len(p) <= heldBodyLimit {
 		w.held = append(w.held, p...)
 		return len(p), nil
 	}
 	w.start()
-	n := w.send(p)
-	if w.writeErr != nil {
-		return n, fmt.Errorf("%w: %s", ErrClientWrite, w.writeErr.Error())
-	}
-	return n, nil
+	w.send(p)
+	return len(p), nil
 }
 
 // Finish sends what is left and flushes it inside the deadline, because net/http would otherwise send it
 // after the handler returned. Then it clears the deadline, which the next request on a kept-alive
 // connection would inherit. After a failure the deadline stays: that connection or stream is not reused.
-// It returns nil when the response is complete or nothing was written.
-func (w *Writer) Finish() *Failure {
+// It returns CutTimeout or CutClosed, or empty when the response is complete or nothing was written.
+func (w *Writer) Finish() string {
 	if w.status == 0 {
-		return nil
+		return ""
 	}
 	if !w.started {
 		w.declareHeldLength()
 		w.start()
 	}
 	if w.deadline.IsZero() {
-		return w.failure()
+		return w.cut()
 	}
 	ctrl := http.NewResponseController(w.client)
 	if w.writeErr == nil {
@@ -118,7 +102,7 @@ func (w *Writer) Finish() *Failure {
 	if w.writeErr == nil {
 		_ = ctrl.SetWriteDeadline(time.Time{})
 	}
-	return w.failure()
+	return w.cut()
 }
 
 // start sends the status and the held body. The deadline is set after WriteHeader: a Traefik router
@@ -137,13 +121,10 @@ func (w *Writer) start() {
 }
 
 // send writes p to the client unless an earlier write failed.
-func (w *Writer) send(p []byte) int {
-	if w.writeErr != nil {
-		return 0
+func (w *Writer) send(p []byte) {
+	if w.writeErr == nil {
+		_, w.writeErr = w.client.Write(p) //nolint:gosec // G705 the callers write the pages of the plugin and of its WAFs
 	}
-	n, err := w.client.Write(p) //nolint:gosec // G705 the callers write the pages of the plugin and of its WAFs
-	w.writeErr = err
-	return n
 }
 
 // setDeadline sets the earliest of the timeout and the limit Traefik already put on this response.
@@ -169,7 +150,6 @@ func (w *Writer) setDeadline(now time.Time) {
 		return
 	}
 	w.deadline = deadline
-	w.allowed = deadline.Sub(now)
 }
 
 // entrypointWriteLimit is when the writeTimeout of the server ends for a request that arrived at arrived,
@@ -195,12 +175,14 @@ func (w *Writer) declareHeldLength() {
 	}
 }
 
-// failure describes the write that failed. HTTP/2 reports an expired deadline as a closed stream, so the
-// clock decides, not the error.
-func (w *Writer) failure() *Failure {
+// cut says why the response did not reach the client whole. HTTP/2 reports an expired deadline as a closed
+// stream, so the clock decides, not the error.
+func (w *Writer) cut() string {
 	if w.writeErr == nil {
-		return nil
+		return ""
 	}
-	expired := errors.Is(w.writeErr, os.ErrDeadlineExceeded) || (!w.deadline.IsZero() && !time.Now().Before(w.deadline))
-	return &Failure{Err: w.writeErr, Expired: expired, Allowed: w.allowed}
+	if errors.Is(w.writeErr, os.ErrDeadlineExceeded) || (!w.deadline.IsZero() && !time.Now().Before(w.deadline)) {
+		return CutTimeout
+	}
+	return CutClosed
 }

@@ -38,7 +38,7 @@ func TestNew_TimeoutDefaults(t *testing.T) {
 		{"lapiHttpTimeout", cfg.LapiHTTPTimeout, "2s", LapiHTTPTimeoutDuration, 2 * time.Second},
 		{"lapiStreamTimeout", cfg.LapiStreamTimeout, "60s", LapiStreamTimeoutDuration, 60 * time.Second},
 		{"captchaSiteverifyHttpTimeout", cfg.CaptchaSiteverifyHTTPTimeout, "10s", CaptchaSiteverifyHTTPTimeoutDuration, 10 * time.Second},
-		{"bouncerResponseWriteTimeout", cfg.BouncerResponseWriteTimeout, "30s", BouncerResponseWriteTimeoutDuration, 30 * time.Second},
+		{"bouncerResponseWriteTimeout", cfg.BouncerResponseWriteTimeout, "5s", BouncerResponseWriteTimeoutDuration, 5 * time.Second},
 		{"appsecBodyReadTimeout", cfg.AppsecBodyReadTimeout, "30s", AppsecBodyReadTimeoutDuration, 30 * time.Second},
 		{"modsecBodyReadTimeout", cfg.ModsecBodyReadTimeout, "30s", ModsecBodyReadTimeoutDuration, 30 * time.Second},
 	}

@@ -111,7 +111,6 @@ func (b *Bouncer) handleAppsecResponseServeHTTP(rw http.ResponseWriter, req clie
 	if req.Method == http.MethodHead || decision.UserBodyContent == "" {
 		return
 	}
-	// finishOwnAnswer logs a page that does not reach the client.
 	_, _ = rw.Write([]byte(decision.UserBodyContent)) //nolint:gosec // G705 the body is the page CrowdSec AppSec asks to serve
 }
 

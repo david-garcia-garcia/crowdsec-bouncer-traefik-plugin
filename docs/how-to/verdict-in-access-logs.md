@@ -28,6 +28,7 @@ The value is a list of `key=value` pairs separated by commas with no spaces, in 
 | `r` | Why: one of the reasons in the table below. | Always |
 | `o` | The CrowdSec decision origin: `crowdsec`, `cscli`, `CAPI`, or `lists:<name>` for a blocklist. | With `r=lapi`, when the decision has an origin |
 | `b` | The rate-limit bucket name. | With `r=ratelimit`, when a bucket answered |
+| `w` | Why the response did not reach the client whole: `timeout` ([`bouncerResponseWriteTimeout`](../configuration.md#bouncerresponsewritetimeout) ended) or `closed` (the client left first). | Only in the access log, when the response was cut |
 
 A value that is not a plain word (for example a bucket name that starts with a digit) is written in double quotes: `b="10rps"`. Keys may be added later, so read them by name, not by position.
 
@@ -36,7 +37,10 @@ a=ban,r=lapi,o=CAPI
 a=ban,r=lapi,o=lists:firehol_level1
 a=captcha,r=ratelimit,b=per-ip-soft
 a=ban,r=appsec-failure
+a=ban,r=lapi,o=CAPI,w=timeout
 ```
+
+The status and size of a cut response in the access log are those the plugin wrote, not what the client received.
 
 
 | Value | Meaning |
