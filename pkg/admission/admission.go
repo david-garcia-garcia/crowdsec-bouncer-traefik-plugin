@@ -54,10 +54,13 @@ type Ticket struct {
 	permit backendbackoff.Permit
 }
 
-// Probe reports the one admission that tests a backend after its cooldown. Only its outcome ends the backoff,
-// so the caller should not give the attempt up before it reports one.
-func (t Ticket) Probe() bool {
-	return t.permit.Probe()
+// QueueContext is the context a call waits in the queue with: inbound, except for the probe that tests a backend
+// after its cooldown. Only the outcome of the probe ends the backoff, so it does not leave with its client.
+func (t Ticket) QueueContext(inbound context.Context) context.Context {
+	if t.permit.Probe() {
+		return context.Background()
+	}
+	return inbound
 }
 
 // New builds a Gate when cfg.PeriodSecs is greater than zero, else returns nil.

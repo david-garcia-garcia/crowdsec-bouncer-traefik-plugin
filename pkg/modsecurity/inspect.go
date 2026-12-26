@@ -2,7 +2,6 @@ package modsecurity
 
 import (
 	"bytes"
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -76,12 +75,7 @@ func (c *Client) Inspect(req *http.Request, ctrl *http.ResponseController) (*htt
 	wafhop.CopyEndToEndHeaders(proxyReq.Header, req.Header, "Content-Length")
 	proxyReq.Host = req.Host
 
-	inbound := req.Context()
-	if ticket.Probe() {
-		// Only the outcome of the probe ends the backoff, so it does not leave with its client.
-		inbound = context.Background()
-	}
-	resp, err := c.queue.Do(inbound, c.httpClient, proxyReq)
+	resp, err := c.queue.Do(ticket.QueueContext(req.Context()), c.httpClient, proxyReq)
 	if err != nil {
 		if wafhop.IsInboundCanceled(req, err) {
 			return nil, wafhop.ErrClientDisconnected

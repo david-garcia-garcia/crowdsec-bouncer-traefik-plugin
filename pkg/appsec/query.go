@@ -2,7 +2,6 @@ package appsec
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -146,12 +145,7 @@ func (c *Client) Query(req clientrequest.Request, pol Policy, ctrl *http.Respons
 		c.gate.Record(ticket, false)
 		return resultForFailureAction(pol.FailureAction, "appsecQuery:unreachable")
 	}
-	inbound := req.Context()
-	if ticket.Probe() {
-		// Only the outcome of the probe ends the backoff, so it does not leave with its client.
-		inbound = context.Background()
-	}
-	res, err := current.queue.Do(inbound, current.httpClient, appsecReq)
+	res, err := current.queue.Do(ticket.QueueContext(req.Context()), current.httpClient, appsecReq)
 	if err != nil {
 		if wafhop.IsInboundCanceled(req.Request, err) {
 			return nil, ErrClientDisconnected
