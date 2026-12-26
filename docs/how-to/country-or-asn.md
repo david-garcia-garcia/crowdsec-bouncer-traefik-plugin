@@ -21,7 +21,7 @@ lapiStreamScopes:
 - `bouncerDecisionScopeHeaders` goes on every middleware that protects a router. Put it in a file provider: Docker labels do not decode this kind of nested setting reliably.
 - A request without the header, or with a value that is not a two-letter country code or an ASN number, is checked by IP only.
 
-How each scope is compared is described in [Decisions](../concepts.md#decisions).
+How each scope is compared is described in [Decisions](../decisions.md#what-a-decision-is).
 
 ## Check it
 

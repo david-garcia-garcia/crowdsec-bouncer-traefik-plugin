@@ -1,0 +1,208 @@
+<svg class="bko" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 530" width="760" height="530" role="img" aria-labelledby="bko-t bko-d" data-scenes="[{&quot;label&quot;:&quot;Healthy&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;Healthy: every request calls the WAF and waits for its answer.&quot;},{&quot;label&quot;:&quot;A failure&quot;,&quot;at&quot;:4.45,&quot;caption&quot;:&quot;The WAF fails or does not answer in time. That request gets the failure action, which by default lets it through. The gate is still healthy.&quot;},{&quot;label&quot;:&quot;Skipping&quot;,&quot;at&quot;:12.62,&quot;caption&quot;:&quot;After 5 failures in a row, or failures above about 30% of requests, the WAF is not called for a cooldown. Requests get the backoff action at once.&quot;},{&quot;label&quot;:&quot;Probe succeeds&quot;,&quot;at&quot;:21.07,&quot;caption&quot;:&quot;When the cooldown ends, the next request calls the WAF. The WAF answers, so the gate is healthy again.&quot;},{&quot;label&quot;:&quot;Probe fails&quot;,&quot;at&quot;:27.43,&quot;caption&quot;:&quot;If the WAF fails again, it is skipped for another cooldown.&quot;}]">
+<title id="bko-t">How the backoff gate skips a WAF that keeps failing</title>
+<desc id="bko-d">Healthy: every request calls the WAF and waits for its answer. The WAF fails or does not answer in time. That request gets the failure action, which by default lets it through. The gate is still healthy. After 5 failures in a row, or failures above about 30% of requests, the WAF is not called for a cooldown. Requests get the backoff action at once. When the cooldown ends, the next request calls the WAF. The WAF answers, so the gate is healthy again. If the WAF fails again, it is skipped for another cooldown.</desc>
+<style>
+.bko{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+@media (prefers-color-scheme:dark){.bko{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}}
+[data-md-color-scheme=default] .bko{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5}
+[data-md-color-scheme=slate] .bko{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}
+.bko-bg{fill:var(--a-bg);stroke:var(--a-border)}
+.bko-frame{fill:var(--a-frame);stroke:var(--a-border);stroke-width:1.5}
+.bko-frame.bko-plugin{fill:var(--a-plugin);stroke:var(--a-main);stroke-width:2}
+.bko-title{fill:var(--a-muted);font-size:13px;font-weight:600}.bko-title.bko-plugin{fill:var(--a-main)}
+.bko-node{fill:var(--a-node);stroke:var(--a-edge);stroke-width:1.5}
+.bko-node.bko-log{fill:var(--a-log-bg);stroke:var(--a-log);stroke-width:2}
+.bko-name{fill:var(--a-text);font-size:14.5px;font-weight:600;text-anchor:middle}
+.bko-sub{fill:var(--a-muted);font-size:12px;text-anchor:middle}
+.bko-edge{fill:none;stroke:var(--a-edge);stroke-width:1.8}
+.bko-edge.bko-call{stroke-dasharray:5 4}
+.bko-edge.bko-log{stroke:var(--a-log);stroke-width:2.4;stroke-dasharray:1 6;stroke-linecap:round}
+.bko-edge.bko-decision{stroke:var(--a-bad);stroke-width:2}
+.bko-label{fill:var(--a-muted);font-size:12.5px}
+.bko-label.bko-log{fill:var(--a-log);font-weight:600}.bko-label.bko-decision{fill:var(--a-bad);font-weight:600}
+.bko-head-edge{fill:var(--a-edge)}.bko-head-log{fill:var(--a-log)}.bko-head-decision{fill:var(--a-bad)}
+.bko-slot{fill:var(--a-node);stroke:var(--a-bad);stroke-width:1.2}
+.bko-badge{fill:var(--a-on);font-size:13px;font-weight:700;text-anchor:middle}
+.bko-caption{fill:var(--a-text);font-size:17px;font-weight:600;text-anchor:middle}
+.bko-glow{fill-opacity:.13;stroke-width:3}.bko-trail{fill:none;stroke-width:6;stroke-linecap:round}
+.bko-glow.bko-ok,.bko-dot.bko-ok{fill:var(--a-ok)}.bko-glow.bko-ok,.bko-trail.bko-ok{stroke:var(--a-ok)}
+.bko-glow.bko-bad,.bko-dot.bko-bad{fill:var(--a-bad)}.bko-glow.bko-bad,.bko-trail.bko-bad{stroke:var(--a-bad)}
+.bko-glow.bko-log,.bko-dot.bko-log{fill:var(--a-log)}.bko-glow.bko-log,.bko-trail.bko-log{stroke:var(--a-log)}
+.bko-glow.bko-info,.bko-dot.bko-info{fill:var(--a-info)}.bko-glow.bko-info,.bko-trail.bko-info{stroke:var(--a-info)}
+.bko-anim{opacity:0;animation:31.74s linear infinite}.bko-still{opacity:0}
+@media (prefers-reduced-motion:reduce){.bko .bko-anim{animation:none}.bko-still{opacity:1}}
+.bko .bko-0{animation-name:bko-0}@keyframes bko-0{0%{opacity:0}1.544%{opacity:0}1.575%{opacity:1;transform:translate(144px,116px)}3.275%{opacity:1;transform:translate(376px,116px)}3.307%{opacity:0}100%{opacity:0}}
+.bko .bko-1{animation-name:bko-1}@keyframes bko-1{0%{opacity:0}1.544%{opacity:0}1.575%{opacity:0.5;stroke-dashoffset:60}3.715%{opacity:0.5;stroke-dashoffset:-232}3.747%{opacity:0}100%{opacity:0}}
+.bko .bko-2{animation-name:bko-2}@keyframes bko-2{0%{opacity:0}3.244%{opacity:0}3.275%{opacity:1;transform:translate(410px,140px)}4.378%{opacity:1;transform:translate(410px,226px)}4.41%{opacity:0}100%{opacity:0}}
+.bko .bko-3{animation-name:bko-3}@keyframes bko-3{0%{opacity:0}3.244%{opacity:0}3.275%{opacity:0.5;stroke-dashoffset:43}4.93%{opacity:0.5;stroke-dashoffset:-86}4.961%{opacity:0}100%{opacity:0}}
+.bko .bko-4{animation-name:bko-4}@keyframes bko-4{0%{opacity:0}4.662%{opacity:0}4.693%{opacity:1;transform:translate(410px,226px)}5.796%{opacity:1;transform:translate(410px,140px)}5.827%{opacity:0}100%{opacity:0}}
+.bko .bko-5{animation-name:bko-5}@keyframes bko-5{0%{opacity:0}4.662%{opacity:0}4.693%{opacity:0.5;stroke-dashoffset:43}6.347%{opacity:0.5;stroke-dashoffset:-86}6.379%{opacity:0}100%{opacity:0}}
+.bko .bko-6{animation-name:bko-6}@keyframes bko-6{0%{opacity:0}5.764%{opacity:0}5.796%{opacity:1;transform:translate(376px,116px)}7.555%{opacity:1;transform:translate(616px,116px)}7.586%{opacity:0}100%{opacity:0}}
+.bko .bko-7{animation-name:bko-7}@keyframes bko-7{0%{opacity:0}5.764%{opacity:0}5.796%{opacity:0.5;stroke-dashoffset:60}7.994%{opacity:0.5;stroke-dashoffset:-240}8.026%{opacity:0}100%{opacity:0}}
+.bko .bko-8{animation-name:bko-8}@keyframes bko-8{0%{opacity:0}1.418%{opacity:0}2.048%{opacity:1}13.398%{opacity:1}14.029%{opacity:0}100%{opacity:0}}
+.bko .bko-9{animation-name:bko-9}@keyframes bko-9{0%{opacity:0}4.221%{opacity:0}4.851%{opacity:1}13.398%{opacity:1}14.029%{opacity:0}100%{opacity:0}}
+.bko .bko-10{animation-name:bko-10}@keyframes bko-10{0%{opacity:0}5.638%{opacity:0}6.269%{opacity:1}13.398%{opacity:1}14.029%{opacity:0}100%{opacity:0}}
+.bko .bko-11{animation-name:bko-11}@keyframes bko-11{0%{opacity:0}7.397%{opacity:0}8.027%{opacity:1}13.398%{opacity:1}14.029%{opacity:0}100%{opacity:0}}
+.bko .bko-12{animation-name:bko-12}@keyframes bko-12{0%{opacity:0}0.63%{opacity:1}13.398%{opacity:1}14.029%{opacity:0}100%{opacity:0}}
+.bko .bko-13{animation-name:bko-13}@keyframes bko-13{0%{opacity:0}15.572%{opacity:0}15.604%{opacity:1;transform:translate(144px,116px)}17.304%{opacity:1;transform:translate(376px,116px)}17.335%{opacity:0}100%{opacity:0}}
+.bko .bko-14{animation-name:bko-14}@keyframes bko-14{0%{opacity:0}15.572%{opacity:0}15.604%{opacity:0.5;stroke-dashoffset:60}17.744%{opacity:0.5;stroke-dashoffset:-232}17.775%{opacity:0}100%{opacity:0}}
+.bko .bko-15{animation-name:bko-15}@keyframes bko-15{0%{opacity:0}17.272%{opacity:0}17.304%{opacity:1;transform:translate(410px,140px)}18.407%{opacity:1;transform:translate(410px,226px)}18.438%{opacity:0}100%{opacity:0}}
+.bko .bko-16{animation-name:bko-16}@keyframes bko-16{0%{opacity:0}17.272%{opacity:0}17.304%{opacity:0.5;stroke-dashoffset:43}18.958%{opacity:0.5;stroke-dashoffset:-86}18.99%{opacity:0}100%{opacity:0}}
+.bko .bko-17{animation-name:bko-17}@keyframes bko-17{0%{opacity:0}20.896%{opacity:0}20.927%{opacity:1;transform:translate(376px,116px)}22.686%{opacity:1;transform:translate(616px,116px)}22.717%{opacity:0}100%{opacity:0}}
+.bko .bko-18{animation-name:bko-18}@keyframes bko-18{0%{opacity:0}20.896%{opacity:0}20.927%{opacity:0.5;stroke-dashoffset:60}23.125%{opacity:0.5;stroke-dashoffset:-240}23.157%{opacity:0}100%{opacity:0}}
+.bko .bko-19{animation-name:bko-19}@keyframes bko-19{0%{opacity:0}15.446%{opacity:0}16.077%{opacity:1}39.13%{opacity:1}39.76%{opacity:0}100%{opacity:0}}
+.bko .bko-20{animation-name:bko-20}@keyframes bko-20{0%{opacity:0}18.249%{opacity:0}18.879%{opacity:1}39.13%{opacity:1}39.76%{opacity:0}100%{opacity:0}}
+.bko .bko-21{animation-name:bko-21}@keyframes bko-21{0%{opacity:0}18.249%{opacity:0}18.879%{opacity:1}39.13%{opacity:1}39.76%{opacity:0}100%{opacity:0}}
+.bko .bko-22{animation-name:bko-22}@keyframes bko-22{0%{opacity:0}20.77%{opacity:0}21.4%{opacity:1}39.13%{opacity:1}39.76%{opacity:0}100%{opacity:0}}
+.bko .bko-23{animation-name:bko-23}@keyframes bko-23{0%{opacity:0}20.77%{opacity:0}21.4%{opacity:1}39.13%{opacity:1}39.76%{opacity:0}100%{opacity:0}}
+.bko .bko-24{animation-name:bko-24}@keyframes bko-24{0%{opacity:0}22.528%{opacity:0}23.158%{opacity:1}39.13%{opacity:1}39.76%{opacity:0}100%{opacity:0}}
+.bko .bko-25{animation-name:bko-25}@keyframes bko-25{0%{opacity:0}14.029%{opacity:0}14.659%{opacity:1}39.13%{opacity:1}39.76%{opacity:0}100%{opacity:0}}
+.bko .bko-26{animation-name:bko-26}@keyframes bko-26{0%{opacity:0}41.304%{opacity:0}41.335%{opacity:1;transform:translate(210px,356px)}42.438%{opacity:1;transform:translate(295px,356px)}42.47%{opacity:0}100%{opacity:0}}
+.bko .bko-27{animation-name:bko-27}@keyframes bko-27{0%{opacity:0}41.304%{opacity:0}41.335%{opacity:0.5;stroke-dashoffset:42}42.989%{opacity:0.5;stroke-dashoffset:-85}43.021%{opacity:0}100%{opacity:0}}
+.bko .bko-28{animation-name:bko-28}@keyframes bko-28{0%{opacity:0}43.037%{opacity:0}43.068%{opacity:1;transform:translate(144px,116px)}44.768%{opacity:1;transform:translate(376px,116px)}44.8%{opacity:0}100%{opacity:0}}
+.bko .bko-29{animation-name:bko-29}@keyframes bko-29{0%{opacity:0}43.037%{opacity:0}43.068%{opacity:0.5;stroke-dashoffset:60}45.208%{opacity:0.5;stroke-dashoffset:-232}45.239%{opacity:0}100%{opacity:0}}
+.bko .bko-30{animation-name:bko-30}@keyframes bko-30{0%{opacity:0}44.737%{opacity:0}44.768%{opacity:1;transform:translate(376px,116px)}46.527%{opacity:1;transform:translate(616px,116px)}46.558%{opacity:0}100%{opacity:0}}
+.bko .bko-31{animation-name:bko-31}@keyframes bko-31{0%{opacity:0}44.737%{opacity:0}44.768%{opacity:0.5;stroke-dashoffset:60}46.966%{opacity:0.5;stroke-dashoffset:-240}46.998%{opacity:0}100%{opacity:0}}
+.bko .bko-32{animation-name:bko-32}@keyframes bko-32{0%{opacity:0}41.178%{opacity:0}41.808%{opacity:1}65.761%{opacity:1}66.392%{opacity:0}100%{opacity:0}}
+.bko .bko-33{animation-name:bko-33}@keyframes bko-33{0%{opacity:0}42.281%{opacity:0}42.911%{opacity:1}65.761%{opacity:1}66.392%{opacity:0}100%{opacity:0}}
+.bko .bko-34{animation-name:bko-34}@keyframes bko-34{0%{opacity:0}44.611%{opacity:0}45.241%{opacity:1}65.761%{opacity:1}66.392%{opacity:0}100%{opacity:0}}
+.bko .bko-35{animation-name:bko-35}@keyframes bko-35{0%{opacity:0}44.611%{opacity:0}45.241%{opacity:1}65.761%{opacity:1}66.392%{opacity:0}100%{opacity:0}}
+.bko .bko-36{animation-name:bko-36}@keyframes bko-36{0%{opacity:0}46.369%{opacity:0}46.999%{opacity:1}65.761%{opacity:1}66.392%{opacity:0}100%{opacity:0}}
+.bko .bko-37{animation-name:bko-37}@keyframes bko-37{0%{opacity:0}39.76%{opacity:0}40.39%{opacity:1}65.761%{opacity:1}66.392%{opacity:0}100%{opacity:0}}
+.bko .bko-38{animation-name:bko-38}@keyframes bko-38{0%{opacity:0}67.935%{opacity:0}67.967%{opacity:1;transform:translate(465px,356px)}69.07%{opacity:1;transform:translate(550px,356px)}69.101%{opacity:0}100%{opacity:0}}
+.bko .bko-39{animation-name:bko-39}@keyframes bko-39{0%{opacity:0}67.935%{opacity:0}67.967%{opacity:0.5;stroke-dashoffset:42}69.621%{opacity:0.5;stroke-dashoffset:-85}69.653%{opacity:0}100%{opacity:0}}
+.bko .bko-40{animation-name:bko-40}@keyframes bko-40{0%{opacity:0}69.038%{opacity:0}69.07%{opacity:1;transform:translate(144px,116px)}70.77%{opacity:1;transform:translate(376px,116px)}70.801%{opacity:0}100%{opacity:0}}
+.bko .bko-41{animation-name:bko-41}@keyframes bko-41{0%{opacity:0}69.038%{opacity:0}69.07%{opacity:0.5;stroke-dashoffset:60}71.209%{opacity:0.5;stroke-dashoffset:-232}71.241%{opacity:0}100%{opacity:0}}
+.bko .bko-42{animation-name:bko-42}@keyframes bko-42{0%{opacity:0}70.738%{opacity:0}70.77%{opacity:1;transform:translate(410px,140px)}71.873%{opacity:1;transform:translate(410px,226px)}71.904%{opacity:0}100%{opacity:0}}
+.bko .bko-43{animation-name:bko-43}@keyframes bko-43{0%{opacity:0}70.738%{opacity:0}70.77%{opacity:0.5;stroke-dashoffset:43}72.424%{opacity:0.5;stroke-dashoffset:-86}72.455%{opacity:0}100%{opacity:0}}
+.bko .bko-44{animation-name:bko-44}@keyframes bko-44{0%{opacity:0}72.156%{opacity:0}72.188%{opacity:1;transform:translate(410px,226px)}73.29%{opacity:1;transform:translate(410px,140px)}73.322%{opacity:0}100%{opacity:0}}
+.bko .bko-45{animation-name:bko-45}@keyframes bko-45{0%{opacity:0}72.156%{opacity:0}72.188%{opacity:0.5;stroke-dashoffset:43}73.842%{opacity:0.5;stroke-dashoffset:-86}73.873%{opacity:0}100%{opacity:0}}
+.bko .bko-46{animation-name:bko-46}@keyframes bko-46{0%{opacity:0}73.259%{opacity:0}73.29%{opacity:1;transform:translate(635px,392px)}73.525%{transform:translate(635px,424px)}77.262%{transform:translate(125px,424px)}77.496%{opacity:1;transform:translate(125px,392px)}77.528%{opacity:0}100%{opacity:0}}
+.bko .bko-47{animation-name:bko-47}@keyframes bko-47{0%{opacity:0}73.259%{opacity:0}73.29%{opacity:0.5;stroke-dashoffset:60}77.936%{opacity:0.5;stroke-dashoffset:-574}77.967%{opacity:0}100%{opacity:0}}
+.bko .bko-48{animation-name:bko-48}@keyframes bko-48{0%{opacity:0}77.465%{opacity:0}77.496%{opacity:1;transform:translate(376px,116px)}79.255%{opacity:1;transform:translate(616px,116px)}79.286%{opacity:0}100%{opacity:0}}
+.bko .bko-49{animation-name:bko-49}@keyframes bko-49{0%{opacity:0}77.465%{opacity:0}77.496%{opacity:0.5;stroke-dashoffset:60}79.695%{opacity:0.5;stroke-dashoffset:-240}79.726%{opacity:0}100%{opacity:0}}
+.bko .bko-50{animation-name:bko-50}@keyframes bko-50{0%{opacity:0}68.912%{opacity:0}69.542%{opacity:1}85.791%{opacity:1}86.422%{opacity:0}100%{opacity:0}}
+.bko .bko-51{animation-name:bko-51}@keyframes bko-51{0%{opacity:0}71.715%{opacity:0}72.345%{opacity:1}85.791%{opacity:1}86.422%{opacity:0}100%{opacity:0}}
+.bko .bko-52{animation-name:bko-52}@keyframes bko-52{0%{opacity:0}77.339%{opacity:0}77.969%{opacity:1}85.791%{opacity:1}86.422%{opacity:0}100%{opacity:0}}
+.bko .bko-53{animation-name:bko-53}@keyframes bko-53{0%{opacity:0}77.339%{opacity:0}77.969%{opacity:1}85.791%{opacity:1}86.422%{opacity:0}100%{opacity:0}}
+.bko .bko-54{animation-name:bko-54}@keyframes bko-54{0%{opacity:0}79.097%{opacity:0}79.727%{opacity:1}85.791%{opacity:1}86.422%{opacity:0}100%{opacity:0}}
+.bko .bko-55{animation-name:bko-55}@keyframes bko-55{0%{opacity:0}66.392%{opacity:0}67.022%{opacity:1}85.791%{opacity:1}86.422%{opacity:0}100%{opacity:0}}
+.bko .bko-56{animation-name:bko-56}@keyframes bko-56{0%{opacity:0}87.965%{opacity:0}87.997%{opacity:1;transform:translate(144px,116px)}89.697%{opacity:1;transform:translate(376px,116px)}89.728%{opacity:0}100%{opacity:0}}
+.bko .bko-57{animation-name:bko-57}@keyframes bko-57{0%{opacity:0}87.965%{opacity:0}87.997%{opacity:0.5;stroke-dashoffset:60}90.137%{opacity:0.5;stroke-dashoffset:-232}90.168%{opacity:0}100%{opacity:0}}
+.bko .bko-58{animation-name:bko-58}@keyframes bko-58{0%{opacity:0}89.665%{opacity:0}89.697%{opacity:1;transform:translate(410px,140px)}90.8%{opacity:1;transform:translate(410px,226px)}90.831%{opacity:0}100%{opacity:0}}
+.bko .bko-59{animation-name:bko-59}@keyframes bko-59{0%{opacity:0}89.665%{opacity:0}89.697%{opacity:0.5;stroke-dashoffset:43}91.351%{opacity:0.5;stroke-dashoffset:-86}91.383%{opacity:0}100%{opacity:0}}
+.bko .bko-60{animation-name:bko-60}@keyframes bko-60{0%{opacity:0}92.029%{opacity:0}92.06%{opacity:1;transform:translate(550px,378px)}93.163%{opacity:1;transform:translate(465px,378px)}93.194%{opacity:0}100%{opacity:0}}
+.bko .bko-61{animation-name:bko-61}@keyframes bko-61{0%{opacity:0}92.029%{opacity:0}92.06%{opacity:0.5;stroke-dashoffset:42}93.714%{opacity:0.5;stroke-dashoffset:-85}93.746%{opacity:0}100%{opacity:0}}
+.bko .bko-62{animation-name:bko-62}@keyframes bko-62{0%{opacity:0}87.839%{opacity:0}88.47%{opacity:1}99.37%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.bko .bko-63{animation-name:bko-63}@keyframes bko-63{0%{opacity:0}90.642%{opacity:0}91.272%{opacity:1}99.37%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.bko .bko-64{animation-name:bko-64}@keyframes bko-64{0%{opacity:0}93.005%{opacity:0}93.635%{opacity:1}99.37%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.bko .bko-65{animation-name:bko-65}@keyframes bko-65{0%{opacity:0}86.422%{opacity:0}87.052%{opacity:1}99.37%{opacity:1}100%{opacity:0}100%{opacity:0}}
+</style>
+<defs><marker id="bko-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="bko-head-edge" d="M0 0L10 5L0 10z"/></marker><marker id="bko-log" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="bko-head-log" d="M0 0L10 5L0 10z"/></marker><marker id="bko-decision" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="bko-head-decision" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="bko-bg" x="0.5" y="0.5" width="759" height="529" rx="14"/>
+<rect class="bko-frame" x="184" y="24" width="384" height="156" rx="14"/>
+<text class="bko-title" x="200" y="46">Traefik</text>
+<rect class="bko-frame bko-plugin" x="200" y="56" width="352" height="104" rx="14"/>
+<text class="bko-title bko-plugin" x="216" y="78">This plugin</text>
+<rect class="bko-frame" x="20" y="300" width="720" height="154" rx="14"/>
+<text class="bko-title" x="36" y="322">State of the gate</text>
+<path class="bko-edge bko-request" d="M144 116L292 116" marker-end="url(#bko-edge)"/>
+<path class="bko-edge bko-request" d="M460 116L616 116" marker-end="url(#bko-edge)"/>
+<path class="bko-edge bko-call" d="M410 140L410 226" marker-start="url(#bko-edge)" marker-end="url(#bko-edge)"/>
+<path class="bko-edge bko-decision" d="M210 356L295 356" marker-end="url(#bko-decision)"/>
+<path class="bko-edge bko-request" d="M465 356L550 356" marker-end="url(#bko-edge)"/>
+<path class="bko-edge bko-decision" d="M550 378L465 378" marker-end="url(#bko-decision)"/>
+<path class="bko-edge bko-request" d="M635 392L635 412Q635 424 623 424L137 424Q125 424 125 412L125 392" marker-end="url(#bko-edge)"/>
+<text class="bko-label bko-decision" x="252" y="346" text-anchor="middle">5 failures</text>
+<text class="bko-label" x="507" y="346" text-anchor="middle">cooldown</text>
+<text class="bko-label bko-decision" x="507" y="396" text-anchor="middle">fails again</text>
+<text class="bko-label" x="380" y="442" text-anchor="middle">the WAF answered</text>
+<path class="bko-trail bko-info bko-anim bko-1" d="M144 116L376 116" pathLength="232" stroke-dasharray="60 464"/>
+<path class="bko-trail bko-info bko-anim bko-3" d="M410 140L410 226" pathLength="86" stroke-dasharray="43 172"/>
+<path class="bko-trail bko-ok bko-anim bko-5" d="M410 226L410 140" pathLength="86" stroke-dasharray="43 172"/>
+<path class="bko-trail bko-ok bko-anim bko-7" d="M376 116L616 116" pathLength="240" stroke-dasharray="60 480"/>
+<path class="bko-trail bko-info bko-anim bko-14" d="M144 116L376 116" pathLength="232" stroke-dasharray="60 464"/>
+<path class="bko-trail bko-info bko-anim bko-16" d="M410 140L410 226" pathLength="86" stroke-dasharray="43 172"/>
+<path class="bko-trail bko-log bko-anim bko-18" d="M376 116L616 116" pathLength="240" stroke-dasharray="60 480"/>
+<path class="bko-trail bko-bad bko-anim bko-27" d="M210 356L295 356" pathLength="85" stroke-dasharray="42 170"/>
+<path class="bko-trail bko-info bko-anim bko-29" d="M144 116L376 116" pathLength="232" stroke-dasharray="60 464"/>
+<path class="bko-trail bko-log bko-anim bko-31" d="M376 116L616 116" pathLength="240" stroke-dasharray="60 480"/>
+<path class="bko-trail bko-info bko-anim bko-39" d="M465 356L550 356" pathLength="85" stroke-dasharray="42 170"/>
+<path class="bko-trail bko-info bko-anim bko-41" d="M144 116L376 116" pathLength="232" stroke-dasharray="60 464"/>
+<path class="bko-trail bko-info bko-anim bko-43" d="M410 140L410 226" pathLength="86" stroke-dasharray="43 172"/>
+<path class="bko-trail bko-ok bko-anim bko-45" d="M410 226L410 140" pathLength="86" stroke-dasharray="43 172"/>
+<path class="bko-trail bko-ok bko-anim bko-47" d="M635 392L635 412Q635 424 623 424L137 424Q125 424 125 412L125 392" pathLength="574" stroke-dasharray="60 1148"/>
+<path class="bko-trail bko-ok bko-anim bko-49" d="M376 116L616 116" pathLength="240" stroke-dasharray="60 480"/>
+<path class="bko-trail bko-info bko-anim bko-57" d="M144 116L376 116" pathLength="232" stroke-dasharray="60 464"/>
+<path class="bko-trail bko-info bko-anim bko-59" d="M410 140L410 226" pathLength="86" stroke-dasharray="43 172"/>
+<path class="bko-trail bko-bad bko-anim bko-61" d="M550 378L465 378" pathLength="85" stroke-dasharray="42 170"/>
+<rect class="bko-node" x="20" y="88" width="124" height="56" rx="10"/>
+<text class="bko-name" x="82" y="113">Visitor</text>
+<text class="bko-sub" x="82" y="130">browser or bot</text>
+<rect class="bko-node" x="616" y="88" width="124" height="56" rx="10"/>
+<text class="bko-name" x="678" y="113">Application</text>
+<text class="bko-sub" x="678" y="130">your service</text>
+<rect class="bko-node" x="292" y="92" width="168" height="48" rx="10"/>
+<text class="bko-name" x="376" y="113">WAF check</text>
+<text class="bko-sub" x="376" y="130">with a backoff gate</text>
+<rect class="bko-node" x="292" y="226" width="168" height="58" rx="10"/>
+<text class="bko-name" x="376" y="252">WAF</text>
+<text class="bko-sub" x="376" y="269">AppSec or ModSec</text>
+<rect class="bko-node" x="40" y="340" width="170" height="52" rx="10"/>
+<text class="bko-name" x="125" y="363">Healthy</text>
+<text class="bko-sub" x="125" y="380">calls the WAF</text>
+<rect class="bko-node" x="295" y="340" width="170" height="52" rx="10"/>
+<text class="bko-name" x="380" y="363">Skipping</text>
+<text class="bko-sub" x="380" y="380">backoff action</text>
+<rect class="bko-node" x="550" y="340" width="170" height="52" rx="10"/>
+<text class="bko-name" x="635" y="363">Probe</text>
+<text class="bko-sub" x="635" y="380">next request calls it</text>
+<circle class="bko-dot bko-info bko-anim bko-0" r="6.5"/>
+<circle class="bko-dot bko-info bko-anim bko-2" r="6.5"/>
+<circle class="bko-dot bko-ok bko-anim bko-4" r="6.5"/>
+<circle class="bko-dot bko-ok bko-anim bko-6" r="6.5"/>
+<rect class="bko-glow bko-ok bko-anim bko-8" x="40" y="340" width="170" height="52" rx="10"/>
+<rect class="bko-glow bko-ok bko-anim bko-9" x="292" y="226" width="168" height="58" rx="10"/>
+<rect class="bko-glow bko-ok bko-anim bko-10" x="292" y="92" width="168" height="48" rx="10"/>
+<rect class="bko-glow bko-ok bko-anim bko-11" x="616" y="88" width="124" height="56" rx="10"/>
+<text class="bko-caption bko-anim bko-12"><tspan x="380" y="485">Healthy: every request calls the WAF and waits for its answer.</tspan></text>
+<circle class="bko-dot bko-info bko-anim bko-13" r="6.5"/>
+<circle class="bko-dot bko-info bko-anim bko-15" r="6.5"/>
+<circle class="bko-dot bko-log bko-anim bko-17" r="6.5"/>
+<rect class="bko-glow bko-ok bko-anim bko-19" x="40" y="340" width="170" height="52" rx="10"/>
+<rect class="bko-glow bko-bad bko-anim bko-20" x="292" y="226" width="168" height="58" rx="10"/>
+<rect class="bko-glow bko-log bko-anim bko-23" x="292" y="92" width="168" height="48" rx="10"/>
+<rect class="bko-glow bko-log bko-anim bko-24" x="616" y="88" width="124" height="56" rx="10"/>
+<text class="bko-caption bko-anim bko-25"><tspan x="380" y="485">The WAF fails or does not answer in time. That request gets the failure</tspan><tspan x="380" y="507">action, which by default lets it through. The gate is still healthy.</tspan></text>
+<circle class="bko-dot bko-bad bko-anim bko-26" r="6.5"/>
+<circle class="bko-dot bko-info bko-anim bko-28" r="6.5"/>
+<circle class="bko-dot bko-log bko-anim bko-30" r="6.5"/>
+<rect class="bko-glow bko-bad bko-anim bko-32" x="292" y="226" width="168" height="58" rx="10"/>
+<rect class="bko-glow bko-bad bko-anim bko-33" x="295" y="340" width="170" height="52" rx="10"/>
+<rect class="bko-glow bko-log bko-anim bko-35" x="292" y="92" width="168" height="48" rx="10"/>
+<rect class="bko-glow bko-log bko-anim bko-36" x="616" y="88" width="124" height="56" rx="10"/>
+<text class="bko-caption bko-anim bko-37"><tspan x="380" y="485">After 5 failures in a row, or failures above about 30% of requests, the WAF is</tspan><tspan x="380" y="507">not called for a cooldown. Requests get the backoff action at once.</tspan></text>
+<circle class="bko-dot bko-info bko-anim bko-38" r="6.5"/>
+<circle class="bko-dot bko-info bko-anim bko-40" r="6.5"/>
+<circle class="bko-dot bko-info bko-anim bko-42" r="6.5"/>
+<circle class="bko-dot bko-ok bko-anim bko-44" r="6.5"/>
+<circle class="bko-dot bko-ok bko-anim bko-46" r="6.5"/>
+<circle class="bko-dot bko-ok bko-anim bko-48" r="6.5"/>
+<rect class="bko-glow bko-info bko-anim bko-50" x="550" y="340" width="170" height="52" rx="10"/>
+<rect class="bko-glow bko-ok bko-anim bko-51" x="292" y="226" width="168" height="58" rx="10"/>
+<rect class="bko-glow bko-ok bko-anim bko-52" x="40" y="340" width="170" height="52" rx="10"/>
+<rect class="bko-glow bko-ok bko-anim bko-53" x="292" y="92" width="168" height="48" rx="10"/>
+<rect class="bko-glow bko-ok bko-anim bko-54" x="616" y="88" width="124" height="56" rx="10"/>
+<text class="bko-caption bko-anim bko-55"><tspan x="380" y="485">When the cooldown ends, the next request calls the WAF. The WAF answers, so</tspan><tspan x="380" y="507">the gate is healthy again.</tspan></text>
+<circle class="bko-dot bko-info bko-anim bko-56" r="6.5"/>
+<circle class="bko-dot bko-info bko-anim bko-58" r="6.5"/>
+<circle class="bko-dot bko-bad bko-anim bko-60" r="6.5"/>
+<rect class="bko-glow bko-info bko-anim bko-62" x="550" y="340" width="170" height="52" rx="10"/>
+<rect class="bko-glow bko-bad bko-anim bko-63" x="292" y="226" width="168" height="58" rx="10"/>
+<rect class="bko-glow bko-bad bko-anim bko-64" x="295" y="340" width="170" height="52" rx="10"/>
+<text class="bko-caption bko-anim bko-65"><tspan x="380" y="485">If the WAF fails again, it is skipped for another cooldown.</tspan></text>
+<g class="bko-anim bko-21"><rect class="bko-dot bko-bad" x="339" y="213" width="74" height="24" rx="12"/><text class="bko-badge" x="376" y="230">timeout</text></g>
+<g class="bko-anim bko-22"><rect class="bko-dot bko-log" x="311" y="149" width="130" height="24" rx="12"/><text class="bko-badge" x="376" y="166">failure action</text></g>
+<g class="bko-anim bko-34"><rect class="bko-dot bko-log" x="311" y="149" width="130" height="24" rx="12"/><text class="bko-badge" x="376" y="166">backoff action</text></g>
+<text class="bko-caption bko-still"><tspan x="380" y="485">A WAF that keeps failing is skipped for a cooldown. Then one request tries it:</tspan><tspan x="380" y="507">if it answers, every request calls it again.</tspan></text>
+</svg>

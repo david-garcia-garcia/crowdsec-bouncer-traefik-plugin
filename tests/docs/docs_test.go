@@ -259,3 +259,28 @@ func TestDocLinksResolve(t *testing.T) {
 		}
 	}
 }
+
+// TestTestedTraefikVersion fails when the README badge or the quick start names another Traefik version
+// than the one the end-to-end tests run.
+func TestTestedTraefikVersion(t *testing.T) {
+	const composePath = "tests/e2e/real/config/docker-compose.test.yml"
+	image := regexp.MustCompile(`image: "traefik:(v[0-9.]+)"`).FindStringSubmatch(readDoc(t, composePath))
+	if image == nil {
+		t.Fatalf("%s has no pinned traefik image", composePath)
+	}
+
+	for page, patterns := range map[string][]string{
+		"README.md":           {`Traefik tested: (v[0-9.]+)\]`, `Traefik_tested-(v[0-9.]+)-`},
+		"docs/quick-start.md": {`Tested with Traefik (v[0-9]+\.[0-9]+\.[0-9]+)`},
+	} {
+		content := readDoc(t, page)
+		for _, pattern := range patterns {
+			match := regexp.MustCompile(pattern).FindStringSubmatch(content)
+			if match == nil {
+				t.Errorf("%s: nothing matches %s", page, pattern)
+			} else if match[1] != image[1] {
+				t.Errorf("%s says Traefik %s, but %s runs %s", page, match[1], composePath, image[1])
+			}
+		}
+	}
+}
