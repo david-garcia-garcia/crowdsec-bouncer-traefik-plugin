@@ -2,11 +2,11 @@
 
 # How a request is checked
 
-What the plugin does with each request: the checks, the order they run in, your own rules, and the request body.
+What the plugin does with each request: the order of the checks, what the visitor gets, and the request body. Each check has its own page: [your own rules](rules.md), [CrowdSec decisions](decisions.md), [rate limit](rate-limit.md), [AppSec](appsec.md), [ModSecurity](modsecurity.md) and [captcha](captcha.md).
 
 - [Order of the checks](#order-of-the-checks)
 - [Legs](#legs)
-- [Your own rules: a captcha by country](#your-own-rules-a-captcha-by-country)
+- [What the visitor gets](#what-the-visitor-gets)
 - [The request body](#the-request-body)
 
 ## Order of the checks
@@ -23,17 +23,7 @@ On each request the middleware runs these steps in order. The first step that an
 
 Steps 1 and 2 need no backend. Steps 3 to 6 are the [legs](#legs); each one that cannot reach its backend handles that on its own, as described in [When a dependency is down](failure-modes.md).
 
-A step the router does not use (no LAPI, rate-limit, AppSec, or ModSec instance name) is skipped. Action rules skip single steps:
-
-| Action | LAPI | Rate limit | AppSec | ModSec |
-| ------ | ---- | ---------- | ------ | ------ |
-| `bypass` | skipped | runs | skipped | skipped |
-| `bypassLapi` | skipped | runs | runs | runs |
-| `bypassRateLimit` | runs | skipped | runs | runs |
-| `bypassAppsec` | runs | runs | skipped | runs |
-| `bypassModsec` | runs | runs | runs | skipped |
-
-`bypassCaptcha` skips no step: it only stops this router from answering with a captcha (see [Keep captchas off API routes](how-to/captcha-off-api-routes.md)). Under `/crowdsec-internal/challenge/` a `bypass` or `bypassAppsec` rule does not skip AppSec (see [AppSec](concepts.md#appsec)). A rule with a `path` skips nothing when the request path can be read more than one way (see [BouncerActionRules](configuration.md#bounceractionrules)).
+A step the router does not use (no LAPI, rate-limit, AppSec, or ModSec instance name) is skipped. <a name="your-own-rules-a-captcha-by-country"></a>Some [action rules](rules.md#rules-that-skip-a-check) skip single steps.
 
 ## Legs
 
@@ -41,11 +31,11 @@ A **leg** is one check that needs something outside Traefik: a CrowdSec service,
 
 | Leg | What it checks | Backend | Page |
 | --- | -------------- | ------- | ---- |
-| LAPI | CrowdSec decisions for the client IP, a range that contains it, or a mapped header scope (country, AS, …) | CrowdSec LAPI, or CAPI in `alone` mode, plus an optional Redis cache | [Decisions](concepts.md#decisions), [LAPI modes](modes.md) |
+| LAPI | CrowdSec decisions for the client IP, a range that contains it, or a mapped header scope (country, AS, …) | CrowdSec LAPI, or CAPI in `alone` mode, plus an optional Redis cache | [Decisions](decisions.md#what-a-decision-is), [LAPI modes](decisions.md#lapi-modes) |
 | Rate limit | How many requests a client, a token or a tenant sent to the route | Redis | [Rate limit](rate-limit.md) |
-| AppSec | The request itself, with CrowdSec's WAF | CrowdSec AppSec | [AppSec](concepts.md#appsec) |
+| AppSec | The request itself, with CrowdSec's WAF | CrowdSec AppSec | [AppSec](appsec.md) |
 | ModSec | The request itself, with OWASP CRS | A CRS sidecar running ModSecurity or Coraza | [ModSecurity (OWASP CRS)](modsecurity.md) |
-| Captcha | Whether the visitor solved a captcha | The captcha provider (hCaptcha, Turnstile, …) | [Remediation](concepts.md#remediation) |
+| Captcha | Whether the visitor solved a captcha | The captcha provider (hCaptcha, Turnstile, …) | [Captcha](captcha.md) |
 
 The captcha is not a step of its own. It is how the other legs, and `captcha` action rules, serve a captcha: a CrowdSec captcha decision, a `captcha` rate-limit bucket, an AppSec `captcha` answer, or a failure action set to `captcha`.
 
@@ -53,38 +43,16 @@ Everything that needs no backend runs on the router itself, without a leg: readi
 
 Which middleware opens each connection, and how routers share it, is in [Share connections between routers](middleware-architecture.md).
 
-## Your own rules: a captcha by country
+## What the visitor gets
 
-Not every ban or captcha comes from CrowdSec. [`bouncerActionRules`](configuration.md#bounceractionrules) forces one on the requests that match a country, a path, a host, a method, a header or a cookie. The rule is part of the middleware configuration: it needs no logs and no LAPI, and it never expires.
+What the visitor gets for each CrowdSec remediation ([CrowdSec bouncers](https://docs.crowdsec.net/u/bouncers/intro)):
 
-This one shows a captcha to every visitor from three countries, behind Cloudflare:
+| Remediation | What the user gets |
+| ----------- | ------------------ |
+| `ban`       | A ban page (or an empty body) with status `bouncerRemediationStatusCode` (default 403). An AppSec ban keeps the `http_status` CrowdSec sends instead: 403 by default, 429 for a `RateLimit()` block, or the code set with `user_blocked_http_code` or `SetReturnCode()`. |
+| `captcha`   | A captcha page. Once solved, the visitor is redirected back to the page they asked for and is not challenged again for `captchaGracePeriodSeconds` (default 24 hours). See [examples/captcha](../examples/captcha/README.md). |
 
-```yaml
-bouncerActionRules:
-  - name: captcha-some-countries
-    headers:
-      CF-IPCountry: "^(CN|RU|KP)$"
-    action: [captcha]
-```
-
-It needs two pieces:
-
-- **The country, in a header.** Cloudflare sends `CF-IPCountry`. Without a CDN, put [traefik-geoblock](https://github.com/david-garcia-garcia/traefik-geoblock) before the plugin, as in the [geoenrich example](../examples/geoenrich-decisions/README.md), and match `X-IPCountry`. Visitors must not be able to set the header themselves: anyone who reaches Traefik without passing through the CDN could choose their country.
-- **A captcha on the same middleware** ([step 6 of the setup](setup.md#the-steps)). Without one, the visitor gets a ban instead.
-
-The other checks still run. A CrowdSec ban wins over the captcha, and AppSec inspects the request first, so an attack is blocked and not challenged. After solving the captcha, the visitor is not asked again for [`captchaGracePeriodSeconds`](configuration.md#captchagraceperiodseconds). With `action: [ban]`, the rule answers at once and no other check runs.
-
-CrowdSec can also hold the decision for a country. Choose by who has to control it:
-
-| | Rule in the plugin | Decision in CrowdSec |
-| - | ------------------ | -------------------- |
-| Where | `bouncerActionRules` | `cscli decisions add --scope Country --value FR --type captcha -d 24h` |
-| Lasts | As long as it is in the configuration | Until it expires or is deleted |
-| Applies to | The routers that use the middleware | Every router that maps the country header |
-| Can combine | Country with path, host, method, headers and cookies | Country only |
-| Set up | The rule | [Match a country or an ASN](how-to/country-or-asn.md) |
-
-*Check:* open the site from one of those countries, or [force a captcha with a test header](how-to/test-ban-or-captcha.md). The verdict header says `a=captcha,r=rules`.
+For the ban page, mount [`ban.html`](../ban.html) in the Traefik container and set `bouncerBanFilePath`; without it, a ban has an empty body. The captcha page is in [Captcha](captcha.md#set-it-up).
 
 ## The request body
 

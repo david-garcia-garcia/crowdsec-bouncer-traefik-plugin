@@ -68,7 +68,7 @@ A router whose backoff action is stricter than its failure action (`passthrough`
 
 ## LAPI
 
-How LAPI's outage reaches a request depends on [`lapiMode`](modes.md#which-mode-to-use). The timeout of one lookup on the request path is [`lapiHttpTimeout`](configuration.md#lapihttptimeout) (default `2s`); stream pulls, CAPI calls, and the metrics push use [`lapiStreamTimeout`](configuration.md#lapistreamtimeout) (default `60s`). [Choose what happens when CrowdSec is down](how-to/crowdsec-down.md) is the short how-to.
+How LAPI's outage reaches a request depends on [`lapiMode`](decisions.md#which-mode-to-use). The timeout of one lookup on the request path is [`lapiHttpTimeout`](configuration.md#lapihttptimeout) (default `2s`); stream pulls, CAPI calls, and the metrics push use [`lapiStreamTimeout`](configuration.md#lapistreamtimeout) (default `60s`). [Choose what happens when CrowdSec is down](how-to/crowdsec-down.md) is the short how-to.
 
 **`stream`.** Requests never call LAPI; they are checked against the decisions in memory.
 
@@ -99,7 +99,7 @@ How LAPI's outage reaches a request depends on [`lapiMode`](modes.md#which-mode-
 
 ## The LAPI Redis cache
 
-With [`lapiRedisEnabled`](configuration.md#lapiredisenabled), LAPI decisions are kept in Redis instead of memory (see [Cache](modes.md#cache)). Every request in `live`, `stream` and `alone` reads Redis. There is no fallback: not to memory, not to LAPI.
+With [`lapiRedisEnabled`](configuration.md#lapiredisenabled), LAPI decisions are kept in Redis instead of memory (see [Cache](decisions.md#cache)). Every request in `live`, `stream` and `alone` reads Redis. There is no fallback: not to memory, not to LAPI.
 
 A failed read gets [`bouncerLapiRedisFailureAction`](configuration.md#bouncerlapiredisfailureaction) (default `ban`), whatever the cause: Redis cannot be reached (connection refused, no connection available), answers in more than about 1 second, or answers with an error (TLS rejected, wrong or missing password).
 
@@ -125,18 +125,11 @@ Both WAF checks follow the same two rules. LAPI in `live` and `none` uses the sa
 
 **Backoff gate.** Without it, every request during an outage waits for the timeout and then gets the failure action. With it, the plugin stops calling a WAF that keeps failing, and the router answers with its backoff action instead:
 
-```mermaid
-stateDiagram-v2
-  direction LR
-  Healthy: Healthy - every request calls the WAF
-  Skipping: Skipping - the WAF is not called, backoff action
-  Probe: Probe - next request calls the WAF
-  Healthy --> Healthy: failure (failure action applies)
-  Healthy --> Skipping: 5 failures in a row, or failures above about 30% of requests
-  Skipping --> Probe: cooldown elapsed
-  Probe --> Healthy: WAF answered
-  Probe --> Skipping: WAF failed again
-```
+![Animated diagram. The gate has three states: healthy, skipping and probe.](../.assets/diagrams/backoff.svg)
+
+- **Healthy**: every request calls the WAF. A failure gets the failure action.
+- **Skipping**, after 5 failures in a row or failures above about 30% of requests: the WAF is not called, and requests get the backoff action.
+- **Probe**, when the cooldown has elapsed: the next request calls the WAF. If the WAF answers, the gate is healthy again; if it fails, it goes back to skipping.
 
 | | AppSec | ModSec |
 | --- | --- | --- |
@@ -238,6 +231,6 @@ A misspelled `lapiInstanceName` bans every request of that router with the defau
 - The verdict header is only sent when [`bouncerRemediationHeadersCustomName`](configuration.md#bouncerremediationheaderscustomname) is set, and only when the failure or backoff action is `ban` or `captcha`. A `passthrough` carries no header. See [See the verdict in access logs](how-to/verdict-in-access-logs.md).
 - A backoff answer counts under its leg's failure origin (`plugin:lapi_failure`, `plugin:appsec_failure`, `plugin:modsec_failure`, `plugin:ratelimit_failure`); only the verdict header tells `-backoff` from `-failure`.
 - In every LAPI mode, a metrics report that LAPI does not accept logs ERROR `handleMetricsTicker:reportMetrics`, once per `lapiMetricsUpdateIntervalSeconds` (default 10 minutes). The counts are kept and sent with the next report.
-- Metrics are reported to CrowdSec only by a router that has a LAPI connection, and only for a ban or a captcha. See [LAPI metrics reporting](concepts.md#lapi-metrics-reporting).
+- Metrics are reported to CrowdSec only by a router that has a LAPI connection, and only for a ban or a captcha. See [CrowdSec metrics](how-to/metrics.md).
 - The ban template gets `{{ .RemediationReason }}`: `TECHNICAL_ISSUE` for an unhealthy stream or a Redis cache failure, `LAPI`, `APPSEC`, `MODSEC` or `RATE_LIMIT` for the failure or backoff action of that leg. See [Put a request id on the ban page](how-to/request-id-on-ban-page.md).
 - Alert on the WARN backoff lines (LAPI, AppSec, ModSec, rate limit), on the `stream became unhealthy` line, and on `crowdsec ratelimit redis unavailable`. For LAPI failures in `live` or `none` that do not trip the gate, alert on the metric or on the verdict header in your access logs.

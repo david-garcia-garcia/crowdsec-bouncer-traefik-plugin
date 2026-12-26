@@ -587,7 +587,383 @@ APPSEC = Drawing(
     scenes=appsec_scenes,
     wrap=78,
 )
-DRAWINGS = [ARCHITECTURE, APPSEC]
+
+
+def client_and_app(app_x: int = 616) -> dict:
+    return {
+        "client": (20, 88, 124, 56, "Visitor", "browser or bot", ""),
+        "app": (app_x, 88, 124, 56, "Application", "your service", ""),
+    }
+
+
+def forward(s: Scene, step: str) -> None:
+    """The checks from `step` on let the request through, and the application answers."""
+    drawing = s.film.drawing
+    for following in drawing.steps[drawing.steps.index(step) :]:
+        s.glow(following, "ok")
+        if following != drawing.steps[-1]:
+            s.walk(following, "ok")
+    s.at = s.film.travel([drawing.center(drawing.steps[-1]), drawing.edges["leave"][0][1]], "ok", s.at)
+    s.glow("app", "ok")
+    s.badge("app", "ok", "200")
+
+
+def refresh_scene(film: Film, source: str, text: str) -> None:
+    with Scene(film, "Refresh", text) as s:
+        s.go("pull", "info", back=True)
+        s.glow(source, "info")
+        s.at += 0.2
+        s.go("pull", "bad")
+        s.glow("cache", "bad")
+        s.badge("cache", "bad", "stored")
+
+
+def cache_scenes(film: Film, source: str) -> None:
+    with Scene(film, "Ban in cache", f"The plugin finds a ban for the IP in its cache and answers 403. The request does not wait for {source}.") as s:
+        s.enter("decisions")
+        s.ask("cache", "cache", "info", "bad")
+        s.refuse("decisions", "bad", "403")
+    with Scene(film, "No decision", f"The cache has no decision for the IP, so the request goes on to the later checks and the application. {source} is not called.") as s:
+        s.enter("decisions")
+        s.ask("cache", "cache", "info", "ok")
+        forward(s, "decisions")
+
+
+def stream_scenes(film: Film) -> None:
+    refresh_scene(film, "source", "Every 60 seconds the plugin asks LAPI for the decisions and stores them. The first time it gets the full list, then only the changes.")
+    cache_scenes(film, "LAPI")
+
+
+def alone_scenes(film: Film) -> None:
+    refresh_scene(film, "source", "Every 2 hours the plugin downloads the community blocklist from the CrowdSec Central API and stores it. There is no local CrowdSec.")
+    cache_scenes(film, "CAPI")
+
+
+def live_scenes(film: Film) -> None:
+    def miss(s: Scene, answer: str) -> None:
+        s.enter("decisions")
+        s.ask("cache", "cache", "info", "log")
+        s.badge("cache", "log", "not cached")
+        s.at += 0.3
+        s.ask("lookup", "source", "info", answer)
+        s.at += 0.1
+        s.go("cache", answer)
+        s.glow("cache", answer)
+        s.badge("cache", answer, "stored")
+
+    with Scene(film, "New IP, ban", "The IP is not in the cache, so the plugin asks LAPI. LAPI has a ban: the plugin stores it for lapiDefaultDecisionSeconds and answers 403.") as s:
+        miss(s, "bad")
+        s.refuse("decisions", "bad", "403")
+    with Scene(film, "New IP, no decision", "LAPI has no decision for the IP. The plugin stores that answer too, for lapiDefaultDecisionSeconds, and the request goes on.") as s:
+        miss(s, "ok")
+        forward(s, "decisions")
+    with Scene(film, "Known IP", "While the answer is cached, LAPI is not called. A new ban for an IP seen as clean applies when that answer expires.") as s:
+        s.enter("decisions")
+        s.ask("cache", "cache", "info", "ok")
+        forward(s, "decisions")
+
+
+def none_scenes(film: Film) -> None:
+    with Scene(film, "Ban in LAPI", "The plugin asks LAPI on every request and waits for the answer. LAPI has a ban for the IP, so the visitor gets a 403.") as s:
+        s.enter("decisions")
+        s.ask("lookup", "source", "info", "bad")
+        s.refuse("decisions", "bad", "403")
+    with Scene(film, "No decision", "LAPI has no decision for the IP, so the request goes on. Nothing is stored: the next request asks LAPI again.") as s:
+        s.enter("decisions")
+        s.ask("lookup", "source", "info", "ok")
+        forward(s, "decisions")
+
+
+def mode(name: str, key: str, still: str, scenes: Callable[[Film], None], label: str, cached: bool = True, source: tuple = ("LAPI :8080", "stores the decisions")) -> Drawing:
+    """One LAPI mode: where the decisions check finds its decisions."""
+    pulled = name in ("stream", "alone")
+    low = 0 if cached else 88  # Without the cache everything below the checks moves up.
+    nodes = client_and_app() | {
+        "decisions": (216, 92, 142, 48, "Decisions check", "ban or captcha", "step"),
+        "later": (394, 92, 142, 48, "Later checks", "rate limit, WAFs", "step"),
+        "source": (222, 318 - low, 150, 52, *source, ""),
+    }
+    edges = {
+        "enter": ([(144, 116), (216, 116)], "request", False),
+        "s1": ([(358, 116), (394, 116)], "request", False),
+        "leave": ([(536, 116), (616, 116)], "request", False),
+    }
+    if cached:
+        nodes["cache"] = (216, 180, 106, 56, "Cache", "memory or Redis", "")
+        edges["cache"] = ([(266, 140), (266, 180)], "call", True)
+    if pulled:
+        edges["pull"] = ([(266, 318), (266, 236)], "decision", False)
+    else:
+        edges["lookup"] = ([(342, 140), (342, 318 - low)], "call", True)
+    return Drawing(
+        name=f"mode-{name}", key=key, size=(760, 460 - low), title=f"How decisions reach the plugin in {name} mode", still=still,
+        frames={"traefik": (184, 24, 384, 244 - low, "Traefik"), "plugin": (200, 56, 352, 196 - low, "This plugin")},
+        nodes=nodes, edges=edges,
+        labels=[(276, 298, "start", "decision", label) if pulled else (350, 298 - low, "start", "", label)],
+        steps=["decisions", "later"], scenes=scenes, wrap=78,
+    )
+
+
+def captcha_scenes(film: Film) -> None:
+    start = film.drawing.edges["enter"][0][0]
+    check = film.drawing.center("decisions")
+
+    with Scene(film, "No decision", "The IP of the visitor has no decision, so there is no captcha: the request goes on.") as s:
+        s.enter("decisions")
+        forward(s, "decisions")
+    with Scene(film, "Captcha page", "The IP has a captcha decision. The visitor gets the captcha page instead of the application.") as s:
+        s.enter("decisions")
+        s.refuse("decisions", "log", "captcha")
+    with Scene(film, "Solved", "The visitor solves it, and the plugin checks the answer with the provider. Then it sets a signed cookie and redirects to the same URL.") as s:
+        s.go("solve", "info")
+        s.glow("provider", "info")
+        s.go("solve", "info", back=True)
+        s.at = film.travel([start, check], "info", s.at)
+        s.ask("verify", "provider", "info", "ok")
+        s.glow("decisions", "ok")
+        s.at = film.travel([check, start], "ok", s.at + 0.1)
+        s.badge("client", "ok", "302 + cookie")
+    with Scene(film, "With the cookie", "The captcha decision is still there, but the cookie is valid: the request goes on, with no new captcha during the grace period.") as s:
+        s.badge("client", "info", "cookie")
+        s.at += 0.3
+        s.enter("decisions")
+        forward(s, "decisions")
+    with Scene(film, "Ban", "A ban decision is not a captcha: the visitor gets a 403 and cannot solve anything.") as s:
+        s.enter("decisions")
+        s.refuse("decisions", "bad", "403")
+
+
+CAPTCHA = Drawing(
+    name="captcha", key="cap", size=(760, 400),
+    title="How a captcha works",
+    still="A captcha decision shows the captcha page. Once solved, a signed cookie lets that browser through for the grace period.",
+    frames={"traefik": (184, 24, 384, 156, "Traefik"), "plugin": (200, 56, 352, 104, "This plugin")},
+    nodes=client_and_app() | {
+        "decisions": (216, 92, 142, 48, "Decisions check", "ban or captcha", "step"),
+        "later": (394, 92, 142, 48, "Later checks", "rate limit, WAFs", "step"),
+        "provider": (216, 250, 142, 52, "Captcha provider", "hCaptcha, Turnstile…", ""),
+    },
+    edges={
+        "enter": ([(144, 116), (216, 116)], "request", False),
+        "s1": ([(358, 116), (394, 116)], "request", False),
+        "leave": ([(536, 116), (616, 116)], "request", False),
+        "verify": ([(287, 140), (287, 250)], "call", True),
+        "solve": ([(82, 144), (82, 276), (216, 276)], "call", True),
+    },
+    labels=[(296, 218, "start", "", "checks the answer"), (92, 264, "start", "", "solves it")],
+    steps=["decisions", "later"], scenes=captcha_scenes, wrap=78,
+)
+
+
+def modsecurity_scenes(film: Film) -> None:
+    def until_sidecar(s: Scene, answer: str) -> None:
+        s.enter("decisions")
+        s.ask("lapi", "lapi", "info", "ok")
+        s.glow("decisions", "ok")
+        s.walk("decisions", "info")
+        s.ask("appsec", "appsec", "info", "ok")
+        s.glow("waf", "ok")
+        s.walk("waf", "info")
+        s.ask("sidecar", "sidecar", "info", answer)
+
+    with Scene(film, "Allowed", "Each check in turn: the decision for the IP, a copy of the request to AppSec, then a copy to the sidecar. If all allow it, the request goes on.") as s:
+        until_sidecar(s, "ok")
+        forward(s, "crs")
+    with Scene(film, "Blocked by CRS", "The sidecar finds an attack and the visitor gets its answer. The application never sees the request.") as s:
+        until_sidecar(s, "bad")
+        s.refuse("crs", "bad", "403")
+    with Scene(film, "From the log to a ban", "The sidecar writes the rule, the URI and the client IP to its error log. CrowdSec reads it and bans IPs that attack: the decisions check stops them.") as s:
+        s.glow("sidecar", "log")
+        s.go("log", "log")
+        s.glow("processor", "log")
+        s.at += 0.35
+        s.go("alert", "bad")
+        s.glow("lapi", "bad")
+        s.badge("lapi", "bad", "ban")
+        s.at += 0.4
+        s.enter("decisions")
+        s.ask("lapi", "lapi", "info", "bad")
+        s.refuse("decisions", "bad", "403")
+
+
+MODSECURITY = Drawing(
+    name="modsecurity", key="msc", size=(880, 510),
+    title="Where the CRS sidecar fits",
+    still="The sidecar inspects a copy of each request that LAPI and AppSec allowed. CrowdSec reads its log and bans IPs that attack.",
+    frames={
+        "traefik": (184, 24, 504, 156, "Traefik"),
+        "plugin": (200, 56, 472, 104, "This plugin"),
+        "engine": (200, 254, 312, 178, "CrowdSec"),
+    },
+    nodes=client_and_app(736) | {
+        "decisions": (216, 92, 128, 48, "Decisions", "ban or captcha", "step"),
+        "waf": (372, 92, 128, 48, "AppSec", "CrowdSec WAF", "step"),
+        "crs": (528, 92, 128, 48, "ModSec", "OWASP CRS", "step"),
+        "lapi": (216, 290, 128, 52, "LAPI", "decisions", ""),
+        "appsec": (372, 290, 128, 52, "AppSec", "inspects", ""),
+        "processor": (216, 374, 284, 46, "Log processor", "reads the sidecar log", ""),
+        "sidecar": (524, 290, 150, 52, "CRS sidecar", "ModSecurity or Coraza", ""),
+    },
+    edges={
+        "enter": ([(144, 116), (216, 116)], "request", False),
+        "s1": ([(344, 116), (372, 116)], "request", False),
+        "s2": ([(500, 116), (528, 116)], "request", False),
+        "leave": ([(656, 116), (736, 116)], "request", False),
+        "lapi": ([(306, 140), (306, 290)], "call", True),
+        "appsec": ([(436, 140), (436, 290)], "call", True),
+        "sidecar": ([(592, 140), (592, 290)], "call", True),
+        "log": ([(599, 342), (599, 397), (500, 397)], "log", False),
+        "alert": ([(280, 374), (280, 342)], "decision", False),
+    },
+    labels=[
+        (314, 222, "start", "", "1. decision lookup"), (444, 222, "start", "", "2. copy of the request"),
+        (600, 222, "start", "", "3. copy of the request"), (798, 162, "middle", "", "4. original request,"), (798, 178, "middle", "", "if every check allowed it"),
+        (609, 372, "start", "log", "error log: rule id, message,"), (609, 389, "start", "log", "URI, client IP"),
+        (290, 362, "start", "decision", "bans"),
+    ],
+    steps=["decisions", "waf", "crs"], scenes=modsecurity_scenes, wrap=88,
+)
+
+
+def shared_scenes(film: Film) -> None:
+    def use(s: Scene, router: str, legs: list) -> None:
+        s.glow(router, "info")
+        for leg, engine in legs:
+            s.go(f"{router}-{leg}", "info")
+            s.glow(leg, "info")
+            s.go(leg, "info")
+            s.glow(engine, "ok")
+            s.go(leg, "ok", back=True)
+            s.go(f"{router}-{leg}", "ok", back=True)
+
+    both = [("lapi", "a"), ("appsec", "a")]
+    with Scene(film, "/api", "The router /api names the connections called shared: one to LAPI and one to AppSec, both on engine A.") as s:
+        use(s, "api", both)
+    with Scene(film, "/admin", "The router /admin names the same two. It opens nothing new, and it can still have its own rules, ban page and outage behavior.") as s:
+        use(s, "admin", both)
+    with Scene(film, "/tenant-b", "The router /tenant-b names another LAPI connection, which goes to engine B. The decisions of the two engines do not mix.") as s:
+        use(s, "tenant", [("other", "b")])
+
+
+SHARED = Drawing(
+    name="shared-connections", key="shc", size=(760, 420),
+    title="Routers that share connections to CrowdSec",
+    still="Two routers share the connections to engine A, and a third one uses engine B, in one Traefik process.",
+    frames={"traefik": (20, 24, 510, 314, "One Traefik process")},
+    nodes={
+        "api": (40, 70, 150, 52, "/api", "bouncer", ""),
+        "admin": (40, 156, 150, 52, "/admin", "bouncer", ""),
+        "tenant": (40, 262, 150, 52, "/tenant-b", "bouncer", ""),
+        "lapi": (330, 70, 180, 52, "LAPI client", "name: shared", ""),
+        "appsec": (330, 156, 180, 52, "AppSec client", "name: shared", ""),
+        "other": (330, 262, 180, 52, "LAPI client", "name: tenant-b", ""),
+        "a": (600, 113, 140, 52, "Engine A", "CrowdSec", ""),
+        "b": (600, 262, 140, 52, "Engine B", "CrowdSec", ""),
+    },
+    edges={
+        "api-lapi": ([(190, 90), (330, 90)], "call", True),
+        "api-appsec": ([(190, 106), (330, 174)], "call", True),
+        "admin-lapi": ([(190, 174), (330, 106)], "call", True),
+        "admin-appsec": ([(190, 190), (330, 190)], "call", True),
+        "tenant-other": ([(190, 288), (330, 288)], "call", True),
+        "lapi": ([(510, 96), (600, 130)], "call", True),
+        "appsec": ([(510, 182), (600, 148)], "call", True),
+        "other": ([(510, 288), (600, 288)], "call", True),
+    },
+    labels=[], steps=[], scenes=shared_scenes, wrap=78,
+)
+
+
+def backoff_scenes(film: Film) -> None:
+    def through(s: Scene, color: str) -> None:
+        s.glow("gate", color)
+        s.at = film.travel([film.drawing.center("gate"), film.drawing.edges["leave"][0][1]], color, s.at)
+        s.glow("app", color)
+
+    with Scene(film, "Healthy", "Healthy: every request calls the WAF and waits for its answer.") as s:
+        s.glow("healthy", "ok")
+        s.enter("gate")
+        s.ask("call", "backend", "info", "ok")
+        through(s, "ok")
+    with Scene(film, "A failure", "The WAF fails or does not answer in time. That request gets the failure action, which by default lets it through. The gate is still healthy.") as s:
+        s.glow("healthy", "ok")
+        s.enter("gate")
+        s.go("call", "info")
+        s.glow("backend", "bad")
+        s.badge("backend", "bad", "timeout")
+        s.at += 0.8
+        s.badge("gate", "log", "failure action")
+        through(s, "log")
+    with Scene(film, "Skipping", "After 5 failures in a row, or failures above about 30% of requests, the WAF is not called for a cooldown. Requests get the backoff action at once.") as s:
+        s.glow("backend", "bad")
+        s.go("trip", "bad")
+        s.glow("skipping", "bad")
+        s.at += 0.2
+        s.enter("gate")
+        s.badge("gate", "log", "backoff action")
+        through(s, "log")
+    with Scene(film, "Probe succeeds", "When the cooldown ends, the next request calls the WAF. The WAF answers, so the gate is healthy again.") as s:
+        s.go("wait", "info")
+        s.glow("probe", "info")
+        s.enter("gate")
+        s.ask("call", "backend", "info", "ok")
+        s.go("recover", "ok")
+        s.glow("healthy", "ok")
+        through(s, "ok")
+    with Scene(film, "Probe fails", "If the WAF fails again, it is skipped for another cooldown.") as s:
+        s.glow("probe", "info")
+        s.enter("gate")
+        s.go("call", "info")
+        s.glow("backend", "bad")
+        s.at += 0.4
+        s.go("again", "bad")
+        s.glow("skipping", "bad")
+
+
+BACKOFF = Drawing(
+    name="backoff", key="bko", size=(760, 530),
+    title="How the backoff gate skips a WAF that keeps failing",
+    still="A WAF that keeps failing is skipped for a cooldown. Then one request tries it: if it answers, every request calls it again.",
+    frames={
+        "traefik": (184, 24, 384, 156, "Traefik"),
+        "plugin": (200, 56, 352, 104, "This plugin"),
+        "states": (20, 300, 720, 154, "State of the gate"),
+    },
+    nodes=client_and_app() | {
+        "gate": (292, 92, 168, 48, "WAF check", "with a backoff gate", "step"),
+        "backend": (292, 226, 168, 58, "WAF", "AppSec or ModSec", ""),
+        "healthy": (40, 340, 170, 52, "Healthy", "calls the WAF", ""),
+        "skipping": (295, 340, 170, 52, "Skipping", "backoff action", ""),
+        "probe": (550, 340, 170, 52, "Probe", "next request calls it", ""),
+    },
+    edges={
+        "enter": ([(144, 116), (292, 116)], "request", False),
+        "leave": ([(460, 116), (616, 116)], "request", False),
+        "call": ([(410, 140), (410, 226)], "call", True),
+        "trip": ([(210, 356), (295, 356)], "decision", False),
+        "wait": ([(465, 356), (550, 356)], "request", False),
+        "again": ([(550, 378), (465, 378)], "decision", False),
+        "recover": ([(635, 392), (635, 424), (125, 424), (125, 392)], "request", False),
+    },
+    labels=[
+        (252, 346, "middle", "decision", "5 failures"), (507, 346, "middle", "", "cooldown"),
+        (507, 396, "middle", "decision", "fails again"), (380, 442, "middle", "", "the WAF answered"),
+    ],
+    steps=["gate"], scenes=backoff_scenes, wrap=78,
+)
+
+DRAWINGS = [
+    ARCHITECTURE,
+    APPSEC,
+    mode("stream", "mst", "The plugin downloads the decisions every 60 seconds and checks each request against its cache.", stream_scenes, "every 60 s"),
+    mode("live", "mli", "The plugin asks LAPI about each new IP and caches the answer.", live_scenes, "asks when the IP is not cached"),
+    mode("none", "mno", "The plugin asks LAPI on every request. There is no cache.", none_scenes, "asks on every request", cached=False),
+    mode("alone", "mal", "The plugin downloads the community blocklist every 2 hours, without a local CrowdSec.", alone_scenes, "every 2 hours", source=("CAPI", "community blocklist")),
+    CAPTCHA,
+    MODSECURITY,
+    SHARED,
+    BACKOFF,
+]
 
 
 def outdated() -> list[str]:

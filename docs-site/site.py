@@ -59,6 +59,9 @@ RENAMES = {
     "docs/how-to/README.md": "how-to/index.md",
 }
 
+# Pages split into others. Their address stays, out of the menu and of the search.
+MOVED = {"docs/concepts.md", "docs/modes.md"}
+
 # Site-only files, copied as they are: docs-site path -> staged path.
 SITE_ONLY = {"home.md": "index.md", "stylesheets": "stylesheets", "javascripts": "javascripts"}
 
@@ -166,6 +169,8 @@ def transform(text: str, src_repo_path: str) -> str:
         lines[n] = DIAGRAM_RE.sub(r"\1{ data-diagram=1 }", line)
 
     text = "\n".join(convert_alerts(lines)) + "\n"
+    if src_repo_path in MOVED:
+        text = "---\nsearch:\n  exclude: true\n---\n\n" + text.lstrip("\n")
     if "/diagrams/architecture.svg" in text:
         # The outline would take a quarter of the width of the drawing.
         text = "---\nhide:\n  - toc\n---\n\n" + text.lstrip("\n")

@@ -41,7 +41,7 @@ hide:
 
     <p class="component__setting">Turn on with <code>lapiEnabled</code></p>
 
-    [:lucide-arrow-right: Decisions](concepts.md#decisions)
+    [:lucide-arrow-right: Decisions](decisions.md)
 
 -   :lucide-scan-search:{ .lg } **CrowdSec AppSec WAF**
 
@@ -56,7 +56,7 @@ hide:
 
     <p class="component__setting">Turn on with <code>appsecEnabled</code></p>
 
-    [:lucide-arrow-right: AppSec](concepts.md#appsec)
+    [:lucide-arrow-right: AppSec](appsec.md)
 
 -   :lucide-brick-wall-shield:{ .lg } **ModSecurity or Coraza OWASP CRS WAF**
 
@@ -88,7 +88,7 @@ hide:
 
     <p class="component__setting">Turn on with <code>captchaEnabled</code></p>
 
-    [:lucide-arrow-right: Captcha settings](configuration.md#captcha)
+    [:lucide-arrow-right: Captcha](captcha.md)
 
 -   :lucide-gauge:{ .lg } **Distributed rate limit**
 
@@ -145,7 +145,7 @@ hide:
 
     <p class="component__setting">Set with <code>bouncerActionRules</code></p>
 
-    [:lucide-arrow-right: bouncerActionRules](configuration.md#bounceractionrules)
+    [:lucide-arrow-right: Your own rules](rules.md)
 
 </div>
 

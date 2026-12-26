@@ -88,9 +88,9 @@ uv run --no-project --with-requirements docs-site/requirements.txt python docs-s
 
 The charts have their data in `.assets/charts/*.json`. After changing it, run `python docs-site/charts.py` to redraw the SVG files; the site build fails if one does not match its data.
 
-The animated diagrams of [Architecture](architecture.md) and [AppSec](concepts.md#appsec) are drawn by `docs-site/diagrams.py`. After changing the boxes, connections or scenes of one, run `python docs-site/diagrams.py`; the site build fails if an SVG in `.assets/diagrams/` does not match it.
+The animated diagrams (`.assets/diagrams/*.svg`), such as the one of [Architecture](architecture.md), are drawn by `docs-site/diagrams.py`. After changing the boxes, connections or scenes of one, run `python docs-site/diagrams.py`; the site build fails if an SVG in `.assets/diagrams/` does not match it.
 
 ## Design notes
 
-- [LAPI modes](modes.md): sequence diagrams for each `lapiMode`.
+- [LAPI modes](decisions.md#lapi-modes): an animated diagram for each `lapiMode`.
 - [traefikemulator](traefikemulator.md): the test helper that reproduces Traefik's router construction.

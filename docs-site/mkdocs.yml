@@ -83,18 +83,21 @@ nav:
       - All pages: overview.md
   - Understand:
       - architecture.md
-      - concepts.md
       - how-it-works.md
-      - modes.md
       - middleware-architecture.md
       - failure-modes.md
+  - Checks:
+      - rules.md
+      - decisions.md
+      - Rate limit: rate-limit.md
+      - appsec.md
+      - modsecurity.md
+      - captcha.md
+      - recaptcha-enterprise.md
   - Set up:
       - setup.md
-      - configuration.md
       - connect-to-crowdsec.md
-      - modsecurity.md
-      - rate-limit.md
-      - recaptcha-enterprise.md
+      - configuration.md
   - Scalability and performance:
       - yaegi-vs-compiled.md
       - cost-per-check.md
@@ -104,6 +107,7 @@ nav:
       - how-to/index.md
       - how-to/test-ban-or-captcha.md
       - how-to/verdict-in-access-logs.md
+      - how-to/metrics.md
       - how-to/behind-proxy.md
       - how-to/trusted-ips.md
       - how-to/crowdsec-down.md

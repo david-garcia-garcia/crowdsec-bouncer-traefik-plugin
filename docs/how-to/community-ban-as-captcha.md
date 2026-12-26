@@ -21,7 +21,7 @@ bouncerOriginBasedDecisionRemap:
 
 Any other combination, such as `captcha: ban`, stops the middleware from loading.
 
-The router needs a [captcha](../concepts.md#remediation) configured (`captchaEnabled: true` with a provider, or a `captchaInstanceName`); otherwise the remapped captcha is served as a ban. On a request that a [`bypassCaptcha`](captcha-off-api-routes.md) rule matches, a ban remapped to a captcha stays a ban. Two routers sharing one LAPI connection can remap differently (see [Share connections between routers](../middleware-architecture.md)).
+The router needs a [captcha](../captcha.md) configured (`captchaEnabled: true` with a provider, or a `captchaInstanceName`); otherwise the remapped captcha is served as a ban. On a request that a [`bypassCaptcha`](captcha-off-api-routes.md) rule matches, a ban remapped to a captcha stays a ban. Two routers sharing one LAPI connection can remap differently (see [Share connections between routers](../middleware-architecture.md)).
 
 The remap changes what this router does with a decision that the LAPI connection already has. To not download the decisions of an origin at all, for every router on the connection, use [`lapiOrigins`](../configuration.md#lapiorigins).
 

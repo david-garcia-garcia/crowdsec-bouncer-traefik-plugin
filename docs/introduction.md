@@ -38,7 +38,7 @@ The Console also shows the estimated bytes dropped per origin:
 > [CrowdSec](https://www.crowdsec.net/) is an open-source and collaborative IPS (Intrusion Prevention System) and a security suite.
 > We leverage local behavior analysis and crowd power to build the largest CTI network in the world.
 
-CrowdSec also provides the community blocklist: IPs that are widely reported and validated as malicious across the CrowdSec network. LAPI, CAPI, AppSec and the other CrowdSec terms are explained in [CrowdSec concepts](concepts.md#what-crowdsec-is).
+CrowdSec also provides the community blocklist: IPs that are widely reported and validated as malicious across the CrowdSec network. LAPI, CAPI, AppSec and the other CrowdSec terms are explained in [CrowdSec concepts](architecture.md#what-crowdsec-is).
 
 ## How it fits together
 

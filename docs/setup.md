@@ -22,7 +22,7 @@ For a stack that already has steps 1 to 4 connected, start from [examples/modsec
 
 *Check:* open a few pages, then run `cscli metrics show acquisition`. The `access.log` source shows lines read **and lines parsed**. If they are read but not parsed, the collection is missing or `type` is wrong.
 
-**3. AppSec.** Add the [AppSec entry](#appsec) and the two AppSec collections to CrowdSec, and set `appsecEnabled: true` on the middleware. Details in [CrowdSec concepts › AppSec](concepts.md#appsec).
+**3. AppSec.** Add the [AppSec entry](#appsec) and the two AppSec collections to CrowdSec, and set `appsecEnabled: true` on the middleware. Details in [AppSec](appsec.md).
 
 *Check:* a request for `/.env` gets a 403.
 
@@ -34,7 +34,7 @@ For a stack that already has steps 1 to 4 connected, start from [examples/modsec
 
 *Check:* go over a limit and get a 429.
 
-**6. The captcha.** Set `captchaEnabled: true` with the keys of your provider and a `captchaGateSecret`, and mount `captcha.html`: see [Remediation](concepts.md#remediation). CrowdSec bans by default: a [profile](../examples/captcha/README.md) asks for a captcha instead.
+**6. The captcha.** Set `captchaEnabled: true` with the keys of your provider and a `captchaGateSecret`, and mount `captcha.html`: see [Captcha](captcha.md). CrowdSec bans by default: a [profile](../examples/captcha/README.md) asks for a captcha instead.
 
 *Check:* [test a captcha](how-to/test-ban-or-captcha.md).
 

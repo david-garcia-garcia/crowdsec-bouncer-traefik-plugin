@@ -383,7 +383,7 @@ Rules that, for matching requests, skip checks or force a ban or captcha. Each r
 - Actions: `bypass` (skip LAPI, AppSec, and ModSec), `bypassLapi`, `bypassAppsec`, `bypassModsec`, `bypassCaptcha`, `bypassRateLimit` (skip only the [rate limit](rate-limit.md); `bypass` does not skip it), `captcha`, `ban`. `ban` must be the only action of its rule. `captcha` and `bypassCaptcha` cannot share a rule.
 - Every matching rule applies. A `ban` applies immediately. A `captcha` is shown unless CrowdSec bans the client anyway.
 - A `bypass`, `bypassLapi`, `bypassAppsec`, `bypassModsec` or `bypassRateLimit` rule with a `path` only skips checks when the path can be read one way. If the request path has percent-encoding (`%2F`, `%20`...), `;`, `\`, `*`, or `.`, `..` or empty segments, the rule still applies its `captcha` but skips nothing. Some backends read such paths differently: Java servers read `/health/..;/admin` as `/admin`. Anchoring the pattern does not prevent this; this check does.
-- `bypass*` rules never skip AppSec under `/crowdsec-internal/challenge/` (see [bot detection](concepts.md#appsec)).
+- `bypass*` rules never skip AppSec under `/crowdsec-internal/challenge/` (see [bot detection](appsec.md)).
 - `bypassCaptcha` skips no check. Where a captcha would be served, the request goes through; bans still apply. It wins over a `captcha` action of another matching rule. Its `path` is matched as written, without the check of the previous point. See [Keep captchas off API routes](how-to/captcha-off-api-routes.md) for where it applies and where it does not.
 - On a router that runs AppSec, a `headers` key in the `X-Crowdsec-Appsec-` namespace is rejected at startup: that router removes those headers from every request before rules are matched (see [AppSec](#appsec)).
 
@@ -438,7 +438,7 @@ Client IPs or ranges that skip all checks, the rate limit, AppSec, and ModSec in
 
 `map[string]string` · default `{}`
 
-Maps a CrowdSec scope (country, AS, or any custom one) to the request header holding its value, for example `Country: CF-IPCountry`. Use a header that your proxy or CDN sets: a client that can send it chooses its own country. `Ip` and `Range` are not accepted (startup fails); they always use the client IP. In `stream`, the middleware that connects to LAPI must also download the scope, see [`lapiStreamScopes`](#lapistreamscopes). See [Match a country or an ASN](how-to/country-or-asn.md) and [Decisions](concepts.md#decisions). On a router that runs AppSec, no header name in the `X-Crowdsec-Appsec-` namespace is accepted here (startup fails), because that router removes those headers from every request (see [AppSec](#appsec)).
+Maps a CrowdSec scope (country, AS, or any custom one) to the request header holding its value, for example `Country: CF-IPCountry`. Use a header that your proxy or CDN sets: a client that can send it chooses its own country. `Ip` and `Range` are not accepted (startup fails); they always use the client IP. In `stream`, the middleware that connects to LAPI must also download the scope, see [`lapiStreamScopes`](#lapistreamscopes). See [Match a country or an ASN](how-to/country-or-asn.md) and [Decisions](decisions.md#what-a-decision-is). On a router that runs AppSec, no header name in the `X-Crowdsec-Appsec-` namespace is accepted here (startup fails), because that router removes those headers from every request (see [AppSec](#appsec)).
 
 #### `bouncerForwardedHeadersCustomName`
 
@@ -516,7 +516,7 @@ Request header that carries a request id. Its first value, when it is 1 to 200 l
 
 ### LAPI
 
-How the middleware that connects to LAPI (`lapiEnabled: true`) reaches it and keeps decisions. See [LAPI modes](modes.md#which-mode-to-use) and [Connect to CrowdSec](connect-to-crowdsec.md).
+How the middleware that connects to LAPI (`lapiEnabled: true`) reaches it and keeps decisions. See [LAPI modes](decisions.md#which-mode-to-use) and [Connect to CrowdSec](connect-to-crowdsec.md).
 
 #### `lapiHost`
 
@@ -534,7 +534,7 @@ Bouncer API key for LAPI. Required with `lapiEnabled`, except in `alone` or when
 
 `string` · default `live`
 
-`stream`, `live`, `none`, or `alone`. See [LAPI modes](modes.md#which-mode-to-use).
+`stream`, `live`, `none`, or `alone`. See [LAPI modes](decisions.md#which-mode-to-use).
 
 #### `lapiPath`
 
@@ -588,7 +588,7 @@ Seconds between decision refreshes in `stream`, at least `1`. A new or deleted d
 
 `string` · default `ban`
 
-What to do with a LAPI decision whose type is neither `ban` nor `captcha` (for example `throttle`): `ban` stores it as a ban, `captcha` stores it as a captcha, `ignore` neither stores it nor lets a deleted decision of that type remove anything. `ban` and `captcha` decisions are not affected. Set it on the middleware that connects to LAPI. A captcha on a router without captcha serves the ban page, as for any captcha decision. This is not [`bouncerLapiFailureAction`](#bouncerlapifailureaction), which decides what to do when LAPI cannot answer. See [Decisions](concepts.md#decisions).
+What to do with a LAPI decision whose type is neither `ban` nor `captcha` (for example `throttle`): `ban` stores it as a ban, `captcha` stores it as a captcha, `ignore` neither stores it nor lets a deleted decision of that type remove anything. `ban` and `captcha` decisions are not affected. Set it on the middleware that connects to LAPI. A captcha on a router without captcha serves the ban page, as for any captcha decision. This is not [`bouncerLapiFailureAction`](#bouncerlapifailureaction), which decides what to do when LAPI cannot answer. See [Decisions](decisions.md#what-a-decision-is).
 
 #### `lapiUnhealthyBackOffPeriodSecs`
 
@@ -648,7 +648,7 @@ Leave out decisions whose scenario contains any of these words, in any case. Emp
 
 `int64` · default `600`
 
-Seconds between metrics reports to LAPI. `0` disables metrics. See [LAPI metrics reporting](concepts.md#lapi-metrics-reporting).
+Seconds between metrics reports to LAPI. `0` disables metrics. See [CrowdSec metrics](how-to/metrics.md).
 
 #### `lapiTlsCertificateAuthority`
 
@@ -694,7 +694,7 @@ Do not verify LAPI's certificate. Not for production.
 
 ### Redis cache
 
-Only useful in `live` mode with several Traefik replicas. These settings are read on the middleware that connects to LAPI. The plugin connects to Redis over plain TCP; it has no setting for TLS. See [Cache](modes.md#cache) and [examples/redis-cache](../examples/redis-cache/README.md).
+Only useful in `live` mode with several Traefik replicas. These settings are read on the middleware that connects to LAPI. The plugin connects to Redis over plain TCP; it has no setting for TLS. See [Cache](decisions.md#cache) and [examples/redis-cache](../examples/redis-cache/README.md).
 
 #### `lapiRedisEnabled`
 
@@ -728,7 +728,7 @@ Redis database.
 
 ### AppSec
 
-How the middleware that connects to AppSec (`appsecEnabled: true`) reaches it. See [AppSec](concepts.md#appsec).
+How the middleware that connects to AppSec (`appsecEnabled: true`) reaches it. See [AppSec](appsec.md).
 
 A router that runs AppSec (`bouncerEnabled` with `appsecEnabled` or `appsecInstanceName`) removes every client header whose name starts with `X-Crowdsec-Appsec-` (any casing) from each request, before any check. Neither AppSec nor ModSec nor the backend receives such a header, so a client cannot choose a CrowdSec AppSec field such as the transaction id. The only `X-Crowdsec-Appsec-*` headers AppSec receives are the ones the plugin sets. Routers without AppSec pass those headers through.
 
@@ -938,7 +938,7 @@ Redis database number for the rate-limit counters.
 
 ### Captcha
 
-How the middleware that sets up the captcha (`captchaEnabled: true`) talks to the provider and remembers solved captchas. See [Remediation](concepts.md#remediation) and [examples/captcha](../examples/captcha/README.md).
+How the middleware that sets up the captcha (`captchaEnabled: true`) talks to the provider and remembers solved captchas. See [Captcha](captcha.md) and [examples/captcha](../examples/captcha/README.md).
 
 #### `captchaProvider`
 

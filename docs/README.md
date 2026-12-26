@@ -14,27 +14,36 @@ Pick the page for what you want to do.
 
 ## Understand
 
-Read them in this order: each page builds on the one before.
+How the whole thing works. Read them in this order.
 
 | Page | What it covers |
 | ---- | -------------- |
-| [Architecture](architecture.md) | The big picture: every piece around the plugin, how they connect, and the logs CrowdSec reads |
-| [CrowdSec concepts](concepts.md) | The vocabulary: decisions and scopes, ban and captcha, AppSec and bot detection, metrics |
-| [How a request is checked](how-it-works.md) | The order of the checks, the legs (LAPI, rate limit, AppSec, ModSec, captcha), your own rules, the request body |
-| [LAPI modes](modes.md) | How decisions reach the plugin: `stream`, `live`, `none` and `alone`, with sequence diagrams, and the cache |
+| [Architecture](architecture.md) | The big picture: what CrowdSec is, every piece around the plugin, how they connect, and the logs CrowdSec reads |
+| [How a request is checked](how-it-works.md) | The order of the checks, the legs (LAPI, rate limit, AppSec, ModSec, captcha), what the visitor gets, the request body |
 | [Share connections between routers](middleware-architecture.md) | One middleware or several: what the middleware that connects holds, what stays per router, several engines, AppSec only, reloads |
 | [When a dependency is down](failure-modes.md) | What each leg does when LAPI, AppSec, the ModSecurity sidecar, Redis or the captcha provider fails, and the settings that decide it |
+
+## Checks
+
+Everything about one check, on one page. They are in the order they run; the captcha is last because it is an answer the others can give.
+
+| Page | What it covers |
+| ---- | -------------- |
+| [Your own rules](rules.md) | Ban, ask for a captcha or skip a check by country, path, host, method, header or cookie, without CrowdSec |
+| [CrowdSec decisions](decisions.md) | Decisions and their scopes, how they reach the plugin (`stream`, `live`, `none` and `alone`), and the cache |
+| [Rate limit](rate-limit.md) | Buckets, keys, algorithms, captcha before a hard limit, one policy for several routers, Redis outages |
+| [AppSec](appsec.md) | The WAF of CrowdSec: what happens to a request, bot detection, captcha from a rule |
+| [ModSecurity (OWASP CRS)](modsecurity.md) | The CRS sidecar, with ModSecurity or Coraza: how the leg works, speed, setup, tuning, reading why a request was blocked |
+| [Captcha](captcha.md) | What can ask for one, how it works, providers, the captcha page |
+| [reCAPTCHA Enterprise](recaptcha-enterprise.md) | Checkbox and score keys from Google Cloud: setup, how an answer is checked, failure codes |
 
 ## Set up
 
 | Page | What it covers |
 | ---- | -------------- |
 | [Set up the full stack](setup.md) | Every piece in order, with a check after each step: decisions, access log, AppSec, CRS sidecar, rate limit, captcha |
-| [Configuration reference](configuration.md) | Static and dynamic Traefik configuration, and every setting grouped by area |
 | [Connect to CrowdSec](connect-to-crowdsec.md) | LAPI and AppSec keys, client certificates, HTTPS to LAPI and AppSec |
-| [ModSecurity (OWASP CRS)](modsecurity.md) | The CRS sidecar, with ModSecurity or Coraza: how the leg works, speed, setup, tuning, reading why a request was blocked |
-| [Rate limit](rate-limit.md) | Buckets, keys, algorithms, captcha before a hard limit, one policy for several routers, Redis outages |
-| [reCAPTCHA Enterprise](recaptcha-enterprise.md) | Checkbox and score keys from Google Cloud: setup, how an answer is checked, failure codes |
+| [Configuration reference](configuration.md) | Static and dynamic Traefik configuration, and every setting grouped by area |
 | [How-to guides](how-to/README.md) | Common tasks: test a ban, read the verdict in logs, run behind a proxy, keep captchas off APIs… |
 
 ## Scalability and performance

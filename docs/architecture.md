@@ -6,12 +6,25 @@ The plugin is one piece of a larger setup. It stops requests, but it does not de
 
 ![Animated diagram. A visitor's request enters Traefik, where the plugin runs its checks in order: client IP, action rules, decisions, rate limit, AppSec and ModSec, then the application. CrowdSec reads the Traefik access log, the log of the CRS sidecar and the events of AppSec. Its log processor sends alerts to LAPI, which stores decisions, and the plugin downloads those decisions from LAPI.](../.assets/diagrams/architecture.svg)
 
+- [What CrowdSec is](#what-crowdsec-is)
 - [Two paths: requests and logs](#two-paths-requests-and-logs)
 - [The pieces](#the-pieces)
 - [The connections](#the-connections)
 - [The three log sources](#the-three-log-sources)
 - [When a piece is missing or down](#when-a-piece-is-missing-or-down)
 - [Where to go next](#where-to-go-next)
+
+## What CrowdSec is
+
+[CrowdSec](https://www.crowdsec.net/) finds attackers by reading your logs, and shares what its users report: the community blocklist holds the IPs that are widely reported and validated as malicious. This plugin enforces the result on your sites.
+
+A few CrowdSec terms used in this documentation:
+
+- **LAPI** (Local API): the CrowdSec service that stores decisions ("ban this IP for 4 hours"). This plugin reads decisions from it.
+- **CAPI** (Central API): CrowdSec's cloud service that distributes the community blocklist.
+- **AppSec**: CrowdSec's WAF component. It inspects a single request and answers allow or block.
+- **ModSec**: an optional container next to Traefik (a sidecar) that runs ModSecurity or Coraza with the OWASP Core Rule Set (CRS), a second WAF separate from CrowdSec AppSec. See [ModSecurity (OWASP CRS)](modsecurity.md).
+- **Bouncer**: a component that enforces decisions. This plugin is a bouncer.
 
 ## Two paths: requests and logs
 
@@ -38,13 +51,13 @@ The two paths meet in LAPI. Without the log path, the plugin still enforces the 
 
 LAPI, the log processor and AppSec are parts of the same CrowdSec program. With the `crowdsecurity/crowdsec` image they run in one container. They can also run apart, as in the [Kubernetes example](../examples/kubernetes/README.md).
 
-The terms (decision, scope, remediation) are explained in [CrowdSec concepts](concepts.md).
+What a decision is, and who it can apply to, is in [CrowdSec decisions](decisions.md#what-a-decision-is).
 
 ## The connections
 
 | From | To | What travels | Set in |
 | ---- | -- | ------------ | ------ |
-| Plugin | LAPI, port 8080 | Decisions, downloaded every 60 seconds in `stream` mode. The plugin also sends [usage metrics](concepts.md#lapi-metrics-reporting). | `lapiHost`, `lapiKey`, `lapiMode` |
+| Plugin | LAPI, port 8080 | Decisions, downloaded every 60 seconds in `stream` mode. The plugin also sends [usage metrics](how-to/metrics.md). | `lapiHost`, `lapiKey`, `lapiMode` |
 | Plugin | AppSec, port 7422 | A copy of the request; the answer is allow, ban or captcha | `appsecHost`, `appsecKey`, and the `appsec` source in `acquis.yaml` |
 | Plugin | CRS sidecar, port 8080 | A copy of the request; the answer is a status code | `modsecUrl` |
 | Plugin | Redis, port 6379 | Rate-limit counters | `rateLimitRedisHost` |
@@ -55,7 +68,7 @@ The terms (decision, scope, remediation) are explained in [CrowdSec concepts](co
 | AppSec | Log processor | An event for each request that matched a rule, inside CrowdSec | Nothing: the AppSec collections include the parser and the scenarios |
 | Log processor | LAPI | Alerts, which LAPI turns into decisions | Nothing, in a single CrowdSec container |
 
-No connection starts from CrowdSec towards the plugin: the plugin always asks. That is why a new ban takes up to [`lapiUpdateIntervalSeconds`](configuration.md#lapiupdateintervalseconds) to apply in `stream` mode. The other modes are in [LAPI modes](modes.md).
+No connection starts from CrowdSec towards the plugin: the plugin always asks. That is why a new ban takes up to [`lapiUpdateIntervalSeconds`](configuration.md#lapiupdateintervalseconds) to apply in `stream` mode. The other modes are in [LAPI modes](decisions.md#lapi-modes).
 
 ## The three log sources
 
@@ -80,12 +93,9 @@ The configuration of each source is in [Set up the full stack](setup.md#the-acce
 
 ## Where to go next
 
-Each page builds on the one before:
-
-1. [CrowdSec concepts](concepts.md): what a decision is, and what the visitor gets.
-2. [How a request is checked](how-it-works.md): the checks inside the plugin, their order, and your own rules.
-3. [LAPI modes](modes.md): how the decisions reach the plugin.
-4. [Share connections between routers](middleware-architecture.md): only for more than one middleware.
-5. [When a dependency is down](failure-modes.md): what visitors get when a piece fails.
+1. [How a request is checked](how-it-works.md): the checks inside the plugin, their order, and what the visitor gets.
+2. The page of each check: [your own rules](rules.md), [CrowdSec decisions](decisions.md), [rate limit](rate-limit.md), [AppSec](appsec.md), [ModSecurity (OWASP CRS)](modsecurity.md) and the [captcha](captcha.md).
+3. [Share connections between routers](middleware-architecture.md): only for more than one middleware.
+4. [When a dependency is down](failure-modes.md): what visitors get when a piece fails.
 
 To build it, follow [Set up the full stack](setup.md).

@@ -40,27 +40,7 @@ On a router, a leg runs only when the router names it:
 | A name some loaded middleware shares | The leg runs with that connection. |
 | A name no loaded middleware shares (a typo, an owner not loaded yet, an owner removed) | The leg runs without a connection: LAPI, AppSec and ModSec apply their failure action, the captcha becomes a ban, the rate limit lets the request through. See [The connection is not there](failure-modes.md#the-connection-is-not-there). |
 
-```mermaid
-flowchart LR
-  subgraph traefik ["One Traefik process"]
-    B1["Bouncer /api"]
-    B2["Bouncer /admin"]
-    B3["Bouncer /tenant-b"]
-    L1["LAPI client shared"]
-    L2["LAPI client tenant-b"]
-    A1["AppSec client shared"]
-  end
-  CS1["CrowdSec engine A"]
-  CS2["CrowdSec engine B"]
-  B1 --> L1
-  B2 --> L1
-  B1 --> A1
-  B2 --> A1
-  B3 --> L2
-  L1 --> CS1
-  A1 --> CS1
-  L2 --> CS2
-```
+![Animated diagram. In one Traefik process, the routers /api and /admin share a LAPI client and an AppSec client, both connected to CrowdSec engine A. The router /tenant-b uses its own LAPI client, connected to engine B.](../.assets/diagrams/shared-connections.svg)
 
 Unless they show the full path, the examples below are entries of `http.middlewares` in Traefik's dynamic configuration (file provider), and `bouncer` is the plugin name from the static configuration. Attach each middleware to its router with `middlewares:`. The settings involved are listed in [Configuration › Connections and sharing](configuration.md#connections-and-sharing).
 
