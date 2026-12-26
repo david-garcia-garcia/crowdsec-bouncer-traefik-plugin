@@ -3,12 +3,14 @@ package bouncer
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/appsec"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
@@ -258,5 +260,83 @@ func assertClientBodyErrorAnswer(t *testing.T, rw *statusWatchRecorder, wantHead
 	}
 	if !disconnect && rw.Code != http.StatusBadRequest {
 		t.Fatalf("status=%d want 400", rw.Code)
+	}
+}
+
+// answerAfterLeaveWaf is a WAF that signals started, then allows the request 100 ms later. It counts the
+// connections opened to it and the calls cut before it answered.
+func answerAfterLeaveWaf(t *testing.T, started chan<- struct{}, conns, cut *atomic.Int32) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		started <- struct{}{}
+		select {
+		case <-r.Context().Done():
+			cut.Add(1)
+		case <-time.After(100 * time.Millisecond):
+		}
+	}))
+	srv.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			conns.Add(1)
+		}
+	}
+	srv.Start()
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// bindWafLeg binds one WAF leg ("appsec" or "modsec") to the WAF at wafURL.
+func bindWafLeg(t *testing.T, b *Bouncer, leg, wafURL string) {
+	t.Helper()
+	cfg := configuration.New()
+	if leg == legModsec {
+		cfg.ModsecEnabled = true
+		cfg.ModsecURL = wafURL
+		client, err := modsecurity.New(cfg, logger.New("ERROR"), "test", "n", "k")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(client.Close)
+		bindTestModSec(b, client)
+		return
+	}
+	cfg.AppsecEnabled = true
+	cfg.AppsecScheme = "http"
+	cfg.AppsecHost = strings.TrimPrefix(wafURL, "http://")
+	client, err := appsec.New(cfg, logger.New("ERROR"), "test", "n", "k")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(client.Close)
+	bindTestAppSec(b, client)
+}
+
+// TestServeHTTP_clientLeavingKeepsTheWafConnection proves that on each WAF leg a client that leaves does not
+// cut the WAF call: the WAF answers and its connection is reused. Over HTTP/1.1 a cut call closes its
+// connection, so clients that leave would cost one local port each.
+func TestServeHTTP_clientLeavingKeepsTheWafConnection(t *testing.T) {
+	for _, leg := range []string{legAppsec, legModsec} {
+		t.Run(leg, func(t *testing.T) {
+			var conns, cut atomic.Int32
+			started := make(chan struct{}, 1)
+			waf := answerAfterLeaveWaf(t, started, &conns, &cut)
+			b, _ := testModsecBouncer(t, configuration.FailureActionBan, nil)
+			bindWafLeg(t, b, leg, waf.URL)
+			for range 3 {
+				ctx, cancel := context.WithCancel(context.Background())
+				done := make(chan struct{})
+				go func() {
+					defer close(done)
+					req := testModsecRequest("/").WithContext(ctx)
+					continueAfterLAPIForTest(b, httptest.NewRecorder(), testClientRequest(req, "203.0.113.40"))
+				}()
+				<-started
+				cancel()
+				<-done
+			}
+			if cut.Load() != 0 || conns.Load() != 1 {
+				t.Fatalf("calls cut=%d want 0, WAF connections=%d want 1", cut.Load(), conns.Load())
+			}
+		})
 	}
 }
