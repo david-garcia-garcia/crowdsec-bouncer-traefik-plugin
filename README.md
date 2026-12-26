@@ -31,44 +31,7 @@ It is a rewrite of [maxlerebourg/crowdsec-bouncer-traefik-plugin](https://github
 
 ## Quick start
 
-You need a CrowdSec engine that Traefik can reach, and a key for the plugin: `cscli bouncers add traefik` prints one. To try everything on your machine first, see [Try it locally](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/quick-start.md#try-it-locally).
-
-Declare the plugin in the static configuration, and restart Traefik:
-
-```yaml
-experimental:
-  plugins:
-    bouncer:
-      moduleName: github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin
-      version: vX.Y.Z # a tag from https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/releases
-```
-
-Then define a middleware in the dynamic configuration, and list it in each router to protect:
-
-```yaml
-http:
-  routers:
-    my-router: # your router
-      rule: Host(`app.example.com`)
-      service: my-service
-      middlewares:
-        - crowdsec
-
-  middlewares:
-    crowdsec:
-      plugin:
-        bouncer:
-          bouncerEnabled: true
-          lapiEnabled: true
-          lapiHost: crowdsec:8080
-          lapiKey: FIXME-LAPI-KEY
-          lapiMode: stream
-```
-
-`cscli bouncers list` then shows a recent API pull for the key. If every request gets 403, the most likely cause is that the plugin cannot reach LAPI or that the key is wrong.
-
-> [!WARNING]
-> Traefik runs catalog plugins with an interpreter, [Yaegi](https://github.com/traefik/yaegi), which costs CPU and memory on every request. In production, compile the plugin into Traefik, for example with [traefik-with-plugins](https://github.com/david-garcia-garcia/traefik-with-plugins). Measurements: [Yaegi vs compiled](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/yaegi-vs-compiled.md).
+**[Quick start](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/quick-start.md)**: [try it locally](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/quick-start.md#try-it-locally) with Docker Compose, or [add it to your Traefik](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/quick-start.md#add-it-to-your-traefik). For production, read [Before production](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/quick-start.md#before-production) first.
 
 ## Documentation
 
