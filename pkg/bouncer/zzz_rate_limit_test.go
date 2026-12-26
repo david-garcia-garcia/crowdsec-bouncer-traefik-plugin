@@ -541,8 +541,8 @@ func TestRateLimit_ownerPolicyAnswersOnSubscriber(t *testing.T) {
 
 // TestRateLimit_ownerUnavailableLogsOnTransitions proves a subscriber logs one WARN when its rate-limit owner
 // stops being published and one INFO when a client binds again, never per request, while requests pass
-// uncharged. "publish first" is the compiled-Go order (Watch skips the first typed nil); "empty first" is the
-// Yaegi order, where Watch delivers the typed nil to a subscriber that starts before its owner.
+// uncharged. "publish first" is a subscriber whose owner is already published; "empty first" is one that
+// starts before its owner, which New reports with a nil delivery.
 func TestRateLimit_ownerUnavailableLogsOnTransitions(t *testing.T) {
 	t.Run("publish first", func(t *testing.T) { checkRateLimitOwnerTransitions(t, false) })
 	t.Run("empty first", func(t *testing.T) { checkRateLimitOwnerTransitions(t, true) })
@@ -568,10 +568,10 @@ func checkRateLimitOwnerTransitions(t *testing.T, emptyFirst bool) {
 	owner := newTestRateLimitConfig([]ratelimit.BucketRule{perIPTestBucket("per-ip", 1)}, nil)
 	empty := reclaim.Published{Value: (*ratelimit.Client)(nil)}
 
-	// Before any owner: Yaegi delivers the typed nil and warns once; Go delivers nothing.
+	// Before any owner: New delivers nil, which warns once.
 	wantWarn := 0
 	if emptyFirst {
-		fixture.b.ReceiveRateLimit(empty)
+		fixture.b.ReceiveRateLimit(nil)
 		wantWarn = 1
 	}
 	assertRateLimitOwnerLines(t, sink, "before the owner", wantWarn, 0)
