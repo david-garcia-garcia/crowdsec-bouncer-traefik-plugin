@@ -14,6 +14,7 @@ import (
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	logger "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 )
 
@@ -45,7 +46,7 @@ func Test_appsecQuery_reusesConnection(t *testing.T) {
 		t.Run(http.StatusText(status), func(t *testing.T) {
 			var mu sync.Mutex
 			conns := map[string]bool{}
-			appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+			appsecServer := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 				mu.Lock()
 				conns[r.RemoteAddr] = true
 				mu.Unlock()
@@ -75,7 +76,7 @@ func Test_appsecQuery_reusesConnection(t *testing.T) {
 func Test_appsecQuery_userAgentIncludesPluginVersion(t *testing.T) {
 	const wantVersion = "v9.9.9-test"
 	gotUA := ""
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		gotUA = r.Header.Get("User-Agent")
 		rw.WriteHeader(http.StatusOK)
 		_, _ = rw.Write([]byte(`{"action":"allow"}`))
@@ -95,7 +96,7 @@ func Test_appsecQuery_userAgentIncludesPluginVersion(t *testing.T) {
 }
 
 func Test_appsecQuery_allowJSONPasses(t *testing.T) {
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		rw.WriteHeader(http.StatusOK)
 		_, _ = rw.Write([]byte(`{"action":"allow"}`))
 	}))
@@ -111,7 +112,7 @@ func Test_appsecQuery_allowJSONPasses(t *testing.T) {
 }
 
 func Test_appsecQuery_emptyOKPasses(t *testing.T) {
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		rw.WriteHeader(http.StatusOK)
 	}))
 	defer appsecServer.Close()
@@ -126,7 +127,7 @@ func Test_appsecQuery_emptyOKPasses(t *testing.T) {
 }
 
 func Test_appsecQuery_challengeJSON(t *testing.T) {
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		rw.WriteHeader(http.StatusForbidden)
 		_, _ = rw.Write([]byte(`{"action":"challenge","http_status":200,"user_body_content":"<html>challenge</html>"}`))
 	}))
@@ -146,7 +147,7 @@ func Test_appsecQuery_challengeJSON(t *testing.T) {
 
 // Test_appsecQuery_captchaJSON parses the envelope CrowdSec sends for SetRemediation("captcha"): action and status, no page.
 func Test_appsecQuery_captchaJSON(t *testing.T) {
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		rw.WriteHeader(http.StatusForbidden)
 		_, _ = rw.Write([]byte(`{"action":"captcha","http_status":403}`))
 	}))
@@ -165,7 +166,7 @@ func Test_appsecQuery_captchaJSON(t *testing.T) {
 }
 
 func Test_appsecQuery_emptyForbiddenErrors(t *testing.T) {
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		rw.WriteHeader(http.StatusForbidden)
 	}))
 	defer appsecServer.Close()
@@ -188,7 +189,7 @@ func Test_appsecQuery_emptyForbiddenErrors(t *testing.T) {
 }
 
 func Test_appsecQuery_oversizedOKResponsePasses(t *testing.T) {
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		rw.WriteHeader(http.StatusOK)
 		_, _ = io.WriteString(rw, strings.Repeat("x", int(appsecResponseBodyLimit)+1))
 	}))
@@ -412,7 +413,7 @@ func Test_appsecQuery_uriIsOriginForm(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			gotURI := ""
 			gotHost := ""
-			appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+			appsecServer := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 				gotURI = r.Header.Get(crowdsecAppsecURIHeader)
 				gotHost = r.Header.Get(crowdsecAppsecHostHeader)
 				rw.WriteHeader(http.StatusOK)
@@ -444,7 +445,7 @@ func Test_appsecQuery_uriIsOriginForm(t *testing.T) {
 }
 
 func Test_appsecQuery_oversizedForbiddenResponseBlocks(t *testing.T) {
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		rw.WriteHeader(http.StatusForbidden)
 		_, _ = io.WriteString(rw, strings.Repeat("x", int(appsecResponseBodyLimit)+1))
 	}))

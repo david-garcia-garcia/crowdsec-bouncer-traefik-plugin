@@ -202,7 +202,7 @@ Describe "Redis rate limit with rateLimitAlgorithm tokenBucket" {
         It "Should not serve a router whose bucket sets algorithm, and log why" {
             $response = Test-HttpRequest -Endpoint "/rate-limit-bad-row/page" -IP (Get-RateLimitClientIP -HostNumber 31) -TraefikUrl $script:TraefikUrl
             $response.StatusCode | Should -Be 404 -Because "the middleware fails at startup, so Traefik does not serve the router"
-            $logged = @(Get-ContainerLogLines -Container "traefik-test" -Since "1970-01-01T00:00:00Z" -Contains @('"routerName":"rate-limit-bad-row@file"', "RateLimitBuckets: bucket 0: algorithm: is not a bucket setting; set rateLimitAlgorithm"))
+            $logged = @(Get-ContainerLogLines -Container "traefik-test" -Since "1970-01-01T00:00:00Z" -Contains @("rate-limit-bad-row@file", "RateLimitBuckets: bucket 0: algorithm: is not a bucket setting; set rateLimitAlgorithm"))
             $logged.Count | Should -BeGreaterThan 0 -Because "Traefik logs the plugin's startup error, which points at rateLimitAlgorithm"
         }
     }

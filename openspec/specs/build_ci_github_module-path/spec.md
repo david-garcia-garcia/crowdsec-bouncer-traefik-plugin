@@ -1,12 +1,12 @@
 ## Purpose
 
-Makes GitHub Actions Main check out this plugin at its Go module path so Yaegi tests resolve the same import path on forks as on the upstream repository.
+Makes GitHub Actions Main check out this plugin at its Go module path so the import path is the same on forks as on the upstream repository.
 
 ## Requirements
 
 ### Requirement: Checkout path matches the Go module path
-The Main GitHub Actions workflow SHALL check out the repository under `go/src/` at the path equal to the module path in `go.mod` (`github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin`), not `github.com/${{ github.repository }}`. Yaegi tests SHALL resolve in-tree packages from that checkout. This leaf MUST NOT require a `pkg/cache` import.
+The Main GitHub Actions workflow SHALL check out the repository under `go/src/` at the path equal to the module path in `go.mod` (`github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin`), not `github.com/${{ github.repository }}`. Main SHALL install the Yaegi v2 command of the Traefik version the end-to-end tests run, so the `TestYaegi_` tests run instead of being skipped.
 
-#### Scenario: Yaegi finds pkg/decisionstore on this fork
-- **WHEN** Main runs `make yaegi_test` on a pull request in `david-garcia-garcia/crowdsec-bouncer-traefik-plugin`
-- **THEN** Yaegi loads `github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionstore` from the checkout and the job does not fail with “unable to find source related to” that import
+#### Scenario: Yaegi tests run in Main
+- **WHEN** Main runs `make test`
+- **THEN** the `TestYaegi_` tests interpret in-tree packages with Yaegi v2

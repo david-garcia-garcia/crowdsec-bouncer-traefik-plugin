@@ -14,6 +14,7 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/appsec"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionscope"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionstore"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
@@ -171,7 +172,7 @@ func TestServeHTTP_lapiBypassSkipsLiveAndNoneLookup(t *testing.T) {
 	for _, mode := range []string{configuration.LiveMode, configuration.NoneMode} {
 		t.Run(mode, func(t *testing.T) {
 			var hits int64
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			srv := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Query().Get("ip") != "" {
 					atomic.AddInt64(&hits, 1)
 					_ = json.NewEncoder(w).Encode([]lapi.Decision{{
@@ -220,7 +221,7 @@ func TestServeHTTP_lapiBypassSkipsLiveAndNoneLookup(t *testing.T) {
 
 func TestServeHTTP_appsecBypassSkipsQuery(t *testing.T) {
 	var hits int64
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		atomic.AddInt64(&hits, 1)
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"action":"allow"}`))
@@ -244,7 +245,7 @@ func TestServeHTTP_appsecBypassSkipsQuery(t *testing.T) {
 
 func TestServeHTTP_nonMatchingAppsecBypassStillQueries(t *testing.T) {
 	var hits int64
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		atomic.AddInt64(&hits, 1)
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"action":"allow"}`))
@@ -268,7 +269,7 @@ func TestServeHTTP_nonMatchingAppsecBypassStillQueries(t *testing.T) {
 
 func TestServeHTTP_lapiBypassDoesNotSkipAppsec(t *testing.T) {
 	var hits int64
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		atomic.AddInt64(&hits, 1)
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"action":"allow"}`))
@@ -402,7 +403,7 @@ func TestServeHTTP_hostIsNotInPathMatch(t *testing.T) {
 
 func TestServeHTTP_queryStringNotInPath(t *testing.T) {
 	var hits int64
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		atomic.AddInt64(&hits, 1)
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"action":"allow"}`))
@@ -429,7 +430,7 @@ func TestServeHTTP_queryStringNotInPath(t *testing.T) {
 
 func TestServeHTTP_allMatchingSkipsLapiAndAppsec(t *testing.T) {
 	var hits int64
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		atomic.AddInt64(&hits, 1)
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"action":"allow"}`))
@@ -461,7 +462,7 @@ func TestServeHTTP_allMatchingSkipsLapiAndAppsec(t *testing.T) {
 
 func TestServeHTTP_captchaPlusBypassSkipsBothThenCaptchas(t *testing.T) {
 	var hits int64
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		atomic.AddInt64(&hits, 1)
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"action":"ban"}`))
@@ -500,7 +501,7 @@ func TestServeHTTP_captchaPlusBypassSkipsBothThenCaptchas(t *testing.T) {
 
 func TestServeHTTP_captchaPlusBypassLapiStillAllowsAppsecBan(t *testing.T) {
 	log, sink := newTestLogSink(slog.LevelWarn)
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
 		_, _ = w.Write([]byte(`{"action":"ban","http_status":403,"user_body_content":"appsec default page"}`))
 	}))
@@ -543,7 +544,7 @@ func TestServeHTTP_captchaPlusBypassLapiStillAllowsAppsecBan(t *testing.T) {
 
 func TestServeHTTP_nonEmptyAppsecChallengeDoesNotOverrideCaptchaRule(t *testing.T) {
 	var hits int64
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		atomic.AddInt64(&hits, 1)
 		w.WriteHeader(http.StatusForbidden)
 		_, _ = w.Write([]byte(`{"action":"challenge","http_status":200,"user_body_content":"<html>challenge</html>"}`))

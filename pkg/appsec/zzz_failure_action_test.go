@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 )
 
@@ -39,7 +40,7 @@ func (failBodyRoundTripper) RoundTrip(req *http.Request) (*http.Response, error)
 func Test_appsecQuery_failureActionOnServerError(t *testing.T) {
 	for _, status := range []int{http.StatusInternalServerError, http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
-			appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+			appsecServer := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 				rw.WriteHeader(status)
 			}))
 			defer appsecServer.Close()
@@ -76,7 +77,7 @@ func Test_appsecQuery_failureActionOnServerError(t *testing.T) {
 func Test_appsecQuery_failureActionOnUnauthorized(t *testing.T) {
 	for _, status := range []int{http.StatusUnauthorized, http.StatusTeapot} {
 		t.Run(http.StatusText(status), func(t *testing.T) {
-			appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+			appsecServer := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 				rw.WriteHeader(status)
 			}))
 			defer appsecServer.Close()
@@ -113,7 +114,7 @@ func Test_appsecQuery_failureActionOnUnauthorized(t *testing.T) {
 }
 
 func Test_appsecQuery_failureActionOnUnreachable(t *testing.T) {
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		rw.WriteHeader(http.StatusOK)
 	}))
 	appsecURL, _ := url.Parse(appsecServer.URL)
@@ -167,7 +168,7 @@ func Test_appsecQuery_failureActionOnResponseBodyReadError(t *testing.T) {
 
 // Test_appsecQuery_unparseable200Allows proves a 200 with a body that is not JSON is still allow.
 func Test_appsecQuery_unparseable200Allows(t *testing.T) {
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		rw.WriteHeader(http.StatusOK)
 		_, _ = rw.Write([]byte("not-json"))
 	}))
@@ -184,7 +185,7 @@ func Test_appsecQuery_unparseable200Allows(t *testing.T) {
 
 // Test_appsecQuery_unparseable403Bans proves a 403 with a body that is not JSON bans and ignores FailureAction.
 func Test_appsecQuery_unparseable403Bans(t *testing.T) {
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		rw.WriteHeader(http.StatusForbidden)
 		_, _ = rw.Write([]byte("not-json"))
 	}))
@@ -201,7 +202,7 @@ func Test_appsecQuery_unparseable403Bans(t *testing.T) {
 
 // Test_appsecQuery_unexpectedStatusIgnoresBody proves a non-protocol status uses FailureAction even with a ban envelope.
 func Test_appsecQuery_unexpectedStatusIgnoresBody(t *testing.T) {
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		rw.WriteHeader(http.StatusUnauthorized)
 		_, _ = rw.Write([]byte(`{"action":"ban"}`))
 	}))
@@ -220,7 +221,7 @@ func Test_appsecQuery_unexpectedStatusIgnoresBody(t *testing.T) {
 func Test_appsecQuery_unexpectedStatusWarnsOnce(t *testing.T) {
 	logger.ResetDebounceForTest()
 	var statusCode int
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		rw.WriteHeader(statusCode)
 	}))
 	defer appsecServer.Close()
@@ -273,7 +274,7 @@ func Test_appsecQuery_unexpectedStatusWarnsOnce(t *testing.T) {
 // on every unreachable call (no debounce, the admission gate bounds it), the read error, and the 500 status.
 func Test_appsecQuery_failureLogsCarryCause(t *testing.T) {
 	logger.ResetDebounceForTest()
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		rw.WriteHeader(http.StatusOK)
 	}))
 	appsecURL, _ := url.Parse(appsecServer.URL)
@@ -309,7 +310,7 @@ func Test_appsecQuery_failureLogsCarryCause(t *testing.T) {
 	}
 
 	sink.Reset()
-	failServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+	failServer := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		rw.WriteHeader(http.StatusInternalServerError)
 	}))
 	defer failServer.Close()

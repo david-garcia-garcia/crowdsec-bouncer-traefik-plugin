@@ -10,6 +10,7 @@ import (
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/appsec"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
 	logger "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 )
@@ -34,7 +35,7 @@ func (listener *appsecListenerForTest) lastHeader() http.Header {
 func startAppsecListenerForTest(t *testing.T, status int, body string) (*appsecListenerForTest, *appsec.Client) {
 	t.Helper()
 	listener := &appsecListenerForTest{}
-	server := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+	server := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		listener.mu.Lock()
 		listener.header = req.Header.Clone()
 		listener.mu.Unlock()

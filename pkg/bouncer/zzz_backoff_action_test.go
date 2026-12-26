@@ -14,6 +14,7 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/admission"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/appsec"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionstore"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
@@ -63,7 +64,7 @@ func serveBackoffRequest(b *Bouncer, req *http.Request) *httptest.ResponseRecord
 func trippedLiveLAPI(t *testing.T) (*lapi.Client, *int64) {
 	t.Helper()
 	var hits int64
-	server := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+	server := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		atomic.AddInt64(&hits, 1)
 		rw.WriteHeader(http.StatusServiceUnavailable)
 	}))
@@ -106,7 +107,7 @@ func metricsTestLAPI(b *Bouncer) *lapi.Client {
 func trippedAppSec(t *testing.T) (*appsec.Client, *int64) {
 	t.Helper()
 	var hits int64
-	server := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+	server := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		atomic.AddInt64(&hits, 1)
 		rw.WriteHeader(http.StatusInternalServerError)
 	}))

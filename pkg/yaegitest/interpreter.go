@@ -1,4 +1,4 @@
-// Package yaegitest runs a program under the yaegi v0.16.1 binary the way Traefik
+// Package yaegitest runs a program under the yaegi v2 binary the way Traefik
 // loads this module: GOPATH/src plus the vendored middleware utilities.
 // The binary is not a module dependency. CI installs it before the test suite.
 package yaegitest
@@ -17,7 +17,7 @@ const ModulePath = "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plug
 const utilitiesModulePath = "github.com/david-garcia-garcia/traefik-middleware-utilities"
 
 // GoPath is a GOPATH whose src tree is this module plus vendored utilities.
-// Yaegi v0.16 resolves imports from GOPATH/src, the same way Traefik loads the plugin.
+// Yaegi resolves imports from GOPATH/src, the same way Traefik loads the plugin.
 func GoPath(t *testing.T) string {
 	t.Helper()
 	root := moduleRoot(t)

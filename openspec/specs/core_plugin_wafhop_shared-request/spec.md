@@ -156,11 +156,36 @@ Before the plugin calls `next` or answers a request, it SHALL have read at most 
 - **AND** a 33554432-byte POST arrives
 - **THEN** the whole body has been read when `next` is called
 
-### Requirement: A client that leaves does not cut the WAF call
-The AppSec and ModSec calls MUST NOT run on the inbound request's context. A call in progress SHALL end when the WAF answers or at the leg's HTTP timeout (`appsecHttpTimeout`, `modsecHttpTimeout`), whether or not the client is still connected, so an answered call returns its connection for reuse. When a call fails after the inbound context was canceled, the leg SHALL return `ErrClientDisconnected` and MUST NOT Report to its gate.
+### Requirement: WAF calls use HTTP/2
+The AppSec and ModSec HTTP clients SHALL be built with `wafhop.NewClient`, which allows HTTP/2 only: without TLS (prior knowledge) for an `http` WAF, and negotiated in the TLS handshake for an `https` WAF. There SHALL be no fallback to HTTP/1.1: a WAF that does not speak HTTP/2 is unavailable.
+
+#### Scenario: HTTP/2 without TLS
+- **WHEN** a WAF leg calls an `http` WAF that accepts HTTP/2
+- **THEN** the WAF receives the request over HTTP/2
+
+#### Scenario: An HTTP/1.1 WAF is unavailable
+- **WHEN** a WAF leg calls a WAF that only speaks HTTP/1.1
+- **THEN** the call is a transport error
+
+### Requirement: The calls in progress on a WAF are bounded
+Each call in progress SHALL have a connection of its own, kept and reused by later calls, because a WAF such as nginx serves one connection with one worker process. `wafhop.Client` SHALL hold one slot per call, from before the request is sent until the WAF answers, with as many slots as the leg's maximum connections. A call that finds no free slot SHALL wait until one is free, its context ends, or the leg's HTTP timeout, which also counts the wait. A call that ends while it waits MUST NOT reach the WAF. `wafhop.Client` MUST NOT pass an interpreted `http.RoundTripper` or response body to `net/http`: Yaegi v2 would retain every request.
+
+#### Scenario: One connection per call in progress
+- **WHEN** calls run one after another
+- **THEN** they share one connection
+- **AND** three calls in progress together use three connections
+
+#### Scenario: A client that leaves while it waits
+- **WHEN** every slot is held
+- **AND** the context of a waiting call ends
+- **THEN** that call returns the context's error
+- **AND** the WAF is not called
+
+### Requirement: A client that leaves ends the WAF call
+The AppSec and ModSec calls SHALL run on the inbound request's context, so a client that leaves ends its call without closing the connection. The leg SHALL return `ErrClientDisconnected`, MUST NOT apply its failure action, and MUST NOT Report to its gate.
 
 #### Scenario: Clients that leave share one connection
-- **WHEN** three clients, one after another, leave while the WAF holds their request
-- **AND** the WAF then answers each one within the leg's HTTP timeout
-- **THEN** the WAF sees no call cut
+- **WHEN** more clients than the failure budget, one after another, leave while the WAF holds their request
+- **THEN** each call ends well before the leg's HTTP timeout
 - **AND** the leg opened one connection
+- **AND** the next request is inspected

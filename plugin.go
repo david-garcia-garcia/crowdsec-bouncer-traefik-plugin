@@ -270,7 +270,11 @@ func New(ctx context.Context, next http.Handler, rawConfig *configuration.Config
 	}
 	for _, leg := range legs {
 		if leg.subscribes(&config) {
-			reclaim.Watch(ctx, instanceAlias(leg.group, leg.instanceName(&config)), leg.empty, leg.receive(route))
+			received := leg.receive(route)
+			reclaim.Watch(ctx, instanceAlias(leg.group, leg.instanceName(&config)), leg.empty, received)
+			// Watch does not call back while nothing is published. A reload rebuilds this route also while
+			// its owner is gone, so record that start without a Client: it traces, and warns, like an unbind.
+			received(nil)
 		}
 	}
 	return route, nil

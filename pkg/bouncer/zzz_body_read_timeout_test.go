@@ -15,6 +15,7 @@ import (
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/appsec"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
 	logger "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
@@ -62,7 +63,7 @@ func stalledTestRequest(t *testing.T) *http.Request {
 // calls and allows every request.
 func oneSecondReadTimeoutAppsec(t *testing.T, hits *atomic.Int32) *appsec.Client {
 	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		hits.Add(1)
 		_, _ = w.Write([]byte(`{"action":"allow"}`))
 	}))
@@ -89,7 +90,7 @@ func oneSecondReadTimeoutAppsec(t *testing.T, hits *atomic.Int32) *appsec.Client
 // and allows every request.
 func oneSecondReadTimeoutModsec(t *testing.T, hits *atomic.Int32) *modsecurity.Client {
 	t.Helper()
-	sidecar := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hits.Add(1) }))
+	sidecar := connectiontest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { hits.Add(1) }))
 	t.Cleanup(sidecar.Close)
 	cfg := configuration.New()
 	cfg.ModsecEnabled = true
@@ -259,7 +260,7 @@ func TestServeHTTP_bodyReadTimeoutCutsHTTP1Chunked(t *testing.T) {
 			var hits atomic.Int32
 			b, passed := bodyReadTimeoutTestBouncer(t, leg, configuration.FailureActionBan, nil, &hits)
 			outcomes := make(chan stalledHTTP1Outcome, 1)
-			server := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+			server := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 				started := time.Now()
 				continueAfterLAPIForTest(b, rw, testClientRequest(r, "203.0.113.40"))
 				outcomes <- stalledHTTP1Outcome{elapsed: time.Since(started), header: rw.Header().Get("X-Remediation"), passed: *passed}

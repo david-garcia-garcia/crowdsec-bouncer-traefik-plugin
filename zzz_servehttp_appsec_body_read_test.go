@@ -11,6 +11,7 @@ import (
 	"testing"
 	"testing/iotest"
 
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/reclaim"
 )
 
@@ -30,7 +31,7 @@ func TestServeHTTP_AppsecClientBodyReadIsNotABan(t *testing.T) {
 		t.Fatal(err)
 	}
 	var appsecHits int64
-	appsecSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	appsecSrv := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		atomic.AddInt64(&appsecHits, 1)
 		w.WriteHeader(http.StatusOK)
 	}))

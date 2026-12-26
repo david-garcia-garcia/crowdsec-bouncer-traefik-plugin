@@ -7,7 +7,9 @@ services:
     restart: unless-stopped
     command:
       - "--log.level=DEBUG"
-      - "--log.format=json"
+      # Yaegi v2 plugin output goes through this log. The JSON format would escape the quotes of the
+      # plugin's own JSON lines, which the tests search for.
+      - "--log.format=common"
       - "--log.nocolor=true"
       - "--accesslog"
       - "--accesslog.filepath=/var/log/traefik/access.log"

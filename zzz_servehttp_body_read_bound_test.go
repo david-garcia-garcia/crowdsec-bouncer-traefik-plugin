@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/reclaim"
 )
 
@@ -46,7 +47,7 @@ func (b *countingBody) Close() error { return nil }
 // drainingWAF answers 200 after reading the whole forwarded body, and stores the byte count it got.
 func drainingWAF(t *testing.T, received *int64) *httptest.Server {
 	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		n, _ := io.Copy(io.Discard, r.Body)
 		atomic.StoreInt64(received, n)
 		w.WriteHeader(http.StatusOK)

@@ -12,6 +12,7 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/admission"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/appsec"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/ip"
 	logger "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
@@ -65,7 +66,7 @@ func testModsecRequest(path string) *http.Request {
 // modsecWithSidecar binds a ModSec client to a sidecar handler, with an optional backoff period.
 func modsecWithSidecar(t *testing.T, handler http.HandlerFunc, backoffSecs int64) *modsecurity.Client {
 	t.Helper()
-	sidecar := httptest.NewServer(handler)
+	sidecar := connectiontest.NewServer(handler)
 	t.Cleanup(sidecar.Close)
 	cfg := configuration.New()
 	cfg.ModsecEnabled = true
@@ -213,7 +214,7 @@ func TestServeHTTP_modsecBodyOverLimitIs413(t *testing.T) {
 
 func TestServeHTTP_appsecGateSkipStillRunsModsec(t *testing.T) {
 	hits := 0
-	appsecSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	appsecSrv := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		hits++
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
