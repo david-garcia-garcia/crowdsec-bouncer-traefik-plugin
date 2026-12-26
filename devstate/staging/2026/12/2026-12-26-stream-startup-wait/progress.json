@@ -4,7 +4,7 @@
   "startedAt": "2026-12-26T17:43:48.356Z",
   "phases": {
     "prepare": {
-      "work": false,
+      "work": true,
       "card": false,
       "at": null
     },
