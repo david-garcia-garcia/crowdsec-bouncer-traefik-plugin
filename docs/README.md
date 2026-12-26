@@ -52,6 +52,7 @@ Everything about one check, on one page. They are in the order they run; the cap
 | ---- | -------------- |
 | [Yaegi vs compiled](yaegi-vs-compiled.md) | CPU, memory and response time of the plugin interpreted by Yaegi and compiled into Traefik |
 | [What each check costs](cost-per-check.md) | CPU, memory and response time of the rate limit, AppSec and ModSecurity |
+| [Compare the WAFs under load](waf-comparison.md) | AppSec, nginx, Apache and Coraza: which one to choose for your traffic, why their numbers differ, and the settings and size for each |
 | [Plan for load](scalability.md) | What to decide before a busy deployment: how to run the plugin, which checks to turn on, connections, replicas |
 | [Connections and load](connections.md) | How many connections the plugin opens to AppSec, LAPI, ModSecurity and Redis, how that behaves under load, and how to size it |
 

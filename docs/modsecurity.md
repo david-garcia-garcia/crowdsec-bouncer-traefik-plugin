@@ -33,24 +33,26 @@ The plugin itself has no list of methods that may carry a body. CRS decides: a b
 
 ## What to expect (speed)
 
-A ballpark, not a promise. Throughput of the CRS sidecar alone (HTTP 200 allow), measured for [traefik-modsecurity](https://github.com/david-garcia-garcia/traefik-modsecurity), the standalone plugin this leg replaces, with the same inspect-only setup:
+The cost of a request depends on what it carries, and not in the same way in the three sidecars. Requests per second with 4 CPUs and 32 clients:
 
-| Sidecar | GET | POST |
-| --- | --- | --- |
-| Apache | ~5200 req/s (10 ms) | ~1350 req/s (37 ms) |
-| nginx | ~3600 req/s (14 ms) | ~2550 req/s (20 ms) |
+| Sidecar | GET | 10 KB form, 8 fields | 10 KB form, 80 fields | 100 KB file upload |
+| --- | --- | --- | --- | --- |
+| Coraza | ~7,100 | ~120 | ~110 | ~3,100 |
+| nginx | ~1,800 | ~520 | ~80 | ~770 |
+| Apache, Debian image | ~2,200 | ~350 | ~70 | ~1,300 |
+| Apache, Alpine image | ~1,200 | ~130 | ~13 | ~380 |
 
-The nginx row was measured with a configuration that runs CRS twice on each allowed request; [inspect-only.conf](../examples/modsecurity/crs-nginx/inspect-only.conf) runs it once, so expect better figures than those.
+In nginx and Apache, many fields are what costs. In Coraza, it is the amount of text. Why, how each one behaves with many requests at once, and how to size it: [Compare the WAFs under load](waf-comparison.md).
 
-The gap grows with the body. Response time of the three sidecars with the images and files of the example, CRS 4.25.3 at paranoia level 1 (median of 15 requests, one at a time, each on a new connection, on a developer machine; the body is a JSON list of small objects):
+Response time of the three sidecars with the images and files of the example, CRS 4.25.3 at paranoia level 1 (median of 15 requests, one at a time, each on a new connection, on a developer machine; the body is a JSON list of small objects, so it has many fields):
 
 | Sidecar | GET | POST 1 KB | POST 10 KB | POST 40 KB | POST 100 KB |
 | --- | --- | --- | --- | --- | --- |
-| Apache | 4 ms | 20 ms | 85 ms | 309 ms | 716 ms |
+| Apache, Alpine image | 4 ms | 20 ms | 85 ms | 309 ms | 716 ms |
 | nginx | 6 ms | 8 ms | 58 ms | 164 ms | 375 ms |
 | Coraza | 1 ms | 6 ms | 38 ms | 141 ms | 377 ms |
 
-These are response times without load. The throughput of Coraza has not been measured.
+These are response times without load.
 
 Every inspected request costs one more HTTP round trip from Traefik to the sidecar. Large bodies cost much more: on the e2e stack, CRS at paranoia level 1 on Apache took about 0.04 s for a 10 KB JSON body and about 3.3 s for a 100 KB one. So:
 
@@ -66,13 +68,19 @@ The three run the same CRS rules and give the plugin the same answers. Apache an
 | --- | --- | --- | --- |
 | Engine | ModSecurity v2 (2.9), a module of Apache | ModSecurity v3 (libmodsecurity), through a connector | Coraza v3, written in Go, a module of Caddy |
 | Image the example pins | `4.25.3-apache-alpine-202612220412-lts` | `4.25.3-nginx-alpine-202612220412-lts` | `4.25.3-caddy-alpine-202612230412` |
-| Speed ([measured](#what-to-expect-speed)) | The most `GET` requests per second of the two measured | About twice as fast as Apache for bodies | Like nginx for large bodies, the fastest for small requests |
+| Speed ([measured](#what-to-expect-speed)) | Good with long texts. Use the Debian image under load | Good with long texts, the slowest for `GET` | The fastest for `GET`, small forms and file uploads, the slowest with long texts |
 | How it answers 200 | A `RewriteRule` in the same server | An internal server on a loopback port | A `respond` in the same server |
 | Matching rules in the log | Always | Only with `LOGLEVEL=info` | Always, with the Caddyfile of the example |
 | CrowdSec collection for its log | `crowdsecurity/modsecurity` | `crowdsecurity/modsecurity` | `barnoux/caddy-coraza`, from the community |
 | Setup file | [crs-apache/httpd-vhosts.conf](../examples/modsecurity/crs-apache/httpd-vhosts.conf) | [crs-nginx/inspect-only.conf](../examples/modsecurity/crs-nginx/inspect-only.conf) | [crs-caddy/Caddyfile](../examples/modsecurity/crs-caddy/Caddyfile) |
 
-Take nginx or Coraza when the application receives JSON or form bodies of more than a few kilobytes. Take Apache when most requests carry no body, or when you already run ModSecurity v2 rules: neither ModSecurity v3 nor Coraza supports every v2 directive. Coraza has the shortest setup file of the three.
+It depends on what your visitors send:
+
+- **Take Coraza** when most requests are pages, small forms and file uploads. It has the shortest setup file. Give it a memory limit.
+- **Take nginx** when visitors send long texts, such as articles or HTML from an editor, or when memory is short. A small request can wait for a slow one that is in the same worker.
+- **Take Apache** when you already run ModSecurity v2 rules: neither ModSecurity v3 nor Coraza supports every v2 directive. Under load, use the Debian image (`4.25.3-apache-202612220412-lts`), which takes the same setup file and answers up to 5 times more than the Alpine one.
+
+The numbers and the settings behind this: [Compare the WAFs under load](waf-comparison.md).
 
 CrowdSec AppSec runs on Coraza too, and can load CRS. A separate sidecar gives CRS its own container, tuning and failure action.
 
