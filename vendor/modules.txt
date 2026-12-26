@@ -1,4 +1,4 @@
-# github.com/david-garcia-garcia/traefik-middleware-utilities v1.0.17-0.20261226070118-3703797f6329
+# github.com/david-garcia-garcia/traefik-middleware-utilities v1.0.17
 ## explicit; go 1.21
 github.com/david-garcia-garcia/traefik-middleware-utilities/answerwriter
 github.com/david-garcia-garcia/traefik-middleware-utilities/backendbackoff
