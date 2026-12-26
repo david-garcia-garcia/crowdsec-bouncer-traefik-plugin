@@ -156,11 +156,23 @@ Before the plugin calls `next` or answers a request, it SHALL have read at most 
 - **AND** a 33554432-byte POST arrives
 - **THEN** the whole body has been read when `next` is called
 
-### Requirement: A client that leaves does not cut the WAF call
-The AppSec and ModSec calls MUST NOT run on the inbound request's context. A call in progress SHALL end when the WAF answers or at the leg's HTTP timeout (`appsecHttpTimeout`, `modsecHttpTimeout`), whether or not the client is still connected, so an answered call returns its connection for reuse. When a call fails after the inbound context was canceled, the leg SHALL return `ErrClientDisconnected` and MUST NOT Report to its gate.
+### Requirement: A client that leaves gives up its place in the queue, not its connection
+Each leg SHALL admit at most its connection limit (`appsecMaxConnections`, `modsecMaxConnections`) of calls at once and SHALL keep the others waiting in the plugin; the wait counts towards the leg's HTTP timeout. An AppSec or ModSec call that waits SHALL end when the inbound context is canceled, and the WAF MUST NOT receive it. A gate probe SHALL keep waiting, so that it reports an outcome. Once a call is sent, the inbound context MUST NOT cut it: the call SHALL end when the WAF answers or at the leg's HTTP timeout (`appsecHttpTimeout`, `modsecHttpTimeout`), whether or not the client is still connected, so an answered call returns its connection for reuse. When a call fails after the inbound context was canceled, the leg SHALL return `ErrClientDisconnected` and MUST NOT Report to its gate.
 
 #### Scenario: Clients that leave share one connection
 - **WHEN** three clients, one after another, leave while the WAF holds their request
 - **AND** the WAF then answers each one within the leg's HTTP timeout
 - **THEN** the WAF sees no call cut
 - **AND** the leg opened one connection
+
+#### Scenario: A client that leaves the queue never reaches the WAF
+- **WHEN** every connection of the leg is busy
+- **AND** a client leaves while its call waits for one
+- **THEN** the call ends at once with client disconnected
+- **AND** the WAF never receives it
+- **AND** the gate is not Recorded
+
+#### Scenario: A probe outlives its client
+- **WHEN** the leg is backing off and the client of the probe leaves while the probe waits for a connection
+- **THEN** the WAF still receives the probe
+- **AND** a usable answer ends the backoff

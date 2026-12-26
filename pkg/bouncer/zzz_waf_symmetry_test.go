@@ -285,13 +285,14 @@ func answerAfterLeaveWaf(t *testing.T, started chan<- struct{}, conns, cut *atom
 	return srv
 }
 
-// bindWafLeg binds one WAF leg ("appsec" or "modsec") to the WAF at wafURL.
-func bindWafLeg(t *testing.T, b *Bouncer, leg, wafURL string) {
+// bindWafLeg binds one WAF leg ("appsec" or "modsec") to the WAF at wafURL, over at most maxConnections.
+func bindWafLeg(t *testing.T, b *Bouncer, leg, wafURL string, maxConnections int64) {
 	t.Helper()
 	cfg := configuration.New()
 	if leg == legModsec {
 		cfg.ModsecEnabled = true
 		cfg.ModsecURL = wafURL
+		cfg.ModsecMaxConnections = maxConnections
 		client, err := modsecurity.New(cfg, logger.New("ERROR"), "test", "n", "k")
 		if err != nil {
 			t.Fatal(err)
@@ -303,6 +304,7 @@ func bindWafLeg(t *testing.T, b *Bouncer, leg, wafURL string) {
 	cfg.AppsecEnabled = true
 	cfg.AppsecScheme = "http"
 	cfg.AppsecHost = strings.TrimPrefix(wafURL, "http://")
+	cfg.AppsecMaxConnections = maxConnections
 	client, err := appsec.New(cfg, logger.New("ERROR"), "test", "n", "k")
 	if err != nil {
 		t.Fatal(err)
@@ -321,7 +323,7 @@ func TestServeHTTP_clientLeavingKeepsTheWafConnection(t *testing.T) {
 			started := make(chan struct{}, 1)
 			waf := answerAfterLeaveWaf(t, started, &conns, &cut)
 			b, _ := testModsecBouncer(t, configuration.FailureActionBan, nil)
-			bindWafLeg(t, b, leg, waf.URL)
+			bindWafLeg(t, b, leg, waf.URL, 128)
 			for range 3 {
 				ctx, cancel := context.WithCancel(context.Background())
 				done := make(chan struct{})
@@ -336,6 +338,51 @@ func TestServeHTTP_clientLeavingKeepsTheWafConnection(t *testing.T) {
 			}
 			if cut.Load() != 0 || conns.Load() != 1 {
 				t.Fatalf("calls cut=%d want 0, WAF connections=%d want 1", cut.Load(), conns.Load())
+			}
+		})
+	}
+}
+
+// TestServeHTTP_clientLeavingTheQueueNeverReachesTheWaf proves that on each WAF leg a client that leaves
+// while its call waits for a connection ends that call at once, and that the WAF never receives it.
+func TestServeHTTP_clientLeavingTheQueueNeverReachesTheWaf(t *testing.T) {
+	for _, leg := range []string{legAppsec, legModsec} {
+		t.Run(leg, func(t *testing.T) {
+			var hits atomic.Int32
+			started, release := make(chan struct{}, 2), make(chan struct{})
+			waf := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+				hits.Add(1)
+				started <- struct{}{}
+				<-release
+			}))
+			defer waf.Close()
+			b, _ := testModsecBouncer(t, configuration.FailureActionBan, nil)
+			bindWafLeg(t, b, leg, waf.URL, 1)
+			serve := func(ctx context.Context) <-chan struct{} {
+				done := make(chan struct{})
+				go func() {
+					defer close(done)
+					req := testModsecRequest("/").WithContext(ctx)
+					continueAfterLAPIForTest(b, httptest.NewRecorder(), testClientRequest(req, "203.0.113.40"))
+				}()
+				return done
+			}
+			holder := serve(context.Background())
+			<-started
+			ctx, cancel := context.WithCancel(context.Background())
+			queued := serve(ctx)
+			time.Sleep(50 * time.Millisecond) // let the call join the queue
+			cancel()
+			select {
+			case <-queued:
+			case <-time.After(time.Second):
+				t.Error("the queued call outlived its client")
+			}
+			close(release)
+			<-holder
+			<-serve(context.Background()) // passes through the queue after the one that left
+			if hits.Load() != 2 {
+				t.Fatalf("WAF calls=%d want 2: the holder and the last client", hits.Load())
 			}
 		})
 	}
