@@ -40,12 +40,13 @@ for i = 1, #KEYS do
 end
 return out`
 
-// takeExactScript INCR then EXPIRE if the key has no TTL. KEYS must list the key (Dragonfly).
+// takeExactScript INCRs the current window KEYS[1], EXPIREs it if it has no TTL, and returns that count and the previous
+// window KEYS[2], whose slot is nil when the key is missing. KEYS must list both keys (Dragonfly).
 const takeExactScript = `local n = redis.call("INCR", KEYS[1])
 if redis.call("PTTL", KEYS[1]) < 0 then
   redis.call("EXPIRE", KEYS[1], ARGV[1])
 end
-return n`
+return {n, redis.call("GET", KEYS[2])}`
 
 // flushBatchScriptDigest is Redis sha1hex of flushBatchScript, computed once at package init.
 var flushBatchScriptDigest = simpleredis.ScriptSHA1Hex(flushBatchScript)
@@ -61,6 +62,8 @@ type Limiter struct {
 
 	mu         sync.Mutex
 	windows    map[string]*windowState
+	dirty      map[string]*windowState // windows with a localDelta to flush
+	expiry     map[int64][]string      // window keys by expireAt second; 0 is due at the next flush
 	closed     bool
 	stopping   bool // true while stopFlushAndWait has detached the timer and is waiting for an in-flight tick
 	flushTimer *time.Timer
@@ -84,7 +87,7 @@ type windowState struct {
 	unread bool
 }
 
-// New builds a limiter on a SimpleRedis from simpleredis.New. Negative syncRate fails. Positive values below 20ms floor to 20ms. Zero is exact (EVAL INCR plus EXPIRE-if-no-TTL every Take, Redis errors on that call). Positive syncRate buffers locally; a Redis outage keeps this instance's limit with a nil error and Redis is retried after one sync_rate.
+// New builds a limiter on a SimpleRedis from simpleredis.New. Negative syncRate fails. Positive values below 20ms floor to 20ms. Zero is exact (one EVAL every Take and one MGET every Peek, Redis errors on that call). Positive syncRate buffers locally; a Redis outage keeps this instance's limit with a nil error and Redis is retried after one sync_rate.
 func New(redis *simpleredis.SimpleRedis, syncRate time.Duration) (*Limiter, error) {
 	if redis == nil {
 		return nil, errors.New("windowcounter: redis is required")
@@ -100,6 +103,8 @@ func New(redis *simpleredis.SimpleRedis, syncRate time.Duration) (*Limiter, erro
 		syncRate: syncRate,
 		now:      time.Now,
 		windows:  map[string]*windowState{},
+		dirty:    map[string]*windowState{},
+		expiry:   map[int64][]string{},
 	}
 	if syncRate > 0 {
 		limiter.startFlushLocked()
@@ -204,23 +209,15 @@ func (l *Limiter) Allow(ctx context.Context, key string, limit int64, window tim
 	return l.Take(ctx, key, limit, window)
 }
 
-// takeExact EVAL INCR plus EXPIRE-if-no-TTL on the current window, GET previous, then builds the Status from both counts.
+// takeExact counts the hit and reads both windows in one EVAL, then builds the Status from both counts.
 func (l *Limiter) takeExact(ctx context.Context, sliding slidingWindow, limit int64) (Status, error) {
-	values, err := l.redis.Eval(ctx, takeExactScript, takeExactScriptDigest, []string{sliding.currentKey}, []string{
+	values, err := l.redis.Eval(ctx, takeExactScript, takeExactScriptDigest, []string{sliding.currentKey, sliding.previousKey}, []string{
 		strconv.FormatInt(sliding.ttlSec, 10),
 	})
 	if err != nil {
 		return Status{}, err
 	}
-	current, convErr := parseEvalInt(values)
-	if convErr != nil {
-		return Status{}, convErr
-	}
-	previous, err := l.getCount(ctx, sliding.previousKey)
-	if err != nil {
-		return Status{}, err
-	}
-	return newStatus(sliding, limit, current, previous), nil
+	return statusFromWindowSlots(sliding, limit, values)
 }
 
 // takeBuffered admits from redis_known + local_delta and leaves Redis to the flush ticker.
@@ -231,22 +228,45 @@ func (l *Limiter) takeBuffered(ctx context.Context, sliding slidingWindow, limit
 
 	currentState := l.windowLocked(ctx, sliding.currentKey, sliding.expireAt)
 	previous := l.takeBufferedPreviousLocked(ctx, sliding.previousKey)
+	if currentState.localDelta == 0 {
+		l.dirty[sliding.currentKey] = currentState
+	}
 	currentState.localDelta++
 	current := currentState.redisKnown + currentState.localDelta
 	return newStatus(sliding, limit, current, previous), nil
 }
 
-// peekExact GETs current and previous without INCR or EXPIRE, then builds the Status from both counts.
+// peekExact reads both windows in one MGET without INCR or EXPIRE, then builds the Status from both counts.
 func (l *Limiter) peekExact(ctx context.Context, sliding slidingWindow, limit int64) (Status, error) {
-	current, err := l.getCount(ctx, sliding.currentKey)
+	values, err := l.redis.MGet(ctx, []string{sliding.currentKey, sliding.previousKey})
 	if err != nil {
 		return Status{}, err
 	}
-	previous, err := l.getCount(ctx, sliding.previousKey)
+	return statusFromWindowSlots(sliding, limit, values)
+}
+
+// statusFromWindowSlots builds the Status of an exact Take or Peek from its reply: the current then the previous window count.
+func statusFromWindowSlots(sliding slidingWindow, limit int64, slots [][]byte) (Status, error) {
+	if len(slots) != 2 {
+		return Status{}, errors.New(simpleredis.RedisIssue)
+	}
+	current, err := parseCountSlot(slots[0])
+	if err != nil {
+		return Status{}, err
+	}
+	previous, err := parseCountSlot(slots[1])
 	if err != nil {
 		return Status{}, err
 	}
 	return newStatus(sliding, limit, current, previous), nil
+}
+
+// parseCountSlot reads one window count from a reply slot. A nil slot is a missing key and counts as zero.
+func parseCountSlot(slot []byte) (int64, error) {
+	if slot == nil {
+		return 0, nil
+	}
+	return parseEvalIntSlot(string(slot))
 }
 
 // peekBuffered reads redis_known + local_delta under the Take lock without incrementing.
@@ -266,7 +286,7 @@ func (l *Limiter) peekCountLocked(ctx context.Context, redisKey string, expireAt
 	if state != nil {
 		// Already in the buffer: do not GET just because localDelta is 0.
 		if expireAt > state.expireAt {
-			state.expireAt = expireAt
+			l.setExpireLocked(redisKey, state, expireAt)
 		}
 		if !needsReadLocked(state) {
 			return state.redisKnown + state.localDelta
@@ -281,7 +301,7 @@ func (l *Limiter) windowLocked(ctx context.Context, redisKey string, expireAt in
 	state := l.windows[redisKey]
 	if state != nil {
 		if expireAt > state.expireAt {
-			state.expireAt = expireAt
+			l.setExpireLocked(redisKey, state, expireAt)
 		}
 		if state.localDelta != 0 {
 			return state
@@ -356,16 +376,24 @@ func (l *Limiter) getCountUnlocked(ctx context.Context, redisKey string) (int64,
 	return l.getCount(ctx, redisKey)
 }
 
+// setExpireLocked sets when a window may be dropped and lists its key under that second. The key stays listed under an
+// earlier second too; pruneLocked skips it there. Caller holds l.mu.
+func (l *Limiter) setExpireLocked(redisKey string, state *windowState, expireAt int64) {
+	state.expireAt = expireAt
+	l.expiry[expireAt] = append(l.expiry[expireAt], redisKey)
+}
+
 // applyGetLocked stores a GET count. Caller holds l.mu. A concurrent Take's localDelta is kept.
 func (l *Limiter) applyGetLocked(redisKey string, known, expireAt int64) *windowState {
 	state := l.windows[redisKey]
 	if state == nil {
-		state = &windowState{redisKnown: known, expireAt: expireAt}
+		state = &windowState{redisKnown: known}
 		l.windows[redisKey] = state
+		l.setExpireLocked(redisKey, state, expireAt)
 		return state
 	}
 	if expireAt > state.expireAt {
-		state.expireAt = expireAt
+		l.setExpireLocked(redisKey, state, expireAt)
 	}
 	if state.localDelta == 0 {
 		state.redisKnown = known
@@ -496,8 +524,8 @@ func (l *Limiter) flushPendingLocked(ctx context.Context) error {
 	// Copy (key, delta, expireAt) and mark in-flight so a second flusher skips this snapshot.
 	var pending []pendingFlush
 	nowUnix := l.now().Unix()
-	for redisKey, state := range l.windows {
-		if state.localDelta > 0 && state.flushDelta == 0 {
+	for redisKey, state := range l.dirty {
+		if state.flushDelta == 0 {
 			state.flushDelta = state.localDelta
 			pending = append(pending, pendingFlush{
 				redisKey: redisKey,
@@ -517,16 +545,37 @@ func (l *Limiter) flushPendingLocked(ctx context.Context) error {
 			firstErr = batchErr
 		}
 	}
-	// Drop windows whose TTL has passed and that have no local or in-flight delta.
-	for redisKey, state := range l.windows {
-		if state.localDelta == 0 && state.flushDelta == 0 && (state.expireAt == 0 || nowUnix >= state.expireAt) {
-			delete(l.windows, redisKey)
-		}
-	}
+	l.pruneLocked(nowUnix)
 	if firstErr != nil {
 		l.rememberOutageLocked(firstErr)
 	}
 	return firstErr
+}
+
+// pruneLocked drops windows whose TTL has passed and that have no pending delta. It visits only the seconds that are due, not
+// every window. A due window that still has a delta is listed for the next flush. Caller holds l.mu.
+func (l *Limiter) pruneLocked(nowUnix int64) {
+	var pending []string
+	for expireAt, redisKeys := range l.expiry {
+		if expireAt > nowUnix {
+			continue
+		}
+		delete(l.expiry, expireAt)
+		for _, redisKey := range redisKeys {
+			state := l.windows[redisKey]
+			if state == nil || state.expireAt > nowUnix {
+				continue
+			}
+			if state.localDelta != 0 {
+				pending = append(pending, redisKey)
+				continue
+			}
+			delete(l.windows, redisKey)
+		}
+	}
+	if len(pending) > 0 {
+		l.expiry[0] = pending
+	}
 }
 
 // flushBatchLocked EVALs one batch without l.mu, then applies each key's reply slot. It returns the batch's first failure.
@@ -555,7 +604,7 @@ func (l *Limiter) flushBatchLocked(ctx context.Context, batch []pendingFlush) er
 // applyFlushOutcomeLocked applies one key's flush result. Applied: redisKnown = redisCount and localDelta drops by the amount
 // sent, keeping hits added while the EVAL was in flight. Failed: localDelta is kept for the next flush. Caller holds l.mu.
 func (l *Limiter) applyFlushOutcomeLocked(job pendingFlush, redisCount int64, slotErr error) {
-	state := l.windows[job.redisKey]
+	state := l.dirty[job.redisKey]
 	if state == nil {
 		return
 	}
@@ -566,6 +615,9 @@ func (l *Limiter) applyFlushOutcomeLocked(job pendingFlush, redisCount int64, sl
 	state.redisKnown = redisCount
 	state.unread = false
 	state.localDelta -= job.delta
+	if state.localDelta == 0 {
+		delete(l.dirty, job.redisKey)
+	}
 	l.clearOutageLocked()
 }
 
@@ -634,21 +686,14 @@ func (l *Limiter) seedUnreadWindowLocked(redisKey string, expireAt int64) *windo
 	state := l.windows[redisKey]
 	if state != nil {
 		if expireAt > state.expireAt {
-			state.expireAt = expireAt
+			l.setExpireLocked(redisKey, state, expireAt)
 		}
 		return state
 	}
-	state = &windowState{expireAt: expireAt, unread: true}
+	state = &windowState{unread: true}
 	l.windows[redisKey] = state
+	l.setExpireLocked(redisKey, state, expireAt)
 	return state
-}
-
-// parseEvalInt reads one integer from an EVAL reply.
-func parseEvalInt(values [][]byte) (int64, error) {
-	if len(values) != 1 {
-		return 0, errors.New(simpleredis.RedisIssue)
-	}
-	return parseEvalIntSlot(string(values[0]))
 }
 
 // parseEvalIntSlot reads one integer reply slot; a slot that is not an integer wraps the conversion failure under

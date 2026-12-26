@@ -223,6 +223,10 @@ The rate limit differs because its failure action is part of the policy, and wit
 
 A misspelled `lapiInstanceName` bans every request of that router with the default failure action, and only the verdict header says why. A misspelled `appsecInstanceName` or `modsecInstanceName` lets every request through unchecked by that WAF, with no verdict header. When you add a router, set `bouncerRemediationHeadersCustomName` and check its first responses. [Middleware architecture](middleware-architecture.md) shows how to keep the window after startup short.
 
+## The client stops reading
+
+A client can ask for a page and never read it. Each response the plugin writes itself has [`bouncerResponseWriteTimeout`](configuration.md#bouncerresponsewritetimeout) (default 5 seconds) to reach the client; then the request is released, and its verdict header in the [access log](how-to/verdict-in-access-logs.md) ends in `w=timeout`. Responses of your application are not covered: set Traefik's entry point `writeTimeout` for those. Neither limits how many requests run at once; for that, limit the simultaneous requests per client in front of the plugin.
+
 ## How you notice an outage
 
 | Backend | Log at the default `INFO` level | Verdict header | CrowdSec metric origin |

@@ -6,6 +6,7 @@ import (
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/appsec"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
+	"github.com/david-garcia-garcia/traefik-middleware-utilities/answerwriter"
 )
 
 // Closed header kind and reason tokens for bouncerRemediationHeadersCustomName.
@@ -41,6 +42,7 @@ const (
 	headerKeyReason = "r"
 	headerKeyOrigin = "o"
 	headerKeyBucket = "b"
+	headerKeyWrite  = "w"
 )
 
 // formatRemediationHeader builds the value as a Structured Fields Dictionary (RFC 9651) with short keys
@@ -83,6 +85,19 @@ func (b *Bouncer) setRemediationHeader(rw http.ResponseWriter, kind, reason, ori
 	}
 	if value := formatRemediationHeader(kind, reason, origin); value != "" {
 		rw.Header().Set(b.remediationCustomHeader, value)
+	}
+}
+
+// finishOwnAnswer ends a response the bouncer wrote itself. When it did not reach the client whole, the
+// verdict header gets w=timeout or w=closed. The client's headers are already sent: only the access log,
+// which Traefik writes after the plugin returns, shows it.
+func (b *Bouncer) finishOwnAnswer(answer *answerwriter.Writer) {
+	cut := answer.Finish()
+	if cut == "" || b.remediationCustomHeader == "" {
+		return
+	}
+	if verdict := answer.Header().Get(b.remediationCustomHeader); verdict != "" {
+		answer.Header().Set(b.remediationCustomHeader, verdict+","+headerKeyWrite+"="+cut)
 	}
 }
 

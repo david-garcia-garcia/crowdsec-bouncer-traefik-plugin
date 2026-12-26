@@ -11,6 +11,7 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/modsecurity"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/wafhop"
+	"github.com/david-garcia-garcia/traefik-middleware-utilities/answerwriter"
 )
 
 // legModsec names the ModSec leg in client-body logs.
@@ -29,7 +30,7 @@ func (b *Bouncer) serveModSec(rw http.ResponseWriter, req clientrequest.Request,
 	if client == nil {
 		return b.applyModsecFailureAction(rw, req, match)
 	}
-	blocked, err := client.Inspect(req.Request, http.NewResponseController(rw))
+	blocked, err := client.Inspect(req.Request, answerwriter.Controller(rw))
 	switch {
 	case err == nil && blocked == nil:
 		return false

@@ -1,0 +1,47 @@
+{
+  "issueKey": "2026-12-25-response-write-deadline",
+  "jobName": "2026-12-25-response-write-deadline",
+  "startedAt": "2026-12-25T07:11:54.891Z",
+  "phases": {
+    "prepare": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-25T07:17:44.102Z"
+    },
+    "explore": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-25T07:19:14.101Z"
+    },
+    "propose": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-25T07:20:08.938Z"
+    },
+    "implement": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-25T07:35:59.257Z"
+    },
+    "codereview": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-25T07:43:33.928Z"
+    },
+    "devdocsimpact": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-25T07:43:34.579Z"
+    },
+    "archive": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-25T07:43:35.244Z"
+    },
+    "pullrequest": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-25T07:52:03.548Z"
+    }
+  }
+}

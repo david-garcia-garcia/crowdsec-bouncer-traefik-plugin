@@ -1,0 +1,34 @@
+# Proposal
+
+## Why
+
+The plugin writes its own responses (ban page, captcha page and redirects, relayed AppSec page, ModSecurity block, plain-text errors) without a time limit, and Traefik sets none by default. A client that stops reading keeps the request, its goroutine and the page in memory until the operating system gives the connection up, or with no limit while it keeps acknowledging a closed window.
+
+## What Changes
+
+- Every response the plugin writes itself gets a write deadline, `bouncerResponseWriteTimeout`, `5s` by default.
+- For these responses the setting replaces the `writeTimeout` of Traefik.
+- A response that is cut gets `w=timeout` or `w=closed` in its verdict header, for the access log. The plugin logs nothing.
+- Requests passed to the application are not touched.
+
+## Capabilities
+
+### New Capabilities
+
+None.
+
+### Modified Capabilities
+
+- `core_plugin_middleware_bouncer`: own responses are bounded by a write deadline and logged once.
+- `core_plugin_middleware_config-validation`: the new setting is a positive Go duration.
+
+## Impact
+
+- Code: a new package `pkg/answerwriter`, `pkg/bouncer`, `pkg/configuration`, one log condition in `pkg/captcha`.
+- Docs: configuration reference, failure modes.
+- The deadline needs Traefik v3.7.17 or later. On earlier versions responses are written as before.
+
+## Out of scope
+
+- How AppSec and ModSecurity responses are read, capped, or relayed.
+- Responses of the application behind the plugin, and the number of responses written at the same time.

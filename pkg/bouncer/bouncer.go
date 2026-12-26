@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"sync"
 	"text/template"
+	"time"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/appsec"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
@@ -15,6 +16,7 @@ import (
 	ip "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/ip"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
+	"github.com/david-garcia-garcia/traefik-middleware-utilities/answerwriter"
 )
 
 // Bouncer is one Traefik router handler. It is not the reclaim value.
@@ -46,6 +48,7 @@ type Bouncer struct {
 	rateLimitLeg             legBinding // *ratelimit.Client: the owner's counter, buckets, and policy
 	remediationCustomHeader  string
 	remediationStatusCode    int
+	responseWriteTimeout     time.Duration    // bounds each response this router writes itself
 	trustedHops              *ip.PoolStrategy // hops allowed to set the forwarded client header
 	traceCustomHeader        string
 	originBasedDecisionRemap map[string]map[string]string // per-router apply; LAPI/store keep original kinds
@@ -77,6 +80,10 @@ func New(next http.Handler, name string, config *configuration.Config, trusted c
 	}
 
 	actionRules, err := httprule.NewActionSet(config.BouncerActionRules)
+	if err != nil {
+		return nil, err
+	}
+	responseWriteTimeout, err := configuration.BouncerResponseWriteTimeoutDuration(config)
 	if err != nil {
 		return nil, err
 	}
@@ -122,6 +129,7 @@ func New(next http.Handler, name string, config *configuration.Config, trusted c
 		next:                     next,
 		remediationCustomHeader:  config.BouncerRemediationHeadersCustomName,
 		remediationStatusCode:    config.BouncerRemediationStatusCode,
+		responseWriteTimeout:     responseWriteTimeout,
 		trustedHops:              &ip.PoolStrategy{Checker: trusted.ForwardedHeaders},
 		traceCustomHeader:        config.BouncerTraceHeadersCustomName,
 		originBasedDecisionRemap: copyOriginBasedDecisionRemap(config.BouncerOriginBasedDecisionRemap),
@@ -164,11 +172,15 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 		appsec.DropClientAppsecHeaders(httpReq.Header)
 	}
 
+	// Everything the plugin answers itself goes through answer. next gets the original writer.
+	answer := answerwriter.New(rw, b.responseWriteTimeout)
+
 	// prepare client request
 	remoteIP, ipAddr, err := ip.GetRemoteIP(httpReq, b.trustedHops, b.forwardedCustomHeader, b.forwardedHeadersInsecure)
 	if err != nil {
 		b.log.Error("ServeHTTP:getRemoteIp", "remoteAddr", httpReq.RemoteAddr, "ip", remoteIP, "error", err)
-		http.Error(rw, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
+		http.Error(answer, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
+		b.finishOwnAnswer(answer)
 		return
 	}
 	req := clientrequest.New(httpReq, remoteIP, ipAddr)
@@ -182,6 +194,17 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 		return
 	}
 
+	if b.answerRequest(answer, req) {
+		b.finishOwnAnswer(answer)
+		return
+	}
+	b.enableFullDuplexForUnreadClientBody(rw, req)
+	b.next.ServeHTTP(rw, req.Request)
+}
+
+// answerRequest runs the checks in order until one of them answers the request.
+// False means none did, and the request goes to next.
+func (b *Bouncer) answerRequest(rw http.ResponseWriter, req clientrequest.Request) bool {
 	// If we have a lapi client, add this to metrics
 	if lapiClient := b.loadedLAPI(); lapiClient != nil {
 		lapiClient.IncProcessed(req.IPType())
@@ -192,23 +215,13 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 	if match.BanName != "" {
 		logger.Trace(b.log, "ServeHTTP", "ip", req.IPAddrString(), "actionRule", match.BanName)
 		b.handleRemediationServeHTTP(rw, req, decisionscope.BannedValue, lapi.OriginPluginRules(match.BanName))
-		return
+		return true
 	}
 
-	if b.serveLAPI(rw, req, match) {
-		return
-	}
-	if b.serveRateLimit(rw, req, match) {
-		return
-	}
-	if b.serveAppSec(rw, req, match) {
-		return
-	}
-	if b.serveModSec(rw, req, match) {
-		return
-	}
-	b.enableFullDuplexForUnreadClientBody(rw, req)
-	b.next.ServeHTTP(rw, req.Request)
+	return b.serveLAPI(rw, req, match) ||
+		b.serveRateLimit(rw, req, match) ||
+		b.serveAppSec(rw, req, match) ||
+		b.serveModSec(rw, req, match)
 }
 
 // foldActionRules reduces the action rules for req.

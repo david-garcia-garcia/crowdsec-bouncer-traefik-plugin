@@ -103,6 +103,8 @@ const (
 	DefaultLapiStreamTimeout = "60s"
 	// DefaultCaptchaSiteverifyHTTPTimeout is the default of captchaSiteverifyHttpTimeout.
 	DefaultCaptchaSiteverifyHTTPTimeout = "10s"
+	// DefaultBouncerResponseWriteTimeout is the default of bouncerResponseWriteTimeout.
+	DefaultBouncerResponseWriteTimeout = "5s"
 	// DefaultBodyReadTimeoutString is the default of appsecBodyReadTimeout and modsecBodyReadTimeout.
 	DefaultBodyReadTimeoutString = "30s"
 	// DefaultBodyReadTimeout is DefaultBodyReadTimeoutString parsed: the total time a WAF leg waits
@@ -157,6 +159,7 @@ type Config struct {
 	BouncerOriginBasedDecisionRemap     map[string]map[string]string `json:"bouncerOriginBasedDecisionRemap,omitempty"`
 	BouncerRemediationHeadersCustomName string                       `json:"bouncerRemediationHeadersCustomName,omitempty"`
 	BouncerRemediationStatusCode        int                          `json:"bouncerRemediationStatusCode,omitempty"`
+	BouncerResponseWriteTimeout         string                       `json:"bouncerResponseWriteTimeout,omitempty"`
 	BouncerTraceHeadersCustomName       string                       `json:"bouncerTraceHeadersCustomName,omitempty"`
 	CaptchaCustomChallengeURL           string                       `json:"captchaCustomChallengeUrl,omitempty"`
 	CaptchaCustomJsURL                  string                       `json:"captchaCustomJsUrl,omitempty"`
@@ -440,6 +443,7 @@ func New() *Config {
 		BouncerOriginBasedDecisionRemap:     map[string]map[string]string{},
 		BouncerRemediationHeadersCustomName: "",
 		BouncerRemediationStatusCode:        http.StatusForbidden,
+		BouncerResponseWriteTimeout:         DefaultBouncerResponseWriteTimeout,
 		BouncerTraceHeadersCustomName:       "",
 		CaptchaCustomChallengeURL:           "",
 		CaptchaCustomJsURL:                  "",
@@ -770,11 +774,12 @@ func RateLimitSyncRateDuration(config *Config) (time.Duration, error) {
 	return syncRate, nil
 }
 
-// timeoutFields lists the seven timeout keys in json-tag order: Go field name and value.
+// timeoutFields lists the eight timeout keys in json-tag order: Go field name and value.
 func timeoutFields(config *Config) [][2]string {
 	return [][2]string{
 		{"AppsecBodyReadTimeout", config.AppsecBodyReadTimeout},
 		{"AppsecHTTPTimeout", config.AppsecHTTPTimeout},
+		{"BouncerResponseWriteTimeout", config.BouncerResponseWriteTimeout},
 		{"CaptchaSiteverifyHTTPTimeout", config.CaptchaSiteverifyHTTPTimeout},
 		{"LapiHTTPTimeout", config.LapiHTTPTimeout},
 		{"LapiStreamTimeout", config.LapiStreamTimeout},
@@ -825,6 +830,11 @@ func LapiHTTPTimeoutDuration(config *Config) (time.Duration, error) {
 // usage-metrics push).
 func LapiStreamTimeoutDuration(config *Config) (time.Duration, error) {
 	return positiveDuration("LapiStreamTimeout", config.LapiStreamTimeout)
+}
+
+// BouncerResponseWriteTimeoutDuration parses bouncerResponseWriteTimeout (writing a response the plugin sends itself).
+func BouncerResponseWriteTimeoutDuration(config *Config) (time.Duration, error) {
+	return positiveDuration("BouncerResponseWriteTimeout", config.BouncerResponseWriteTimeout)
 }
 
 // CaptchaSiteverifyHTTPTimeoutDuration parses captchaSiteverifyHttpTimeout (captcha verification).

@@ -15,6 +15,11 @@ priority: normal
 local: core_plugin_middleware_ban-page.md
 description: How handleBanServeHTTP and handleBanStatusServeHTTP write the operator ban response (status, including the relayed AppSec ban http_status and the rate-limit status, Content-Type, Cache-Control, optional template).
 
+## Own responses
+priority: normal
+local: core_plugin_middleware_own-responses.md
+description: How every response the plugin writes itself goes through one writer with a write deadline, a final flush, and one log line.
+
 ## Instance slots
 priority: normal
 local: core_plugin_middleware_instance-slots.md
