@@ -98,6 +98,9 @@ func (b *Bouncer) answerAppsecQueryError(rw http.ResponseWriter, req clientreque
 	case errors.Is(err, appsec.ErrBodyReadTimeout):
 		b.handleBodyReadTimeoutServeHTTP(rw, req, legAppsec, msgAppsecBodyReadTimeout, bodyReadTimeout)
 		return true
+	case errors.Is(err, appsec.ErrServerReadTimeout):
+		b.handleServerReadTimeoutServeHTTP(rw, req, legAppsec)
+		return true
 	case errors.Is(err, appsec.ErrClientDisconnected):
 		b.handleClientDisconnectedServeHTTP(rw, req, legAppsec)
 		return true

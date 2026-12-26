@@ -697,16 +697,6 @@ func (b failingBodyForDisconnectTest) Read(_ []byte) (int, error) {
 
 func (failingBodyForDisconnectTest) Close() error { return nil }
 
-type statusWatchRecorder struct {
-	*httptest.ResponseRecorder
-	wroteStatus bool
-}
-
-func (r *statusWatchRecorder) WriteHeader(code int) {
-	r.wroteStatus = true
-	r.ResponseRecorder.WriteHeader(code)
-}
-
 // TestHandleNextServeHTTP_clientDisconnected is a regression for
 // https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/issues/395
 func TestHandleNextServeHTTP_clientDisconnected(t *testing.T) {
@@ -738,7 +728,7 @@ func TestHandleNextServeHTTP_clientDisconnected(t *testing.T) {
 	bindTestAppSec(b, appsec.NewTestClient(appsecURL, appsecServer.Client(), logger.New("ERROR")))
 	req := httptest.NewRequest(http.MethodPost, "http://example.com/upload", failingBodyForDisconnectTest{err: context.Canceled})
 	req.ContentLength = 100
-	rw := &statusWatchRecorder{ResponseRecorder: httptest.NewRecorder()}
+	rw := httptest.NewRecorder()
 	continueAfterLAPIForTest(b, rw, testClientRequest(req, "192.0.2.10"))
 	if nextCalled {
 		t.Fatal("origin must not run after client disconnect")
@@ -746,8 +736,8 @@ func TestHandleNextServeHTTP_clientDisconnected(t *testing.T) {
 	if appsecHits != 0 {
 		t.Fatalf("AppSec called %d times, want 0", appsecHits)
 	}
-	if rw.wroteStatus {
-		t.Fatalf("must not WriteHeader; got status %d", rw.Code)
+	if rw.Code != statusClientClosedRequest {
+		t.Fatalf("status=%d want %d", rw.Code, statusClientClosedRequest)
 	}
 	if got := rw.Header().Get("X-Remediation"); got != "a=error,r=client-disconnected" {
 		t.Fatalf("header=%q want %q", got, "a=error,r=client-disconnected")
@@ -843,13 +833,13 @@ func TestHandleNextServeHTTP_canceledContextReadErrIsDisconnect(t *testing.T) {
 	cancel()
 	req := httptest.NewRequest(http.MethodPost, "http://example.com/upload", failingBodyForDisconnectTest{err: errors.New("stream error: stream ID 1; CANCEL")}).WithContext(ctx)
 	req.ContentLength = 100
-	rw := &statusWatchRecorder{ResponseRecorder: httptest.NewRecorder()}
+	rw := httptest.NewRecorder()
 	continueAfterLAPIForTest(b, rw, testClientRequest(req, "192.0.2.10"))
 	if *nextCalled || *appsecHits != 0 {
 		t.Fatalf("next=%v appsecHits=%d, want neither", *nextCalled, *appsecHits)
 	}
-	if rw.wroteStatus {
-		t.Fatalf("must not WriteHeader; got status %d", rw.Code)
+	if rw.Code != statusClientClosedRequest {
+		t.Fatalf("status=%d want %d", rw.Code, statusClientClosedRequest)
 	}
 	if got := rw.Header().Get("X-Remediation"); got != "a=error,r=client-disconnected" {
 		t.Fatalf("header=%q want %q", got, "a=error,r=client-disconnected")

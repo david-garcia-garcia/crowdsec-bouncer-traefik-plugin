@@ -160,19 +160,33 @@ When `lapiMode` is live, stream, or alone, and no matching action rule skipped L
 - **AND** it calls `LiveLookup` for kind and origin
 
 ### Requirement: Client disconnect during AppSec body buffer is not a ban
-When AppSec `Query` returns `ErrClientDisconnected`, the bouncer SHALL stop without calling origin, SHALL NOT write a ban template or `BouncerRemediationStatusCode`, and SHALL NOT increment LAPI dropped-request metrics. It SHALL log the disconnect at TRACE only. When `bouncerRemediationHeadersCustomName` is set, it SHALL set that response header to `a=error,r=client-disconnected` (kind `error`, reason `client-disconnected`) and MUST NOT call `WriteHeader`. `bouncerAppsecFailureAction` SHALL NOT change this path.
+When AppSec `Query` returns `ErrClientDisconnected`, the bouncer SHALL stop without calling origin, SHALL NOT write a ban template or `BouncerRemediationStatusCode`, and SHALL NOT increment LAPI dropped-request metrics. It SHALL log the disconnect at TRACE only. When `bouncerRemediationHeadersCustomName` is set, it SHALL set that response header to `a=error,r=client-disconnected` (kind `error`, reason `client-disconnected`). It SHALL answer HTTP 499 `Client Closed Request`, the status Traefik usually answers without this middleware: with no status, net/http sends an empty 200 that a client still reading takes for success. `bouncerAppsecFailureAction` SHALL NOT change this path.
 
 #### Scenario: Canceled upload is not a CrowdSec 403
 - **WHEN** AppSec is enabled and the client disconnects while the readable body is buffered
 - **THEN** origin is not called
-- **AND** the response is not a ban
+- **AND** the response is HTTP 499, not a ban
 - **AND** if `bouncerRemediationHeadersCustomName` is `X-Remediation` the response header value is `a=error,r=client-disconnected`
+
+### Requirement: Upload cut by the server read timeout is an error, not a ban
+When a WAF leg returns `ErrServerReadTimeout` (the entry point `readTimeout` cut the client body), the bouncer SHALL answer an error status without calling origin: HTTP 499 `Client Closed Request` when the inbound request context is canceled (HTTP/1.1, the status Traefik usually answers without this middleware), and HTTP 400 `Bad Request` otherwise (HTTP/2). It SHALL NOT write a ban template or `BouncerRemediationStatusCode`, and SHALL NOT increment LAPI dropped-request metrics. It SHALL log at TRACE only. When `bouncerRemediationHeadersCustomName` is set, it SHALL set that response header to `a=error,r=server-read-timeout` on both protocols. The leg's failure action SHALL NOT change this path.
+
+#### Scenario: Slow HTTP/1.1 upload past the entry point readTimeout
+- **WHEN** AppSec or ModSec is enabled and `readTimeout` fires while an HTTP/1.1 body is buffered
+- **THEN** the client receives HTTP 499, never an empty 200
+- **AND** origin and the WAF are not called
+- **AND** if `bouncerRemediationHeadersCustomName` is `X-Remediation` the response header value is `a=error,r=server-read-timeout`
+
+#### Scenario: Slow HTTP/2 upload past the entry point readTimeout
+- **WHEN** AppSec or ModSec is enabled and `readTimeout` fires while an HTTP/2 body is buffered
+- **THEN** the client receives HTTP 400
+- **AND** if `bouncerRemediationHeadersCustomName` is `X-Remediation` the response header value is `a=error,r=server-read-timeout`
 
 ### Requirement: Client body read failure during AppSec body buffer is a 400, not a ban
 When AppSec `Query` returns `ErrClientBodyRead`, the bouncer SHALL answer HTTP 400 `Bad Request` without calling origin. It SHALL NOT write a ban template or `BouncerRemediationStatusCode`, and SHALL NOT increment LAPI dropped-request metrics. It SHALL log the read error at DEBUG. When `bouncerRemediationHeadersCustomName` is set, it SHALL set that response header to `a=error,r=client-body-read` (kind `error`, reason `client-body-read`). `bouncerAppsecFailureAction` SHALL NOT change this path.
 
-#### Scenario: Slow upload past the read timeout is not a CrowdSec 403
-- **WHEN** AppSec is enabled and the readable body cannot be read whole while the client is still connected
+#### Scenario: Broken body is not a CrowdSec 403
+- **WHEN** AppSec is enabled and the readable body cannot be read whole while the client is still connected, for a reason other than the server read timeout
 - **THEN** origin is not called
 - **AND** the response is HTTP 400, not a ban
 - **AND** no dropped request is counted
@@ -324,6 +338,7 @@ Only two reasons carry an extra member: `lapi` takes `o` (the metrics origin) an
 | `a=captcha,r=challenge` | AppSec bot-detection `action: challenge` with non-empty body |
 | `a=captcha,r=solved` | 302 after a successful solve (token pass or second-tab captcha-form POST) |
 | `a=error,r=client-disconnected` | Client gone during an AppSec or ModSec body copy |
+| `a=error,r=server-read-timeout` | Entry point `readTimeout` cut an AppSec or ModSec body copy (HTTP 499 on HTTP/1.1, HTTP 400 on HTTP/2) |
 | `a=error,r=client-body-read` | Client body could not be read whole during an AppSec or ModSec body copy (HTTP 400) |
 | `a=error,r=body-read-timeout` | A body of unknown length did not arrive within the leg's `appsecBodyReadTimeout` or `modsecBodyReadTimeout` (HTTP 400), whatever the leg's failure action |
 

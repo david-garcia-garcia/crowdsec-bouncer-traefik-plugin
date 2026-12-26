@@ -86,7 +86,7 @@ Per-router `bouncerModsecFailureAction` SHALL be `passthrough` (default, call `n
 
 #### Scenario: Inbound cancel is client disconnected
 - **WHEN** the inbound context is canceled before the sidecar hop or while the call waits for a connection, or the hop fails after it was canceled
-- **THEN** ModSec writes nothing and the bouncer answers client disconnected
+- **THEN** ModSec writes nothing and the bouncer answers client disconnected (HTTP 499)
 - **AND** the gate is not Recorded
 - **AND** `next` is not called
 
@@ -106,7 +106,7 @@ When a matching action rule skipped ModSec, ServeHTTP SHALL NOT buffer the body 
 - **AND** the request continues
 
 ### Requirement: Inspect returns a verdict or a classified error and never writes the response
-`(*modsecurity.Client).Inspect(req, dl)` SHALL take the inbound request and its per-request read-deadline control, SHALL return `(*http.Response, error)`, and MUST NOT write the client response. `nil, nil` SHALL mean allow (sidecar 2xx). A non-nil response SHALL mean block (sidecar 3xx or 4xx); the bouncer SHALL set the remediation header `a=ban,r=modsec` (when `bouncerRemediationHeadersCustomName` is set), record one dropped request with origin `modsec` and remediation `ban`, and send it with `modsecurity.WriteBlock`, which closes it. An error SHALL be one of `modsecurity.ErrUnavailable` (no verdict), `modsecurity.ErrGateSkip`, `modsecurity.ErrBodyTooLarge` (the same value as `wafhop.ErrBodyTooLarge`), `wafhop.ErrClientDisconnected`, `wafhop.ErrClientBodyRead`, or `wafhop.ErrBodyReadTimeout`. `ErrUnavailable` SHALL cover a transport error or the sidecar client timeout, sidecar 5xx, a sidecar request that could not be built, and an admission error; it MUST NOT cover anything about the client body. A body on any method SHALL be read and forwarded whether or not it has a `Content-Length`. On `ErrBodyTooLarge` the bouncer SHALL answer HTTP 413 and the sidecar MUST NOT be called.
+`(*modsecurity.Client).Inspect(req, dl)` SHALL take the inbound request and its per-request read-deadline control, SHALL return `(*http.Response, error)`, and MUST NOT write the client response. `nil, nil` SHALL mean allow (sidecar 2xx). A non-nil response SHALL mean block (sidecar 3xx or 4xx); the bouncer SHALL set the remediation header `a=ban,r=modsec` (when `bouncerRemediationHeadersCustomName` is set), record one dropped request with origin `modsec` and remediation `ban`, and send it with `modsecurity.WriteBlock`, which closes it. An error SHALL be one of `modsecurity.ErrUnavailable` (no verdict), `modsecurity.ErrGateSkip`, `modsecurity.ErrBodyTooLarge` (the same value as `wafhop.ErrBodyTooLarge`), `wafhop.ErrClientDisconnected`, `wafhop.ErrServerReadTimeout`, `wafhop.ErrClientBodyRead`, or `wafhop.ErrBodyReadTimeout`. `ErrUnavailable` SHALL cover a transport error or the sidecar client timeout, sidecar 5xx, a sidecar request that could not be built, and an admission error; it MUST NOT cover anything about the client body. A body on any method SHALL be read and forwarded whether or not it has a `Content-Length`. On `ErrBodyTooLarge` the bouncer SHALL answer HTTP 413 and the sidecar MUST NOT be called.
 
 #### Scenario: Block is returned, not written
 - **WHEN** the sidecar returns HTTP 403

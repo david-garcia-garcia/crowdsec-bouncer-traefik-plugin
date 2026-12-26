@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -214,16 +215,18 @@ func TestServeHTTP_unsolvedCaptchaRuleDoesNotCallModsec(t *testing.T) {
 
 // TestServeModSec_clientBodyErrorsAreNotBans mirrors TestHandleNextServeHTTP_clientBodyRead and
 // TestHandleNextServeHTTP_clientDisconnected: whatever the failure action, a body the client did not
-// send whole is a 400 or a silent drop, never a sidecar call, a ban, or a dropped count.
+// send whole is a 400 or a 499, never a sidecar call, a ban, or a dropped count.
 func TestServeModSec_clientBodyErrorsAreNotBans(t *testing.T) {
 	for _, failureAction := range []string{configuration.FailureActionBan, configuration.FailureActionPassthrough, configuration.FailureActionCaptcha} {
 		for _, tc := range []struct {
 			name       string
 			readErr    error
+			wantStatus int
 			wantHeader string
 		}{
-			{"body-read", errors.New("i/o timeout"), "a=error,r=client-body-read"},
-			{"disconnect", context.Canceled, "a=error,r=client-disconnected"},
+			{"body-read", errors.New("malformed chunked encoding"), http.StatusBadRequest, "a=error,r=client-body-read"},
+			{"server-read-timeout", os.ErrDeadlineExceeded, http.StatusBadRequest, "a=error,r=server-read-timeout"},
+			{"disconnect", context.Canceled, statusClientClosedRequest, "a=error,r=client-disconnected"},
 		} {
 			t.Run(failureAction+"/"+tc.name, func(t *testing.T) {
 				var hits atomic.Int32
@@ -233,12 +236,12 @@ func TestServeModSec_clientBodyErrorsAreNotBans(t *testing.T) {
 				lapiClient := withTestMetrics(b)
 				req := httptest.NewRequest(http.MethodPost, "http://example.com/upload", failingBodyForDisconnectTest{err: tc.readErr})
 				req.ContentLength = 100
-				rw := &statusWatchRecorder{ResponseRecorder: httptest.NewRecorder()}
+				rw := httptest.NewRecorder()
 				continueAfterLAPIForTest(b, rw, testClientRequest(req, "203.0.113.40"))
 				if *passed || hits.Load() != 0 {
 					t.Fatalf("passed=%v sidecar=%d want neither", *passed, hits.Load())
 				}
-				assertClientBodyErrorAnswer(t, rw, tc.wantHeader, tc.name == "disconnect")
+				assertClientBodyErrorAnswer(t, rw, tc.wantStatus, tc.wantHeader)
 				for _, remediation := range []string{"ban", "captcha"} {
 					if got := lapiClient.TestDroppedCount(lapi.OriginPluginModsecFailure, "ipv4", remediation); got != 0 {
 						t.Fatalf("%s count=%d want 0", remediation, got)
@@ -249,17 +252,14 @@ func TestServeModSec_clientBodyErrorsAreNotBans(t *testing.T) {
 	}
 }
 
-// assertClientBodyErrorAnswer checks the header, then a 400 for a body-read error or no status for a disconnect.
-func assertClientBodyErrorAnswer(t *testing.T, rw *statusWatchRecorder, wantHeader string, disconnect bool) {
+// assertClientBodyErrorAnswer checks the status and the verdict header.
+func assertClientBodyErrorAnswer(t *testing.T, rw *httptest.ResponseRecorder, wantStatus int, wantHeader string) {
 	t.Helper()
 	if got := rw.Header().Get("X-Remediation"); got != wantHeader {
 		t.Fatalf("header=%q want %q", got, wantHeader)
 	}
-	if disconnect && rw.wroteStatus {
-		t.Fatalf("disconnect must not WriteHeader, got %d", rw.Code)
-	}
-	if !disconnect && rw.Code != http.StatusBadRequest {
-		t.Fatalf("status=%d want 400", rw.Code)
+	if rw.Code != wantStatus {
+		t.Fatalf("status=%d want %d", rw.Code, wantStatus)
 	}
 }
 

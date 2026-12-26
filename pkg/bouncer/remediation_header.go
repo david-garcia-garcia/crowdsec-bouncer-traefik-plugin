@@ -36,6 +36,7 @@ const (
 	headerReasonClientDisconnected   = "client-disconnected"
 	headerReasonClientBodyRead       = "client-body-read"
 	headerReasonBodyReadTimeout      = "body-read-timeout"
+	headerReasonServerReadTimeout    = "server-read-timeout"
 
 	headerKeyAction = "a"
 	headerKeyReason = "r"

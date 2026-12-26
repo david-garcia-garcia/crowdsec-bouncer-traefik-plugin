@@ -13,6 +13,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"os"
 	"time"
 )
 
@@ -20,9 +21,13 @@ import (
 // The leg MUST NOT call its WAF and MUST NOT apply its failure fallback; the bouncer stops without a ban.
 var ErrClientDisconnected = errors.New("wafhop:clientDisconnected")
 
-// ErrClientBodyRead is any other failure reading the client body (for example the server read
-// timeout on a slow HTTP/2 upload). The request never arrived whole, so it is not a WAF verdict and
-// not a WAF failure: the bouncer answers 400 without a ban.
+// ErrServerReadTimeout is a body the server stopped reading at its own read timeout (the entry point
+// readTimeout). The client can still be connected and reading, so it is not a disconnect. It is not a WAF
+// verdict nor a WAF failure either: the bouncer answers an error status without a ban.
+var ErrServerReadTimeout = errors.New("wafhop:serverReadTimeout")
+
+// ErrClientBodyRead is any other failure reading the client body. The request never arrived whole, so it
+// is not a WAF verdict and not a WAF failure: the bouncer answers 400 without a ban.
 var ErrClientBodyRead = errors.New("wafhop:clientBodyRead")
 
 // ErrBodyReadTimeout is a body of unknown length that did not end, or reach the leg's limit, within the
@@ -51,7 +56,8 @@ func HasBody(httpReq *http.Request) bool {
 // IsClientGone reports a client disconnect or cancel behind err.
 // The canceled request context is the primary signal: net/http cancels it before the body read
 // fails when an HTTP/2 stream is reset (the error is an unexported stream error that does not wrap
-// context.Canceled) and when an HTTP/1.1 connection read fails (TCP reset, read timeout).
+// context.Canceled) and when an HTTP/1.1 connection read fails. That includes the server read
+// timeout, where the client is still there: ReadBody tells it apart (ErrServerReadTimeout) before it asks this.
 func IsClientGone(httpReq *http.Request, err error) bool {
 	return httpReq.Context().Err() != nil ||
 		errors.Is(err, context.Canceled) ||
@@ -77,7 +83,8 @@ func IsInboundCanceled(httpReq *http.Request, err error) bool {
 // cuts its own read through ctrl (falling back to closing the body when ctrl is nil or cannot reach the
 // connection) and returns
 // ErrBodyReadTimeout whatever error the cut produced. A body with a declared length starts no timer.
-// A client that left is ErrClientDisconnected. Any other read failure wraps ErrClientBodyRead.
+// A body cut by the server read timeout is ErrServerReadTimeout. A client that left is
+// ErrClientDisconnected. Any other read failure wraps ErrClientBodyRead.
 func ReadBody(httpReq *http.Request, limit int64, mode LimitMode, ctrl *http.ResponseController, timeout time.Duration) ([]byte, error) {
 	data, timedOut, err := bufferBody(httpReq, limit, ctrl, timeout)
 	// The deadline is decided first: on HTTP/1.1 the cut also cancels the request context, which the
@@ -86,6 +93,10 @@ func ReadBody(httpReq *http.Request, limit int64, mode LimitMode, ctrl *http.Res
 		return nil, ErrBodyReadTimeout
 	}
 	if err != nil {
+		// Decided before the disconnect check: on HTTP/1.1 the server read timeout also cancels the context.
+		if errors.Is(err, os.ErrDeadlineExceeded) {
+			return nil, ErrServerReadTimeout
+		}
 		if IsClientGone(httpReq, err) {
 			return nil, ErrClientDisconnected
 		}
