@@ -16,6 +16,7 @@ import (
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/admission"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/wafhop"
 )
@@ -66,7 +67,7 @@ func mustFail(t *testing.T, client *Client, req *http.Request, want error) {
 }
 
 func TestInspect_cleanGETAllows(t *testing.T) {
-	sidecar := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	sidecar := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != "example.com:443" {
 			t.Errorf("Host=%q want example.com:443", r.Host)
 		}
@@ -83,7 +84,7 @@ func TestInspect_cleanGETAllows(t *testing.T) {
 }
 
 func TestWriteBlock_copiesEndToEndHeadersAndBody(t *testing.T) {
-	sidecar := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	sidecar := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Connection", "close")
 		w.Header().Set("Server", "crs")
 		w.Header().Set("X-Block", "yes")
@@ -122,7 +123,7 @@ func TestWriteBlock_cacheControl(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			status, cacheControl := tt.status, tt.cacheControl
-			sidecar := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			sidecar := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				if cacheControl != "" {
 					w.Header().Set("Cache-Control", cacheControl)
 				}
@@ -143,7 +144,7 @@ func TestWriteBlock_cacheControl(t *testing.T) {
 
 func TestInspect_sidecar3xxIsBlockNotFollowed(t *testing.T) {
 	followed := 0
-	sidecar := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	sidecar := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/next" {
 			followed++
 			return
@@ -161,7 +162,7 @@ func TestInspect_sidecar3xxIsBlockNotFollowed(t *testing.T) {
 }
 
 func TestInspect_sidecar5xxIsUnavailable(t *testing.T) {
-	sidecar := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	sidecar := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "sidecar-5xx-marker", http.StatusServiceUnavailable)
 	}))
 	defer sidecar.Close()
@@ -199,17 +200,16 @@ func TestTransportCause_keepsAnErrorWithoutURL(t *testing.T) {
 	}
 }
 
-// A sidecar call that times out after the client left is the shared client-disconnected outcome.
+// An inbound cancel during the sidecar call is the shared client-disconnected outcome.
 func TestInspect_inboundCancelIsClientDisconnected(t *testing.T) {
 	started := make(chan struct{})
-	sidecar := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+	sidecar := connectiontest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		close(started)
 		<-r.Context().Done()
 	}))
 	defer sidecar.Close()
 	cfg := testModsecConfig(sidecar.URL)
-	// The cancel does not end the call, so this timeout does.
-	cfg.ModsecHTTPTimeout = "500ms"
+	cfg.ModsecHTTPTimeout = "30s"
 	client := newTestClient(t, cfg)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
@@ -226,7 +226,7 @@ func TestInspect_inboundCancelIsClientDisconnected(t *testing.T) {
 
 func TestInspect_gateSkipsSidecarAfterTripAndLogsOnce(t *testing.T) {
 	sidecarHits := 0
-	sidecar := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	sidecar := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		sidecarHits++
 		http.Error(w, "down", http.StatusInternalServerError)
 	}))
@@ -263,7 +263,7 @@ func TestInspect_inboundCancelDoesNotTripGate(t *testing.T) {
 	hits := 0
 	block := true
 	started := make(chan struct{}, 1)
-	sidecar := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+	sidecar := connectiontest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		hits++
 		blocking := block
@@ -275,8 +275,7 @@ func TestInspect_inboundCancelDoesNotTripGate(t *testing.T) {
 	}))
 	defer sidecar.Close()
 	cfg := testModsecConfig(sidecar.URL)
-	// The cancel does not end the call, so this timeout does.
-	cfg.ModsecHTTPTimeout = "500ms"
+	cfg.ModsecHTTPTimeout = "30s"
 	cfg.ModsecUnhealthyBackOffPeriodSecs = 30
 	client := newTestClient(t, cfg)
 	for i := range admission.TripFailures + 1 {
@@ -307,7 +306,7 @@ func TestInspect_inboundCancelDoesNotTripGate(t *testing.T) {
 func TestInspect_getWithBodyReachesSidecar(t *testing.T) {
 	var gotBody string
 	var gotLength int64
-	sidecar := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+	sidecar := connectiontest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		gotBody, gotLength = string(body), r.ContentLength
 	}))
@@ -321,7 +320,7 @@ func TestInspect_getWithBodyReachesSidecar(t *testing.T) {
 
 func TestInspect_doesNotAppendRemoteAddrToXFF(t *testing.T) {
 	var gotXFF string
-	sidecar := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+	sidecar := connectiontest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		gotXFF = r.Header.Get("X-Forwarded-For")
 	}))
 	defer sidecar.Close()
@@ -337,7 +336,7 @@ func TestInspect_doesNotAppendRemoteAddrToXFF(t *testing.T) {
 
 func TestInspect_bodyOverLimitIsTooLargeWithoutSidecar(t *testing.T) {
 	sidecarHits := 0
-	sidecar := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+	sidecar := connectiontest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
 		sidecarHits++
 	}))
 	defer sidecar.Close()
@@ -352,7 +351,7 @@ func TestInspect_bodyOverLimitIsTooLargeWithoutSidecar(t *testing.T) {
 }
 
 func TestInspect_restoresBodyForNext(t *testing.T) {
-	sidecar := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	sidecar := connectiontest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
 	defer sidecar.Close()
 	client := newTestClient(t, testModsecConfig(sidecar.URL))
 	req := httptest.NewRequest(http.MethodPost, "http://example.com/", strings.NewReader("payload"))
@@ -376,7 +375,7 @@ func newUnknownLengthTestRequest(method string, body io.ReadCloser) *http.Reques
 // for next. There is no failure-action input: leaving out Content-Length never skips CRS.
 func TestInspect_unknownLengthBodyReachesSidecar(t *testing.T) {
 	sidecarBodies := []string{}
-	sidecar := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+	sidecar := connectiontest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		got, _ := io.ReadAll(r.Body)
 		sidecarBodies = append(sidecarBodies, r.Method+" "+string(got))
 	}))
@@ -398,7 +397,7 @@ func TestInspect_unknownLengthBodyReachesSidecar(t *testing.T) {
 // The restic shape: an empty HTTP/2 POST with no Content-Length reaches the sidecar and is allowed.
 func TestInspect_emptyUnknownLengthPostIsAllowed(t *testing.T) {
 	sidecarHits := 0
-	sidecar := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { sidecarHits++ }))
+	sidecar := connectiontest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { sidecarHits++ }))
 	defer sidecar.Close()
 	client := newTestClient(t, testModsecConfig(sidecar.URL))
 	mustAllow(t, client, newUnknownLengthTestRequest(http.MethodPost, io.NopCloser(strings.NewReader(""))))
@@ -411,7 +410,7 @@ func TestInspect_emptyUnknownLengthPostIsAllowed(t *testing.T) {
 // and the sidecar is not called.
 func TestInspect_stalledUnknownLengthBodyTimesOut(t *testing.T) {
 	sidecarHits := 0
-	sidecar := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { sidecarHits++ }))
+	sidecar := connectiontest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { sidecarHits++ }))
 	defer sidecar.Close()
 	client := newTestClient(t, testModsecConfig(sidecar.URL))
 	client.bodyReadTimeout = 50 * time.Millisecond
@@ -430,7 +429,7 @@ func TestInspect_stalledUnknownLengthBodyTimesOut(t *testing.T) {
 // A body without Content-Length over modsecBodyLimit is ErrBodyTooLarge, as with a declared length.
 func TestInspect_unknownLengthBodyOverLimitIsTooLarge(t *testing.T) {
 	sidecarHits := 0
-	sidecar := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { sidecarHits++ }))
+	sidecar := connectiontest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { sidecarHits++ }))
 	defer sidecar.Close()
 	cfg := testModsecConfig(sidecar.URL)
 	cfg.ModsecBodyLimit = 4
@@ -452,7 +451,7 @@ func TestInspect_clientGoneMidBodyIsClientDisconnected(t *testing.T) {
 // The sidecar copy carries no hop-by-hop header, so an HTTPS sidecar speaking HTTP/2 accepts a WebSocket handshake.
 func TestInspect_sidecarCopyOmitsHopByHop(t *testing.T) {
 	var seen http.Header
-	sidecar := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+	sidecar := connectiontest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		seen = r.Header.Clone()
 	}))
 	defer sidecar.Close()

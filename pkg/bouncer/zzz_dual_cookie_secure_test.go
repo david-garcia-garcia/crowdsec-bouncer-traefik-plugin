@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionscope"
 )
 
@@ -216,7 +217,7 @@ func TestRelayedAppsecCookie(t *testing.T) {
 // assertGateCookieSecure drives a captcha solve through the plugin and checks crowdsec_captcha_gate.Secure.
 func assertGateCookieSecure(t *testing.T, proto string, tlsOn, wantSecure bool) {
 	t.Helper()
-	siteverify := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	siteverify := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"success":true}`))
 	}))

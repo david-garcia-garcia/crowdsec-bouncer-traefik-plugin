@@ -6,13 +6,20 @@ import (
 	"time"
 
 	configuration "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/wafhop"
 )
+
+// httpDoer is a *wafhop.Client, or the plain *http.Client of NewTestClient.
+type httpDoer interface {
+	Do(req *http.Request) (*http.Response, error)
+	CloseIdleConnections()
+}
 
 // transport is AppSec HTTP plus the API key.
 // Stored on Client as atomic.Value: Yaegi v0.16 cannot take atomic.Pointer[T]
 // from another package as a struct field.
 type transport struct {
-	httpClient                    *http.Client
+	httpClient                    httpDoer
 	key                           string
 	httpTimeout                   time.Duration
 	maxConnections                int
@@ -32,20 +39,12 @@ func newTransport(config *configuration.Config, log *slog.Logger) (*transport, e
 	if err != nil {
 		return nil, err
 	}
-	// Every connection the cap allows is kept for reuse. Keeping fewer closes and redials them under load,
-	// until Traefik runs out of local ports.
 	maxConnections := int(config.AppsecMaxConnections)
 	return &transport{
-		httpClient: &http.Client{
-			Transport: &http.Transport{
-				MaxConnsPerHost:     maxConnections,
-				MaxIdleConns:        maxConnections,
-				MaxIdleConnsPerHost: maxConnections,
-				IdleConnTimeout:     30 * time.Second,
-				TLSClientConfig:     tlsConfig,
-			},
-			Timeout: httpTimeout,
-		},
+		httpClient: wafhop.NewClient(&http.Transport{
+			IdleConnTimeout: 30 * time.Second,
+			TLSClientConfig: tlsConfig,
+		}, httpTimeout, maxConnections, nil),
 		key:                           config.AppsecKey,
 		httpTimeout:                   httpTimeout,
 		maxConnections:                maxConnections,
@@ -67,16 +66,9 @@ func (t *transport) fieldsDiffer(other *transport) bool {
 		t.TLSClientCertificate != other.TLSClientCertificate
 }
 
-type idleCloser interface {
-	CloseIdleConnections()
-}
-
-func closeIdle(httpClient *http.Client) {
-	if httpClient == nil {
-		return
-	}
-	if closer, ok := httpClient.Transport.(idleCloser); ok {
-		closer.CloseIdleConnections()
+func closeIdle(httpClient httpDoer) {
+	if httpClient != nil {
+		httpClient.CloseIdleConnections()
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
 	"github.com/david-garcia-garcia/traefik-middleware-utilities/traefikemulator"
 )
@@ -16,7 +17,7 @@ import (
 // throttleLiveLAPI answers every live ip= query with one throttle decision for that IP.
 func throttleLiveLAPI(t *testing.T) *httptest.Server {
 	t.Helper()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.Contains(r.URL.Path, "decisions") {
 			w.WriteHeader(http.StatusOK)
 			return
@@ -72,7 +73,7 @@ func TestGeneration_OpenerRemediationFallbackIgnorePasses(t *testing.T) {
 // TestGeneration_IgnoreFallbackKeepsLapiFailureAction proves an unreachable LAPI still follows
 // bouncerLapiFailureAction (ban), whatever lapiRemediationFallback says.
 func TestGeneration_IgnoreFallbackKeepsLapiFailureAction(t *testing.T) {
-	failing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	failing := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	t.Cleanup(failing.Close)

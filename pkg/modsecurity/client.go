@@ -4,13 +4,13 @@ package modsecurity
 import (
 	"fmt"
 	"log/slog"
-	"net/http"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/admission"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/wafhop"
 )
 
 const (
@@ -39,7 +39,7 @@ type Client struct {
 	bodyReadTimeout time.Duration
 	closed          bool
 	gate            *admission.Gate
-	httpClient      *http.Client
+	httpClient      *wafhop.Client
 	incarnation     string
 	instanceName    string
 	log             *slog.Logger

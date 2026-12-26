@@ -15,6 +15,7 @@ import (
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/bouncer"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionscope"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
@@ -39,7 +40,7 @@ func testRoute(t *testing.T, h http.Handler) *bouncer.Bouncer {
 
 func liveLAPI(t *testing.T, banned map[string]bool, hits *int64) *httptest.Server {
 	t.Helper()
-	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.Contains(r.URL.Path, "stream") {
 			atomic.AddInt64(hits, 1)
 			_ = json.NewEncoder(w).Encode(map[string][]lapi.Decision{
@@ -268,7 +269,7 @@ func TestNew_LAPIUserAgentUsesVersionGo(t *testing.T) {
 	})
 
 	gotUA := ""
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotUA = r.Header.Get("User-Agent")
 		if strings.Contains(r.URL.Path, "decisions") {
 			_, _ = w.Write([]byte("null"))

@@ -13,10 +13,10 @@
   "dependencyDashboard": false,
   "packageRules": [
     {
-      "description": "Cap the Go version at what yaegi supports. The plugin is interpreted by yaegi (bundled in Traefik), and even Traefik v3.7.1 ships yaegi v0.16.1 = Go 1.22. A newer Go would break the plugin on every current Traefik. Raise this only once Traefik ships a yaegi supporting a newer Go.",
+      "description": "Cap the Go version at the oldest release Yaegi v2 supports. Traefik v3.8.3 ships yaegi v2.0.2, which supports Go 1.26 and 1.27. Raise this only when Traefik ships a yaegi that drops Go 1.26.",
       "matchManagers": ["gomod"],
       "matchDepNames": ["go", "toolchain"],
-      "allowedVersions": "<1.23"
+      "allowedVersions": "<1.27"
     },
     {
       "description": "whoami is a throwaway demo backend; leave it on latest",

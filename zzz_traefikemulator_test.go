@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/reclaim"
 	"github.com/david-garcia-garcia/traefik-middleware-utilities/traefikemulator"
@@ -267,7 +268,7 @@ func TestGeneration_TwoHoldersThenOne(t *testing.T) {
 }
 
 func TestGeneration_AppSecSubscriberBothOrders(t *testing.T) {
-	appsecSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	appsecSrv := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"action":"allow"}`))
 	}))
 	t.Cleanup(func() { appsecSrv.Close() })

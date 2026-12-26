@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/reclaim"
 )
@@ -24,7 +25,7 @@ func TestServeHTTP_ZonedIPv6RemoteAddr(t *testing.T) {
 
 	var mu sync.Mutex
 	var queried []string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.Contains(r.URL.Path, "decisions") {
 			w.WriteHeader(http.StatusNotFound)
 			return

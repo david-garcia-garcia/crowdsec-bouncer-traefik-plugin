@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/reclaim"
 )
 
@@ -75,7 +76,7 @@ func TestNew_LapiPathTrailingSlashIsOptional(t *testing.T) {
 			reclaim.ResetForTestWith(0)
 			t.Cleanup(func() { reclaim.ResetForTest() })
 			recorder := &testLapiPathRecorder{}
-			server := httptest.NewServer(recorder)
+			server := connectiontest.NewServer(recorder)
 			t.Cleanup(func() { server.Close() })
 			serverURL, err := url.Parse(server.URL)
 			if err != nil {

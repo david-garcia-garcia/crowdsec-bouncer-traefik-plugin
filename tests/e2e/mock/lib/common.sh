@@ -121,7 +121,8 @@ assert_status() {
   local url="$1" expected="$2"
   shift 2 || true
   local got
-  got=$(curl -s -o /dev/null -w '%{http_code}' "$@" "$url")
+  # Without the ||, a curl error ends the scenario under set -e and says nothing.
+  got=$(curl -sS -o /dev/null -w '%{http_code}' "$@" "$url" 2>"$WORKDIR/curl.err") || got="$got (curl exit $?: $(cat "$WORKDIR/curl.err"))"
   if [[ "$got" != "$expected" ]]; then
     echo "assert_status: $url expected $expected, got $got" | tee "$WORKDIR/failure.txt" >&2
     return 1

@@ -10,6 +10,7 @@ import (
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/captcha"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionscope"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionstore"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
@@ -297,7 +298,7 @@ func TestBypassCaptcha_pathRegexAppliesAsWritten(t *testing.T) {
 func testBypassCaptchaLiveBouncer(t *testing.T, remap map[string]map[string]string, decisionType, origin string) (*Bouncer, *bool) {
 	t.Helper()
 	log := logger.New("ERROR")
-	lapiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	lapiServer := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Query().Get("ip") == "" {
 			_, _ = w.Write([]byte("null"))
 			return

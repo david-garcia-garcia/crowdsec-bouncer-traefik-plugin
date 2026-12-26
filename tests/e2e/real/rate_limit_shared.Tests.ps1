@@ -264,7 +264,7 @@ Describe "Shared rate-limit leg" {
             $backB = Wait-ForHttpStatus -Url "$($script:TraefikUrl)/rl-shared-b/page" -Headers @{ "X-Forwarded-For" = $ip } -ExpectedStatusCodes @(503) -TimeoutSeconds 15
             $backB.Success | Should -BeTrue -Because "both subscribers bind the republished client; last=$($backB.StatusCode)"
             # The reload that restores the owner rebuilds the subscribers too, in an order Traefik does not fix:
-            # a subscriber built before the owner starts without one (the typed nil under Yaegi, still the same
+            # a subscriber built before the owner starts without one (still the same
             # outage, so no WARN) and logs INFO when the owner binds; one built after it binds at once and logs
             # the INFO on that first bind. So each subscriber that warned for the loss logs a bind and an INFO.
             $returnLineCounts = {

@@ -12,8 +12,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/admission"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/appsec"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/ip"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
@@ -37,7 +39,7 @@ func countingModsec(t *testing.T, hits *atomic.Int32) *modsecurity.Client {
 // countingAppsec returns an AppSec client that counts its calls and allows every request.
 func countingAppsec(t *testing.T, hits *atomic.Int32) *appsec.Client {
 	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		hits.Add(1)
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"action":"allow"}`))
@@ -263,16 +265,15 @@ func assertClientBodyErrorAnswer(t *testing.T, rw *statusWatchRecorder, wantHead
 	}
 }
 
-// answerAfterLeaveWaf is a WAF that signals started, then allows the request 100 ms later. It counts the
-// connections opened to it and the calls cut before it answered.
-func answerAfterLeaveWaf(t *testing.T, started chan<- struct{}, conns, cut *atomic.Int32) *httptest.Server {
+// hangingWafBouncer binds one WAF leg ("appsec" or "modsec") with failure action ban, a 30 s HTTP timeout
+// and a 30 s backoff. While hang is true its backend signals started and then never answers; otherwise it allows.
+// conns counts the connections opened to it.
+func hangingWafBouncer(t *testing.T, leg string, hang *atomic.Bool, started chan<- struct{}, conns *atomic.Int32) (*Bouncer, *bool) {
 	t.Helper()
 	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-		started <- struct{}{}
-		select {
-		case <-r.Context().Done():
-			cut.Add(1)
-		case <-time.After(100 * time.Millisecond):
+		if hang.Load() {
+			started <- struct{}{}
+			<-r.Context().Done()
 		}
 	}))
 	srv.Config.ConnState = func(_ net.Conn, state http.ConnState) {
@@ -280,63 +281,92 @@ func answerAfterLeaveWaf(t *testing.T, started chan<- struct{}, conns, cut *atom
 			conns.Add(1)
 		}
 	}
-	srv.Start()
+	connectiontest.Start(srv)
 	t.Cleanup(srv.Close)
-	return srv
-}
-
-// bindWafLeg binds one WAF leg ("appsec" or "modsec") to the WAF at wafURL.
-func bindWafLeg(t *testing.T, b *Bouncer, leg, wafURL string) {
-	t.Helper()
 	cfg := configuration.New()
+	b, passed := testModsecBouncer(t, configuration.FailureActionBan, nil)
 	if leg == legModsec {
 		cfg.ModsecEnabled = true
-		cfg.ModsecURL = wafURL
+		cfg.ModsecURL = srv.URL
+		cfg.ModsecHTTPTimeout = "30s"
+		cfg.ModsecUnhealthyBackOffPeriodSecs = 30
 		client, err := modsecurity.New(cfg, logger.New("ERROR"), "test", "n", "k")
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(client.Close)
 		bindTestModSec(b, client)
-		return
+		return b, passed
 	}
 	cfg.AppsecEnabled = true
 	cfg.AppsecScheme = "http"
-	cfg.AppsecHost = strings.TrimPrefix(wafURL, "http://")
+	cfg.AppsecHost = strings.TrimPrefix(srv.URL, "http://")
+	cfg.AppsecHTTPTimeout = "30s"
+	cfg.AppsecUnhealthyBackOffPeriodSecs = 30
 	client, err := appsec.New(cfg, logger.New("ERROR"), "test", "n", "k")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(client.Close)
+	b.appsecFailureAction = configuration.FailureActionBan
 	bindTestAppSec(b, client)
+	return b, passed
 }
 
-// TestServeHTTP_clientLeavingKeepsTheWafConnection proves that on each WAF leg a client that leaves does not
-// cut the WAF call: the WAF answers and its connection is reused. Over HTTP/1.1 a cut call closes its
-// connection, so clients that leave would cost one local port each.
-func TestServeHTTP_clientLeavingKeepsTheWafConnection(t *testing.T) {
+// TestServeHTTP_clientLeavingEndsTheWafCall proves that on each WAF leg a client that leaves ends the call
+// at once instead of holding a backend connection until the leg's HTTP timeout. It is a client disconnect:
+// no ban, no origin call, and nothing spent on the backoff gate. HTTP/2 keeps the connection, so every call
+// shares one; over HTTP/1.1 each cancel would cost a new connection.
+func TestServeHTTP_clientLeavingEndsTheWafCall(t *testing.T) {
 	for _, leg := range []string{legAppsec, legModsec} {
 		t.Run(leg, func(t *testing.T) {
-			var conns, cut atomic.Int32
+			var conns atomic.Int32
+			var hang atomic.Bool
+			hang.Store(true)
 			started := make(chan struct{}, 1)
-			waf := answerAfterLeaveWaf(t, started, &conns, &cut)
-			b, _ := testModsecBouncer(t, configuration.FailureActionBan, nil)
-			bindWafLeg(t, b, leg, waf.URL)
-			for range 3 {
-				ctx, cancel := context.WithCancel(context.Background())
-				done := make(chan struct{})
-				go func() {
-					defer close(done)
-					req := testModsecRequest("/").WithContext(ctx)
-					continueAfterLAPIForTest(b, httptest.NewRecorder(), testClientRequest(req, "203.0.113.40"))
-				}()
-				<-started
-				cancel()
-				<-done
+			b, passed := hangingWafBouncer(t, leg, &hang, started, &conns)
+			// More canceled calls than the failure budget.
+			for i := range admission.TripFailures + 1 {
+				assertCancelEndsWafCall(t, b, started, i+1)
 			}
-			if cut.Load() != 0 || conns.Load() != 1 {
-				t.Fatalf("calls cut=%d want 0, WAF connections=%d want 1", cut.Load(), conns.Load())
+			if *passed {
+				t.Fatal("a client that left must not reach origin")
+			}
+			hang.Store(false)
+			rw := serveModsecAfterLAPI(b, "/")
+			if !*passed {
+				t.Fatalf("a later request must be inspected and allowed, header=%q", rw.Header().Get("X-Remediation"))
+			}
+			if got := conns.Load(); got != 1 {
+				t.Fatalf("WAF connections=%d want 1", got)
 			}
 		})
 	}
+}
+
+// assertCancelEndsWafCall serves one request, cancels it once the WAF holds it, and requires the
+// client-disconnected answer well under the leg's 30 s HTTP timeout. The error alone does not prove it:
+// a call that ignores the cancel ends with the same answer when it times out.
+func assertCancelEndsWafCall(t *testing.T, b *Bouncer, started <-chan struct{}, attempt int) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	rw := &statusWatchRecorder{ResponseRecorder: httptest.NewRecorder()}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		continueAfterLAPIForTest(b, rw, testClientRequest(testModsecRequest("/").WithContext(ctx), "203.0.113.40"))
+	}()
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("request #%d did not reach the WAF", attempt)
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("cancel #%d did not end the WAF call", attempt)
+	}
+	assertClientBodyErrorAnswer(t, rw, "a=error,r=client-disconnected", true)
 }

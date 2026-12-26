@@ -12,6 +12,7 @@ import (
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/appsec"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	logger "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/modsecurity"
 )
@@ -22,7 +23,7 @@ const fullDuplexTestLogMessage = `"msg":"ServeHTTP:enableFullDuplex"`
 // fourByteLimitAppsec is an AppSec client with appsecBodyLimit 4 that allows every request.
 func fourByteLimitAppsec(t *testing.T) *appsec.Client {
 	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"action":"allow"}`))
 	}))
 	t.Cleanup(srv.Close)
@@ -46,7 +47,7 @@ func fourByteLimitAppsec(t *testing.T) *appsec.Client {
 // hundredByteLimitModsec is a ModSec client with modsecBodyLimit 100 whose sidecar allows every request.
 func hundredByteLimitModsec(t *testing.T) *modsecurity.Client {
 	t.Helper()
-	sidecar := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {}))
+	sidecar := connectiontest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, _ *http.Request) {}))
 	t.Cleanup(sidecar.Close)
 	cfg := configuration.New()
 	cfg.ModsecEnabled = true

@@ -756,6 +756,8 @@ Path appended to `appsecHost`.
 
 `http` or `https`. Defaults to the `lapiScheme` of the same middleware, or to `https` when its `lapiMode` is `alone`. Only the scheme is inherited: the `lapiTls...` settings do not apply to AppSec, use `appsecTls...`. See [Use HTTPS to communicate with AppSec](connect-to-crowdsec.md#use-https-to-communicate-with-appsec).
 
+AppSec is called over HTTP/2 only, without TLS (`http`) or with it (`https`). CrowdSec v1.8.3 accepts both. A proxy between the plugin and AppSec must accept HTTP/2 too: with nginx, `http2 on;`.
+
 #### `appsecHttpTimeout`
 
 `string` (Go duration) · default `2s`
@@ -766,7 +768,7 @@ Timeout of one AppSec call. Must be more than `0`. For example, `500ms` with `bo
 
 `int64` · default `128`
 
-Most connections open to AppSec at once, all of them kept for reuse. When they are all busy, the next request waits, within `appsecHttpTimeout`. Must be at least `1`. See [Connections and load](connections.md).
+Most requests AppSec inspects at once, and most connections open to it. At the limit, the next request waits, within `appsecHttpTimeout`. Must be at least `1`. See [Connections and load](connections.md).
 
 #### `appsecBodyLimit`
 
@@ -824,6 +826,8 @@ How the middleware that connects to the sidecar (`modsecEnabled: true`) reaches 
 
 Absolute `http` or `https` URL of the inspect-only sidecar, for example `http://waf:8080`. Required when `modsecEnabled` is true. The request path and query are appended to it, so it must not have a query or fragment of its own.
 
+The sidecar is called over HTTP/2 only, without TLS (`http://`) or with it (`https://`). The nginx and Coraza examples accept it. Apache needs `Protocols h2c http/1.1` in the virtual host, as in the example. A sidecar that only speaks HTTP/1.1 counts as unavailable.
+
 #### `modsecHttpTimeout`
 
 `string` (Go duration) · default `10s`
@@ -834,7 +838,7 @@ Timeout of one sidecar call. Must be more than `0`. CRS can take seconds on a la
 
 `int64` · default `128`
 
-Most connections open to the sidecar at once, all of them kept for reuse. When they are all busy, the next request waits, within `modsecHttpTimeout`. Must be at least `1`. See [Connections and load](connections.md).
+Most requests the sidecar inspects at once, and most connections open to it. At the limit, the next request waits, within `modsecHttpTimeout`. Must be at least `1`. See [Connections and load](connections.md).
 
 #### `modsecBodyLimit`
 
@@ -1117,13 +1121,13 @@ captchaEnabled: true
 
 ### Logging
 
-The plugin writes its logs to stdout, next to Traefik's own. Send them to a file, rotate them, or ship them with Traefik's or the container runtime's log handling (for example the Docker logging driver or journald).
+The plugin writes its logs through Traefik's log, which records them at level `DEBUG`: **set Traefik's `log.level` to `DEBUG` to see any plugin log, errors included**. Each plugin line is inside a Traefik line. Send them to a file, rotate them, or ship them with Traefik's or the container runtime's log handling (for example the Docker logging driver or journald).
 
 #### `logLevel`
 
 `string` · default `INFO`
 
-`TRACE`, `DEBUG`, `INFO`, `WARN`, or `ERROR`, in any case. Set per middleware; Traefik's own log level does not change it. `TRACE` logs every request; `DEBUG` logs startup, refreshes, and errors.
+`TRACE`, `DEBUG`, `INFO`, `WARN`, or `ERROR`, in any case. Set per middleware. Traefik's own log level must be `DEBUG` for any of them to show. `TRACE` logs every request; `DEBUG` logs startup, refreshes, and errors.
 
 #### `logFormat`
 
