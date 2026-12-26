@@ -61,6 +61,9 @@ var ErrFailureCaptcha = errors.New("failureAction captcha")
 // Query MUST NOT call AppSec or apply FailureAction; the bouncer stops without a ban.
 var ErrClientDisconnected = wafhop.ErrClientDisconnected
 
+// ErrServerReadTimeout is wafhop.ErrServerReadTimeout: the entry point readTimeout cut the client body.
+var ErrServerReadTimeout = wafhop.ErrServerReadTimeout
+
 // ErrClientBodyRead is wafhop.ErrClientBodyRead: any other failure reading the client body.
 // Query does not call AppSec and does not apply FailureAction; the bouncer answers 400 without a ban.
 var ErrClientBodyRead = wafhop.ErrClientBodyRead

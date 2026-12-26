@@ -5,8 +5,10 @@ import (
 	"errors"
 	"io"
 	"math"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -126,7 +128,9 @@ func TestReadBody_classifiesReadErrors(t *testing.T) {
 		{name: "deadline exceeded", err: context.DeadlineExceeded, want: ErrClientDisconnected},
 		{name: "unexpected EOF", err: io.ErrUnexpectedEOF, want: ErrClientDisconnected},
 		{name: "any error on a canceled request", err: errors.New("stream reset"), canceled: true, want: ErrClientDisconnected},
-		{name: "other error on a live request", err: errors.New("read timeout"), want: ErrClientBodyRead},
+		{name: "server read timeout on a live request", err: os.ErrDeadlineExceeded, want: ErrServerReadTimeout},
+		{name: "server read timeout on a canceled request", err: &net.OpError{Op: "read", Err: os.ErrDeadlineExceeded}, canceled: true, want: ErrServerReadTimeout},
+		{name: "other error on a live request", err: errors.New("malformed chunked encoding"), want: ErrClientBodyRead},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -47,6 +47,9 @@ func (b *Bouncer) serveModSec(rw http.ResponseWriter, req clientrequest.Request,
 		b.log.Debug("serveModSec: request body over modsecBodyLimit", "ip", req.IPAddrString())
 		writeNoStoreError(rw, "Request body too large", http.StatusRequestEntityTooLarge)
 		return true
+	case errors.Is(err, wafhop.ErrServerReadTimeout):
+		b.handleServerReadTimeoutServeHTTP(rw, req, legModsec)
+		return true
 	case errors.Is(err, wafhop.ErrClientDisconnected):
 		b.handleClientDisconnectedServeHTTP(rw, req, legModsec)
 		return true

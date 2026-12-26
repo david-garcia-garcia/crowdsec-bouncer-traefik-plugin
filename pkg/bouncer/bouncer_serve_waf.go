@@ -23,15 +23,37 @@ const (
 // bodyReadTimeoutWarnWindow is the debounce window of the body read deadline WARN.
 const bodyReadTimeoutWarnWindow = 5 * time.Second
 
-// handleClientDisconnectedServeHTTP sets the client-disconnected remediation header.
+// Status and text Traefik's own proxy answers when the inbound request context is canceled.
+const (
+	statusClientClosedRequest = 499
+	textClientClosedRequest   = "Client Closed Request"
+)
+
+// handleClientDisconnectedServeHTTP answers 499, as Traefik usually does without this middleware. A client that
+// only closed its sending side still reads it, and with no status net/http would send an empty 200.
 // It does not ban and does not call next. The caller returns so ServeHTTP stops.
 func (b *Bouncer) handleClientDisconnectedServeHTTP(rw http.ResponseWriter, req clientrequest.Request, leg string) {
 	logger.Trace(b.log, "client disconnected while buffering the request body", "ip", req.IPAddrString(), "leg", leg)
 	b.setRemediationHeader(rw, headerKindError, headerReasonClientDisconnected, "")
+	writeNoStoreError(rw, textClientClosedRequest, statusClientClosedRequest)
+}
+
+// handleServerReadTimeoutServeHTTP answers a client body the entry point readTimeout cut.
+// On HTTP/1.1 net/http also cancels the request context and the status is 499, as Traefik usually answers
+// without this middleware. On HTTP/2 it is 400: Traefik's own 502 or 504 there would blame a backend nobody called.
+// Not a ban: no ban template, no dropped metrics, no origin, no leg fallback.
+func (b *Bouncer) handleServerReadTimeoutServeHTTP(rw http.ResponseWriter, req clientrequest.Request, leg string) {
+	b.log.Debug("entry point readTimeout cut the request body", "ip", req.IPAddrString(), "leg", leg)
+	b.setRemediationHeader(rw, headerKindError, headerReasonServerReadTimeout, "")
+	if req.Context().Err() != nil {
+		writeNoStoreError(rw, textClientClosedRequest, statusClientClosedRequest)
+		return
+	}
+	writeNoStoreError(rw, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
 }
 
 // handleClientBodyReadServeHTTP answers 400 when the client body could not be read whole and the
-// client is still connected (for example the server read timeout on a slow HTTP/2 upload).
+// client is still connected, for a reason other than the server read timeout.
 // Not a ban: no ban template, no dropped metrics, no origin, no leg fallback.
 func (b *Bouncer) handleClientBodyReadServeHTTP(rw http.ResponseWriter, req clientrequest.Request, leg string, err error) {
 	b.log.Debug("client body read failed while buffering the request body", "ip", req.IPAddrString(), "leg", leg, "error", err)

@@ -46,17 +46,21 @@
 - **AND** ModSec's read deadline does not start
 
 ### Requirement: Client-body failures are classified once
-A read failure while buffering SHALL be `ErrClientDisconnected` when the inbound request context is done or the error is `context.Canceled`, `context.DeadlineExceeded`, or `io.ErrUnexpectedEOF`; any other read failure SHALL wrap `ErrClientBodyRead`. When the leg's read deadline expired during the read, the result SHALL be `ErrBodyReadTimeout` whatever the read returned, and that check SHALL come before the client-disconnect check. `appsec.ErrClientDisconnected` and `appsec.ErrClientBodyRead` SHALL be these same values. For either leg the bouncer SHALL answer `ErrClientDisconnected` without writing (optional `a=error,r=client-disconnected` header), `ErrClientBodyRead` with HTTP 400 (optional `a=error,r=client-body-read` header), and `ErrBodyReadTimeout` with HTTP 400 (optional `a=error,r=body-read-timeout` header, `core_plugin_middleware_bouncer`), with no ban, no dropped metrics, no origin, and no leg fallback. Around the WAF call itself a leg SHALL use `wafhop.IsInboundCanceled`, so the WAF client's own timeout stays a WAF failure.
+A read failure that wraps `os.ErrDeadlineExceeded` (the server read timeout) SHALL be `ErrServerReadTimeout`, and that check SHALL come before the client-disconnect check. Any other read failure while buffering SHALL be `ErrClientDisconnected` when the inbound request context is done or the error is `context.Canceled`, `context.DeadlineExceeded`, or `io.ErrUnexpectedEOF`; any other read failure SHALL wrap `ErrClientBodyRead`. When the leg's read deadline expired during the read, the result SHALL be `ErrBodyReadTimeout` whatever the read returned, and that check SHALL come before the client-disconnect check. `appsec.ErrClientDisconnected`, `appsec.ErrServerReadTimeout`, and `appsec.ErrClientBodyRead` SHALL be these same values. For either leg the bouncer SHALL answer `ErrClientDisconnected` with HTTP 499 (optional `a=error,r=client-disconnected` header), `ErrServerReadTimeout` with HTTP 499 when the inbound context is canceled (HTTP/1.1) and HTTP 400 otherwise (optional `a=error,r=server-read-timeout` header), `ErrClientBodyRead` with HTTP 400 (optional `a=error,r=client-body-read` header), and `ErrBodyReadTimeout` with HTTP 400 (optional `a=error,r=body-read-timeout` header, `core_plugin_middleware_bouncer`), with no ban, no dropped metrics, no origin, and no leg fallback. Around the WAF call itself a leg SHALL use `wafhop.IsInboundCanceled`, so the WAF client's own timeout stays a WAF failure.
 
 #### Scenario: ModSec upload reset is not a failure
 - **WHEN** the client resets while ModSec buffers its body
 - **THEN** ModSec does not call the sidecar
-- **AND** the bouncer writes nothing and does not apply `bouncerModsecFailureAction`
+- **AND** the bouncer answers HTTP 499 and does not apply `bouncerModsecFailureAction`
 
 #### Scenario: Sidecar timeout is a WAF failure
 - **WHEN** the sidecar does not answer within `modsecHttpTimeout`
 - **THEN** the request follows `bouncerModsecFailureAction`
 - **AND** the gate records a failure
+
+#### Scenario: The server read timeout is not a disconnect
+- **WHEN** the server read timeout cuts an HTTP/1.1 body read and net/http cancels the inbound request context
+- **THEN** `ReadBody` returns `ErrServerReadTimeout`, not `ErrClientDisconnected`
 
 #### Scenario: A deadline cut is not a disconnect
 - **WHEN** the read deadline cuts an HTTP/1.1 chunked body read
