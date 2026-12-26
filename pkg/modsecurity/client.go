@@ -11,6 +11,7 @@ import (
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/admission"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/wafhop"
 )
 
 const (
@@ -40,6 +41,7 @@ type Client struct {
 	closed          bool
 	gate            *admission.Gate
 	httpClient      *http.Client
+	queue           wafhop.Queue
 	incarnation     string
 	instanceName    string
 	log             *slog.Logger
@@ -80,6 +82,7 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, m
 		bodyReadTimeout: bodyReadTimeout,
 		gate:            gate,
 		httpClient:      newHTTPClient(httpTimeout, int(config.ModsecMaxConnections)),
+		queue:           wafhop.NewQueue(int(config.ModsecMaxConnections)),
 		instanceName:    config.ModsecInstanceName,
 		log:             log,
 		middlewareName:  middlewareName,
