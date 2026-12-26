@@ -7,7 +7,7 @@ In `stream` and `alone`, Traefik starts serving while the first decision downloa
 ```yaml
 lapiEnabled: true
 lapiMode: stream
-lapiStreamStartupWaitSeconds: 30
+lapiStreamStartupWaitSeconds: 20
 ```
 
 Set it on the middleware that connects to LAPI. The default, `0`, does not wait.
@@ -18,10 +18,15 @@ Set it on the middleware that connects to LAPI. The default, `0`, does not wait.
 - A failed download is tried again a second later, so a CrowdSec that starts together with Traefik is picked up as soon as it answers. An attempt that gets neither an answer nor a refusal, for example behind a firewall that drops packets, only fails after [`lapiStreamTimeout`](../configuration.md#lapistreamtimeout) (60 seconds by default).
 - The wait ends with the first download that succeeds. Every request then finds the decisions in place.
 - If the time runs out first, Traefik serves the routes anyway. The plugin logs WARN `crowdsec stream startup wait timed out`, and clients without a known decision get [`bouncerLapiFailureAction`](../configuration.md#bouncerlapifailureaction) (default `ban`) until a download succeeds. With `lapiUpdateMaxFailure: -1` they pass.
-- The limit counts once per LAPI connection, however many routers use the middleware. Middlewares that connect to different LAPIs wait one after another, so their limits add up.
-- When a running Traefik reloads its configuration, the previous routes keep serving during the wait. The plugin only waits again when it has to download the decisions from zero, for example after a change of `lapiHost`.
+- The limit counts once per middleware with `lapiEnabled: true`, however many routers use it. Several such middlewares wait one after another, even on the same LAPI: if LAPI does not answer, their limits add up.
 
 Choose a limit longer than a normal full download, plus the time CrowdSec needs to start if both start together.
+
+## Configuration reloads
+
+The plugin only waits again when it has to download the decisions from zero, for example after a change of `lapiHost`. The previous routes keep serving during that wait, with the decisions they already have: these are not refreshed until the new configuration is in place.
+
+Keep all the limits together below [`reclaimGraceSeconds`](../configuration.md#reclaimgraceseconds) (default 30), or raise it. Traefik releases the connections of the previous configuration before it builds the next one, and the plugin closes them after that time. With the [Redis cache](../failure-modes.md#the-lapi-redis-cache), the previous routes then get `bouncerLapiRedisFailureAction` (default `ban`) until the wait ends. The plugin logs WARN `crowdsec stream startup wait is not shorter than reclaimGraceSeconds` when one limit alone is too long.
 
 ## Kubernetes probes
 

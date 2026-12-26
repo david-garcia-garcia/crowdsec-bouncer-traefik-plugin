@@ -80,9 +80,15 @@ func startupWaitLimit(config *configuration.Config) time.Duration {
 }
 
 // openStartupWait starts the wait for a store that has no finished sync yet.
-func (c *Client) openStartupWait(limit time.Duration) {
+// Traefik releases the previous configuration's connections before it builds the next one, so on a
+// reload a wait as long as the reclaim grace closes connections the previous routes still use: WARN.
+func (c *Client) openStartupWait(config *configuration.Config) {
+	limit := startupWaitLimit(config)
 	if limit <= 0 || c.decisionStore == nil || c.decisionStore.StreamReady() != 0 {
 		return
+	}
+	if grace := time.Duration(config.ReclaimGraceSeconds) * time.Second; limit >= grace {
+		c.log.Warn(MsgStartupWaitOutlastsGrace, "wait", limit.String(), "reclaimGrace", grace.String())
 	}
 	c.startup = newStartupWait(limit, func() { c.startupWaitExpired(limit) })
 }

@@ -29,7 +29,7 @@ func (c *Client) startStream(config *configuration.Config, log *slog.Logger) {
 	if config.LapiMode != configuration.StreamMode && config.LapiMode != configuration.AloneMode {
 		return
 	}
-	c.openStartupWait(startupWaitLimit(config))
+	c.openStartupWait(config)
 	if config.LapiMode == configuration.AloneMode && c.startup == nil {
 		if err := c.getToken(); err != nil {
 			c.log.Error("startStream:getToken", "error", err)

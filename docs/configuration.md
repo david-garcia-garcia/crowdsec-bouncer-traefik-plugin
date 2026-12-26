@@ -571,7 +571,7 @@ Timeout of one LAPI or CAPI call made in the background: each `stream` pull (the
 
 `int64` · default `0`
 
-`stream` and `alone` only. Most seconds Traefik waits for the first decision download before it serves the configuration. `0` does not wait: until the download ends, clients without a known decision pass. During the wait Traefik serves no route of the new configuration, and a failed download is tried again every second. When the time runs out, Traefik serves the routes and clients without a known decision get [`bouncerLapiFailureAction`](#bouncerlapifailureaction) until a download succeeds (with `lapiUpdateMaxFailure: -1` they pass). The limit counts once per LAPI connection. Must be `0` or more. In Kubernetes, change the probes too: see [Wait for the decisions at startup](how-to/wait-for-decisions-at-startup.md).
+`stream` and `alone` only. Most seconds Traefik waits for the first decision download before it serves the configuration. `0` does not wait: until the download ends, clients without a known decision pass. During the wait Traefik serves no route of the new configuration, and a failed download is tried again every second. When the time runs out, Traefik serves the routes and clients without a known decision get [`bouncerLapiFailureAction`](#bouncerlapifailureaction) until a download succeeds (with `lapiUpdateMaxFailure: -1` they pass). The limit counts once per middleware with `lapiEnabled`, however many routers use it. Must be `0` or more; keep it below [`reclaimGraceSeconds`](#reclaimgraceseconds). In Kubernetes, change the probes too: see [Wait for the decisions at startup](how-to/wait-for-decisions-at-startup.md).
 
 #### `lapiUpdateIntervalSeconds`
 

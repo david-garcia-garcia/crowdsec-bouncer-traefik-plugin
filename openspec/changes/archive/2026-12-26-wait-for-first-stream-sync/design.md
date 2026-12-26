@@ -14,6 +14,10 @@ One object per Client holds a `sync.WaitGroup`, a deadline timer and a mutex. Th
 
 Traefik calls the constructor once per router. The deadline starts when the Client is created, and later calls for the same Client wait for what is left of it. The setting is not on the ownership key: it only acts while a connection opens.
 
+## Reloads
+
+Traefik cancels the constructor context of the previous configuration before it builds the next one (`RouterFactory.CreateRouters`, v3.8.3). The previous Clients sleep at once and close after `reclaimGraceSeconds`. A wait that outlasts the grace closes connections the previous routes still use, which with Redis turns into `bouncerLapiRedisFailureAction`. The Client logs a WARN and the how-to tells the operator to keep the wait below the grace. Skipping the wait on reloads was rejected: a changed `lapiHost` would again serve routes without decisions.
+
 ## Retries
 
 The poll timer asks for the delay after each failure instead of holding a fixed one: 1 second while the wait is open, the normal delay after it.

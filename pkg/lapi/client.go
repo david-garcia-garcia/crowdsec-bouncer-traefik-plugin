@@ -26,6 +26,8 @@ const (
 	MsgStreamHealthy      = "crowdsec stream became healthy"
 	// MsgStartupWaitTimedOut is the WARN line when lapiStreamStartupWaitSeconds ends without a stream sync.
 	MsgStartupWaitTimedOut = "crowdsec stream startup wait timed out"
+	// MsgStartupWaitOutlastsGrace is the WARN line when lapiStreamStartupWaitSeconds is not below reclaimGraceSeconds.
+	MsgStartupWaitOutlastsGrace = "crowdsec stream startup wait is not shorter than reclaimGraceSeconds"
 	// MsgBackoffStarted is the WARN line when the live/none admission gate starts skipping LAPI.
 	MsgBackoffStarted = "crowdsec lapi backoff started"
 	// MsgBackoffEnded is the INFO line when a live/none LAPI probe succeeds after a backoff.
@@ -213,7 +215,10 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, s
 
 	if config.LapiMetricsUpdateIntervalSeconds > 0 {
 		client.metricsReporter.lastMetricsPush = time.Now()
-		go client.handleMetricsTicker()
+		// With a startup wait in alone, only the first poll logs in: a push now would have no token.
+		if config.LapiMode != configuration.AloneMode || client.startup == nil {
+			go client.handleMetricsTicker()
+		}
 		client.metricsTimer = startPollTimer("metrics", client.metricsInterval, log, func() {
 			client.handleMetricsTicker()
 		})

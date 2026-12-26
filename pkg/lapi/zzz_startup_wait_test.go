@@ -49,12 +49,12 @@ func testHostOf(t *testing.T, server *httptest.Server) string {
 }
 
 // openTimed opens the connection on the process table and returns how long Open took.
-func openTimed(t *testing.T, cfg *configuration.Config, log *slog.Logger, name string) (*Client, time.Duration) {
+func openTimed(t *testing.T, cfg *configuration.Config, log *slog.Logger) (*Client, time.Duration) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	started := time.Now()
-	client, err := Open(ctx, cfg, log, name, "test")
+	client, err := Open(ctx, cfg, log, "router", "test")
 	if err != nil {
 		t.Fatalf("Open: %v", err)
 	}
@@ -75,7 +75,7 @@ func TestOpen_startupWaitRetriesUntilLAPIAnswers(t *testing.T) {
 	cfg := testStreamConfig(testHostOf(t, server), 0)
 	cfg.LapiStreamStartupWaitSeconds = 30
 
-	client, took := openTimed(t, cfg, logger.New("ERROR"), "router")
+	client, took := openTimed(t, cfg, logger.New("ERROR"))
 	if client.decisionStore.StreamReady() == 0 || !client.StreamHealthy() {
 		t.Fatalf("Open returned with ready=%d healthy=%t, want a finished sync", client.decisionStore.StreamReady(), client.StreamHealthy())
 	}
@@ -99,7 +99,7 @@ func TestOpen_startupWaitEndsAtTheDeadline(t *testing.T) {
 	cfg.LapiStreamStartupWaitSeconds = 1
 	log, sink := newTestLogSink(slog.LevelWarn)
 
-	client, took := openTimed(t, cfg, log, "router")
+	client, took := openTimed(t, cfg, log)
 	if took < time.Second || took > 10*time.Second {
 		t.Fatalf("Open took %s, want about 1 s", took)
 	}
@@ -122,7 +122,7 @@ func TestOpen_startupWaitKeepsHealthyWhenUnhealthyIsOff(t *testing.T) {
 	cfg.LapiStreamStartupWaitSeconds = 1
 	cfg.LapiUpdateMaxFailure = -1
 
-	client, _ := openTimed(t, cfg, logger.New("ERROR"), "router")
+	client, _ := openTimed(t, cfg, logger.New("ERROR"))
 	if !client.StreamHealthy() {
 		t.Fatal("lapiUpdateMaxFailure -1 must never mark the stream unhealthy")
 	}
@@ -136,8 +136,8 @@ func TestOpen_startupWaitIsSharedByTheConnection(t *testing.T) {
 	cfg := testStreamConfig(host, 0)
 	cfg.LapiStreamStartupWaitSeconds = 1
 
-	first, _ := openTimed(t, cfg, logger.New("ERROR"), "router")
-	second, took := openTimed(t, cfg, logger.New("ERROR"), "router")
+	first, _ := openTimed(t, cfg, logger.New("ERROR"))
+	second, took := openTimed(t, cfg, logger.New("ERROR"))
 	if first != second {
 		t.Fatal("the same configuration must share one Client")
 	}
@@ -168,7 +168,7 @@ func TestOpen_doesNotWait(t *testing.T) {
 			host, _ := newTestHangingLAPI(t)
 			cfg := testStreamConfig(host, 0)
 			waitCase.edit(cfg)
-			client, took := openTimed(t, cfg, logger.New("ERROR"), "router")
+			client, took := openTimed(t, cfg, logger.New("ERROR"))
 			if client.startup.open() || took > 5*time.Second {
 				t.Fatalf("Open took %s with an open wait=%t, want no wait", took, client.startup.open())
 			}
@@ -218,36 +218,76 @@ func TestClient_closeEndsTheStartupWait(t *testing.T) {
 // TestStartupWait_firstEndWins fails if a deadline after the sync, or a second end, runs its hook.
 func TestStartupWait_firstEndWins(t *testing.T) {
 	var expired, synced int64
-	wait := newStartupWait(20*time.Millisecond, func() { atomic.AddInt64(&expired, 1) })
+	wait := newStartupWait(time.Hour, func() { atomic.AddInt64(&expired, 1) })
 	wait.end(func() { atomic.AddInt64(&synced, 1) })
 	wait.end(func() { atomic.AddInt64(&synced, 1) })
-	time.Sleep(60 * time.Millisecond)
+	wait.deadline.Reset(0)
+	time.Sleep(50 * time.Millisecond)
 	if atomic.LoadInt64(&expired) != 0 || atomic.LoadInt64(&synced) != 1 {
 		t.Fatalf("expired=%d synced=%d, want 0 and 1", expired, synced)
 	}
 	wait.block()
 }
 
-// TestNew_aloneStartupWaitLogsInOnThePoll fails if the constructor logs in to CAPI itself, which
-// could outlast the limit, or if the wait does not pick up a CAPI that comes back.
-func TestNew_aloneStartupWaitLogsInOnThePoll(t *testing.T) {
-	resetTestReclaim(t)
-	capi := newTestCapiOutage(t)
-	cfg := testStreamConfig(capi.host, 0)
+func testAloneWaitConfig(host string, waitSeconds int64) *configuration.Config {
+	cfg := testStreamConfig(host, 0)
 	cfg.LapiMode = configuration.AloneMode
 	cfg.LapiKey = ""
 	cfg.LapiCapiMachineID = "machine"
 	cfg.LapiCapiPassword = "secret"
 	cfg.LapiUpdateIntervalSeconds = 7200
-	cfg.LapiStreamStartupWaitSeconds = 30
-	atomic.StoreInt64(&capi.up, 1)
+	cfg.LapiStreamStartupWaitSeconds = waitSeconds
+	return cfg
+}
 
-	client, _ := openTimed(t, cfg, logger.New("ERROR"), "router")
-	if got := atomic.LoadInt64(&capi.loginHits); got != 1 {
-		t.Fatalf("CAPI logins=%d, want 1 (the first poll)", got)
+// TestOpen_aloneHangingLoginIsInsideTheLimit fails if the constructor logs in to CAPI itself: that
+// login does not answer, so Open would return only after lapiStreamTimeout (60 s).
+func TestOpen_aloneHangingLoginIsInsideTheLimit(t *testing.T) {
+	resetTestReclaim(t)
+	gate := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-gate }))
+	t.Cleanup(server.Close)
+	t.Cleanup(func() { close(gate) }) // runs before server.Close, which waits for the open login
+
+	client, took := openTimed(t, testAloneWaitConfig(testHostOf(t, server), 1), logger.New("ERROR"))
+	if took > 20*time.Second {
+		t.Fatalf("Open took %s, want about 1 s", took)
 	}
+	if client.StreamHealthy() {
+		t.Fatal("the stream must be unhealthy when the wait ran out")
+	}
+}
+
+// TestOpen_aloneWaitSyncs proves the first poll logs in and syncs within the wait.
+func TestOpen_aloneWaitSyncs(t *testing.T) {
+	resetTestReclaim(t)
+	capi := newTestCapiOutage(t)
+	atomic.StoreInt64(&capi.up, 1)
+	client, _ := openTimed(t, testAloneWaitConfig(capi.host, 30), logger.New("ERROR"))
 	if atomic.LoadInt64(&capi.streamHits) != 1 || !client.StreamHealthy() {
-		t.Fatalf("stream pulls=%d healthy=%t, want a finished sync", capi.streamHits, client.StreamHealthy())
+		t.Fatalf("stream pulls=%d healthy=%t, want a finished sync", atomic.LoadInt64(&capi.streamHits), client.StreamHealthy())
+	}
+}
+
+// TestNew_warnsWhenTheWaitOutlastsTheReclaimGrace covers the WARN on both sides of the limit.
+func TestNew_warnsWhenTheWaitOutlastsTheReclaimGrace(t *testing.T) {
+	for _, graceCase := range []struct {
+		wait int64
+		want bool
+	}{{wait: 29, want: false}, {wait: 30, want: true}} {
+		host, _ := newTestHangingLAPI(t)
+		cfg := testStreamConfig(host, 0)
+		cfg.ReclaimGraceSeconds = 30
+		cfg.LapiStreamStartupWaitSeconds = graceCase.wait
+		log, sink := newTestLogSink(slog.LevelWarn)
+		client, err := New(cfg, log, "test", decisionstore.NewMemory(logger.New("ERROR")), "router", "bind")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(client.Close)
+		if got := strings.Contains(sink.String(), MsgStartupWaitOutlastsGrace); got != graceCase.want {
+			t.Fatalf("wait %d s with a 30 s grace: warned=%t, want %t", graceCase.wait, got, graceCase.want)
+		}
 	}
 }
 
