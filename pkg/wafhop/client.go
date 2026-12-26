@@ -57,7 +57,7 @@ func (c *Client) Do(req *http.Request) (*http.Response, error) {
 	conn := c.take()
 	defer c.release(conn)
 	client := &http.Client{Transport: conn, Timeout: timeout, CheckRedirect: c.checkRedirect}
-	return client.Do(req)
+	return client.Do(req) //nolint:gosec // G704 the WAF URL comes from the operator configuration
 }
 
 // acquire takes a slot and returns what is left of the timeout.

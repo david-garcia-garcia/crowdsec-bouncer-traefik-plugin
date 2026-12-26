@@ -146,7 +146,7 @@ func (c *Client) Query(req clientrequest.Request, pol Policy, ctrl *http.Respons
 		c.gate.Record(ticket, false)
 		return resultForFailureAction(pol.FailureAction, "appsecQuery:unreachable")
 	}
-	res, err := current.httpClient.Do(appsecReq) //nolint:gosec // G704 the AppSec host comes from the operator configuration
+	res, err := current.httpClient.Do(appsecReq)
 	if err != nil {
 		if wafhop.IsInboundCanceled(req.Request, err) {
 			return nil, ErrClientDisconnected
