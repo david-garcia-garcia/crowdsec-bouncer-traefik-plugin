@@ -35,7 +35,13 @@ func (b *Bouncer) serveModSec(rw http.ResponseWriter, req clientrequest.Request,
 	case err == nil:
 		b.recordDropped(req, originModsec, "ban")
 		b.setRemediationHeader(rw, headerKindBan, headerReasonModsec, "")
-		modsecurity.WriteBlock(rw, blocked)
+		if writeErr := modsecurity.WriteBlock(rw, blocked); writeErr != nil {
+			b.log.Warn("serveModSec could not write modsec block", "ip", req.IPAddrString(), "error", writeErr)
+		}
+		return true
+	case errors.Is(err, modsecurity.ErrBlockPageUnusable):
+		// The sidecar blocked, so the request stays blocked: the ban page stands in for its page.
+		b.handleBanServeHTTP(rw, req, configuration.ReasonMODSEC, headerReasonModsec, originModsec)
 		return true
 	case errors.Is(err, modsecurity.ErrGateSkip):
 		// The admission gate is backing off: the sidecar was not called and the failure action does not apply.

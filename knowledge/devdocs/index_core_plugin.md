@@ -158,7 +158,7 @@ description: How this plugin copies an inbound request to the CRS sidecar and cl
 ## WAF-leg shared request rules
 priority: normal
 local: core_plugin_wafhop_shared-request.md
-description: How AppSec and ModSec share body buffering, the body read deadline, client-gone classification, and the hop-by-hop list through pkg/wafhop while keeping their own limits, timeouts, and fallbacks, and when the bouncer enables full duplex for a body AppSec truncated.
+description: How AppSec and ModSec share body buffering, the capped read and release of the WAF's response, the body read deadline, client-gone classification, and the hop-by-hop list through pkg/wafhop while keeping their own limits, timeouts, and fallbacks, and when the bouncer enables full duplex for a body AppSec truncated.
 
 ## Rate-limit leg
 priority: normal

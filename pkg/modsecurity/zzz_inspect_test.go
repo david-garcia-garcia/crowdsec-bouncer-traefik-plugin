@@ -52,7 +52,9 @@ func mustBlock(t *testing.T, client *Client, req *http.Request) *httptest.Respon
 	}
 	rw := httptest.NewRecorder()
 	rw.Header().Set("X-Remediation", "a=ban,r=modsec")
-	WriteBlock(rw, resp)
+	if err := WriteBlock(rw, resp); err != nil {
+		t.Fatal(err)
+	}
 	return rw
 }
 

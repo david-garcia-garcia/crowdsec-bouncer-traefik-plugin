@@ -1,0 +1,16 @@
+issueKey: 2026-12-25-shared-waf-response
+jobName: 2026-12-25-shared-waf-response
+issueHost: local
+issueRef: none
+prHost: github
+ciHost: github
+repoSlug: crowdsec-bouncer-traefik-plugin
+destBranch: master
+qualify: qualified
+src: 0cbeb1ee424f
+localTests: passed
+requirement: requirement.md
+comments: none
+explore: explore.md
+change: read-waf-response-before-relay
+pr: { id: 289, url: https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/289 }

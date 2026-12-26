@@ -64,7 +64,7 @@ if res.StatusCode == http.StatusUnauthorized && c.crowdsecMode == configuration.
 
 ## Gotchas
 
-- `pkg/appsec` keeps its own `drainResponse` with the same shape (`core_plugin_appsec.md`). Keep the two symmetric; do not hoist one across packages.
+- The WAF legs release their responses with `wafhop.ReleaseResponse` (`core_plugin_wafhop_shared-request.md`). LAPI is not a WAF leg: keep `drainResponse` here.
 - A non-2xx that is not `502/503/504` is drained by the same defer before its status error returns. Draining is not only for the reverse-proxy branch.
 - The `401` response is released by the defer, so it is still held while `getToken` and the replay run: up to three sockets during one renewal.
 - One replay, ever. `mayRenewToken` is what bounds it — not a counter, not a context.

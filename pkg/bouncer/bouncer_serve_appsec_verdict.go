@@ -2,6 +2,7 @@ package bouncer
 
 import (
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/appsec"
@@ -106,9 +107,14 @@ func (b *Bouncer) handleAppsecResponseServeHTTP(rw http.ResponseWriter, req clie
 		status = b.remediationStatusCode
 	}
 
+	hasPage := req.Method != http.MethodHead && statusAllowsBody(status) && decision.UserBodyContent != ""
+	if hasPage {
+		rw.Header().Set("Content-Length", strconv.Itoa(len(decision.UserBodyContent)))
+	}
+
 	rw.WriteHeader(status)
 
-	if req.Method == http.MethodHead || decision.UserBodyContent == "" {
+	if !hasPage {
 		return
 	}
 	if _, err := rw.Write([]byte(decision.UserBodyContent)); err != nil { //nolint:gosec // G705 the body is the page CrowdSec AppSec asks to serve

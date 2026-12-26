@@ -16,6 +16,7 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/admission"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	logger "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/wafhop"
 )
 
 func gatedAppsecClient(t *testing.T, host string, period int64) *Client {
@@ -297,5 +298,36 @@ func TestQuery_bodyReadErrorDoesNotHoldProbe(t *testing.T) {
 	}
 	if client.GateForTest().BackingOff() {
 		t.Fatal("a successful probe must end the backoff")
+	}
+}
+
+// TestQuery_oversizedForbiddenEndsBackoff proves a 403 over the response cap on the half-open probe is an
+// answer for the gate: it blocks this request, and the next one reaches AppSec.
+func TestQuery_oversizedForbiddenEndsBackoff(t *testing.T) {
+	hits := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits++
+		switch {
+		case hits <= admission.TripFailures:
+			w.WriteHeader(http.StatusInternalServerError)
+		case hits == admission.TripFailures+1:
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(strings.Repeat("x", wafhop.ResponseBodyLimit+1)))
+		}
+	}))
+	defer srv.Close()
+	u, _ := url.Parse(srv.URL)
+	client := gatedAppsecClient(t, u.Host, 30)
+	pol := Policy{FailureAction: configuration.FailureActionPassthrough}
+	for range admission.TripFailures {
+		_, _ = client.Query(buildTestRequest(), pol, nil)
+	}
+	later := time.Now().Add(31 * time.Second)
+	client.GateForTest().Inner().SetNowForTest(func() time.Time { return later })
+	if _, err := client.Query(buildTestRequest(), pol, nil); err == nil || errors.Is(err, ErrGateSkip) {
+		t.Fatalf("oversized 403 must block, got %v", err)
+	}
+	if _, err := client.Query(buildTestRequest(), pol, nil); err != nil {
+		t.Fatalf("the next request must reach AppSec, got %v", err)
 	}
 }

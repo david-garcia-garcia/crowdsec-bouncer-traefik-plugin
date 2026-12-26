@@ -20,7 +20,6 @@ func TestInspect_maxConnectionsAreCappedAndReused(t *testing.T) {
 			return err
 		}
 		if resp != nil {
-			_ = resp.Body.Close()
 			return fmt.Errorf("status %d, want allow", resp.StatusCode)
 		}
 		return nil
