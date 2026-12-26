@@ -38,6 +38,21 @@ This is also what their source code does:
 
 ## Settings and starting values
 
+### What each setting changes
+
+| Setting | If you raise it | If you lower it | Start with |
+| --- | --- | --- | --- |
+| **Plugin:** `modsecMaxConnections`, `appsecMaxConnections` | More requests at the WAF at once: more memory there, and no more throughput once its CPUs are busy | The rest wait in Traefik. Too low leaves the WAF idle | The default for small requests, 4 × CPUs of the WAF for large bodies |
+| **Plugin:** `modsecHttpTimeout`, `appsecHttpTimeout` | Slow inspections get their verdict, and visitors wait longer | More requests end in the failure action, and the WAF still finishes them | Well over the time of your largest body |
+| **AppSec:** `routines` | More inspections at once, up to the number of CPUs. Above that, nothing more | One slow request delays all the others | The number of CPUs |
+| **Coraza:** `GOMEMLIMIT` | More memory before Go cleans up harder | Less memory. Too low spends the CPU on cleaning up | 80% of the memory of the container |
+| **nginx:** `NGINX_WORKER_PROCESSES` | More inspections at once, more memory, and longer slow answers when there are more workers than CPUs | Fewer inspections at once: a large body blocks a larger share of the requests | The CPUs the container may use |
+| **nginx:** `reuseport` | On: the workers share the connections better, with about 30% more answers for few clients | Off: some workers stay idle | On |
+| **Apache:** Debian or Alpine image | – | – | Debian |
+| **Apache:** `MaxRequestWorkers`, `ThreadsPerChild` | More inspections at once: more memory, no more throughput once the CPUs are busy | Requests wait for a free thread | The defaults, and limit it with `modsecMaxConnections` |
+
+Not measured, but expected from how the software works: the timeouts, the connection limit set in the plugin, a `GOMEMLIMIT` that is too low, fewer nginx workers than CPUs, and the thread settings of Apache. The sections below have the measurements of the others.
+
 ### Connections from the plugin
 
 [`modsecMaxConnections`](configuration.md#modsecmaxconnections) and [`appsecMaxConnections`](configuration.md#appsecmaxconnections) (`128` by default) are the most requests one Traefik replica sends at once. It is the only limit for Coraza, which has none of its own.
