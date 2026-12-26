@@ -19,6 +19,7 @@ const (
 	configDocPath = "docs/configuration.md"
 	blobPrefix    = "https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/"
 	rawPrefix     = "https://raw.githubusercontent.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/master/"
+	sitePrefix    = "https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/"
 )
 
 // configKeys returns the YAML names of every plugin setting, from the json tags of configuration.Config.
@@ -196,6 +197,27 @@ func anchors(content string) map[string]bool {
 	return found
 }
 
+// sitePage maps an address of the documentation site, relative to its root, to the page it is built from.
+// The renamed pages are those of RENAMES and SITE_ONLY in docs-site/site.py.
+func sitePage(target string) string {
+	path, anchor, hasAnchor := strings.Cut(target, "#")
+	switch path = strings.TrimSuffix(path, "/"); path {
+	case "":
+		path = "docs-site/home.md"
+	case "overview":
+		path = "docs/README.md"
+	case "how-to":
+		path = "docs/how-to/README.md"
+	default:
+		path = "docs/" + path + ".md"
+	}
+	if hasAnchor {
+		path += "#" + anchor
+	}
+
+	return path
+}
+
 // resolveLink maps a link found in page to a repository path and an anchor.
 // It returns ok false for links outside this repository.
 func resolveLink(page, target string) (path, anchor string, ok bool) {
@@ -204,6 +226,8 @@ func resolveLink(page, target string) (path, anchor string, ok bool) {
 		target = strings.TrimPrefix(target, blobPrefix)
 	case strings.HasPrefix(target, rawPrefix):
 		target = strings.TrimPrefix(target, rawPrefix)
+	case strings.HasPrefix(target, sitePrefix):
+		target = sitePage(strings.TrimPrefix(target, sitePrefix))
 	case strings.Contains(target, "://"), strings.HasPrefix(target, "mailto:"):
 		return "", "", false
 	default:
@@ -221,9 +245,9 @@ func resolveLink(page, target string) (path, anchor string, ok bool) {
 }
 
 // TestDocLinksResolve fails on a link from the README or docs/ to a file or heading that does not exist,
-// including absolute links to this repository's master branch.
+// including absolute links to this repository's master branch and to the documentation site.
 func TestDocLinksResolve(t *testing.T) {
-	linkRe := regexp.MustCompile(`\]\(([^)\s]+)\)|<img src="([^"]+)"`)
+	linkRe := regexp.MustCompile(`\]\(([^)\s]+)\)|<(?:img src|a href)="([^"]+)"`)
 	anchorCache := map[string]map[string]bool{}
 
 	for _, page := range docFiles(t) {

@@ -1,5 +1,5 @@
 [![Latest release](https://img.shields.io/github/v/release/david-garcia-garcia/crowdsec-bouncer-traefik-plugin)](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/releases)
-[![Traefik tested: v3.8.3](https://img.shields.io/badge/Traefik_tested-v3.8.3-24a1c1?logo=traefikproxy&logoColor=white)](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/quick-start.md#before-production)
+[![Traefik tested: v3.8.3](https://img.shields.io/badge/Traefik_tested-v3.8.3-24a1c1?logo=traefikproxy&logoColor=white)](https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/quick-start/#before-production)
 [![Build](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/workflows/main.yml/badge.svg?branch=master)](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/workflows/main.yml)
 [![E2E tests](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/workflows/e2e.yml/badge.svg?branch=master)](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/workflows/e2e.yml)
 [![Documentation](https://img.shields.io/badge/docs-website-4f46e5)](https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/)
@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/introduction/#quick-start"><b>Quick start</b></a> ·
+  <a href="https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/quick-start/"><b>Quick start</b></a> ·
   <a href="https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/how-it-works/"><b>How it works</b></a> ·
   <a href="https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/configuration/"><b>Configuration</b></a> ·
   <a href="https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/how-to/"><b>How-to guides</b></a> ·
@@ -28,13 +28,13 @@ A CrowdSec bouncer for Traefik. For every request it lets the visitor through, b
 - **A rate limit** shared by every Traefik replica through Redis.
 - **Your own rules**, by path, host, method, header or cookie.
 
-[![Animated diagram. The plugin runs its checks inside Traefik. CrowdSec reads the Traefik access log, the CRS sidecar log and the AppSec events, and stores decisions in LAPI, which the plugin enforces.](https://raw.githubusercontent.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/master/.assets/diagrams/architecture.svg)](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/architecture.md)
+[![Animated diagram. The plugin runs its checks inside Traefik. CrowdSec reads the Traefik access log, the CRS sidecar log and the AppSec events, and stores decisions in LAPI, which the plugin enforces.](https://raw.githubusercontent.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/master/.assets/diagrams/architecture.svg)](https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/architecture/)
 
-It is a rewrite of [maxlerebourg/crowdsec-bouncer-traefik-plugin](https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin): see [what changed](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/differences.md).
+It is a rewrite of [maxlerebourg/crowdsec-bouncer-traefik-plugin](https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin): see [what changed](https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/differences/).
 
 ## Quick start
 
-**[Quick start](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/quick-start.md)**: [try it locally](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/quick-start.md#try-it-locally) with Docker Compose, or [add it to your Traefik](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/quick-start.md#add-it-to-your-traefik). For production, read [Before production](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/quick-start.md#before-production) first.
+**[Quick start](https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/quick-start/)**: [try it locally](https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/quick-start/#try-it-locally) with Docker Compose, or [add it to your Traefik](https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/quick-start/#add-it-to-your-traefik). For production, read [Before production](https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/quick-start/#before-production) first.
 
 ## Documentation
 
@@ -42,9 +42,9 @@ It is a rewrite of [maxlerebourg/crowdsec-bouncer-traefik-plugin](https://github
 
 Everything else is on the **[documentation site](https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/)**. Its sources are in [docs/](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/README.md).
 
-- [Architecture](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/architecture.md): every piece, and how they connect.
-- [Set up the full stack](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/setup.md): access log, AppSec, OWASP CRS, rate limit and captcha, one at a time.
-- [Configuration reference](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/configuration.md): every setting.
-- [How-to guides](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/how-to/README.md): behind a proxy, test a ban, read the verdict in logs…
-- [Examples](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/README.md#examples): runnable Docker Compose setups.
-- [Development](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/development.md): run the tests, or load the plugin from a checkout.
+- [Architecture](https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/architecture/): every piece, and how they connect.
+- [Set up the full stack](https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/setup/): access log, AppSec, OWASP CRS, rate limit and captcha, one at a time.
+- [Configuration reference](https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/configuration/): every setting.
+- [How-to guides](https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/how-to/): behind a proxy, test a ban, read the verdict in logs…
+- [Examples](https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/overview/#examples): runnable Docker Compose setups.
+- [Development](https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/development/): run the tests, or load the plugin from a checkout.
