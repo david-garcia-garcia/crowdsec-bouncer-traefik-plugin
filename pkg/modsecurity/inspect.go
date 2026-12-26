@@ -41,6 +41,9 @@ var (
 // Any body is read before admission, with or without Content-Length. ctrl is the inbound request's
 // response controller: a body without Content-Length is read under modsecBodyReadTimeout, and
 // ctrl cuts that read when the deadline fires (nil falls back to closing the body, which cuts HTTP/2 only).
+//
+// The sidecar call does not run on the inbound context: a client that leaves does not cut it, so its
+// connection is reused. It ends when the sidecar answers or at modsecHttpTimeout, as the AppSec call does.
 func (c *Client) Inspect(req *http.Request, ctrl *http.ResponseController) (*http.Response, error) {
 	var body []byte
 	if wafhop.HasBody(req) {
@@ -63,7 +66,7 @@ func (c *Client) Inspect(req *http.Request, ctrl *http.ResponseController) (*htt
 		return nil, ErrGateSkip
 	}
 
-	proxyReq, err := http.NewRequestWithContext(req.Context(), req.Method, c.modsecURL+req.URL.RequestURI(), bytes.NewReader(body)) //nolint:gosec // G704 the sidecar URL comes from the operator configuration
+	proxyReq, err := http.NewRequest(req.Method, c.modsecURL+req.URL.RequestURI(), bytes.NewReader(body)) //nolint:gosec // G704 the sidecar URL comes from the operator configuration
 	if err != nil {
 		return nil, fmt.Errorf("%w: build request: %s", ErrUnavailable, err.Error())
 	}

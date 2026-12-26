@@ -199,7 +199,7 @@ func TestTransportCause_keepsAnErrorWithoutURL(t *testing.T) {
 	}
 }
 
-// An inbound cancel during the sidecar call is the shared client-disconnected outcome.
+// A sidecar call that times out after the client left is the shared client-disconnected outcome.
 func TestInspect_inboundCancelIsClientDisconnected(t *testing.T) {
 	started := make(chan struct{})
 	sidecar := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
@@ -208,7 +208,8 @@ func TestInspect_inboundCancelIsClientDisconnected(t *testing.T) {
 	}))
 	defer sidecar.Close()
 	cfg := testModsecConfig(sidecar.URL)
-	cfg.ModsecHTTPTimeout = "30s"
+	// The cancel does not end the call, so this timeout does.
+	cfg.ModsecHTTPTimeout = "500ms"
 	client := newTestClient(t, cfg)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
@@ -274,7 +275,8 @@ func TestInspect_inboundCancelDoesNotTripGate(t *testing.T) {
 	}))
 	defer sidecar.Close()
 	cfg := testModsecConfig(sidecar.URL)
-	cfg.ModsecHTTPTimeout = "30s"
+	// The cancel does not end the call, so this timeout does.
+	cfg.ModsecHTTPTimeout = "500ms"
 	cfg.ModsecUnhealthyBackOffPeriodSecs = 30
 	client := newTestClient(t, cfg)
 	for i := range admission.TripFailures + 1 {

@@ -85,7 +85,7 @@ Per-router `bouncerModsecFailureAction` SHALL be `passthrough` (default, call `n
 - **THEN** the response is the ban template with `a=ban,r=modsec-failure`
 
 #### Scenario: Inbound cancel is client disconnected
-- **WHEN** the inbound context is canceled before or during the sidecar hop
+- **WHEN** the inbound context is canceled before the sidecar hop, or the hop fails after it was canceled
 - **THEN** ModSec writes nothing and the bouncer answers client disconnected
 - **AND** the gate is not Recorded
 - **AND** `next` is not called

@@ -155,3 +155,12 @@ Before the plugin calls `next` or answers a request, it SHALL have read at most 
 - **WHEN** a router runs AppSec with `appsecBodyLimit: 67108864`
 - **AND** a 33554432-byte POST arrives
 - **THEN** the whole body has been read when `next` is called
+
+### Requirement: A client that leaves does not cut the WAF call
+The AppSec and ModSec calls MUST NOT run on the inbound request's context. A call in progress SHALL end when the WAF answers or at the leg's HTTP timeout (`appsecHttpTimeout`, `modsecHttpTimeout`), whether or not the client is still connected, so an answered call returns its connection for reuse. When a call fails after the inbound context was canceled, the leg SHALL return `ErrClientDisconnected` and MUST NOT Report to its gate.
+
+#### Scenario: Clients that leave share one connection
+- **WHEN** three clients, one after another, leave while the WAF holds their request
+- **AND** the WAF then answers each one within the leg's HTTP timeout
+- **THEN** the WAF sees no call cut
+- **AND** the leg opened one connection
