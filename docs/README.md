@@ -20,7 +20,7 @@ Start with the [README](../README.md) for what the plugin does and a minimal set
 | ---- | -------------- |
 | [Configuration reference](configuration.md) | Static and dynamic Traefik configuration, and every setting grouped by area |
 | [Connect to CrowdSec](connect-to-crowdsec.md) | LAPI and AppSec keys, client certificates, HTTPS to LAPI and AppSec |
-| [ModSecurity (OWASP CRS)](modsecurity.md) | The CRS sidecar: how the leg works, speed, setup, tuning, reading why a request was blocked |
+| [ModSecurity (OWASP CRS)](modsecurity.md) | The CRS sidecar, with ModSecurity or Coraza: how the leg works, speed, setup, tuning, reading why a request was blocked |
 | [Rate limit](rate-limit.md) | Buckets, keys, algorithms, captcha before a hard limit, one policy for several routers, Redis outages |
 | [reCAPTCHA Enterprise](recaptcha-enterprise.md) | Checkbox and score keys from Google Cloud: setup, how an answer is checked, failure codes |
 | [How-to guides](how-to/README.md) | Common tasks: test a ban, read the verdict in logs, run behind a proxy, keep captchas off APIs… |
@@ -52,7 +52,7 @@ Each example is a runnable Docker Compose setup, except Kubernetes and the binar
 | [custom-ban-page](../examples/custom-ban-page/README.md) | A custom ban HTML page |
 | [custom-captcha](../examples/custom-captcha/README.md) | A custom Wicketkeeper captcha |
 | [geoenrich-decisions](../examples/geoenrich-decisions/README.md) | A geoenrich plugin for CrowdSec country decisions |
-| [modsecurity](../examples/modsecurity/README.md) | An OWASP CRS (ModSecurity) sidecar next to LAPI and AppSec |
+| [modsecurity](../examples/modsecurity/README.md) | An OWASP CRS sidecar (ModSecurity or Coraza) next to LAPI and AppSec |
 
 ## Contribute
 

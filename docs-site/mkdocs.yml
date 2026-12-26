@@ -1,7 +1,7 @@
 # Documentation site. Pages are staged from docs/ and README.md by site.py;
 # edit those files, not docs-site/.build/.
 site_name: CrowdSec Bouncer Traefik Plugin
-site_description: CrowdSec bouncer for Traefik with AppSec, captcha, ModSecurity CRS and rate limiting.
+site_description: CrowdSec bouncer for Traefik with AppSec, captcha, ModSecurity or Coraza CRS and rate limiting.
 site_url: https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/
 repo_url: https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin
 repo_name: david-garcia-garcia/crowdsec-bouncer-traefik-plugin

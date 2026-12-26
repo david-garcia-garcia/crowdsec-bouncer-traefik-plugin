@@ -816,7 +816,7 @@ Cooldown in seconds of the AppSec backoff gate. After 5 AppSec failures in a row
 
 ### ModSecurity
 
-How the middleware that connects to the sidecar (`modsecEnabled: true`) reaches it. The failure action is per router: [`bouncerModsecFailureAction`](#bouncermodsecfailureaction). See [ModSecurity (OWASP CRS)](modsecurity.md).
+How the middleware that connects to the sidecar (`modsecEnabled: true`) reaches it. The sidecar runs ModSecurity or Coraza; the settings are the same. The failure action is per router: [`bouncerModsecFailureAction`](#bouncermodsecfailureaction). See [ModSecurity (OWASP CRS)](modsecurity.md).
 
 #### `modsecUrl`
 
@@ -840,7 +840,7 @@ Most connections open to the sidecar at once, all of them kept for reuse. When t
 
 `int64` · default `8388608` (8 MiB)
 
-Largest request body sent to the ModSecurity sidecar. A larger body gets HTTP 413 and the sidecar is not called. The whole body is held in memory, so there is no unlimited value: it must be at least `1`. Keep it at or below the sidecar's `MODSEC_REQ_BODY_NOFILES_LIMIT` (128 KiB in the image by default), or the sidecar answers 413 itself and the visitor gets that as a block.
+Largest request body sent to the ModSecurity sidecar. A larger body gets HTTP 413 and the sidecar is not called. The whole body is held in memory, so there is no unlimited value: it must be at least `1`. Keep it at or below the sidecar's `MODSEC_REQ_BODY_NOFILES_LIMIT` (128 KiB in the image by default; `CORAZA_REQ_BODY_NOFILES_LIMIT`, 512 KiB, with Coraza), or the sidecar answers 413 itself and the visitor gets that as a block.
 
 #### `modsecBodyReadTimeout`
 

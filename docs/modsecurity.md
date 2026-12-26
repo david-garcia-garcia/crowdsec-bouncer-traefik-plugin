@@ -2,7 +2,9 @@
 
 # ModSecurity (OWASP CRS)
 
-Optional. Next to CrowdSec AppSec, the plugin can send each request to an [OWASP CRS](https://coreruleset.org/) container that runs ModSecurity: the **sidecar**. Use it when you want the full ModSecurity engine and CRS tuning (paranoia level, anomaly threshold, your own `SecRule`s and exclusions) at the edge. Decisions, AppSec, captcha, and CRS then live in one middleware; you do not need a second WAF plugin. The sidecar comes in two flavours, Apache with ModSecurity v2 and nginx with ModSecurity v3; both work, and [their logs differ](#read-why-a-request-was-blocked). A complete, runnable setup of each is in [examples/modsecurity](../examples/modsecurity/README.md) (`make run_modsecurity` and `make run_modsecurity_nginx`).
+Optional. Next to CrowdSec AppSec, the plugin can send each request to an [OWASP CRS](https://coreruleset.org/) container that runs [ModSecurity](https://modsecurity.org/) or [Coraza](https://coraza.io/): the **sidecar**. Use it when you want a full `SecRule` engine and CRS tuning (paranoia level, anomaly threshold, your own `SecRule`s and exclusions) at the edge. Decisions, AppSec, captcha, and CRS then live in one middleware; you do not need a second WAF plugin. The sidecar comes in three flavours, Apache with ModSecurity v2, nginx with ModSecurity v3, and Caddy with Coraza; the three work, and [their logs differ](#read-why-a-request-was-blocked). A complete, runnable setup of each is in [examples/modsecurity](../examples/modsecurity/README.md) (`make run_modsecurity`, `make run_modsecurity_nginx` and `make run_modsecurity_coraza`).
+
+The settings are named `modsec*` whichever engine the sidecar runs: the plugin only sends it a copy of the request and reads the status it answers.
 
 ## How the ModSec leg works
 
@@ -11,10 +13,10 @@ flowchart LR
   Visitor["Visitor"] --> Plugin["Traefik + this plugin"]
   Plugin -->|"1. decision lookup"| LAPI["CrowdSec LAPI"]
   Plugin -->|"2. copy of the request"| AppSec["CrowdSec AppSec"]
-  Plugin -->|"3. copy of the request"| Sidecar["CRS sidecar<br/>Apache or nginx + ModSecurity"]
+  Plugin -->|"3. copy of the request"| Sidecar["CRS sidecar<br/>ModSecurity or Coraza"]
   Plugin -->|"4. original request,<br/>if every check allowed it"| App["Your application"]
-  Sidecar -->|"error log: rule id, message, URI, client IP"| Engine["CrowdSec engine<br/>crowdsecurity/modsecurity"]
-  Engine -->|"ban for IPs that trip a critical CRS rule"| LAPI
+  Sidecar -->|"error log: rule id, message, URI, client IP"| Engine["CrowdSec engine"]
+  Engine -->|"ban for IPs that attack"| LAPI
 ```
 
 The checks run in that order, and the first one that blocks answers: a request AppSec blocks never reaches the sidecar. When the router applies a [rate limit](rate-limit.md), it runs between steps 1 and 2. `bouncerClientTrustedIps` skips all of them. `bypassModsec` in [BouncerActionRules](configuration.md#bounceractionrules) skips only the sidecar; `bypass` skips LAPI, AppSec, and the sidecar, not the rate limit. The full order is in [Order of the checks](how-it-works.md#order-of-the-checks).
@@ -49,7 +51,15 @@ A ballpark, not a promise. Throughput of the CRS sidecar alone (HTTP 200 allow),
 
 The nginx row was measured with a configuration that runs CRS twice on each allowed request; [inspect-only.conf](../examples/modsecurity/crs-nginx/inspect-only.conf) runs it once, so expect better figures than those.
 
-The gap grows with the body. A 40 KB JSON body took about 0.32 s on Apache and 0.025 s on nginx, both with the 4.3.0 image at paranoia level 1 (median of 15 requests, one at a time, on a developer machine).
+The gap grows with the body. Response time of the three sidecars with the images and files of the example, CRS 4.25.3 at paranoia level 1 (median of 15 requests, one at a time, each on a new connection, on a developer machine; the body is a JSON list of small objects):
+
+| Sidecar | GET | POST 1 KB | POST 10 KB | POST 40 KB | POST 100 KB |
+| --- | --- | --- | --- | --- | --- |
+| Apache | 4 ms | 20 ms | 85 ms | 309 ms | 716 ms |
+| nginx | 6 ms | 8 ms | 58 ms | 164 ms | 375 ms |
+| Coraza | 1 ms | 6 ms | 38 ms | 141 ms | 377 ms |
+
+These are response times without load. The throughput of Coraza has not been measured.
 
 Every inspected request costs one more HTTP round trip from Traefik to the sidecar. Large bodies cost much more: on the e2e stack, CRS at paranoia level 1 on Apache took about 0.04 s for a 10 KB JSON body and about 3.3 s for a 100 KB one. So:
 
@@ -57,24 +67,27 @@ Every inspected request costs one more HTTP round trip from Traefik to the sidec
 - Keep [`modsecHttpTimeout`](configuration.md#modsechttptimeout) (`10s` by default) above the time CRS needs for your largest body. A timeout is a failure, and with the default `bouncerModsecFailureAction: passthrough` the request then reaches your application without a CRS verdict. Set `ban` where that is not acceptable.
 - Skip upload endpoints with `bypassModsec` if CRS adds nothing there.
 
-## Choose the sidecar: Apache or nginx
+## Choose the sidecar: Apache, nginx or Coraza
 
-Both are flavours of the `owasp/modsecurity-crs` image, run the same CRS rules, and give the plugin the same answers.
+The three run the same CRS rules and give the plugin the same answers. Apache and nginx are flavours of the `owasp/modsecurity-crs` image; Coraza is the Caddy flavour of [`ghcr.io/coreruleset/coraza-crs`](https://github.com/coreruleset/coraza-crs-docker), from the same CRS project.
 
-| | Apache | nginx |
-| --- | --- | --- |
-| ModSecurity | v2 (2.9), a module of Apache | v3 (libmodsecurity), through a connector |
-| Image the example pins | `4.25.3-apache-alpine-202612220412-lts` | `4.25.3-nginx-alpine-202612220412-lts` |
-| Speed ([measured](#what-to-expect-speed)) | Ahead on `GET` in the table above | Faster for bodies, by a wide margin on large ones |
-| How it answers 200 | A `RewriteRule` in the same server | An internal server on a loopback port |
-| Matching rules in the log | Always | Only with `LOGLEVEL=info` |
-| Setup file | [crs-apache/httpd-vhosts.conf](../examples/modsecurity/crs-apache/httpd-vhosts.conf) | [crs-nginx/inspect-only.conf](../examples/modsecurity/crs-nginx/inspect-only.conf) |
+| | Apache | nginx | Coraza |
+| --- | --- | --- | --- |
+| Engine | ModSecurity v2 (2.9), a module of Apache | ModSecurity v3 (libmodsecurity), through a connector | Coraza v3, written in Go, a module of Caddy |
+| Image the example pins | `4.25.3-apache-alpine-202612220412-lts` | `4.25.3-nginx-alpine-202612220412-lts` | `4.25.3-caddy-alpine-202612230412` |
+| Speed ([measured](#what-to-expect-speed)) | The most `GET` requests per second of the two measured | About twice as fast as Apache for bodies | Like nginx for large bodies, the fastest for small requests |
+| How it answers 200 | A `RewriteRule` in the same server | An internal server on a loopback port | A `respond` in the same server |
+| Matching rules in the log | Always | Only with `LOGLEVEL=info` | Always, with the Caddyfile of the example |
+| CrowdSec collection for its log | `crowdsecurity/modsecurity` | `crowdsecurity/modsecurity` | `barnoux/caddy-coraza`, from the community |
+| Setup file | [crs-apache/httpd-vhosts.conf](../examples/modsecurity/crs-apache/httpd-vhosts.conf) | [crs-nginx/inspect-only.conf](../examples/modsecurity/crs-nginx/inspect-only.conf) | [crs-caddy/Caddyfile](../examples/modsecurity/crs-caddy/Caddyfile) |
 
-Take nginx when the application receives JSON or form bodies of more than a few kilobytes. Take Apache when most requests carry no body, or when you already run ModSecurity v2 rules: v3 does not support every v2 directive.
+Take nginx or Coraza when the application receives JSON or form bodies of more than a few kilobytes. Take Apache when most requests carry no body, or when you already run ModSecurity v2 rules: neither ModSecurity v3 nor Coraza supports every v2 directive. Coraza has the shortest setup file of the three.
+
+CrowdSec AppSec runs on Coraza too, and can load CRS. A separate sidecar gives CRS its own container, tuning and failure action.
 
 ## Set it up
 
-Steps 1 and 2 depend on the flavour. The middleware is the same for both.
+Steps 1 and 2 depend on the flavour. The middleware is the same for the three.
 
 ### Apache
 
@@ -187,11 +200,70 @@ waf:
     - ./crs-rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:/etc/modsecurity.d/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:ro
 ```
 
-### Both flavours
+### Coraza
+
+**1. The inspect-only Caddyfile.** Mount [examples/modsecurity/crs-caddy/Caddyfile](../examples/modsecurity/crs-caddy/Caddyfile) as `/config/caddy/Caddyfile`. It replaces the one the image generates, which proxies to `BACKEND`. The lines that matter:
+
+```caddyfile
+{
+	order coraza_waf first
+	servers {
+		# Client IP in the Coraza log: Traefik sends the visitor's address in X-Real-IP.
+		trusted_proxies static 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+		client_ip_headers X-Real-IP
+	}
+	log {
+		output stderr
+		format json
+		level INFO
+	}
+}
+
+:8080 {
+	coraza_waf {
+		# The include lines of the image's own Caddyfile.
+	}
+	# The answer after CRS allowed the request. No reverse_proxy.
+	respond "OK" 200
+	# Coraza blocks with an empty body: this gives the visitor a page.
+	handle_errors {
+		header Content-Type "text/html; charset=utf-8"
+		respond "<h1>{err.status_text}</h1>"
+	}
+}
+```
+
+- **`trusted_proxies`** lists the private networks; narrow them to the ones Traefik uses, and never write `0.0.0.0/0`.
+- **`format json`** is the format the CrowdSec collection reads.
+- The image variables `PORT`, `BACKEND`, `LOGLEVEL`, `ERRORLOG` and `ACCESSLOG` have no effect with a mounted Caddyfile. The CRS and `CORAZA_*` ones do.
+
+**2. The sidecar container.**
+
+```yaml
+waf:
+  image: ghcr.io/coreruleset/coraza-crs:4.25.3-caddy-alpine-202612230412
+  environment:
+    BLOCKING_PARANOIA: "1"
+    ANOMALY_INBOUND: "5"
+    ANOMALY_OUTBOUND: "4"
+    ALLOWED_METHODS: "GET HEAD POST OPTIONS PUT PATCH DELETE"
+    CORAZA_RULE_ENGINE: "On"
+    # Set both at or above modsecBodyLimit, as with Apache. The first is 512 KiB by default.
+    CORAZA_REQ_BODY_NOFILES_LIMIT: "1048576"
+    CORAZA_REQ_BODY_LIMIT: "1048576"
+    # The only response here is the sidecar's own "OK".
+    CORAZA_RESP_BODY_ACCESS: "Off"
+    CORAZA_AUDIT_ENGINE: "Off"
+  volumes:
+    - ./crs-caddy/Caddyfile:/config/caddy/Caddyfile:ro
+    - ./crs-rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:/opt/coraza/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:ro
+```
+
+### All flavours
 
 Do not publish the sidecar's port: only Traefik talks to it.
 
-Traefik fills `X-Real-IP` with the address that connects to it when the header is missing. Behind Cloudflare or another proxy that does not send `X-Real-IP`, that is the proxy's address: the log then names the proxy, and CrowdSec decisions made from it target the proxy instead of the visitor. Set `RemoteIPHeader` (Apache) or `real_ip_header` (nginx) to the header your proxy sends (Cloudflare: `CF-Connecting-IP`), the same one as in [Remediate the visitor, not the proxy](how-to/behind-proxy.md), and accept connections to Traefik only from that proxy: a visitor who connects directly could write any address in that header.
+Traefik fills `X-Real-IP` with the address that connects to it when the header is missing. Behind Cloudflare or another proxy that does not send `X-Real-IP`, that is the proxy's address: the log then names the proxy, and CrowdSec decisions made from it target the proxy instead of the visitor. Set `RemoteIPHeader` (Apache), `real_ip_header` (nginx) or `client_ip_headers` (Coraza) to the header your proxy sends (Cloudflare: `CF-Connecting-IP`), the same one as in [Remediate the visitor, not the proxy](how-to/behind-proxy.md), and accept connections to Traefik only from that proxy: a visitor who connects directly could write any address in that header.
 
 **3. The middleware.** `modsecEnabled` and `modsecUrl` go on the middleware that connects; other routers reuse the connection by name and keep their own failure action.
 
@@ -241,7 +313,7 @@ curl -i http://localhost:8000/                          # 200, no header
 
 ## Tune CRS
 
-Most tuning is environment variables of the image (`PARANOIA`, `ANOMALY_INBOUND`, `ALLOWED_METHODS`, `MODSEC_REQ_BODY_*`, …). For your own rules and exclusions, mount a file over `/etc/modsecurity.d/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf` (runs before CRS) or `RESPONSE-999-EXCLUSION-RULES-AFTER-CRS.conf` (after). The image loads every `*.conf` in that folder. Use ids from 1000000 upwards.
+Most tuning is environment variables of the image (`PARANOIA`, or `BLOCKING_PARANOIA` with Coraza; `ANOMALY_INBOUND`, `ALLOWED_METHODS`, `MODSEC_REQ_BODY_*` or `CORAZA_REQ_BODY_*`, …). For your own rules and exclusions, mount a file over `/etc/modsecurity.d/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf` (runs before CRS) or `RESPONSE-999-EXCLUSION-RULES-AFTER-CRS.conf` (after). The image loads every `*.conf` in that folder. Use ids from 1000000 upwards.
 
 ```apache
 # Reject a body on DELETE and OPTIONS. CRS already blocks a body on GET and HEAD.
@@ -254,15 +326,17 @@ SecRule REQUEST_URI "@beginsWith /api/search" \
     "id:1000200,phase:1,pass,nolog,ctl:ruleRemoveById=920170"
 ```
 
-Both flavours load the same file from the same path.
+The three flavours load the same file. With Coraza the folder is `/opt/coraza/owasp-crs/rules/`.
 
-The CRS version matters more than the flavour. CRS 4.25, which both examples pin, blocks a request that carries an `Expect` header (rule 920450), which `curl` and some HTTP clients send with larger bodies; CRS 4.3.0 does not. Read the CRS release notes, and watch the log, when you change the image tag.
+**Requests with many fields.** The images reject a request with 1000 arguments or more with a 400, which reaches the visitor as a block (rule 200007). Each value of a JSON body counts as one, so a list of a few hundred objects goes over the limit whatever its size in bytes. Raise `MODSEC_ARGUMENTS_LIMIT` (Apache and nginx) or `CORAZA_ARGUMENTS_LIMIT` (Coraza) if your API takes such bodies; CRS checks every argument, so they also take longer.
+
+The CRS version matters more than the flavour. CRS 4.25, which the three examples pin, blocks a request that carries an `Expect` header (rule 920450), which `curl` and some HTTP clients send with larger bodies; CRS 4.3.0 does not. Read the CRS release notes, and watch the log, when you change the image tag.
 
 The 400 of the first rule reaches the visitor as a block (`a=ban,r=modsec`), like any 4xx from the sidecar. Raise the paranoia level or lower the anomaly threshold only after watching the log for false positives.
 
 ## Read why a request was blocked
 
-The plugin only learns allow or block. The details are in the sidecar's error log (`docker logs waf`): one line per rule that matched, then one `Access denied` line. The two flavours write them differently.
+The plugin only learns allow or block. The details are in the sidecar's error log (`docker logs waf`): one line per rule that matched, then one `Access denied` line. Each flavour writes them differently.
 
 **Apache, ModSecurity v2:**
 
@@ -278,26 +352,36 @@ The plugin only learns allow or block. The details are in the sidecar's error lo
 2026/12/22 17:13:37 [error] 635#635: *2 [client 203.0.113.7] ModSecurity: Access denied with code 403 (phase 2). Matched "Operator `Ge' with parameter `5' against variable `TX:BLOCKING_INBOUND_ANOMALY_SCORE' (Value: `30' ) [...] [id "949110"] [...] [msg "Inbound Anomaly Score Exceeded (Total Score: 30)"] [...] [uri "/lfi"] [unique_id "179795961713.870899"] [ref ""], client: 203.0.113.7, server: _, request: "GET /lfi?file=../../etc/passwd HTTP/1.1", host: "app.example.com"
 ```
 
+**Caddy, Coraza** (one JSON object per line):
+
+```text
+{"level":"error","ts":1798222723.0344434,"logger":"http.handlers.waf","msg":"[client \"203.0.113.7\"] Coraza: Warning. OS File Access Attempt [file \".../REQUEST-930-APPLICATION-ATTACK-LFI.conf\"] [line \"4780\"] [id \"930120\"] [rev \"\"] [msg \"OS File Access Attempt\"] [data \"Matched Data: etc/passwd found within ARGS:file: ../../etc/passwd\"] [severity \"critical\"] [...] [hostname \"\"] [uri \"/lfi?file=../../etc/passwd\"] [unique_id \"LHcqnyGLRFBXsDNQ\"]"}
+{"level":"warn","ts":1798222723.0353394,"logger":"http.handlers.waf","msg":"[client \"203.0.113.7\"] Coraza: Access denied (phase 2). Inbound Anomaly Score Exceeded (Total Score: 30) [...] [id \"949110\"] [...] [severity \"unknown\"] [...] [uri \"/lfi?file=../../etc/passwd\"] [unique_id \"LHcqnyGLRFBXsDNQ\"]"}
+```
+
 What a parser or an alert has to know:
 
-| | Apache, v2 | nginx, v3 |
-| --- | --- | --- |
-| Level of a matching rule | `security2:error` | `info`: hidden with the image default `LOGLEVEL=warn`, which leaves only the `Access denied` line |
-| Level of `Access denied` | `security2:error` | `error` |
-| Visitor's IP | `[client ...]` before `ModSecurity:`, on every line | `client: ...` at the end, on every line. `[client ...]` before `ModSecurity:` only on `Access denied` |
-| Severity | A word: `[severity "CRITICAL"]` | A number: `[severity "2"]` is critical, `3` error, `4` warning, `5` notice |
-| What matched | `Pattern match ... at ARGS:file` | ``Matched "Operator `Rx' with parameter ... against variable `ARGS:file'`` |
-| Extra fields | none | `rev`, `maturity`, `accuracy`, `ref`, and the request line |
-| Summary of the scores | Rule 980170, after `Access denied` | Not logged by the image pinned here |
+| | Apache, v2 | nginx, v3 | Caddy, Coraza |
+| --- | --- | --- | --- |
+| Level of a matching rule | `security2:error` | `info`: hidden with the image default `LOGLEVEL=warn`, which leaves only the `Access denied` line | By severity: `error` for critical, `warn` for warning, `info` for notice |
+| Level of `Access denied` | `security2:error` | `error` | `warn` |
+| Visitor's IP | `[client ...]` before `ModSecurity:`, on every line | `client: ...` at the end, on every line. `[client ...]` before `ModSecurity:` only on `Access denied` | `[client "..."]` before `Coraza:`, on every line |
+| Severity | A word: `[severity "CRITICAL"]` | A number: `[severity "2"]` is critical, `3` error, `4` warning, `5` notice | A word in lower case: `[severity "critical"]` |
+| What matched | `Pattern match ... at ARGS:file` | ``Matched "Operator `Rx' with parameter ... against variable `ARGS:file'`` | The rule message, and `data` |
+| `uri` | The path | The path | The path and the query string |
+| Extra fields | none | `rev`, `maturity`, `accuracy`, `ref`, and the request line | `rev`, `maturity`, `accuracy`. `hostname` is empty |
+| Summary of the scores | Rule 980170, after `Access denied` | Not logged by the image pinned here | Rule 980170, after `Access denied` |
 
-In both, `id` and `msg` name the rule, `uri` is the path, and `unique_id` ties the lines of one request together. The address is the visitor's only when the sidecar reads `X-Real-IP` as set above; otherwise it is Traefik's.
+In the three, `id` and `msg` name the rule, and `unique_id` ties the lines of one request together. The address is the visitor's only when the sidecar reads `X-Real-IP` as set above; otherwise it is Traefik's.
+
+The lines quote the part of the request that matched, and Coraza also writes the whole query string: treat these logs as sensitive if your URLs or bodies carry tokens or personal data.
 
 nginx cuts a log line at 2048 bytes. On a request with a very long URL, the end of the line is missing, with the client address in it, and CrowdSec cannot parse that line.
 
 Two uses for these logs:
 
 - **Tuning.** Group by `id` to find false positives, then write an exclusion for that rule and path.
-- **Banning.** Let CrowdSec read them with the [crowdsecurity/modsecurity](https://app.crowdsec.net/hub/author/crowdsecurity/collections/modsecurity) collection, which reads both formats. For Apache it needs the `ErrorLogFormat` of the example vhost: with the default format of the pinned image, the parser rejects every line and CrowdSec never bans. Its scenario turns a match of one critical rule into a CrowdSec decision, and from then on the plugin bans that IP at the LAPI check, before any WAF runs. With the sidecar in Docker:
+- **Banning.** Let CrowdSec read them with the [crowdsecurity/modsecurity](https://app.crowdsec.net/hub/author/crowdsecurity/collections/modsecurity) collection, which reads the Apache and nginx formats ([Coraza needs another one](#crowdsec-and-the-coraza-log)). For Apache it needs the `ErrorLogFormat` of the example vhost: with the default format of the pinned image, the parser rejects every line and CrowdSec never bans. Its scenario turns a match of one critical rule into a CrowdSec decision, and from then on the plugin bans that IP at the LAPI check, before any WAF runs. With the sidecar in Docker:
 
   ```yaml
   # acquis.yaml on the CrowdSec engine (the engine needs the Docker socket)
@@ -313,7 +397,22 @@ Two uses for these logs:
   - **One match is enough.** A false positive on a critical rule bans the visitor, for 4 hours with CrowdSec's default profile. Tune CRS on your traffic before you connect its log to CrowdSec.
   - **nginx needs `LOGLEVEL=info`.** The `Access denied` line carries `[severity "0"]`, which the scenario ignores. With `warn`, CrowdSec parses the log and never bans.
 
-To check a line by hand: `cscli explain --type modsecurity --log '<the line>'`. The scenario appears under `Scenarios` when the line counts.
+To check a line by hand: `cscli explain --type modsecurity --log '<the line>'` (`--type caddy` for Coraza). The scenario appears under `Scenarios` when the line counts.
+
+### CrowdSec and the Coraza log
+
+`crowdsecurity/modsecurity` does not read the Coraza format. Install [barnoux/caddy-coraza](https://app.crowdsec.net/hub/author/barnoux/collections/caddy-coraza), a community collection, and label the source `caddy`:
+
+```yaml
+# acquis.yaml on the CrowdSec engine
+source: docker
+container_name:
+  - waf
+labels:
+  type: caddy
+```
+
+Its scenario, `barnoux/crs-anomaly-score`, counts the `Access denied` line of rule 949110, so it bans an IP for one request that CRS blocked by score. A critical rule that matches without reaching the threshold does not count, and neither does a request blocked by one of your own `deny` rules. As above, tune CRS before you connect the log: a false positive that blocks also bans.
 
 ## When the sidecar is down
 

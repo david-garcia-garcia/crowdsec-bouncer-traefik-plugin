@@ -1,0 +1,54 @@
+# Inspect-only sidecar for the Caddy flavour of ghcr.io/coreruleset/coraza-crs (Coraza).
+# Mount it as /config/caddy/Caddyfile. It replaces the file the image generates, which proxies to
+# BACKEND, so the image variables PORT, BACKEND, LOGLEVEL, ERRORLOG and ACCESSLOG have no effect here.
+# The CORAZA_* and CRS variables (ANOMALY_INBOUND, ALLOWED_METHODS, ...) still apply.
+#
+# Coraza runs the CRS request phases (headers and body), then Caddy answers 200 itself. The plugin
+# reads the status: 2xx allow, 3xx/4xx block, 5xx no verdict.
+{
+	admin off
+	order coraza_waf first
+
+	servers {
+		# Client IP for Coraza and its log. Traefik sends the visitor's address in X-Real-IP; trust it
+		# only from the networks Traefik uses to reach this container, never 0.0.0.0/0.
+		trusted_proxies static 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16
+		client_ip_headers X-Real-IP
+	}
+
+	# One line per matching rule. The CrowdSec parser barnoux/caddy-coraza reads the JSON format.
+	log {
+		output stderr
+		format json
+		level INFO
+	}
+}
+
+:8080 {
+	coraza_waf {
+		# The same files, in the same order, as the image's own Caddyfile.
+		include /opt/coraza/config/coraza.conf
+		include /opt/coraza/config.d/*.conf
+		include /opt/coraza/config/crs-setup.conf
+		include /opt/coraza/owasp-crs/plugins/*-config.conf
+		include /opt/coraza/owasp-crs/plugins/*-before.conf
+		include /opt/coraza/plugins/*-config.conf
+		include /opt/coraza/plugins/*-before.conf
+		include /opt/coraza/owasp-crs/rules/*.conf
+		include /opt/coraza/owasp-crs/plugins/*-after.conf
+		include /opt/coraza/plugins/*-after.conf
+		include /opt/coraza/rules/*.conf
+		include /opt/coraza/rules.d/*.conf
+		include /opt/coraza/overrides/*.conf
+	}
+
+	# The answer after CRS allowed the request. No reverse_proxy.
+	respond "OK" 200
+
+	# Coraza blocks with an empty body, and the plugin relays the response as it is. Without this the
+	# visitor gets a blank page.
+	handle_errors {
+		header Content-Type "text/html; charset=utf-8"
+		respond "<!DOCTYPE html><title>{err.status_code} {err.status_text}</title><h1>{err.status_text}</h1>"
+	}
+}
