@@ -1,7 +1,10 @@
-![GitHub](https://img.shields.io/github/license/david-garcia-garcia/crowdsec-bouncer-traefik-plugin)
-![GitHub go.mod Go version](https://img.shields.io/github/go-mod/go-version/david-garcia-garcia/crowdsec-bouncer-traefik-plugin)
-![GitHub tag (latest SemVer)](https://img.shields.io/github/v/tag/david-garcia-garcia/crowdsec-bouncer-traefik-plugin)
-[![Build Status](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/workflows/main.yml/badge.svg)](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions)
+[![Latest release](https://img.shields.io/github/v/release/david-garcia-garcia/crowdsec-bouncer-traefik-plugin)](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/releases)
+[![Traefik tested: v3.8.3](https://img.shields.io/badge/Traefik_tested-v3.8.3-24a1c1?logo=traefikproxy&logoColor=white)](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/quick-start.md#before-production)
+[![Build](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/workflows/main.yml/badge.svg?branch=master)](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/workflows/main.yml)
+[![E2E tests](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/workflows/e2e.yml/badge.svg?branch=master)](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/workflows/e2e.yml)
+[![Documentation](https://img.shields.io/badge/docs-website-4f46e5)](https://david-garcia-garcia.github.io/crowdsec-bouncer-traefik-plugin/)
+[![Go version](https://img.shields.io/github/go-mod/go-version/david-garcia-garcia/crowdsec-bouncer-traefik-plugin)](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/go.mod)
+[![License](https://img.shields.io/github/license/david-garcia-garcia/crowdsec-bouncer-traefik-plugin)](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/LICENSE)
 
 # Crowdsec Bouncer Traefik plugin
 
