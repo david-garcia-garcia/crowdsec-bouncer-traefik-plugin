@@ -76,7 +76,7 @@ How LAPI's outage reaches a request depends on [`lapiMode`](decisions.md#which-m
 - A failed refresh changes nothing in memory. Decisions already downloaded keep applying until each one expires. Range decisions have no expiry in the plugin: they apply until a refresh that succeeds removes them.
 - After `lapiUpdateMaxFailure` + 1 failed refreshes in a row (the first one, with the default `0`), the stream is **unhealthy**: a client with no known decision gets `bouncerLapiFailureAction`, with the verdict header `stream-unhealthy` (`a=ban,r=stream-unhealthy`, `a=captcha,r=stream-unhealthy`). `-1` never marks the stream unhealthy, so unknown clients keep passing.
 - The first refresh that succeeds marks the stream healthy again and downloads the full decision list.
-- The middleware loads even when LAPI is down at startup. Until the first refresh fails (up to `lapiStreamTimeout`), unknown clients pass.
+- The middleware loads even when LAPI is down at startup. Until the first refresh fails (up to `lapiStreamTimeout`), unknown clients pass. With [`lapiStreamStartupWaitSeconds`](configuration.md#lapistreamstartupwaitseconds), Traefik serves no route until the first refresh succeeds or that time runs out; then the stream is unhealthy, unless `lapiUpdateMaxFailure` is `-1`. See [Wait for the decisions at startup](how-to/wait-for-decisions-at-startup.md).
 
 **`live`.** Each new client is looked up in LAPI on its request, and the answer is cached for [`lapiDefaultDecisionSeconds`](configuration.md#lapidefaultdecisionseconds) (default 60).
 

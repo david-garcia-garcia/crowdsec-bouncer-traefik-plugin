@@ -111,6 +111,7 @@ nav:
       - how-to/behind-proxy.md
       - how-to/trusted-ips.md
       - how-to/crowdsec-down.md
+      - how-to/wait-for-decisions-at-startup.md
       - how-to/captcha-off-api-routes.md
       - how-to/community-ban-as-captcha.md
       - how-to/country-or-asn.md

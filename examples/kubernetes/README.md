@@ -52,6 +52,8 @@ helm upgrade --install traefik traefik/traefik --version 43.3.1 \
 kubectl -n traefik rollout status deployment/traefik
 ```
 
+To keep a pod out of the Service until the decisions are loaded, see [Wait for the decisions at startup](../../docs/how-to/wait-for-decisions-at-startup.md#kubernetes-probes).
+
 What `traefik/values.yml` sets:
 
 - `experimental.plugins` downloads the plugin from the Traefik plugin catalog when Traefik starts.

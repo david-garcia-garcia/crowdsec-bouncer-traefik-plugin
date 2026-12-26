@@ -333,6 +333,10 @@ func Test_ValidateParams(t *testing.T) { //nolint:maintidx
 	cfgRemediationHigh.BouncerRemediationStatusCode = 600
 	cfgUpdateMaxFailureNegOne := getMinimalConfig()
 	cfgUpdateMaxFailureNegOne.LapiUpdateMaxFailure = -1
+	cfgStartupWaitNegative := getMinimalConfig()
+	cfgStartupWaitNegative.LapiStreamStartupWaitSeconds = -1
+	cfgStartupWait := getMinimalConfig()
+	cfgStartupWait.LapiStreamStartupWaitSeconds = 30
 	cfgEmptyBypass := getMinimalConfig()
 	cfgEmptyRule := getMinimalConfig()
 	cfgEmptyRule.BouncerActionRules = []httprule.ActionRule{{Name: "x", Action: []string{httprule.ActionBypass}}}
@@ -467,6 +471,8 @@ func Test_ValidateParams(t *testing.T) { //nolint:maintidx
 		{name: "BouncerRemediationStatusCode below 100", args: args{config: cfgRemediationLow}, wantErr: true},
 		{name: "BouncerRemediationStatusCode 600 or above", args: args{config: cfgRemediationHigh}, wantErr: true},
 		{name: "LapiUpdateMaxFailure -1 accepted", args: args{config: cfgUpdateMaxFailureNegOne}, wantErr: false},
+		{name: "LapiStreamStartupWaitSeconds negative rejected", args: args{config: cfgStartupWaitNegative}, wantErr: true},
+		{name: "LapiStreamStartupWaitSeconds accepted", args: args{config: cfgStartupWait}, wantErr: false},
 		{name: "Empty action lists pass", args: args{config: cfgEmptyBypass}, wantErr: false},
 		{name: "Fully empty action-rule predicates fail", args: args{config: cfgEmptyRule}, wantErr: true, wantErrContains: "BouncerActionRules"},
 		{name: "Match-everything AppSec method fails", args: args{config: cfgMatchEverythingMethod}, wantErr: true, wantErrContains: "BouncerActionRules"},

@@ -9,17 +9,17 @@
       "at": null
     },
     "explore": {
-      "work": false,
+      "work": true,
       "card": false,
       "at": null
     },
     "propose": {
-      "work": false,
+      "work": true,
       "card": false,
       "at": null
     },
     "implement": {
-      "work": false,
+      "work": true,
       "card": false,
       "at": null
     },

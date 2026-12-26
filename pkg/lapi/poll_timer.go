@@ -36,8 +36,8 @@ type pollTimer struct {
 	stopped  bool
 	name     string
 	log      *slog.Logger
-	interval time.Duration // wait after a work call that succeeded
-	retry    time.Duration // wait after a work call that failed
+	interval time.Duration        // wait after a work call that succeeded
+	retry    func() time.Duration // wait after a work call that failed, asked after each failure
 }
 
 // failedPollRetry caps the wait after a poll that did not succeed. The next try is this long
@@ -53,17 +53,16 @@ func startPollTimer(name string, intervalSeconds int64, log *slog.Logger, work f
 
 // startPollTimerEvery is startPollTimer with a Duration, so tests can use sub-second intervals.
 func startPollTimerEvery(name string, interval time.Duration, log *slog.Logger, work func()) *pollTimer {
-	return startPollLoop(name, interval, interval, interval, log, func() bool {
+	return startPollLoop(name, interval, interval, func() time.Duration { return interval }, log, func() bool {
 		work()
 		return true
 	})
 }
 
 // startRetryPollTimer runs work now, then every intervalSeconds after a run that reports success,
-// and failedPollRetry (or one interval if shorter) after a run that reports failure.
-func startRetryPollTimer(name string, intervalSeconds int64, log *slog.Logger, work func() bool) *pollTimer {
-	interval := time.Duration(intervalSeconds) * time.Second
-	return startPollLoop(name, 0, interval, failedPollDelay(interval), log, work)
+// and what retry returns after a run that reports failure.
+func startRetryPollTimer(name string, intervalSeconds int64, log *slog.Logger, work func() bool, retry func() time.Duration) *pollTimer {
+	return startPollLoop(name, 0, time.Duration(intervalSeconds)*time.Second, retry, log, work)
 }
 
 // failedPollDelay is the wait after a failed poll: failedPollRetry, or interval if shorter.
@@ -76,7 +75,7 @@ func failedPollDelay(interval time.Duration) time.Duration {
 
 // startPollLoop runs work first after first, then re-arms interval after a successful work and
 // retry after a failed one.
-func startPollLoop(name string, first, interval, retry time.Duration, log *slog.Logger, work func() bool) *pollTimer {
+func startPollLoop(name string, first, interval time.Duration, retry func() time.Duration, log *slog.Logger, work func() bool) *pollTimer {
 	poll := &pollTimer{name: name, log: log, interval: interval, retry: retry}
 	log.Debug("ticker:started", "name", name, "interval", int64(interval/time.Second))
 	// Hold mu so a first fire cannot read timer before it is assigned.
@@ -96,7 +95,7 @@ func (p *pollTimer) fire(work func() bool) {
 	}
 	next := p.interval
 	if !work() {
-		next = p.retry
+		next = p.retry()
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()

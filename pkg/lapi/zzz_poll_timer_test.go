@@ -246,7 +246,7 @@ func waitAtLeast(counter *int64, want int64) {
 // interval instead of the retry, or if a successful one does not go back to the interval.
 func Test_pollLoop_failedWorkRetriesThenSucceedsAtInterval(t *testing.T) {
 	var runs int64
-	poll := startPollLoop("test", 0, time.Hour, time.Millisecond, discardLoggerForTest(), func() bool {
+	poll := startPollLoop("test", 0, time.Hour, func() time.Duration { return time.Millisecond }, discardLoggerForTest(), func() bool {
 		return atomic.AddInt64(&runs, 1) >= 3
 	})
 	t.Cleanup(poll.stop)
@@ -265,11 +265,11 @@ func Test_startRetryPollTimer_firstPollRunsNow(t *testing.T) {
 	poll := startRetryPollTimer("test", 3600, discardLoggerForTest(), func() bool {
 		atomic.AddInt64(&runs, 1)
 		return true
-	})
+	}, func() time.Duration { return failedPollRetry })
 	t.Cleanup(poll.stop)
 	waitPollRuns(t, &runs, 1)
-	if poll.interval != time.Hour || poll.retry != failedPollRetry {
-		t.Fatalf("interval=%s retry=%s, want 1h and %s", poll.interval, poll.retry, failedPollRetry)
+	if poll.interval != time.Hour || poll.retry() != failedPollRetry {
+		t.Fatalf("interval=%s retry=%s, want 1h and %s", poll.interval, poll.retry(), failedPollRetry)
 	}
 }
 

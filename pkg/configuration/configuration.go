@@ -211,6 +211,7 @@ type Config struct {
 	LapiScenariosNotContaining          []string                     `json:"lapiScenariosNotContaining,omitempty"`
 	LapiScheme                          string                       `json:"lapiScheme,omitempty"`
 	LapiStreamScopes                    []string                     `json:"lapiStreamScopes,omitempty"`
+	LapiStreamStartupWaitSeconds        int64                        `json:"lapiStreamStartupWaitSeconds,omitempty"`
 	LapiStreamTimeout                   string                       `json:"lapiStreamTimeout,omitempty"`
 	LapiTLSCertificateAuthority         string                       `json:"lapiTlsCertificateAuthority,omitempty"`
 	LapiTLSCertificateAuthorityFile     string                       `json:"lapiTlsCertificateAuthorityFile,omitempty"`
@@ -483,6 +484,7 @@ func New() *Config {
 		LapiScenariosNotContaining:          []string{},
 		LapiScheme:                          HTTP,
 		LapiStreamScopes:                    []string{},
+		LapiStreamStartupWaitSeconds:        0,
 		LapiStreamTimeout:                   DefaultLapiStreamTimeout,
 		LapiTLSInsecureVerify:               false,
 		LapiUnhealthyBackOffPeriodSecs:      DefaultLapiUnhealthyBackOffPeriodSecs,
@@ -1212,6 +1214,7 @@ func validateParamsRequired(config *Config) error {
 	requiredInt0 := map[string]int64{
 		"AppsecUnhealthyBackOffPeriodSecs": config.AppsecUnhealthyBackOffPeriodSecs,
 		"LapiMetricsUpdateIntervalSeconds": config.LapiMetricsUpdateIntervalSeconds,
+		"LapiStreamStartupWaitSeconds":     config.LapiStreamStartupWaitSeconds,
 		"LapiUnhealthyBackOffPeriodSecs":   config.LapiUnhealthyBackOffPeriodSecs,
 		"ModsecUnhealthyBackOffPeriodSecs": config.ModsecUnhealthyBackOffPeriodSecs,
 		"ReclaimGraceSeconds":              config.ReclaimGraceSeconds,

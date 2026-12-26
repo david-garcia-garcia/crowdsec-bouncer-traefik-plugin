@@ -24,6 +24,8 @@ const (
 	MsgConnectionClosed   = "crowdsec lapi instance closed"
 	MsgStreamUnhealthy    = "crowdsec stream became unhealthy"
 	MsgStreamHealthy      = "crowdsec stream became healthy"
+	// MsgStartupWaitTimedOut is the WARN line when lapiStreamStartupWaitSeconds ends without a stream sync.
+	MsgStartupWaitTimedOut = "crowdsec stream startup wait timed out"
 	// MsgBackoffStarted is the WARN line when the live/none admission gate starts skipping LAPI.
 	MsgBackoffStarted = "crowdsec lapi backoff started"
 	// MsgBackoffEnded is the INFO line when a live/none LAPI probe succeeds after a backoff.
@@ -93,6 +95,7 @@ type Client struct {
 	isCrowdsecStreamHealthy int64
 	updateFailure           int64
 	streamTimer             *pollTimer
+	startup                 *startupWait // set before the first poll, then read-only; nil without a wait
 	metricsTimer            *pollTimer
 	metricsReporter         *MetricsReporter
 	streamFetches           int64
@@ -272,6 +275,7 @@ func (c *Client) Close() {
 	}
 	c.closed = true
 	c.sleeping = false
+	c.startup.end(nil)
 	c.streamTimer.stop()
 	c.metricsTimer.stop()
 	c.streamTimer = nil
@@ -322,7 +326,7 @@ func (c *Client) Wake() {
 	resumeStream := c.crowdsecMode == configuration.StreamMode || c.crowdsecMode == configuration.AloneMode
 	if resumeStream && c.streamTimer == nil {
 		// The timer's first poll runs now.
-		c.streamTimer = startRetryPollTimer("stream", c.updateInterval, c.log, c.handleStreamTicker)
+		c.streamTimer = startRetryPollTimer("stream", c.updateInterval, c.log, c.handleStreamTicker, c.streamRetryDelay)
 	}
 	if c.metricsInterval > 0 && c.metricsTimer == nil {
 		c.metricsTimer = startPollTimer("metrics", c.metricsInterval, c.log, func() {
