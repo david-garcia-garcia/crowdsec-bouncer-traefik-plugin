@@ -111,6 +111,35 @@ func TestServeHTTP_appsecFailureDropCountsUnderFailureOrigin(t *testing.T) {
 	}
 }
 
+// TestServeHTTP_wafFailureCaptchaDowngradeNamesItsLeg proves the ban page of a failure-action captcha
+// that has no usable captcha client gets the failing leg as RemediationReason, not LAPI.
+func TestServeHTTP_wafFailureCaptchaDowngradeNamesItsLeg(t *testing.T) {
+	for _, tc := range []struct {
+		reason string
+		setup  func(*Bouncer)
+	}{
+		{configuration.ReasonAPPSEC, func(b *Bouncer) {
+			b.appsecFailureAction = configuration.FailureActionCaptcha
+			b.appsecLeg.subscribed = true
+		}},
+		{configuration.ReasonMODSEC, func(b *Bouncer) {
+			b.modsecFailureAction = configuration.FailureActionCaptcha
+			b.modsecLeg.subscribed = true
+		}},
+	} {
+		// The leg is subscribed with no published client, so its failure action applies.
+		b, _ := testModsecBouncer(t, configuration.FailureActionPassthrough, nil)
+		tc.setup(b)
+		rw := serveModsecAfterLAPI(b, "/")
+		if rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "a=ban,r=captcha-downgrade" {
+			t.Fatalf("%s: status=%d header=%q want 403 a=ban,r=captcha-downgrade", tc.reason, rw.Code, rw.Header().Get("X-Remediation"))
+		}
+		if body := rw.Body.String(); body != "banned "+tc.reason {
+			t.Fatalf("body=%q want RemediationReason %s", body, tc.reason)
+		}
+	}
+}
+
 // TestServeModSecAmbiguousPathStillInspects mirrors TestServeAppSecAmbiguousPathStillQueriesAppsec:
 // a bypassModsec path rule skips nothing on a path with more than one reading.
 func TestServeModSecAmbiguousPathStillInspects(t *testing.T) {

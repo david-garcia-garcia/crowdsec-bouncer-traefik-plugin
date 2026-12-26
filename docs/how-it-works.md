@@ -20,7 +20,7 @@ A **leg** is one check that needs something outside Traefik: a CrowdSec service,
 | LAPI | CrowdSec decisions for the client IP, a range that contains it, or a mapped header scope (country, AS, …) | CrowdSec LAPI, or CAPI in `alone` mode, plus an optional Redis cache | [Concepts › Decisions](concepts.md#decisions), [LAPI modes](concepts.md#lapi-modes) |
 | Rate limit | How many requests a client, a token or a tenant sent to the route | Redis | [Rate limit](rate-limit.md) |
 | AppSec | The request itself, with CrowdSec's WAF | CrowdSec AppSec | [Concepts › AppSec](concepts.md#appsec) |
-| ModSec | The request itself, with OWASP CRS | A ModSecurity CRS sidecar | [ModSecurity (OWASP CRS)](modsecurity.md) |
+| ModSec | The request itself, with OWASP CRS | A CRS sidecar running ModSecurity or Coraza | [ModSecurity (OWASP CRS)](modsecurity.md) |
 | Captcha | Whether the visitor solved a captcha | The captcha provider (hCaptcha, Turnstile, …) | [Concepts › Remediation](concepts.md#remediation) |
 
 The captcha is not a step of its own. It is how the other legs, and `captcha` action rules, serve a captcha: a CrowdSec captcha decision, a `captcha` rate-limit bucket, an AppSec `captcha` answer, or a failure action set to `captcha`.

@@ -613,6 +613,25 @@ services:
     labels:
       - "traefik.enable=false"
 
+  # The Caddy flavour (Coraza) for modsec_engines.Tests.ps1. Like waf-nginx, it mounts the example's file.
+  waf-coraza:
+    image: ghcr.io/coreruleset/coraza-crs:4.25.3-caddy-alpine-202612230412
+    container_name: "waf-coraza-test"
+    restart: unless-stopped
+    environment:
+      - BLOCKING_PARANOIA=1
+      - ANOMALY_INBOUND=5
+      - ANOMALY_OUTBOUND=4
+      - CORAZA_RULE_ENGINE=On
+      - CORAZA_REQ_BODY_LIMIT=10485760
+      - CORAZA_REQ_BODY_NOFILES_LIMIT=1048576
+      - CORAZA_RESP_BODY_ACCESS=Off
+      - CORAZA_AUDIT_ENGINE=Off
+    volumes:
+      - ../../../../examples/modsecurity/crs-caddy/Caddyfile:/config/caddy/Caddyfile:ro
+    labels:
+      - "traefik.enable=false"
+
   # Second CRS sidecar for the ModSec backoff lifecycle: waf_backoff.Tests.ps1 stops and
   # starts it to simulate a sidecar outage. Same image and inspect-only overlay as waf.
   waf-flaky:

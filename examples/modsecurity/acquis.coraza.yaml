@@ -1,0 +1,23 @@
+# Traefik access logs: CrowdSec's usual HTTP scenarios.
+filenames:
+  - /var/log/traefik/access.log
+labels:
+  type: traefik
+
+---
+# AppSec listener the plugin queries (appsecHost: crowdsec:7422).
+listen_addr: 0.0.0.0:7422
+appsec_config: crowdsecurity/appsec-default
+name: appsec
+source: appsec
+labels:
+  type: appsec
+
+---
+# The Coraza sidecar's log: one JSON line per rule hit, with rule id, message, URI, and client IP.
+# barnoux/caddy-coraza parses it (type: caddy) and bans an IP whose request CRS blocked.
+source: docker
+container_name:
+  - waf
+labels:
+  type: caddy
