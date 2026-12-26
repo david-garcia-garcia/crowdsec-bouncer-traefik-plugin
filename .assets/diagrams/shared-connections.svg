@@ -1,0 +1,180 @@
+<svg class="shc" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 420" width="760" height="420" role="img" aria-labelledby="shc-t shc-d" data-scenes="[{&quot;label&quot;:&quot;/api&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;The router /api names the connections called shared: one to LAPI and one to AppSec, both on engine A.&quot;},{&quot;label&quot;:&quot;/admin&quot;,&quot;at&quot;:6.31,&quot;caption&quot;:&quot;The router /admin names the same two. It opens nothing new, and it can still have its own rules, ban page and outage behavior.&quot;},{&quot;label&quot;:&quot;/tenant-b&quot;,&quot;at&quot;:13.81,&quot;caption&quot;:&quot;The router /tenant-b names another LAPI connection, which goes to engine B. The decisions of the two engines do not mix.&quot;}]">
+<title id="shc-t">Routers that share connections to CrowdSec</title>
+<desc id="shc-d">The router /api names the connections called shared: one to LAPI and one to AppSec, both on engine A. The router /admin names the same two. It opens nothing new, and it can still have its own rules, ban page and outage behavior. The router /tenant-b names another LAPI connection, which goes to engine B. The decisions of the two engines do not mix.</desc>
+<style>
+.shc{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+@media (prefers-color-scheme:dark){.shc{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}}
+[data-md-color-scheme=default] .shc{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5}
+[data-md-color-scheme=slate] .shc{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}
+.shc-bg{fill:var(--a-bg);stroke:var(--a-border)}
+.shc-frame{fill:var(--a-frame);stroke:var(--a-border);stroke-width:1.5}
+.shc-frame.shc-plugin{fill:var(--a-plugin);stroke:var(--a-main);stroke-width:2}
+.shc-title{fill:var(--a-muted);font-size:13px;font-weight:600}.shc-title.shc-plugin{fill:var(--a-main)}
+.shc-node{fill:var(--a-node);stroke:var(--a-edge);stroke-width:1.5}
+.shc-node.shc-log{fill:var(--a-log-bg);stroke:var(--a-log);stroke-width:2}
+.shc-name{fill:var(--a-text);font-size:14.5px;font-weight:600;text-anchor:middle}
+.shc-sub{fill:var(--a-muted);font-size:12px;text-anchor:middle}
+.shc-edge{fill:none;stroke:var(--a-edge);stroke-width:1.8}
+.shc-edge.shc-call{stroke-dasharray:5 4}
+.shc-edge.shc-log{stroke:var(--a-log);stroke-width:2.4;stroke-dasharray:1 6;stroke-linecap:round}
+.shc-edge.shc-decision{stroke:var(--a-bad);stroke-width:2}
+.shc-label{fill:var(--a-muted);font-size:12.5px}
+.shc-label.shc-log{fill:var(--a-log);font-weight:600}.shc-label.shc-decision{fill:var(--a-bad);font-weight:600}
+.shc-head-edge{fill:var(--a-edge)}.shc-head-log{fill:var(--a-log)}.shc-head-decision{fill:var(--a-bad)}
+.shc-slot{fill:var(--a-node);stroke:var(--a-bad);stroke-width:1.2}
+.shc-badge{fill:var(--a-on);font-size:13px;font-weight:700;text-anchor:middle}
+.shc-caption{fill:var(--a-text);font-size:17px;font-weight:600;text-anchor:middle}
+.shc-glow{fill-opacity:.13;stroke-width:3}.shc-trail{fill:none;stroke-width:6;stroke-linecap:round}
+.shc-glow.shc-ok,.shc-dot.shc-ok{fill:var(--a-ok)}.shc-glow.shc-ok,.shc-trail.shc-ok{stroke:var(--a-ok)}
+.shc-glow.shc-bad,.shc-dot.shc-bad{fill:var(--a-bad)}.shc-glow.shc-bad,.shc-trail.shc-bad{stroke:var(--a-bad)}
+.shc-glow.shc-log,.shc-dot.shc-log{fill:var(--a-log)}.shc-glow.shc-log,.shc-trail.shc-log{stroke:var(--a-log)}
+.shc-glow.shc-info,.shc-dot.shc-info{fill:var(--a-info)}.shc-glow.shc-info,.shc-trail.shc-info{stroke:var(--a-info)}
+.shc-anim{opacity:0;animation:21.02s linear infinite}.shc-still{opacity:0}
+@media (prefers-reduced-motion:reduce){.shc .shc-anim{animation:none}.shc-still{opacity:1}}
+.shc .shc-0{animation-name:shc-0}@keyframes shc-0{0%{opacity:0}2.331%{opacity:0}2.378%{opacity:1;transform:translate(190px,90px)}4.043%{opacity:1;transform:translate(330px,90px)}4.091%{opacity:0}100%{opacity:0}}
+.shc .shc-1{animation-name:shc-1}@keyframes shc-1{0%{opacity:0}2.331%{opacity:0}2.378%{opacity:0.5;stroke-dashoffset:60}4.757%{opacity:0.5;stroke-dashoffset:-140}4.804%{opacity:0}100%{opacity:0}}
+.shc .shc-2{animation-name:shc-2}@keyframes shc-2{0%{opacity:0}3.995%{opacity:0}4.043%{opacity:1;transform:translate(510px,96px)}5.708%{opacity:1;transform:translate(600px,130px)}5.755%{opacity:0}100%{opacity:0}}
+.shc .shc-3{animation-name:shc-3}@keyframes shc-3{0%{opacity:0}3.995%{opacity:0}4.043%{opacity:0.5;stroke-dashoffset:48}6.54%{opacity:0.5;stroke-dashoffset:-96}6.588%{opacity:0}100%{opacity:0}}
+.shc .shc-4{animation-name:shc-4}@keyframes shc-4{0%{opacity:0}5.66%{opacity:0}5.708%{opacity:1;transform:translate(600px,130px)}7.373%{opacity:1;transform:translate(510px,96px)}7.42%{opacity:0}100%{opacity:0}}
+.shc .shc-5{animation-name:shc-5}@keyframes shc-5{0%{opacity:0}5.66%{opacity:0}5.708%{opacity:0.5;stroke-dashoffset:48}8.205%{opacity:0.5;stroke-dashoffset:-96}8.253%{opacity:0}100%{opacity:0}}
+.shc .shc-6{animation-name:shc-6}@keyframes shc-6{0%{opacity:0}7.325%{opacity:0}7.373%{opacity:1;transform:translate(330px,90px)}9.037%{opacity:1;transform:translate(190px,90px)}9.085%{opacity:0}100%{opacity:0}}
+.shc .shc-7{animation-name:shc-7}@keyframes shc-7{0%{opacity:0}7.325%{opacity:0}7.373%{opacity:0.5;stroke-dashoffset:60}9.751%{opacity:0.5;stroke-dashoffset:-140}9.798%{opacity:0}100%{opacity:0}}
+.shc .shc-8{animation-name:shc-8}@keyframes shc-8{0%{opacity:0}8.99%{opacity:0}9.037%{opacity:1;transform:translate(190px,106px)}10.759%{opacity:1;transform:translate(330px,174px)}10.807%{opacity:0}100%{opacity:0}}
+.shc .shc-9{animation-name:shc-9}@keyframes shc-9{0%{opacity:0}8.99%{opacity:0}9.037%{opacity:0.5;stroke-dashoffset:60}11.423%{opacity:0.5;stroke-dashoffset:-156}11.47%{opacity:0}100%{opacity:0}}
+.shc .shc-10{animation-name:shc-10}@keyframes shc-10{0%{opacity:0}10.711%{opacity:0}10.759%{opacity:1;transform:translate(510px,182px)}12.424%{opacity:1;transform:translate(600px,148px)}12.471%{opacity:0}100%{opacity:0}}
+.shc .shc-11{animation-name:shc-11}@keyframes shc-11{0%{opacity:0}10.711%{opacity:0}10.759%{opacity:0.5;stroke-dashoffset:48}13.256%{opacity:0.5;stroke-dashoffset:-96}13.304%{opacity:0}100%{opacity:0}}
+.shc .shc-12{animation-name:shc-12}@keyframes shc-12{0%{opacity:0}12.376%{opacity:0}12.424%{opacity:1;transform:translate(600px,148px)}14.089%{opacity:1;transform:translate(510px,182px)}14.136%{opacity:0}100%{opacity:0}}
+.shc .shc-13{animation-name:shc-13}@keyframes shc-13{0%{opacity:0}12.376%{opacity:0}12.424%{opacity:0.5;stroke-dashoffset:48}14.921%{opacity:0.5;stroke-dashoffset:-96}14.969%{opacity:0}100%{opacity:0}}
+.shc .shc-14{animation-name:shc-14}@keyframes shc-14{0%{opacity:0}14.041%{opacity:0}14.089%{opacity:1;transform:translate(330px,174px)}15.81%{opacity:1;transform:translate(190px,106px)}15.858%{opacity:0}100%{opacity:0}}
+.shc .shc-15{animation-name:shc-15}@keyframes shc-15{0%{opacity:0}14.041%{opacity:0}14.089%{opacity:0.5;stroke-dashoffset:60}16.474%{opacity:0.5;stroke-dashoffset:-156}16.521%{opacity:0}100%{opacity:0}}
+.shc .shc-16{animation-name:shc-16}@keyframes shc-16{0%{opacity:0}2.14%{opacity:0}3.092%{opacity:1}29.06%{opacity:1}30.011%{opacity:0}100%{opacity:0}}
+.shc .shc-17{animation-name:shc-17}@keyframes shc-17{0%{opacity:0}3.805%{opacity:0}4.757%{opacity:1}29.06%{opacity:1}30.011%{opacity:0}100%{opacity:0}}
+.shc .shc-18{animation-name:shc-18}@keyframes shc-18{0%{opacity:0}5.47%{opacity:0}6.421%{opacity:1}29.06%{opacity:1}30.011%{opacity:0}100%{opacity:0}}
+.shc .shc-19{animation-name:shc-19}@keyframes shc-19{0%{opacity:0}10.521%{opacity:0}11.472%{opacity:1}29.06%{opacity:1}30.011%{opacity:0}100%{opacity:0}}
+.shc .shc-20{animation-name:shc-20}@keyframes shc-20{0%{opacity:0}0.951%{opacity:1}29.06%{opacity:1}30.011%{opacity:0}100%{opacity:0}}
+.shc .shc-21{animation-name:shc-21}@keyframes shc-21{0%{opacity:0}32.342%{opacity:0}32.39%{opacity:1;transform:translate(190px,174px)}34.111%{opacity:1;transform:translate(330px,106px)}34.159%{opacity:0}100%{opacity:0}}
+.shc .shc-22{animation-name:shc-22}@keyframes shc-22{0%{opacity:0}32.342%{opacity:0}32.39%{opacity:0.5;stroke-dashoffset:60}34.775%{opacity:0.5;stroke-dashoffset:-156}34.822%{opacity:0}100%{opacity:0}}
+.shc .shc-23{animation-name:shc-23}@keyframes shc-23{0%{opacity:0}34.064%{opacity:0}34.111%{opacity:1;transform:translate(510px,96px)}35.776%{opacity:1;transform:translate(600px,130px)}35.824%{opacity:0}100%{opacity:0}}
+.shc .shc-24{animation-name:shc-24}@keyframes shc-24{0%{opacity:0}34.064%{opacity:0}34.111%{opacity:0.5;stroke-dashoffset:48}36.608%{opacity:0.5;stroke-dashoffset:-96}36.656%{opacity:0}100%{opacity:0}}
+.shc .shc-25{animation-name:shc-25}@keyframes shc-25{0%{opacity:0}35.728%{opacity:0}35.776%{opacity:1;transform:translate(600px,130px)}37.441%{opacity:1;transform:translate(510px,96px)}37.488%{opacity:0}100%{opacity:0}}
+.shc .shc-26{animation-name:shc-26}@keyframes shc-26{0%{opacity:0}35.728%{opacity:0}35.776%{opacity:0.5;stroke-dashoffset:48}38.273%{opacity:0.5;stroke-dashoffset:-96}38.321%{opacity:0}100%{opacity:0}}
+.shc .shc-27{animation-name:shc-27}@keyframes shc-27{0%{opacity:0}37.393%{opacity:0}37.441%{opacity:1;transform:translate(330px,106px)}39.162%{opacity:1;transform:translate(190px,174px)}39.21%{opacity:0}100%{opacity:0}}
+.shc .shc-28{animation-name:shc-28}@keyframes shc-28{0%{opacity:0}37.393%{opacity:0}37.441%{opacity:0.5;stroke-dashoffset:60}39.826%{opacity:0.5;stroke-dashoffset:-156}39.874%{opacity:0}100%{opacity:0}}
+.shc .shc-29{animation-name:shc-29}@keyframes shc-29{0%{opacity:0}39.115%{opacity:0}39.162%{opacity:1;transform:translate(190px,190px)}40.827%{opacity:1;transform:translate(330px,190px)}40.875%{opacity:0}100%{opacity:0}}
+.shc .shc-30{animation-name:shc-30}@keyframes shc-30{0%{opacity:0}39.115%{opacity:0}39.162%{opacity:0.5;stroke-dashoffset:60}41.541%{opacity:0.5;stroke-dashoffset:-140}41.588%{opacity:0}100%{opacity:0}}
+.shc .shc-31{animation-name:shc-31}@keyframes shc-31{0%{opacity:0}40.78%{opacity:0}40.827%{opacity:1;transform:translate(510px,182px)}42.492%{opacity:1;transform:translate(600px,148px)}42.54%{opacity:0}100%{opacity:0}}
+.shc .shc-32{animation-name:shc-32}@keyframes shc-32{0%{opacity:0}40.78%{opacity:0}40.827%{opacity:0.5;stroke-dashoffset:48}43.324%{opacity:0.5;stroke-dashoffset:-96}43.372%{opacity:0}100%{opacity:0}}
+.shc .shc-33{animation-name:shc-33}@keyframes shc-33{0%{opacity:0}42.444%{opacity:0}42.492%{opacity:1;transform:translate(600px,148px)}44.157%{opacity:1;transform:translate(510px,182px)}44.204%{opacity:0}100%{opacity:0}}
+.shc .shc-34{animation-name:shc-34}@keyframes shc-34{0%{opacity:0}42.444%{opacity:0}42.492%{opacity:0.5;stroke-dashoffset:48}44.989%{opacity:0.5;stroke-dashoffset:-96}45.037%{opacity:0}100%{opacity:0}}
+.shc .shc-35{animation-name:shc-35}@keyframes shc-35{0%{opacity:0}44.109%{opacity:0}44.157%{opacity:1;transform:translate(330px,190px)}45.822%{opacity:1;transform:translate(190px,190px)}45.869%{opacity:0}100%{opacity:0}}
+.shc .shc-36{animation-name:shc-36}@keyframes shc-36{0%{opacity:0}44.109%{opacity:0}44.157%{opacity:0.5;stroke-dashoffset:60}46.535%{opacity:0.5;stroke-dashoffset:-140}46.583%{opacity:0}100%{opacity:0}}
+.shc .shc-37{animation-name:shc-37}@keyframes shc-37{0%{opacity:0}32.152%{opacity:0}33.103%{opacity:1}64.734%{opacity:1}65.685%{opacity:0}100%{opacity:0}}
+.shc .shc-38{animation-name:shc-38}@keyframes shc-38{0%{opacity:0}33.873%{opacity:0}34.825%{opacity:1}64.734%{opacity:1}65.685%{opacity:0}100%{opacity:0}}
+.shc .shc-39{animation-name:shc-39}@keyframes shc-39{0%{opacity:0}35.538%{opacity:0}36.489%{opacity:1}64.734%{opacity:1}65.685%{opacity:0}100%{opacity:0}}
+.shc .shc-40{animation-name:shc-40}@keyframes shc-40{0%{opacity:0}40.589%{opacity:0}41.541%{opacity:1}64.734%{opacity:1}65.685%{opacity:0}100%{opacity:0}}
+.shc .shc-41{animation-name:shc-41}@keyframes shc-41{0%{opacity:0}30.011%{opacity:0}30.963%{opacity:1}64.734%{opacity:1}65.685%{opacity:0}100%{opacity:0}}
+.shc .shc-42{animation-name:shc-42}@keyframes shc-42{0%{opacity:0}68.016%{opacity:0}68.063%{opacity:1;transform:translate(190px,288px)}69.728%{opacity:1;transform:translate(330px,288px)}69.776%{opacity:0}100%{opacity:0}}
+.shc .shc-43{animation-name:shc-43}@keyframes shc-43{0%{opacity:0}68.016%{opacity:0}68.063%{opacity:0.5;stroke-dashoffset:60}70.442%{opacity:0.5;stroke-dashoffset:-140}70.489%{opacity:0}100%{opacity:0}}
+.shc .shc-44{animation-name:shc-44}@keyframes shc-44{0%{opacity:0}69.681%{opacity:0}69.728%{opacity:1;transform:translate(510px,288px)}71.393%{opacity:1;transform:translate(600px,288px)}71.441%{opacity:0}100%{opacity:0}}
+.shc .shc-45{animation-name:shc-45}@keyframes shc-45{0%{opacity:0}69.681%{opacity:0}69.728%{opacity:0.5;stroke-dashoffset:45}72.225%{opacity:0.5;stroke-dashoffset:-90}72.273%{opacity:0}100%{opacity:0}}
+.shc .shc-46{animation-name:shc-46}@keyframes shc-46{0%{opacity:0}71.345%{opacity:0}71.393%{opacity:1;transform:translate(600px,288px)}73.058%{opacity:1;transform:translate(510px,288px)}73.105%{opacity:0}100%{opacity:0}}
+.shc .shc-47{animation-name:shc-47}@keyframes shc-47{0%{opacity:0}71.345%{opacity:0}71.393%{opacity:0.5;stroke-dashoffset:45}73.89%{opacity:0.5;stroke-dashoffset:-90}73.938%{opacity:0}100%{opacity:0}}
+.shc .shc-48{animation-name:shc-48}@keyframes shc-48{0%{opacity:0}73.01%{opacity:0}73.058%{opacity:1;transform:translate(330px,288px)}74.723%{opacity:1;transform:translate(190px,288px)}74.77%{opacity:0}100%{opacity:0}}
+.shc .shc-49{animation-name:shc-49}@keyframes shc-49{0%{opacity:0}73.01%{opacity:0}73.058%{opacity:0.5;stroke-dashoffset:60}75.436%{opacity:0.5;stroke-dashoffset:-140}75.484%{opacity:0}100%{opacity:0}}
+.shc .shc-50{animation-name:shc-50}@keyframes shc-50{0%{opacity:0}67.826%{opacity:0}68.777%{opacity:1}99.049%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.shc .shc-51{animation-name:shc-51}@keyframes shc-51{0%{opacity:0}69.49%{opacity:0}70.442%{opacity:1}99.049%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.shc .shc-52{animation-name:shc-52}@keyframes shc-52{0%{opacity:0}71.155%{opacity:0}72.106%{opacity:1}99.049%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.shc .shc-53{animation-name:shc-53}@keyframes shc-53{0%{opacity:0}65.685%{opacity:0}66.636%{opacity:1}99.049%{opacity:1}100%{opacity:0}100%{opacity:0}}
+</style>
+<defs><marker id="shc-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="shc-head-edge" d="M0 0L10 5L0 10z"/></marker><marker id="shc-log" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="shc-head-log" d="M0 0L10 5L0 10z"/></marker><marker id="shc-decision" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="shc-head-decision" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="shc-bg" x="0.5" y="0.5" width="759" height="419" rx="14"/>
+<rect class="shc-frame" x="20" y="24" width="510" height="314" rx="14"/>
+<text class="shc-title" x="36" y="46">One Traefik process</text>
+<path class="shc-edge shc-call" d="M190 90L330 90" marker-start="url(#shc-edge)" marker-end="url(#shc-edge)"/>
+<path class="shc-edge shc-call" d="M190 106L330 174" marker-start="url(#shc-edge)" marker-end="url(#shc-edge)"/>
+<path class="shc-edge shc-call" d="M190 174L330 106" marker-start="url(#shc-edge)" marker-end="url(#shc-edge)"/>
+<path class="shc-edge shc-call" d="M190 190L330 190" marker-start="url(#shc-edge)" marker-end="url(#shc-edge)"/>
+<path class="shc-edge shc-call" d="M190 288L330 288" marker-start="url(#shc-edge)" marker-end="url(#shc-edge)"/>
+<path class="shc-edge shc-call" d="M510 96L600 130" marker-start="url(#shc-edge)" marker-end="url(#shc-edge)"/>
+<path class="shc-edge shc-call" d="M510 182L600 148" marker-start="url(#shc-edge)" marker-end="url(#shc-edge)"/>
+<path class="shc-edge shc-call" d="M510 288L600 288" marker-start="url(#shc-edge)" marker-end="url(#shc-edge)"/>
+<path class="shc-trail shc-info shc-anim shc-1" d="M190 90L330 90" pathLength="140" stroke-dasharray="60 280"/>
+<path class="shc-trail shc-info shc-anim shc-3" d="M510 96L600 130" pathLength="96" stroke-dasharray="48 192"/>
+<path class="shc-trail shc-ok shc-anim shc-5" d="M600 130L510 96" pathLength="96" stroke-dasharray="48 192"/>
+<path class="shc-trail shc-ok shc-anim shc-7" d="M330 90L190 90" pathLength="140" stroke-dasharray="60 280"/>
+<path class="shc-trail shc-info shc-anim shc-9" d="M190 106L330 174" pathLength="156" stroke-dasharray="60 311"/>
+<path class="shc-trail shc-info shc-anim shc-11" d="M510 182L600 148" pathLength="96" stroke-dasharray="48 192"/>
+<path class="shc-trail shc-ok shc-anim shc-13" d="M600 148L510 182" pathLength="96" stroke-dasharray="48 192"/>
+<path class="shc-trail shc-ok shc-anim shc-15" d="M330 174L190 106" pathLength="156" stroke-dasharray="60 311"/>
+<path class="shc-trail shc-info shc-anim shc-22" d="M190 174L330 106" pathLength="156" stroke-dasharray="60 311"/>
+<path class="shc-trail shc-info shc-anim shc-24" d="M510 96L600 130" pathLength="96" stroke-dasharray="48 192"/>
+<path class="shc-trail shc-ok shc-anim shc-26" d="M600 130L510 96" pathLength="96" stroke-dasharray="48 192"/>
+<path class="shc-trail shc-ok shc-anim shc-28" d="M330 106L190 174" pathLength="156" stroke-dasharray="60 311"/>
+<path class="shc-trail shc-info shc-anim shc-30" d="M190 190L330 190" pathLength="140" stroke-dasharray="60 280"/>
+<path class="shc-trail shc-info shc-anim shc-32" d="M510 182L600 148" pathLength="96" stroke-dasharray="48 192"/>
+<path class="shc-trail shc-ok shc-anim shc-34" d="M600 148L510 182" pathLength="96" stroke-dasharray="48 192"/>
+<path class="shc-trail shc-ok shc-anim shc-36" d="M330 190L190 190" pathLength="140" stroke-dasharray="60 280"/>
+<path class="shc-trail shc-info shc-anim shc-43" d="M190 288L330 288" pathLength="140" stroke-dasharray="60 280"/>
+<path class="shc-trail shc-info shc-anim shc-45" d="M510 288L600 288" pathLength="90" stroke-dasharray="45 180"/>
+<path class="shc-trail shc-ok shc-anim shc-47" d="M600 288L510 288" pathLength="90" stroke-dasharray="45 180"/>
+<path class="shc-trail shc-ok shc-anim shc-49" d="M330 288L190 288" pathLength="140" stroke-dasharray="60 280"/>
+<rect class="shc-node" x="40" y="70" width="150" height="52" rx="10"/>
+<text class="shc-name" x="115" y="93">/api</text>
+<text class="shc-sub" x="115" y="110">bouncer</text>
+<rect class="shc-node" x="40" y="156" width="150" height="52" rx="10"/>
+<text class="shc-name" x="115" y="179">/admin</text>
+<text class="shc-sub" x="115" y="196">bouncer</text>
+<rect class="shc-node" x="40" y="262" width="150" height="52" rx="10"/>
+<text class="shc-name" x="115" y="285">/tenant-b</text>
+<text class="shc-sub" x="115" y="302">bouncer</text>
+<rect class="shc-node" x="330" y="70" width="180" height="52" rx="10"/>
+<text class="shc-name" x="420" y="93">LAPI client</text>
+<text class="shc-sub" x="420" y="110">name: shared</text>
+<rect class="shc-node" x="330" y="156" width="180" height="52" rx="10"/>
+<text class="shc-name" x="420" y="179">AppSec client</text>
+<text class="shc-sub" x="420" y="196">name: shared</text>
+<rect class="shc-node" x="330" y="262" width="180" height="52" rx="10"/>
+<text class="shc-name" x="420" y="285">LAPI client</text>
+<text class="shc-sub" x="420" y="302">name: tenant-b</text>
+<rect class="shc-node" x="600" y="113" width="140" height="52" rx="10"/>
+<text class="shc-name" x="670" y="136">Engine A</text>
+<text class="shc-sub" x="670" y="153">CrowdSec</text>
+<rect class="shc-node" x="600" y="262" width="140" height="52" rx="10"/>
+<text class="shc-name" x="670" y="285">Engine B</text>
+<text class="shc-sub" x="670" y="302">CrowdSec</text>
+<circle class="shc-dot shc-info shc-anim shc-0" r="6.5"/>
+<circle class="shc-dot shc-info shc-anim shc-2" r="6.5"/>
+<circle class="shc-dot shc-ok shc-anim shc-4" r="6.5"/>
+<circle class="shc-dot shc-ok shc-anim shc-6" r="6.5"/>
+<circle class="shc-dot shc-info shc-anim shc-8" r="6.5"/>
+<circle class="shc-dot shc-info shc-anim shc-10" r="6.5"/>
+<circle class="shc-dot shc-ok shc-anim shc-12" r="6.5"/>
+<circle class="shc-dot shc-ok shc-anim shc-14" r="6.5"/>
+<rect class="shc-glow shc-info shc-anim shc-16" x="40" y="70" width="150" height="52" rx="10"/>
+<rect class="shc-glow shc-info shc-anim shc-17" x="330" y="70" width="180" height="52" rx="10"/>
+<rect class="shc-glow shc-ok shc-anim shc-18" x="600" y="113" width="140" height="52" rx="10"/>
+<rect class="shc-glow shc-info shc-anim shc-19" x="330" y="156" width="180" height="52" rx="10"/>
+<text class="shc-caption shc-anim shc-20"><tspan x="380" y="375">The router /api names the connections called shared: one to LAPI and one to</tspan><tspan x="380" y="397">AppSec, both on engine A.</tspan></text>
+<circle class="shc-dot shc-info shc-anim shc-21" r="6.5"/>
+<circle class="shc-dot shc-info shc-anim shc-23" r="6.5"/>
+<circle class="shc-dot shc-ok shc-anim shc-25" r="6.5"/>
+<circle class="shc-dot shc-ok shc-anim shc-27" r="6.5"/>
+<circle class="shc-dot shc-info shc-anim shc-29" r="6.5"/>
+<circle class="shc-dot shc-info shc-anim shc-31" r="6.5"/>
+<circle class="shc-dot shc-ok shc-anim shc-33" r="6.5"/>
+<circle class="shc-dot shc-ok shc-anim shc-35" r="6.5"/>
+<rect class="shc-glow shc-info shc-anim shc-37" x="40" y="156" width="150" height="52" rx="10"/>
+<rect class="shc-glow shc-info shc-anim shc-38" x="330" y="70" width="180" height="52" rx="10"/>
+<rect class="shc-glow shc-ok shc-anim shc-39" x="600" y="113" width="140" height="52" rx="10"/>
+<rect class="shc-glow shc-info shc-anim shc-40" x="330" y="156" width="180" height="52" rx="10"/>
+<text class="shc-caption shc-anim shc-41"><tspan x="380" y="375">The router /admin names the same two. It opens nothing new, and it can still</tspan><tspan x="380" y="397">have its own rules, ban page and outage behavior.</tspan></text>
+<circle class="shc-dot shc-info shc-anim shc-42" r="6.5"/>
+<circle class="shc-dot shc-info shc-anim shc-44" r="6.5"/>
+<circle class="shc-dot shc-ok shc-anim shc-46" r="6.5"/>
+<circle class="shc-dot shc-ok shc-anim shc-48" r="6.5"/>
+<rect class="shc-glow shc-info shc-anim shc-50" x="40" y="262" width="150" height="52" rx="10"/>
+<rect class="shc-glow shc-info shc-anim shc-51" x="330" y="262" width="180" height="52" rx="10"/>
+<rect class="shc-glow shc-ok shc-anim shc-52" x="600" y="262" width="140" height="52" rx="10"/>
+<text class="shc-caption shc-anim shc-53"><tspan x="380" y="375">The router /tenant-b names another LAPI connection, which goes to engine B.</tspan><tspan x="380" y="397">The decisions of the two engines do not mix.</tspan></text>
+<text class="shc-caption shc-still"><tspan x="380" y="375">Two routers share the connections to engine A, and a third one uses engine B,</tspan><tspan x="380" y="397">in one Traefik process.</tspan></text>
+</svg>

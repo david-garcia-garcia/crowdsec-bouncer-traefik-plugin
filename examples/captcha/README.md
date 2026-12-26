@@ -12,7 +12,7 @@ This example works with any of these providers. Create a site key and a secret k
  - [recaptcha](https://www.google.com/recaptcha/about/)
  - [turnstile](https://www.cloudflare.com/products/turnstile/)
 
-All supported providers are listed in [Remediation](../../docs/concepts.md#remediation). For a self-hosted one, see [examples/custom-captcha](../custom-captcha/README.md).
+All supported providers are listed in [Captcha](../../docs/captcha.md). For a self-hosted one, see [examples/custom-captcha](../custom-captcha/README.md).
 
 ```yaml
   labels:
@@ -111,58 +111,9 @@ docker compose -f examples/captcha/docker-compose.yml down -v
 
 ## Captcha Workflow
 
-> Context: The user has no decision attached to his IP
+What the visitor gets with no decision, with a captcha decision (before and after solving it), and with a ban decision attached to their IP. The solved captcha is remembered in a signed cookie, for `captchaGracePeriodSeconds`.
 
-```mermaid
-sequenceDiagram
-    participant User
-    participant TraefikPlugin
-    User->>TraefikPlugin: Can I access that webpage
-    create participant PluginCache
-    TraefikPlugin-->>PluginCache: Does the user IP has a crowdsec decision ?
-    destroy PluginCache
-    PluginCache-->>TraefikPlugin: Nothing, all good!
-    destroy TraefikPlugin
-    TraefikPlugin->>Webserver: Forwarding this HTTP Request from User
-    Webserver->>User: HTTP Response
-```
-
-> Context: The user has a captcha decision attached to his IP. The solved captcha is remembered in a signed cookie, for captchaGracePeriodSeconds
-
-```mermaid
-sequenceDiagram
-    participant User
-    participant TraefikPlugin
-    User->>TraefikPlugin: Can I access that webpage
-    create participant PluginCache
-    TraefikPlugin-->>PluginCache: Does the User IP has a Crowdsec Decision ?
-    PluginCache-->>TraefikPlugin: Yes a Captcha Decision
-    TraefikPlugin->>User: Please complete this captcha
-    User->>TraefikPlugin: Fine, done!
-    create participant ProviderCaptcha
-    TraefikPlugin-->>ProviderCaptcha: Is the validation OK ?
-    destroy ProviderCaptcha    
-    ProviderCaptcha-->>TraefikPlugin: Yes
-    TraefikPlugin->>User: Redirect to the same webpage, with the signed cookie
-    User->>TraefikPlugin: Can I access that webpage (with the cookie)
-    destroy TraefikPlugin
-    TraefikPlugin->>Webserver: Forwarding this HTTP Request from User
-    Webserver->>User: HTTP Response
-```
-
-> Context: The user has a ban decision attached to his IP
-
-```mermaid
-sequenceDiagram
-    participant User
-    participant TraefikPlugin
-    User->>TraefikPlugin: Can I access that webpage
-    create participant PluginCache
-    TraefikPlugin-->>PluginCache: Does the User IP has a Crowdsec Decision ?
-    destroy PluginCache
-    PluginCache-->>TraefikPlugin: Yes a ban Decision
-    TraefikPlugin->>User: No, HTTP 403
-```
+![Animated diagram. With no decision the request goes on. A captcha decision shows the captcha page. The visitor solves it, the plugin checks the answer with the provider, sets a signed cookie and redirects to the same URL. With the cookie the request goes on. A ban decision answers 403.](../../.assets/diagrams/captcha.svg)
 
 ## Captcha Configuration:
 

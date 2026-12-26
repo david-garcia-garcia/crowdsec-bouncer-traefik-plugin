@@ -1,0 +1,138 @@
+<svg class="mst" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 460" width="760" height="460" role="img" aria-labelledby="mst-t mst-d" data-scenes="[{&quot;label&quot;:&quot;Refresh&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;Every 60 seconds the plugin asks LAPI for the decisions and stores them. The first time it gets the full list, then only the changes.&quot;},{&quot;label&quot;:&quot;Ban in cache&quot;,&quot;at&quot;:7.83,&quot;caption&quot;:&quot;The plugin finds a ban for the IP in its cache and answers 403. The request does not wait for LAPI.&quot;},{&quot;label&quot;:&quot;No decision&quot;,&quot;at&quot;:14.05,&quot;caption&quot;:&quot;The cache has no decision for the IP, so the request goes on to the later checks and the application. LAPI is not called.&quot;}]">
+<title id="mst-t">How decisions reach the plugin in stream mode</title>
+<desc id="mst-d">Every 60 seconds the plugin asks LAPI for the decisions and stores them. The first time it gets the full list, then only the changes. The plugin finds a ban for the IP in its cache and answers 403. The request does not wait for LAPI. The cache has no decision for the IP, so the request goes on to the later checks and the application. LAPI is not called.</desc>
+<style>
+.mst{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+@media (prefers-color-scheme:dark){.mst{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}}
+[data-md-color-scheme=default] .mst{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5}
+[data-md-color-scheme=slate] .mst{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}
+.mst-bg{fill:var(--a-bg);stroke:var(--a-border)}
+.mst-frame{fill:var(--a-frame);stroke:var(--a-border);stroke-width:1.5}
+.mst-frame.mst-plugin{fill:var(--a-plugin);stroke:var(--a-main);stroke-width:2}
+.mst-title{fill:var(--a-muted);font-size:13px;font-weight:600}.mst-title.mst-plugin{fill:var(--a-main)}
+.mst-node{fill:var(--a-node);stroke:var(--a-edge);stroke-width:1.5}
+.mst-node.mst-log{fill:var(--a-log-bg);stroke:var(--a-log);stroke-width:2}
+.mst-name{fill:var(--a-text);font-size:14.5px;font-weight:600;text-anchor:middle}
+.mst-sub{fill:var(--a-muted);font-size:12px;text-anchor:middle}
+.mst-edge{fill:none;stroke:var(--a-edge);stroke-width:1.8}
+.mst-edge.mst-call{stroke-dasharray:5 4}
+.mst-edge.mst-log{stroke:var(--a-log);stroke-width:2.4;stroke-dasharray:1 6;stroke-linecap:round}
+.mst-edge.mst-decision{stroke:var(--a-bad);stroke-width:2}
+.mst-label{fill:var(--a-muted);font-size:12.5px}
+.mst-label.mst-log{fill:var(--a-log);font-weight:600}.mst-label.mst-decision{fill:var(--a-bad);font-weight:600}
+.mst-head-edge{fill:var(--a-edge)}.mst-head-log{fill:var(--a-log)}.mst-head-decision{fill:var(--a-bad)}
+.mst-slot{fill:var(--a-node);stroke:var(--a-bad);stroke-width:1.2}
+.mst-badge{fill:var(--a-on);font-size:13px;font-weight:700;text-anchor:middle}
+.mst-caption{fill:var(--a-text);font-size:17px;font-weight:600;text-anchor:middle}
+.mst-glow{fill-opacity:.13;stroke-width:3}.mst-trail{fill:none;stroke-width:6;stroke-linecap:round}
+.mst-glow.mst-ok,.mst-dot.mst-ok{fill:var(--a-ok)}.mst-glow.mst-ok,.mst-trail.mst-ok{stroke:var(--a-ok)}
+.mst-glow.mst-bad,.mst-dot.mst-bad{fill:var(--a-bad)}.mst-glow.mst-bad,.mst-trail.mst-bad{stroke:var(--a-bad)}
+.mst-glow.mst-log,.mst-dot.mst-log{fill:var(--a-log)}.mst-glow.mst-log,.mst-trail.mst-log{stroke:var(--a-log)}
+.mst-glow.mst-info,.mst-dot.mst-info{fill:var(--a-info)}.mst-glow.mst-info,.mst-trail.mst-info{stroke:var(--a-info)}
+.mst-anim{opacity:0;animation:21.31s linear infinite}.mst-still{opacity:0}
+@media (prefers-reduced-motion:reduce){.mst .mst-anim{animation:none}.mst-still{opacity:1}}
+.mst .mst-0{animation-name:mst-0}@keyframes mst-0{0%{opacity:0}2.299%{opacity:0}2.346%{opacity:1;transform:translate(266px,236px)}3.989%{opacity:1;transform:translate(266px,318px)}4.036%{opacity:0}100%{opacity:0}}
+.mst .mst-1{animation-name:mst-1}@keyframes mst-1{0%{opacity:0}2.299%{opacity:0}2.346%{opacity:0.5;stroke-dashoffset:41}4.81%{opacity:0.5;stroke-dashoffset:-82}4.857%{opacity:0}100%{opacity:0}}
+.mst .mst-2{animation-name:mst-2}@keyframes mst-2{0%{opacity:0}4.88%{opacity:0}4.927%{opacity:1;transform:translate(266px,318px)}6.57%{opacity:1;transform:translate(266px,236px)}6.617%{opacity:0}100%{opacity:0}}
+.mst .mst-3{animation-name:mst-3}@keyframes mst-3{0%{opacity:0}4.88%{opacity:0}4.927%{opacity:0.5;stroke-dashoffset:41}7.391%{opacity:0.5;stroke-dashoffset:-82}7.438%{opacity:0}100%{opacity:0}}
+.mst .mst-4{animation-name:mst-4}@keyframes mst-4{0%{opacity:0}3.754%{opacity:0}4.693%{opacity:1}35.821%{opacity:1}36.76%{opacity:0}100%{opacity:0}}
+.mst .mst-5{animation-name:mst-5}@keyframes mst-5{0%{opacity:0}6.335%{opacity:0}7.274%{opacity:1}35.821%{opacity:1}36.76%{opacity:0}100%{opacity:0}}
+.mst .mst-6{animation-name:mst-6}@keyframes mst-6{0%{opacity:0}6.335%{opacity:0}7.274%{opacity:1}35.821%{opacity:1}36.76%{opacity:0}100%{opacity:0}}
+.mst .mst-7{animation-name:mst-7}@keyframes mst-7{0%{opacity:0}0.939%{opacity:1}35.821%{opacity:1}36.76%{opacity:0}100%{opacity:0}}
+.mst .mst-8{animation-name:mst-8}@keyframes mst-8{0%{opacity:0}39.059%{opacity:0}39.106%{opacity:1;transform:translate(144px,116px)}40.749%{opacity:1;transform:translate(287px,116px)}40.796%{opacity:0}100%{opacity:0}}
+.mst .mst-9{animation-name:mst-9}@keyframes mst-9{0%{opacity:0}39.059%{opacity:0}39.106%{opacity:0.5;stroke-dashoffset:60}41.438%{opacity:0.5;stroke-dashoffset:-143}41.485%{opacity:0}100%{opacity:0}}
+.mst .mst-10{animation-name:mst-10}@keyframes mst-10{0%{opacity:0}40.702%{opacity:0}40.749%{opacity:1;transform:translate(266px,140px)}42.391%{opacity:1;transform:translate(266px,180px)}42.438%{opacity:0}100%{opacity:0}}
+.mst .mst-11{animation-name:mst-11}@keyframes mst-11{0%{opacity:0}40.702%{opacity:0}40.749%{opacity:0.5;stroke-dashoffset:20}43.212%{opacity:0.5;stroke-dashoffset:-40}43.259%{opacity:0}100%{opacity:0}}
+.mst .mst-12{animation-name:mst-12}@keyframes mst-12{0%{opacity:0}42.813%{opacity:0}42.86%{opacity:1;transform:translate(266px,180px)}44.503%{opacity:1;transform:translate(266px,140px)}44.55%{opacity:0}100%{opacity:0}}
+.mst .mst-13{animation-name:mst-13}@keyframes mst-13{0%{opacity:0}42.813%{opacity:0}42.86%{opacity:0.5;stroke-dashoffset:20}45.324%{opacity:0.5;stroke-dashoffset:-40}45.371%{opacity:0}100%{opacity:0}}
+.mst .mst-14{animation-name:mst-14}@keyframes mst-14{0%{opacity:0}45.16%{opacity:0}45.207%{opacity:1;transform:translate(287px,116px)}46.849%{opacity:1;transform:translate(144px,116px)}46.896%{opacity:0}100%{opacity:0}}
+.mst .mst-15{animation-name:mst-15}@keyframes mst-15{0%{opacity:0}45.16%{opacity:0}45.207%{opacity:0.5;stroke-dashoffset:60}47.538%{opacity:0.5;stroke-dashoffset:-143}47.585%{opacity:0}100%{opacity:0}}
+.mst .mst-16{animation-name:mst-16}@keyframes mst-16{0%{opacity:0}42.156%{opacity:0}43.095%{opacity:1}64.983%{opacity:1}65.922%{opacity:0}100%{opacity:0}}
+.mst .mst-17{animation-name:mst-17}@keyframes mst-17{0%{opacity:0}44.268%{opacity:0}45.207%{opacity:1}64.983%{opacity:1}65.922%{opacity:0}100%{opacity:0}}
+.mst .mst-18{animation-name:mst-18}@keyframes mst-18{0%{opacity:0}46.615%{opacity:0}47.553%{opacity:1}64.983%{opacity:1}65.922%{opacity:0}100%{opacity:0}}
+.mst .mst-19{animation-name:mst-19}@keyframes mst-19{0%{opacity:0}36.76%{opacity:0}37.698%{opacity:1}64.983%{opacity:1}65.922%{opacity:0}100%{opacity:0}}
+.mst .mst-20{animation-name:mst-20}@keyframes mst-20{0%{opacity:0}68.221%{opacity:0}68.268%{opacity:1;transform:translate(144px,116px)}69.911%{opacity:1;transform:translate(287px,116px)}69.958%{opacity:0}100%{opacity:0}}
+.mst .mst-21{animation-name:mst-21}@keyframes mst-21{0%{opacity:0}68.221%{opacity:0}68.268%{opacity:0.5;stroke-dashoffset:60}70.6%{opacity:0.5;stroke-dashoffset:-143}70.647%{opacity:0}100%{opacity:0}}
+.mst .mst-22{animation-name:mst-22}@keyframes mst-22{0%{opacity:0}69.864%{opacity:0}69.911%{opacity:1;transform:translate(266px,140px)}71.553%{opacity:1;transform:translate(266px,180px)}71.6%{opacity:0}100%{opacity:0}}
+.mst .mst-23{animation-name:mst-23}@keyframes mst-23{0%{opacity:0}69.864%{opacity:0}69.911%{opacity:0.5;stroke-dashoffset:20}72.374%{opacity:0.5;stroke-dashoffset:-40}72.421%{opacity:0}100%{opacity:0}}
+.mst .mst-24{animation-name:mst-24}@keyframes mst-24{0%{opacity:0}71.975%{opacity:0}72.022%{opacity:1;transform:translate(266px,180px)}73.665%{opacity:1;transform:translate(266px,140px)}73.712%{opacity:0}100%{opacity:0}}
+.mst .mst-25{animation-name:mst-25}@keyframes mst-25{0%{opacity:0}71.975%{opacity:0}72.022%{opacity:0.5;stroke-dashoffset:20}74.486%{opacity:0.5;stroke-dashoffset:-40}74.533%{opacity:0}100%{opacity:0}}
+.mst .mst-26{animation-name:mst-26}@keyframes mst-26{0%{opacity:0}73.618%{opacity:0}73.665%{opacity:1;transform:translate(287px,116px)}75.607%{opacity:1;transform:translate(465px,116px)}75.654%{opacity:0}100%{opacity:0}}
+.mst .mst-27{animation-name:mst-27}@keyframes mst-27{0%{opacity:0}73.618%{opacity:0}73.665%{opacity:0.5;stroke-dashoffset:60}76.262%{opacity:0.5;stroke-dashoffset:-178}76.309%{opacity:0}100%{opacity:0}}
+.mst .mst-28{animation-name:mst-28}@keyframes mst-28{0%{opacity:0}75.56%{opacity:0}75.607%{opacity:1;transform:translate(465px,116px)}77.255%{opacity:1;transform:translate(616px,116px)}77.302%{opacity:0}100%{opacity:0}}
+.mst .mst-29{animation-name:mst-29}@keyframes mst-29{0%{opacity:0}75.56%{opacity:0}75.607%{opacity:0.5;stroke-dashoffset:60}77.91%{opacity:0.5;stroke-dashoffset:-151}77.957%{opacity:0}100%{opacity:0}}
+.mst .mst-30{animation-name:mst-30}@keyframes mst-30{0%{opacity:0}71.318%{opacity:0}72.257%{opacity:1}99.061%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.mst .mst-31{animation-name:mst-31}@keyframes mst-31{0%{opacity:0}73.43%{opacity:0}74.369%{opacity:1}99.061%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.mst .mst-32{animation-name:mst-32}@keyframes mst-32{0%{opacity:0}75.373%{opacity:0}76.311%{opacity:1}99.061%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.mst .mst-33{animation-name:mst-33}@keyframes mst-33{0%{opacity:0}77.021%{opacity:0}77.959%{opacity:1}99.061%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.mst .mst-34{animation-name:mst-34}@keyframes mst-34{0%{opacity:0}77.021%{opacity:0}77.959%{opacity:1}99.061%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.mst .mst-35{animation-name:mst-35}@keyframes mst-35{0%{opacity:0}65.922%{opacity:0}66.86%{opacity:1}99.061%{opacity:1}100%{opacity:0}100%{opacity:0}}
+</style>
+<defs><marker id="mst-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="mst-head-edge" d="M0 0L10 5L0 10z"/></marker><marker id="mst-log" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="mst-head-log" d="M0 0L10 5L0 10z"/></marker><marker id="mst-decision" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="mst-head-decision" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="mst-bg" x="0.5" y="0.5" width="759" height="459" rx="14"/>
+<rect class="mst-frame" x="184" y="24" width="384" height="244" rx="14"/>
+<text class="mst-title" x="200" y="46">Traefik</text>
+<rect class="mst-frame mst-plugin" x="200" y="56" width="352" height="196" rx="14"/>
+<text class="mst-title mst-plugin" x="216" y="78">This plugin</text>
+<path class="mst-edge mst-request" d="M144 116L216 116" marker-end="url(#mst-edge)"/>
+<path class="mst-edge mst-request" d="M358 116L394 116" marker-end="url(#mst-edge)"/>
+<path class="mst-edge mst-request" d="M536 116L616 116" marker-end="url(#mst-edge)"/>
+<path class="mst-edge mst-call" d="M266 140L266 180" marker-start="url(#mst-edge)" marker-end="url(#mst-edge)"/>
+<path class="mst-edge mst-decision" d="M266 318L266 236" marker-end="url(#mst-decision)"/>
+<text class="mst-label mst-decision" x="276" y="298" text-anchor="start">every 60 s</text>
+<path class="mst-trail mst-info mst-anim mst-1" d="M266 236L266 318" pathLength="82" stroke-dasharray="41 164"/>
+<path class="mst-trail mst-bad mst-anim mst-3" d="M266 318L266 236" pathLength="82" stroke-dasharray="41 164"/>
+<path class="mst-trail mst-info mst-anim mst-9" d="M144 116L287 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="mst-trail mst-info mst-anim mst-11" d="M266 140L266 180" pathLength="40" stroke-dasharray="20 80"/>
+<path class="mst-trail mst-bad mst-anim mst-13" d="M266 180L266 140" pathLength="40" stroke-dasharray="20 80"/>
+<path class="mst-trail mst-bad mst-anim mst-15" d="M287 116L144 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="mst-trail mst-info mst-anim mst-21" d="M144 116L287 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="mst-trail mst-info mst-anim mst-23" d="M266 140L266 180" pathLength="40" stroke-dasharray="20 80"/>
+<path class="mst-trail mst-ok mst-anim mst-25" d="M266 180L266 140" pathLength="40" stroke-dasharray="20 80"/>
+<path class="mst-trail mst-ok mst-anim mst-27" d="M287 116L465 116" pathLength="178" stroke-dasharray="60 356"/>
+<path class="mst-trail mst-ok mst-anim mst-29" d="M465 116L616 116" pathLength="151" stroke-dasharray="60 302"/>
+<rect class="mst-node" x="20" y="88" width="124" height="56" rx="10"/>
+<text class="mst-name" x="82" y="113">Visitor</text>
+<text class="mst-sub" x="82" y="130">browser or bot</text>
+<rect class="mst-node" x="616" y="88" width="124" height="56" rx="10"/>
+<text class="mst-name" x="678" y="113">Application</text>
+<text class="mst-sub" x="678" y="130">your service</text>
+<rect class="mst-node" x="216" y="92" width="142" height="48" rx="10"/>
+<text class="mst-name" x="287" y="113">Decisions check</text>
+<text class="mst-sub" x="287" y="130">ban or captcha</text>
+<rect class="mst-node" x="394" y="92" width="142" height="48" rx="10"/>
+<text class="mst-name" x="465" y="113">Later checks</text>
+<text class="mst-sub" x="465" y="130">rate limit, WAFs</text>
+<rect class="mst-node" x="222" y="318" width="150" height="52" rx="10"/>
+<text class="mst-name" x="297" y="341">LAPI :8080</text>
+<text class="mst-sub" x="297" y="358">stores the decisions</text>
+<rect class="mst-node" x="216" y="180" width="106" height="56" rx="10"/>
+<text class="mst-name" x="269" y="205">Cache</text>
+<text class="mst-sub" x="269" y="222">memory or Redis</text>
+<circle class="mst-dot mst-info mst-anim mst-0" r="6.5"/>
+<circle class="mst-dot mst-bad mst-anim mst-2" r="6.5"/>
+<rect class="mst-glow mst-info mst-anim mst-4" x="222" y="318" width="150" height="52" rx="10"/>
+<rect class="mst-glow mst-bad mst-anim mst-5" x="216" y="180" width="106" height="56" rx="10"/>
+<text class="mst-caption mst-anim mst-7"><tspan x="380" y="415">Every 60 seconds the plugin asks LAPI for the decisions and stores them. The</tspan><tspan x="380" y="437">first time it gets the full list, then only the changes.</tspan></text>
+<circle class="mst-dot mst-info mst-anim mst-8" r="6.5"/>
+<circle class="mst-dot mst-info mst-anim mst-10" r="6.5"/>
+<circle class="mst-dot mst-bad mst-anim mst-12" r="6.5"/>
+<circle class="mst-dot mst-bad mst-anim mst-14" r="6.5"/>
+<rect class="mst-glow mst-bad mst-anim mst-16" x="216" y="180" width="106" height="56" rx="10"/>
+<rect class="mst-glow mst-bad mst-anim mst-17" x="216" y="92" width="142" height="48" rx="10"/>
+<text class="mst-caption mst-anim mst-19"><tspan x="380" y="415">The plugin finds a ban for the IP in its cache and answers 403. The request</tspan><tspan x="380" y="437">does not wait for LAPI.</tspan></text>
+<circle class="mst-dot mst-info mst-anim mst-20" r="6.5"/>
+<circle class="mst-dot mst-info mst-anim mst-22" r="6.5"/>
+<circle class="mst-dot mst-ok mst-anim mst-24" r="6.5"/>
+<circle class="mst-dot mst-ok mst-anim mst-26" r="6.5"/>
+<circle class="mst-dot mst-ok mst-anim mst-28" r="6.5"/>
+<rect class="mst-glow mst-ok mst-anim mst-30" x="216" y="180" width="106" height="56" rx="10"/>
+<rect class="mst-glow mst-ok mst-anim mst-31" x="216" y="92" width="142" height="48" rx="10"/>
+<rect class="mst-glow mst-ok mst-anim mst-32" x="394" y="92" width="142" height="48" rx="10"/>
+<rect class="mst-glow mst-ok mst-anim mst-33" x="616" y="88" width="124" height="56" rx="10"/>
+<text class="mst-caption mst-anim mst-35"><tspan x="380" y="415">The cache has no decision for the IP, so the request goes on to the later</tspan><tspan x="380" y="437">checks and the application. LAPI is not called.</tspan></text>
+<g class="mst-anim mst-6"><rect class="mst-dot mst-bad" x="236" y="167" width="66" height="24" rx="12"/><text class="mst-badge" x="269" y="184">stored</text></g>
+<g class="mst-anim mst-18"><rect class="mst-dot mst-bad" x="61" y="75" width="42" height="24" rx="12"/><text class="mst-badge" x="82" y="92">403</text></g>
+<g class="mst-anim mst-34"><rect class="mst-dot mst-ok" x="657" y="75" width="42" height="24" rx="12"/><text class="mst-badge" x="678" y="92">200</text></g>
+<text class="mst-caption mst-still"><tspan x="380" y="415">The plugin downloads the decisions every 60 seconds and checks each request</tspan><tspan x="380" y="437">against its cache.</tspan></text>
+</svg>

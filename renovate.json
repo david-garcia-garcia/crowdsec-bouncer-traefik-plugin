@@ -26,6 +26,18 @@
   ],
   "customManagers": [
     {
+      "description": "Traefik version the e2e tests run, in the README badge and in the quick start. tests/docs fails when they differ",
+      "customType": "regex",
+      "managerFilePatterns": ["/^README\\.md$/", "/^docs/quick-start\\.md$/"],
+      "matchStrings": [
+        "Traefik tested: (?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)",
+        "Traefik_tested-(?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)-",
+        "Tested with Traefik (?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)"
+      ],
+      "depNameTemplate": "traefik",
+      "datasourceTemplate": "docker"
+    },
+    {
       "description": "Plugin self-pin in docker-compose CLI args (--experimental.plugins.bouncer.version=vX)",
       "customType": "regex",
       "managerFilePatterns": ["/(^|/)docker-compose[^/]*\\.ya?ml$/"],
