@@ -157,7 +157,7 @@ Before the plugin calls `next` or answers a request, it SHALL have read at most 
 - **THEN** the whole body has been read when `next` is called
 
 ### Requirement: WAF calls use HTTP/2
-The AppSec and ModSec transports SHALL be built with `wafhop.NewTransport`, which allows HTTP/2 only: without TLS (prior knowledge) for an `http` WAF, and negotiated in the TLS handshake for an `https` WAF. There SHALL be no fallback to HTTP/1.1: a WAF that does not speak HTTP/2 is unavailable.
+The AppSec and ModSec HTTP clients SHALL be built with `wafhop.NewClient`, which allows HTTP/2 only: without TLS (prior knowledge) for an `http` WAF, and negotiated in the TLS handshake for an `https` WAF. There SHALL be no fallback to HTTP/1.1: a WAF that does not speak HTTP/2 is unavailable.
 
 #### Scenario: HTTP/2 without TLS
 - **WHEN** a WAF leg calls an `http` WAF that accepts HTTP/2
@@ -168,7 +168,7 @@ The AppSec and ModSec transports SHALL be built with `wafhop.NewTransport`, whic
 - **THEN** the call is a transport error
 
 ### Requirement: The calls in progress on a WAF are bounded
-Each call in progress SHALL have a connection of its own, kept and reused by later calls, because a WAF such as nginx serves one connection with one worker process. The transport SHALL hold one slot per call, from before the request is sent until its response body is closed, with as many slots as the leg's maximum connections. A call that finds no free slot SHALL wait until one is free or its context ends. A call whose context ends while it waits MUST NOT reach the WAF.
+Each call in progress SHALL have a connection of its own, kept and reused by later calls, because a WAF such as nginx serves one connection with one worker process. `wafhop.Client` SHALL hold one slot per call, from before the request is sent until the WAF answers, with as many slots as the leg's maximum connections. A call that finds no free slot SHALL wait until one is free, its context ends, or the leg's HTTP timeout, which also counts the wait. A call that ends while it waits MUST NOT reach the WAF. `wafhop.Client` MUST NOT pass an interpreted `http.RoundTripper` or response body to `net/http`: Yaegi v2 would retain every request.
 
 #### Scenario: One connection per call in progress
 - **WHEN** calls run one after another

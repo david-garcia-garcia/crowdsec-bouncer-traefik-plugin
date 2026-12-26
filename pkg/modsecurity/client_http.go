@@ -11,9 +11,9 @@ import (
 )
 
 // newHTTPClient builds the sidecar HTTP client. CheckRedirect keeps a 3xx as a copied block.
-// At most maxConnections calls run at once (wafhop.NewTransport).
+// At most maxConnections calls run at once (wafhop.Client).
 // A timeout of 0 or less falls back to 10 seconds (the modsecHttpTimeout default).
-func newHTTPClient(timeout time.Duration, maxConnections int) *http.Client {
+func newHTTPClient(timeout time.Duration, maxConnections int) *wafhop.Client {
 	if timeout <= 0 {
 		timeout = 10 * time.Second
 	}
@@ -33,11 +33,7 @@ func newHTTPClient(timeout time.Duration, maxConnections int) *http.Client {
 			return dialer.DialContext(ctx, network, addr)
 		},
 	}
-	return &http.Client{
-		Timeout:   timeout,
-		Transport: wafhop.NewTransport(transport, maxConnections),
-		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return http.ErrUseLastResponse
-		},
-	}
+	return wafhop.NewClient(transport, timeout, maxConnections, func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	})
 }

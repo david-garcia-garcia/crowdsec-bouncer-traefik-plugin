@@ -99,7 +99,7 @@ The ModSec gate SHALL log one WARN `crowdsec modsec backoff started` (with `retr
 - **AND** after a probe succeeds exactly one `crowdsec modsec backoff ended` line is logged
 
 ### Requirement: Sidecar connections are capped and all kept
-The sidecar `http.Transport` SHALL be built with `wafhop.NewTransport` and `modsecMaxConnections`, so at most that many calls are in progress and at most that many connections are open at once (`core_plugin_wafhop_shared-request`). A call over the limit SHALL wait within `modsecHttpTimeout`.
+The sidecar HTTP client SHALL be built with `wafhop.NewClient` and `modsecMaxConnections`, so at most that many calls are in progress and at most that many connections are open at once (`core_plugin_wafhop_shared-request`). A call over the limit SHALL wait within `modsecHttpTimeout`.
 
 #### Scenario: Bursts over the cap reuse the same connections
 - **WHEN** `modsecMaxConnections` is 4 and three bursts of 32 concurrent `Inspect` calls run one after another

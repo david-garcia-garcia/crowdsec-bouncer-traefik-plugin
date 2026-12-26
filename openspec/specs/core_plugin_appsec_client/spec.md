@@ -37,7 +37,7 @@ When `appsecEnabled` is true, the owning middleware SHALL reclaim an `appsec.Cli
 - **THEN** the same AppSec Client incarnation is returned
 
 ### Requirement: AppSec connections are capped and all kept
-The AppSec `http.Transport` SHALL be built with `wafhop.NewTransport` and `appsecMaxConnections`, so at most that many calls are in progress and at most that many connections are open at once (`core_plugin_wafhop_shared-request`). A call over the limit SHALL wait within `appsecHttpTimeout`.
+The AppSec HTTP client SHALL be built with `wafhop.NewClient` and `appsecMaxConnections`, so at most that many calls are in progress and at most that many connections are open at once (`core_plugin_wafhop_shared-request`). A call over the limit SHALL wait within `appsecHttpTimeout`.
 
 #### Scenario: Bursts over the cap reuse the same connections
 - **WHEN** `appsecMaxConnections` is 4 and three bursts of 32 concurrent `Query` calls run one after another

@@ -24,7 +24,7 @@ _Avoid_: failure action, copying Gate into this repository, a ratio, threshold, 
 - The gate logs WARN `crowdsec modsec backoff started` once on the first skipped request, and INFO `crowdsec modsec backoff ended` once when a probe's report is applied. A stale permit's report does not log that line.
 - Omitted `modsecBodyLimit` is 8388608 (8 MiB). There is no unlimited value: with `modsecEnabled`, a limit below 1 fails `New` (`validateModsecURL`). A middleware that does not own ModSec does not validate it. Exceeding the limit is HTTP 413 and does not call the sidecar.
 - There is no method list and no deny-verbs setting for bodies. A body on any method, with or without `Content-Length`, goes to the sidecar; CRS 920170/920171 block a body on GET/HEAD. An operator who wants more adds a `SecRule` to the sidecar.
-- `newHTTPClient` takes the parsed `modsecHttpTimeout` (default `10s`) as `Timeout` and `CheckRedirect` so a sidecar 3xx is a copied block (`http.ErrUseLastResponse`). `modsecMaxConnections` caps the connections and the calls in progress (`wafhop.NewTransport`, `core_plugin_wafhop_shared-request.md`).
+- `newHTTPClient` takes the parsed `modsecHttpTimeout` (default `10s`) as `Timeout` and `CheckRedirect` so a sidecar 3xx is a copied block (`http.ErrUseLastResponse`). `modsecMaxConnections` caps the connections and the calls in progress (`wafhop.NewClient`, `core_plugin_wafhop_shared-request.md`).
 - `Close` Closes a non-nil Gate and idle sidecar HTTP. Safe to call more than once. Sleep/Wake only log; ModSec has no tickers.
 
 ## Pattern snippet
