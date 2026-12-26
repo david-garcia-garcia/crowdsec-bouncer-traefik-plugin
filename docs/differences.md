@@ -2,29 +2,71 @@
 
 # Differences from the original plugin
 
-This plugin is a rewrite of [maxlerebourg/crowdsec-bouncer-traefik-plugin](https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin). What changed:
+This plugin is a rewrite of [maxlerebourg/crowdsec-bouncer-traefik-plugin](https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin), forked in September 2026 from version 1.7.1. "The original" on this page is that version. Later versions of it are not tracked here.
 
-- **AI-first.** OpenSpec specs, a knowledge base, and intensive test coverage, including mock and real-stack harnesses.
-- **Detailed metrics in CrowdSec.** Blocked requests and their estimated bytes are reported per decision origin and per blocklist, so they show up broken down in `cscli metrics` and the CrowdSec Console. See [LAPI metrics reporting](concepts.md#lapi-metrics-reporting).
-- **reCAPTCHA Enterprise.** Checkbox and score keys, plus classic reCAPTCHA, hCaptcha, Turnstile, and custom widgets.
-- **EU CAPTCHA.** Provider `eucaptcha`.
-- **Self-hosted custom captchas.** With `captchaProvider: custom`, the widget script and challenge endpoint (`captchaCustomJsUrl`, `captchaCustomChallengeUrl`) can sit behind the protected router: visitors waiting for a captcha can still load them. The answer can also be validated with a JSON body (`captchaCustomValidateBody: json`), as [Cap](https://capjs.js.org/) expects. See [Captcha settings](configuration.md#captcha).
-- **Captcha passes stored on the visitor.** A solved captcha is remembered with a signed cookie on that browser (optionally tied to its IP). The original plugin whitelisted the IP on the server, so one solve let in every browser behind that address, and multi-instance setups needed Redis to share it.
-- **No Redis needed for decisions.** The recommended setup keeps decisions in memory. For them, Redis is only useful in the `live` LAPI mode with several Traefik replicas. The optional rate limit does need Redis.
-- **Per-router settings.** Each router keeps its own status code, captcha, trusted IPs, and behavior when CrowdSec is down. The original plugin shared one set of settings across every CrowdSec middleware in Traefik.
-- **Captcha when CrowdSec is down.** `bouncerLapiFailureAction`, `bouncerAppsecFailureAction`, and `bouncerModsecFailureAction` choose `ban`, `passthrough`, or `captcha` when LAPI, AppSec, or the ModSecurity sidecar cannot answer; `bouncerLapiBackOffAction`, `bouncerAppsecBackOffAction`, and `bouncerModsecBackOffAction` choose the same while a backend that keeps failing is not called. The original plugin could only block or let the request through. See [Choose what happens when CrowdSec is down](how-to/crowdsec-down.md).
-- **Soften a ban per origin with `bouncerOriginBasedDecisionRemap`.** On one router, turn a ban from a chosen origin into a captcha or a pass: the community blocklist, every blocklist, or one named list. Other routers sharing the same LAPI connection keep the original ban. See [Show a community ban as a captcha](how-to/community-ban-as-captcha.md).
-- **Several CrowdSec engines** in one Traefik, each with its own API key, or several routers sharing one engine. See [Share connections between routers](middleware-architecture.md).
-- **Config reloads apply.** Changing the LAPI host, key, mode, interval, or any other setting takes effect on a Traefik configuration reload. The original plugin kept the first values until Traefik restarted.
-- **IP, IP range, country, ASN, and custom scopes.** The original plugin matched the client IP only.
-- **Forwarded IP header trusted only from listed proxies.** With `bouncerForwardedHeadersTrustedIps` empty, the plugin checks the connecting IP; reading the header from any peer requires `bouncerForwardedHeadersInsecure`. The original plugin read the header from any peer when that list was empty. See [Remediate the visitor, not the proxy](how-to/behind-proxy.md).
-- **AppSec independent of the LAPI mode.** A router can run the WAF, the decision lookup, or both.
-- **One request id on the ban page, in access logs, and in CrowdSec AppSec logs.** With `bouncerTraceHeadersCustomName` set (for example `X-Request-ID` from your CDN or front proxy), the id a visitor reads on the ban page and the one in Traefik access logs is also the `request_uuid` CrowdSec AppSec gives that request, so a support ticket leads to its AppSec log lines and events. The header must come from a trusted proxy or CDN. On a router with AppSec, client headers named `X-Crowdsec-Appsec-*` reach neither AppSec nor the backend, so a client cannot choose that id or any other AppSec field. See [Put a request id on the ban page](how-to/request-id-on-ban-page.md).
-- **Client certificates for AppSec.** `appsecTlsClientCertificate` and `appsecTlsClientKey` authenticate the plugin to AppSec with mTLS, as LAPI already allowed. The original plugin did not support mTLS for AppSec. See [Use HTTPS to communicate with the Appsec](connect-to-crowdsec.md#use-https-to-communicate-with-appsec).
-- **Separate timeouts.** LAPI lookups, LAPI background calls, AppSec, ModSecurity, and captcha validation each have their own (`lapiHttpTimeout`, `lapiStreamTimeout`, `appsecHttpTimeout`, `modsecHttpTimeout`, `captchaSiteverifyHttpTimeout`), written as Go durations (`500ms`, `2s`), so a short AppSec or lookup timeout does not cut a stream download short. The original plugin used one `httpTimeoutSeconds` for all three of its calls.
-- **ModSecurity or Coraza CRS in the same middleware.** `modsecEnabled` sends each request to an OWASP CRS sidecar, running ModSecurity or Coraza, after LAPI and AppSec, so one middleware is the whole edge WAF. A WAF that keeps failing is skipped for a cooldown instead of banning or slowing every request. See [ModSecurity (OWASP CRS)](modsecurity.md).
-- **Bodies without `Content-Length` are inspected.** On AppSec and ModSec, a request body without `Content-Length` (HTTP/1.1 chunked, HTTP/2, HTTP/3) is read and inspected like any other, under a per-WAF read timeout (`appsecBodyReadTimeout`, `modsecBodyReadTimeout`, `30s` by default), so leaving out the header does not skip inspection; a body that does not arrive in time gets HTTP 400. Routes that stream request bodies, such as gRPC client or bidirectional streaming and slow uploads, need a `bouncerActionRules` rule with `bypassAppsec` or `bypassModsec`, scoped by `host` or `path` and optionally a `headers: Content-Type` condition, or a higher timeout. See [Run streaming request bodies through the WAF legs](how-to/streaming-request-bodies.md).
-- **Permanent rules with `bouncerActionRules`.** Ban, captcha, or skip checks for requests matching a path, host, method, header, or cookie, without any CrowdSec decision. For example, always show a captcha to a whole country or region by matching a country header such as `CF-IPCountry`, or skip all checks for a specific host. See [bouncerActionRules](configuration.md#bounceractionrules).
-- **No captcha on API routes with `bypassCaptcha`.** A `bouncerActionRules` action for requests that cannot solve a captcha, such as API calls from another server: where a captcha would be served, the request goes through. Bans still apply. See [Keep captchas off API routes](how-to/captcha-off-api-routes.md).
-- **Rate limit shared across Traefik replicas.** Named buckets, each with its own request match (path, host, method, header, cookie) and its own key (client IP or network, a header, a cookie, a query parameter, part of the path), count in Redis so every replica sees the same total. Traefik's own `rateLimit` middleware can also share its counters through Redis, but each middleware counts on one source (the client address, one header, or the host); this plugin adds named buckets with their own request match, keys built from several parts, log-only buckets, captcha buckets that show the captcha before a hard limit, one policy shared by several routers with a separate count per router, and drops reported to CrowdSec. See [Limit how often a client calls a route](rate-limit.md).
-- **Detailed verdict header.** `bouncerRemediationHeadersCustomName` tells not only what was done (ban or captcha) but why and from where: a CrowdSec decision and its origin (`a=ban,r=lapi,o=CAPI`, `a=ban,r=lapi,o=lists:firehol_level1`), AppSec, ModSecurity, a rate-limit bucket, a rule, or an outage of one of those services. Add it to your access logs to trace every blocked request back to its cause. The original plugin only sent `ban` or `captcha`. See [See the verdict in access logs](how-to/verdict-in-access-logs.md).
+- [New checks](#new-checks)
+- [CrowdSec decisions](#crowdsec-decisions)
+- [AppSec](#appsec)
+- [Captcha](#captcha)
+- [Outages and load](#outages-and-load)
+- [Several routers and engines](#several-routers-and-engines)
+- [Diagnostics](#diagnostics)
+- [Tests and tooling](#tests-and-tooling)
+
+## New checks
+
+The original had two checks: CrowdSec decisions and AppSec.
+
+- **OWASP CRS, with ModSecurity or Coraza.** `modsecEnabled` sends each request to a sidecar after AppSec, so one middleware is the whole edge WAF. See [ModSecurity (OWASP CRS)](modsecurity.md).
+- **Rate limit shared across Traefik replicas.** Named buckets count in Redis. Each has its own request match (path, host, method, header, cookie) and its own key (client IP or network, header, cookie, query parameter, part of the path). A bucket can answer 429, show a captcha before the hard limit, or only log. See [Rate limit](rate-limit.md).
+- **Your own rules, with `bouncerActionRules`.** Ban, show a captcha, or skip chosen checks by path, host, method, header or cookie, without a CrowdSec decision. For example, a captcha for a whole country. See [How a request is checked](how-it-works.md#your-own-rules-a-captcha-by-country).
+
+## CrowdSec decisions
+
+- **Ranges, countries, ASNs and custom scopes.** In `stream` mode the original matched single IPs only, and it had no country, ASN or custom scopes in any mode. See [Decisions](concepts.md#decisions).
+- **Soften a ban by origin.** `bouncerOriginBasedDecisionRemap` turns the bans of the community blocklist, or of one list, into a captcha or a pass, on one router. See [Show a community ban as a captcha](how-to/community-ban-as-captcha.md).
+- **Choose which decisions to download.** `lapiOrigins`, `lapiScenariosContaining` and `lapiScenariosNotContaining` filter them by origin and scenario. See [`lapiOrigins`](configuration.md#lapiorigins).
+- **Choose what an unknown decision type does.** `lapiRemediationFallback` bans, shows a captcha, or ignores it. See [`lapiRemediationFallback`](configuration.md#lapiremediationfallback).
+- **The forwarded IP header is trusted only from listed proxies.** The original read it from any peer, so a client that reached Traefik directly could choose its own IP. See [Remediate the visitor, not the proxy](how-to/behind-proxy.md).
+
+## AppSec
+
+- **Bot detection.** The JavaScript challenge of CrowdSec 1.8 reaches the visitor, and its answer goes back to AppSec. See [AppSec](concepts.md#appsec).
+- **Captcha and custom status codes from AppSec rules.** A rule can ask for a captcha, or for a status other than 403. The original answered every AppSec block with its own ban.
+- **Bodies without `Content-Length` are inspected**, over HTTP/1.1, HTTP/2 and HTTP/3, on AppSec and on ModSecurity, under a read timeout. The original did not inspect them over HTTP/2 and HTTP/3: it blocked the request, or sent AppSec the headers only. See [Run streaming request bodies through the WAF legs](how-to/streaming-request-bodies.md).
+- **Clients cannot forge AppSec fields.** Client headers named `X-Crowdsec-Appsec-*` reach neither AppSec nor the application.
+
+## Captcha
+
+- **More providers.** [reCAPTCHA Enterprise](recaptcha-enterprise.md), with checkbox and score keys, and EU CAPTCHA.
+- **A solved captcha belongs to the browser, not to the IP.** It is kept in a signed cookie, optionally tied to the IP. The original remembered the IP on the server: one solve let in everyone behind that address, and several Traefik replicas needed Redis to share it.
+- **Self-hosted captchas behind the protected router.** Visitors waiting for a captcha can load its script and challenge. The answer can also be checked with a JSON body, as [Cap](https://capjs.js.org/) expects. See [Captcha settings](configuration.md#captcha).
+- **The visitor sees why a captcha failed**, with a code and a **Try again** button.
+- **No captcha on API routes.** With a `bypassCaptcha` rule, a request that would get a captcha goes through. Bans still apply. See [Keep captchas off API routes](how-to/captcha-off-api-routes.md).
+
+## Outages and load
+
+- **Choose what visitors get during an outage: `ban`, `passthrough` or `captcha`**, separately for LAPI, its Redis cache, AppSec, ModSecurity and the rate limit. The original could only block or let through. See [When a dependency is down](failure-modes.md).
+- **A backend that keeps failing is skipped for a while**, instead of making every request wait for its timeout. This covers AppSec, ModSecurity, LAPI in `live` and `none`, and the rate-limit Redis when requests wait for it.
+- **`alone` mode starts when CAPI is down**, and retries after 60 seconds. In the original, the middleware did not load.
+- **A timeout for each backend**, as a duration such as `500ms`. The original had one, in whole seconds, for all of them.
+- **Limits on open connections** to LAPI, AppSec, ModSecurity and Redis, so that a burst waits in line instead of overloading them. See [Connections and load](connections.md).
+
+## Several routers and engines
+
+- **Several CrowdSec engines in one Traefik.** The original kept one decision stream and one cache for the whole Traefik process.
+- **Shared connections.** One middleware connects, and other routers use the connection by name, each with its own trusted IPs, ban page, rules and outage behavior. See [Share connections between routers](middleware-architecture.md).
+- **Configuration reloads apply.** A new LAPI host, key, mode or interval takes effect when Traefik reloads. The original kept the first decision stream until Traefik restarted. Connections that did not change stay open. See [Connections across reloads](middleware-architecture.md#connections-across-reloads).
+
+## Diagnostics
+
+- **A verdict header that says why.** `a=ban,r=lapi,o=CAPI` gives the action, the check and the origin, also for rules, rate-limit buckets and outages. The original sent only `ban` or `captcha`. See [See the verdict in access logs](how-to/verdict-in-access-logs.md).
+- **Detailed metrics in CrowdSec.** Requests processed, requests and estimated bytes blocked per origin and per blocklist, and active decisions. The original reported one total of blocked requests. See [LAPI metrics reporting](concepts.md#lapi-metrics-reporting).
+- **One request id everywhere.** The id on the ban page is also the one in the AppSec logs of CrowdSec. See [Put a request id on the ban page](how-to/request-id-on-ban-page.md).
+- **A `TRACE` log level**, with the steps of each request.
+
+## Tests and tooling
+
+- **End-to-end tests against real services**: Traefik, CrowdSec, ModSecurity, Coraza and Redis-compatible storage, besides the unit tests, which also run through Yaegi. See [Development](development.md).
+- **Written specifications and a knowledge base** in the repository, kept with the code and made for work with AI agents.
+- **Published measurements** of [Yaegi against a compiled plugin](yaegi-vs-compiled.md) and of [what each check costs](cost-per-check.md).
