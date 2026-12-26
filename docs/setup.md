@@ -99,6 +99,8 @@ labels:
   type: appsec
 ```
 
+On a busy site, add `routines` with the number of CPUs of CrowdSec: it inspects one request at a time by default. See [Compare the WAFs under load](waf-comparison.md#crowdsec-appsec).
+
 ## The CRS sidecar log
 
 The sidecar answers the plugin with a status code only. The reason is in its log, and CrowdSec can read it from Docker:

@@ -34,6 +34,7 @@ An AppSec rule or hook can ask for a captcha instead of a ban (`SetRemediation("
 - [Configuration › AppSec](configuration.md#appsec): every setting.
 - [Set up the full stack](setup.md#appsec): the CrowdSec side, and how AppSec events become bans.
 - [The request body](how-it-works.md#the-request-body): what AppSec reads of a body, and up to which size.
+- [Compare the WAFs under load](waf-comparison.md#crowdsec-appsec): CrowdSec inspects one request at a time by default, and `routines` changes it.
 - [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff).
 - [ModSecurity (OWASP CRS)](modsecurity.md): a second WAF, next to AppSec or without it.
 
