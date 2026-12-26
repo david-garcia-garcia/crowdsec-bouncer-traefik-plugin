@@ -2,7 +2,7 @@
 
 # traefikemulator
 
-For contributors who test what happens when Traefik reloads its configuration. Traefik then builds every middleware again, in any order, and cancels the ones it had. Middlewares that share a connection (see [Middleware architecture](middleware-architecture.md)) must survive that, and this helper reproduces it in a Go test without running Traefik.
+For contributors who test what happens when Traefik reloads its configuration. Traefik then builds every middleware again, in any order, and cancels the ones it had. Middlewares that share a connection (see [Share connections between routers](middleware-architecture.md)) must survive that, and this helper reproduces it in a Go test without running Traefik.
 
 Test helper at `github.com/david-garcia-garcia/traefik-middleware-utilities/traefikemulator`. Test suites import it and pass `New`. The package does not import this module. Run the tests that use it here with `go test -run TestGeneration .`; they are in `zzz_traefikemulator_test.go`.
 

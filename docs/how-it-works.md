@@ -1,88 +1,13 @@
-[Documentation](README.md) › How the middleware works
+[Documentation](README.md) › How a request is checked
 
-# How the middleware works
+# How a request is checked
 
-The base concepts of the plugin: what a leg is, which middleware holds each connection, what stays on each router, and in which order a request is checked. What each leg does when its backend fails is on its own page: [When a dependency is down](failure-modes.md).
+What the plugin does with each request: the checks, the order they run in, your own rules, and the request body.
 
-- [Legs](#legs)
-- [The middleware that connects and the routers that use it](#the-middleware-that-connects-and-the-routers-that-use-it)
-- [What lives where](#what-lives-where)
-- [Connections across reloads](#connections-across-reloads)
 - [Order of the checks](#order-of-the-checks)
+- [Legs](#legs)
+- [Your own rules: a captcha by country](#your-own-rules-a-captcha-by-country)
 - [The request body](#the-request-body)
-
-## Legs
-
-A **leg** is one check that needs something outside Traefik: a CrowdSec service, a sidecar, or Redis. The plugin has five:
-
-| Leg | What it checks | Backend | Page |
-| --- | -------------- | ------- | ---- |
-| LAPI | CrowdSec decisions for the client IP, a range that contains it, or a mapped header scope (country, AS, …) | CrowdSec LAPI, or CAPI in `alone` mode, plus an optional Redis cache | [Concepts › Decisions](concepts.md#decisions), [LAPI modes](concepts.md#lapi-modes) |
-| Rate limit | How many requests a client, a token or a tenant sent to the route | Redis | [Rate limit](rate-limit.md) |
-| AppSec | The request itself, with CrowdSec's WAF | CrowdSec AppSec | [Concepts › AppSec](concepts.md#appsec) |
-| ModSec | The request itself, with OWASP CRS | A CRS sidecar running ModSecurity or Coraza | [ModSecurity (OWASP CRS)](modsecurity.md) |
-| Captcha | Whether the visitor solved a captcha | The captcha provider (hCaptcha, Turnstile, …) | [Concepts › Remediation](concepts.md#remediation) |
-
-The captcha is not a step of its own. It is how the other legs, and `captcha` action rules, serve a captcha: a CrowdSec captcha decision, a `captcha` rate-limit bucket, an AppSec `captcha` answer, or a failure action set to `captcha`.
-
-Everything that needs no backend runs on the router itself, without a leg: reading the client IP, trusted IPs, [`bouncerActionRules`](configuration.md#bounceractionrules), the ban page, the status code, and the response headers.
-
-## The middleware that connects and the routers that use it
-
-Each leg has two switches, and they are independent:
-
-| Leg | Connect and share | Use on this router |
-| --- | ----------------- | ------------------ |
-| LAPI | `lapiEnabled: true` | `bouncerEnabled: true` and `lapiInstanceName` |
-| Rate limit | `rateLimitEnabled: true` | `bouncerEnabled: true` and `rateLimitInstanceName` |
-| AppSec | `appsecEnabled: true` | `bouncerEnabled: true` and `appsecInstanceName` |
-| ModSec | `modsecEnabled: true` | `bouncerEnabled: true` and `modsecInstanceName` |
-| Captcha | `captchaEnabled: true` | `bouncerEnabled: true` and `captchaInstanceName` |
-
-- **Connect.** A middleware with `*Enabled: true` opens the connection once and shares it under `*InstanceName`. The name defaults to the middleware's own name, so a single middleware that connects and protects needs no names at all.
-- **Use.** A middleware with `bouncerEnabled: true` checks the requests of its router with the connections it names. It does not repeat the host, the key or the interval.
-- **Both.** One middleware can connect and protect its own router, as in the [all-in-one setup](middleware-architecture.md#one-middleware-all-in-one).
-- **Only connect.** With `bouncerEnabled: false`, the middleware lets every request of its router through, and still shares its connections. Hold such connections on a router of their own: see [Connections on a router with no backend](middleware-architecture.md#connections-on-a-router-with-no-backend).
-
-Names are per leg: the LAPI, rate-limit, AppSec, ModSec and captcha connections can all be called `shared` without conflict. Two middlewares that share the same leg under the same name conflict: the first one loaded keeps the name, and the second one fails to load with the ERROR log `crowdsec instance name taken` (with `leg` and `instanceName`).
-
-On a router, a leg runs only when the router names it:
-
-| On the router | What happens to that leg |
-| ------------- | ------------------------ |
-| No instance name for the leg, and the middleware does not connect it | The leg does not run on this router. |
-| A name some loaded middleware shares | The leg runs with that connection. |
-| A name no loaded middleware shares (a typo, an owner not loaded yet, an owner removed) | The leg runs without a connection: LAPI, AppSec and ModSec apply their failure action, the captcha becomes a ban, the rate limit lets the request through. See [The connection is not there](failure-modes.md#the-connection-is-not-there). |
-
-The full set of topologies (one middleware, shared connections, several CrowdSec engines, AppSec only) is in [Middleware architecture](middleware-architecture.md).
-
-## What lives where
-
-Settings of a connection live on the middleware that connects. Settings that decide what happens to a request live on each router, even when the connection is shared, so two routers on the same connection can behave differently.
-
-| Leg | On the middleware that connects | On each router that uses it |
-| --- | ------------------------------- | --------------------------- |
-| LAPI | `lapiHost`, `lapiKey`, `lapiMode`, intervals, timeouts, `lapiMaxConnections`, `lapiUpdateMaxFailure`, TLS, `lapiStreamScopes`, the [decision filters](configuration.md#lapiorigins) `lapiOrigins`, `lapiScenariosContaining` and `lapiScenariosNotContaining`, the CAPI credentials of `alone`, the [Redis cache](configuration.md#redis-cache), `lapiRemediationFallback`, `lapiUnhealthyBackOffPeriodSecs` (and the backoff state, `live` and `none`) | `bouncerLapiFailureAction`, `bouncerLapiBackOffAction`, `bouncerLapiRedisFailureAction`, `bouncerDecisionScopeHeaders`, `bouncerOriginBasedDecisionRemap`, and `lapiDefaultDecisionSeconds` for the answers this router caches in `live` mode |
-| Rate limit | Redis, and the **whole policy**: `rateLimitBuckets`, `rateLimitAlgorithm`, `rateLimitStatusCode`, `rateLimitResponseHeaders`, `rateLimitFailureAction`, `rateLimitBackOffAction`, `rateLimitSyncRate`, `rateLimitUnhealthyBackOffPeriodSecs` (and the backoff state) | Nothing but the name: each router counts under its own middleware name, and serves its own captcha |
-| AppSec | `appsecHost`, `appsecKey`, timeout, `appsecMaxConnections`, `appsecBodyLimit`, `appsecBodyReadTimeout`, TLS, `appsecUnhealthyBackOffPeriodSecs` (and the backoff state) | `bouncerAppsecFailureAction`, `bouncerAppsecBackOffAction` |
-| ModSec | `modsecUrl`, timeout, `modsecMaxConnections`, `modsecBodyLimit`, `modsecBodyReadTimeout`, `modsecUnhealthyBackOffPeriodSecs` (and the backoff state) | `bouncerModsecFailureAction`, `bouncerModsecBackOffAction` |
-| Captcha | Provider, keys, template, `captchaGracePeriodSeconds`, `captchaGateSecret`, `captchaGateBindIp`, the siteverify timeout | Whether this router has a captcha at all |
-
-On every router, whatever it connects: `bouncerEnabled`, `bouncerActionRules`, `bouncerClientTrustedIps`, the forwarded-header settings, `bouncerBanFilePath`, `bouncerRemediationStatusCode`, `bouncerRemediationHeadersCustomName`, `bouncerTraceHeadersCustomName`.
-
-The rate limit is the exception to the rule: its failure action, status code and buckets are the policy, so they live on the middleware that connects. A router that uses the policy does not read its own `rateLimit*` settings.
-
-## Connections across reloads
-
-Traefik builds every middleware again on each configuration reload. The plugin keeps connections across reloads so that a reload does not reconnect to CrowdSec, drop the LAPI decisions in memory, or reset a backoff gate.
-
-- **Nothing changed in the connection settings.** The same connection is reused. Renaming only `*InstanceName` keeps it too.
-- **A connection setting changed** (host, key, mode, timeout, body limit, backoff cooldown, buckets, Redis settings, …). A new connection opens, and the routers that use the name switch to it at once. The old one closes after [`reclaimGraceSeconds`](configuration.md#reclaimgraceseconds) (default 30). A new connection starts with a closed backoff gate. LAPI decisions already in memory carry over when only a timeout, an interval, TLS or a limit changed; a different host, path, key, mode, Redis cache, `lapiStreamScopes`, decision filter (`lapiOrigins`, `lapiScenariosContaining`, `lapiScenariosNotContaining`), `lapiDefaultDecisionSeconds` or `lapiRemediationFallback` starts from an empty list and downloads it again. Changing only a router's failure or backoff action does not open a new connection.
-- **The middleware that connects is gone from the configuration.** Routers keep using its last connection until `reclaimGraceSeconds` runs out, then the leg has no connection (see the table above). During that time a `stream` or `alone` connection still answers from the decisions it holds, but does not refresh them.
-- **The middleware is still there, with `*Enabled: false`.** Routers lose the connection at once.
-- **Right after Traefik starts or reloads**, a router can take requests before the middleware that connects is loaded, for example when the two come from different providers. Those requests are handled as if the connection were missing. [Connections on a router with no backend](middleware-architecture.md#connections-on-a-router-with-no-backend) shows how to keep that window short.
-
-`reclaimGraceSeconds` is read once per Traefik process: the first value loaded applies.
 
 ## Order of the checks
 
@@ -109,6 +34,57 @@ A step the router does not use (no LAPI, rate-limit, AppSec, or ModSec instance 
 | `bypassModsec` | runs | runs | runs | skipped |
 
 `bypassCaptcha` skips no step: it only stops this router from answering with a captcha (see [Keep captchas off API routes](how-to/captcha-off-api-routes.md)). Under `/crowdsec-internal/challenge/` a `bypass` or `bypassAppsec` rule does not skip AppSec (see [AppSec](concepts.md#appsec)). A rule with a `path` skips nothing when the request path can be read more than one way (see [BouncerActionRules](configuration.md#bounceractionrules)).
+
+## Legs
+
+A **leg** is one check that needs something outside Traefik: a CrowdSec service, a sidecar, or Redis. The plugin has five:
+
+| Leg | What it checks | Backend | Page |
+| --- | -------------- | ------- | ---- |
+| LAPI | CrowdSec decisions for the client IP, a range that contains it, or a mapped header scope (country, AS, …) | CrowdSec LAPI, or CAPI in `alone` mode, plus an optional Redis cache | [Decisions](concepts.md#decisions), [LAPI modes](modes.md) |
+| Rate limit | How many requests a client, a token or a tenant sent to the route | Redis | [Rate limit](rate-limit.md) |
+| AppSec | The request itself, with CrowdSec's WAF | CrowdSec AppSec | [AppSec](concepts.md#appsec) |
+| ModSec | The request itself, with OWASP CRS | A CRS sidecar running ModSecurity or Coraza | [ModSecurity (OWASP CRS)](modsecurity.md) |
+| Captcha | Whether the visitor solved a captcha | The captcha provider (hCaptcha, Turnstile, …) | [Remediation](concepts.md#remediation) |
+
+The captcha is not a step of its own. It is how the other legs, and `captcha` action rules, serve a captcha: a CrowdSec captcha decision, a `captcha` rate-limit bucket, an AppSec `captcha` answer, or a failure action set to `captcha`.
+
+Everything that needs no backend runs on the router itself, without a leg: reading the client IP, trusted IPs, [`bouncerActionRules`](configuration.md#bounceractionrules), the ban page, the status code, and the response headers.
+
+Which middleware opens each connection, and how routers share it, is in [Share connections between routers](middleware-architecture.md).
+
+## Your own rules: a captcha by country
+
+Not every ban or captcha comes from CrowdSec. [`bouncerActionRules`](configuration.md#bounceractionrules) forces one on the requests that match a country, a path, a host, a method, a header or a cookie. The rule is part of the middleware configuration: it needs no logs and no LAPI, and it never expires.
+
+This one shows a captcha to every visitor from three countries, behind Cloudflare:
+
+```yaml
+bouncerActionRules:
+  - name: captcha-some-countries
+    headers:
+      CF-IPCountry: "^(CN|RU|KP)$"
+    action: [captcha]
+```
+
+It needs two pieces:
+
+- **The country, in a header.** Cloudflare sends `CF-IPCountry`. Without a CDN, put [traefik-geoblock](https://github.com/david-garcia-garcia/traefik-geoblock) before the plugin, as in the [geoenrich example](../examples/geoenrich-decisions/README.md), and match `X-IPCountry`. Visitors must not be able to set the header themselves: anyone who reaches Traefik without passing through the CDN could choose their country.
+- **A captcha on the same middleware** ([step 6 of the setup](setup.md#the-steps)). Without one, the visitor gets a ban instead.
+
+The other checks still run. A CrowdSec ban wins over the captcha, and AppSec inspects the request first, so an attack is blocked and not challenged. After solving the captcha, the visitor is not asked again for [`captchaGracePeriodSeconds`](configuration.md#captchagraceperiodseconds). With `action: [ban]`, the rule answers at once and no other check runs.
+
+CrowdSec can also hold the decision for a country. Choose by who has to control it:
+
+| | Rule in the plugin | Decision in CrowdSec |
+| - | ------------------ | -------------------- |
+| Where | `bouncerActionRules` | `cscli decisions add --scope Country --value FR --type captcha -d 24h` |
+| Lasts | As long as it is in the configuration | Until it expires or is deleted |
+| Applies to | The routers that use the middleware | Every router that maps the country header |
+| Can combine | Country with path, host, method, headers and cookies | Country only |
+| Set up | The rule | [Match a country or an ASN](how-to/country-or-asn.md) |
+
+*Check:* open the site from one of those countries, or [force a captcha with a test header](how-to/test-ban-or-captcha.md). The verdict header says `a=captcha,r=rules`.
 
 ## The request body
 

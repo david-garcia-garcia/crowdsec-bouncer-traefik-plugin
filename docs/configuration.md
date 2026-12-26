@@ -291,7 +291,7 @@ Secrets and certificates can also be read from a file: add `File` to the name (`
 
 ### Connections and sharing
 
-Which connections this middleware opens, and under which name it shares or reuses them. See [Middleware architecture](middleware-architecture.md).
+Which connections this middleware opens, and under which name it shares or reuses them. See [Share connections between routers](middleware-architecture.md).
 
 #### `bouncerEnabled`
 
@@ -309,9 +309,9 @@ This middleware connects to LAPI and shares the connection as `lapiInstanceName`
 
 #### `lapiInstanceName`
 
-`string` · default the middleware name with its provider (`<middleware>@<provider>`, see [Middleware architecture](middleware-architecture.md)) when it connects, otherwise empty (no decision check)
+`string` · default the middleware name with its provider (`<middleware>@<provider>`, see [Share connections between routers](middleware-architecture.md)) when it connects, otherwise empty (no decision check)
 
-Name under which the LAPI connection is shared, or which one to use. See [Middleware architecture](middleware-architecture.md).
+Name under which the LAPI connection is shared, or which one to use. See [Share connections between routers](middleware-architecture.md).
 
 #### `appsecEnabled`
 
@@ -321,9 +321,9 @@ This middleware connects to AppSec and shares the connection as `appsecInstanceN
 
 #### `appsecInstanceName`
 
-`string` · default the middleware name with its provider (`<middleware>@<provider>`, see [Middleware architecture](middleware-architecture.md)) when it connects, otherwise empty (no AppSec)
+`string` · default the middleware name with its provider (`<middleware>@<provider>`, see [Share connections between routers](middleware-architecture.md)) when it connects, otherwise empty (no AppSec)
 
-Name under which the AppSec connection is shared, or which one to use. See [Middleware architecture](middleware-architecture.md).
+Name under which the AppSec connection is shared, or which one to use. See [Share connections between routers](middleware-architecture.md).
 
 #### `captchaEnabled`
 
@@ -333,9 +333,9 @@ This middleware sets up the captcha provider and shares it as `captchaInstanceNa
 
 #### `captchaInstanceName`
 
-`string` · default the middleware name with its provider (`<middleware>@<provider>`, see [Middleware architecture](middleware-architecture.md)) when `captchaEnabled`, otherwise empty (captchas are served as bans)
+`string` · default the middleware name with its provider (`<middleware>@<provider>`, see [Share connections between routers](middleware-architecture.md)) when `captchaEnabled`, otherwise empty (captchas are served as bans)
 
-Name under which the captcha provider is shared, or which one to use. See [Middleware architecture](middleware-architecture.md).
+Name under which the captcha provider is shared, or which one to use. See [Share connections between routers](middleware-architecture.md).
 
 #### `modsecEnabled`
 
@@ -345,9 +345,9 @@ This middleware connects to the ModSecurity CRS sidecar and shares the connectio
 
 #### `modsecInstanceName`
 
-`string` · default the middleware name with its provider (`<middleware>@<provider>`, see [Middleware architecture](middleware-architecture.md)) when it connects
+`string` · default the middleware name with its provider (`<middleware>@<provider>`, see [Share connections between routers](middleware-architecture.md)) when it connects
 
-Name under which the sidecar connection is shared, or which one to use. See [Middleware architecture](middleware-architecture.md).
+Name under which the sidecar connection is shared, or which one to use. See [Share connections between routers](middleware-architecture.md).
 
 #### `rateLimitEnabled`
 
@@ -357,7 +357,7 @@ Open the rate-limit Redis connection and share it, with `rateLimitBuckets` and t
 
 #### `rateLimitInstanceName`
 
-`string` · default the middleware name with its provider (`<middleware>@<provider>`, see [Middleware architecture](middleware-architecture.md)) when `rateLimitEnabled`
+`string` · default the middleware name with its provider (`<middleware>@<provider>`, see [Share connections between routers](middleware-architecture.md)) when `rateLimitEnabled`
 
 On the middleware with `rateLimitEnabled`: the name its policy is shared as. On a middleware with `bouncerEnabled`: the policy this router applies, counted under this middleware's name. A middleware with neither `bouncerEnabled` nor `rateLimitEnabled` fails at startup when it sets it. See [Limit how often a client calls a route](rate-limit.md).
 
@@ -516,7 +516,7 @@ Request header that carries a request id. Its first value, when it is 1 to 200 l
 
 ### LAPI
 
-How the middleware that connects to LAPI (`lapiEnabled: true`) reaches it and keeps decisions. See [LAPI modes](concepts.md#lapi-modes) and [Connect to CrowdSec](connect-to-crowdsec.md).
+How the middleware that connects to LAPI (`lapiEnabled: true`) reaches it and keeps decisions. See [LAPI modes](modes.md#which-mode-to-use) and [Connect to CrowdSec](connect-to-crowdsec.md).
 
 #### `lapiHost`
 
@@ -534,7 +534,7 @@ Bouncer API key for LAPI. Required with `lapiEnabled`, except in `alone` or when
 
 `string` · default `live`
 
-`stream`, `live`, `none`, or `alone`. See [LAPI modes](concepts.md#lapi-modes).
+`stream`, `live`, `none`, or `alone`. See [LAPI modes](modes.md#which-mode-to-use).
 
 #### `lapiPath`
 
@@ -694,7 +694,7 @@ Do not verify LAPI's certificate. Not for production.
 
 ### Redis cache
 
-Only useful in `live` mode with several Traefik replicas. These settings are read on the middleware that connects to LAPI. The plugin connects to Redis over plain TCP; it has no setting for TLS. See [Cache](concepts.md#cache) and [examples/redis-cache](../examples/redis-cache/README.md).
+Only useful in `live` mode with several Traefik replicas. These settings are read on the middleware that connects to LAPI. The plugin connects to Redis over plain TCP; it has no setting for TLS. See [Cache](modes.md#cache) and [examples/redis-cache](../examples/redis-cache/README.md).
 
 #### `lapiRedisEnabled`
 

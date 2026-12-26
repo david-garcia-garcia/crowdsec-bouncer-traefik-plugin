@@ -1,15 +1,18 @@
-[Documentation](README.md) › Concepts
+[Documentation](README.md) › CrowdSec concepts
 
-# Concepts
+# CrowdSec concepts
 
-How CrowdSec and this plugin work together: what a decision is, what the visitor gets, how decisions reach the plugin, and what it reports back.
+The words the rest of the documentation uses: what CrowdSec is, what a decision is, what the visitor gets, and what the plugin reports back. For how the pieces connect, see [Architecture](architecture.md).
+
+- [What CrowdSec is](#what-crowdsec-is)
+- [Decisions](#decisions)
+- [Remediation](#remediation)
+- [AppSec](#appsec)
+- [LAPI metrics reporting](#lapi-metrics-reporting)
 
 ## What CrowdSec is
 
-> [CrowdSec](https://www.crowdsec.net/) is an open-source and collaborative IPS (Intrusion Prevention System) and a security suite.
-> We leverage local behavior analysis and crowd power to build the largest CTI network in the world.
-
-CrowdSec also provides the community blocklist: IPs that are widely reported and validated as malicious across the CrowdSec network.
+[CrowdSec](https://www.crowdsec.net/) finds attackers by reading your logs, and shares what its users report: the community blocklist holds the IPs that are widely reported and validated as malicious. This plugin enforces the result on your sites.
 
 A few CrowdSec terms used in this documentation:
 
@@ -18,8 +21,6 @@ A few CrowdSec terms used in this documentation:
 - **AppSec**: CrowdSec's WAF component. It inspects a single request and answers allow or block.
 - **ModSec**: an optional container next to Traefik (a sidecar) that runs ModSecurity or Coraza with the OWASP Core Rule Set (CRS), a second WAF separate from CrowdSec AppSec. See [ModSecurity (OWASP CRS)](modsecurity.md).
 - **Bouncer**: a component that enforces decisions. This plugin is a bouncer.
-
-This plugin only enforces decisions. It does not read logs; CrowdSec does that and produces the decisions.
 
 ## Decisions
 
@@ -69,9 +70,34 @@ Captcha providers:
 
 To serve captchas, set `captchaEnabled: true` together with the `captcha*` settings. Setting only `captchaProvider` is not enough. All captcha settings are in [Configuration › Captcha](configuration.md#captcha).
 
-The repository ships a ready-to-use page, [`captcha.html`](../captcha.html). It shows the site name, asks the visitor to verify they are human, and embeds the provider widget. Traefik does not expose the plugin's own files, so download it and mount it in the Traefik container at `/captcha.html`, or at the path you set in [`captchaFilePath`](configuration.md#captchafilepath). Without a readable file, every captcha is served as a ban, and the plugin logs `crowdsec captcha template unavailable` at startup. The ban page works the same way: mount [`ban.html`](../ban.html) and set `bouncerBanFilePath`; without it, a ban has an empty body.
+The repository ships a ready-to-use page, [`captcha.html`](../captcha.html) ([screenshot](introduction.md#what-it-looks-like)). Traefik does not expose the plugin's own files, so download it and mount it in the Traefik container at `/captcha.html`, or at the path you set in [`captchaFilePath`](configuration.md#captchafilepath). Without a readable file, every captcha is served as a ban, and the plugin logs `crowdsec captcha template unavailable` at startup. The ban page works the same way: mount [`ban.html`](../ban.html) and set `bouncerBanFilePath`; without it, a ban has an empty body.
 
-![Built-in captcha page: the site name, a verify-you-are-human prompt, and the provider widget](../.assets/captcha.png)
+### How a captcha works
+
+The visitor gets a challenge page. After the provider accepts the answer, the plugin sets a signed cookie, `crowdsec_captcha_gate`, and redirects the visitor to the same URL. That browser is not challenged again for `captchaGracePeriodSeconds` (default 24 hours). By default the cookie only works from the IP that solved the captcha (`captchaGateBindIp`). Nothing is stored in the decision cache.
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant TraefikPlugin
+    User->>TraefikPlugin: Can I access that webpage
+    create participant PluginCache
+    TraefikPlugin-->>PluginCache: Does the User IP has a Crowdsec Decision ?
+    destroy PluginCache
+    PluginCache-->>TraefikPlugin: Yes a Captcha Decision
+    TraefikPlugin->>User: Please complete this captcha
+    User->>TraefikPlugin: Fine, done!
+    create participant ProviderCaptcha
+    TraefikPlugin-->>ProviderCaptcha: Is the validation OK ?
+    destroy ProviderCaptcha
+    ProviderCaptcha-->>TraefikPlugin: Yes
+    TraefikPlugin->>User: Signed cookie, and HTTP 302 to the same URL
+    User->>TraefikPlugin: Same request, with the cookie
+    Note over TraefikPlugin: Captcha decision, but the cookie is valid
+    destroy TraefikPlugin
+    TraefikPlugin->>Webserver: Forwarding this HTTP Request from User
+    Webserver->>User: HTTP Response
+```
 
 ## AppSec
 
@@ -89,24 +115,11 @@ AppSec requires CrowdSec 1.6.0 or later, with its AppSec listener turned on. On 
 
 More information in the [CrowdSec AppSec documentation](https://doc.crowdsec.net/docs/next/appsec/intro/).
 
-## LAPI modes
+### An AppSec check, step by step
 
-`lapiMode` controls how the plugin gets decisions from LAPI. Sequence diagrams are in [LAPI modes in detail](modes.md).
+![Animated diagram. The plugin sends a copy of the request to AppSec and waits. AppSec allows it, blocks it, asks for a captcha, or answers with a JavaScript challenge. Only an allowed request reaches the application, and the events of AppSec go to the log processor of CrowdSec.](../.assets/diagrams/appsec.svg)
 
-| LAPI mode | How it works |
-| --------- | ------------ |
-| `stream`  | Downloads all decisions from LAPI and refreshes them on an interval. Requests are checked against memory only. **Recommended.** |
-| `live`    | Asks LAPI about each new client IP and caches the answer for up to `lapiDefaultDecisionSeconds` (default 60). The default when `lapiMode` is not set. |
-| `none`    | Asks LAPI on every request. No cache. |
-| `alone`   | Like `stream`, but downloads the community blocklist directly from CAPI. No local CrowdSec needed. |
-
-`stream` is recommended:
-
-- Requests never wait on LAPI; decisions are refreshed every 60 seconds by default (`lapiUpdateIntervalSeconds`).
-- Expect around 20 MB of memory for a full decision stream, community blocklist included.
-- The plugin still sends usage metrics to LAPI every `lapiMetricsUpdateIntervalSeconds` (set it to `0` to turn metrics off).
-
-To run AppSec without any decision lookup, set `lapiEnabled: false` and `appsecEnabled: true` (see [AppSec only](middleware-architecture.md#appsec-only)).
+With LAPI on, the decision of the client IP is checked before AppSec. AppSec also works without LAPI: see [AppSec only](middleware-architecture.md#appsec-only).
 
 ## LAPI metrics reporting
 
@@ -121,22 +134,4 @@ The plugin reports what it did back to CrowdSec through LAPI's usage-metrics end
 
 Requests from `bouncerClientTrustedIps` are not counted. A router without a LAPI connection (AppSec only, for example) reports nothing.
 
-You can read these with `cscli metrics show bouncers`, and the CrowdSec Console shows them per origin:
-
-![CrowdSec Console: requests dropped per origin](../.assets/dashboard_origins.jpg)
-
-The Console also shows the estimated bytes dropped per origin:
-
-![CrowdSec Console: estimated bytes dropped per origin](../.assets/dashboard_bytes.jpg)
-
-## Cache
-
-The cache keeps CrowdSec decisions so the plugin does not ask LAPI on every request.
-
-- **`stream` / `alone`**: the full decision list is kept in memory. Redis is supported but not recommended here: it adds a network hop for data already refreshed on an interval.
-- **`live`**: each client's answer (banned, captcha, or clean) is kept for `lapiDefaultDecisionSeconds` (default 60), or until the decision ends if that is sooner. A new ban on a client cached as clean applies when that answer expires. With several Traefik replicas, a shared Redis lets them reuse each other's answers. See [Configuration › Redis cache](configuration.md#redis-cache) and [examples/redis-cache](../examples/redis-cache/README.md).
-- **`none`**: no cache.
-
-When the Redis cache cannot be read, see [The LAPI Redis cache](failure-modes.md#the-lapi-redis-cache).
-
-Solved captchas are not stored in this cache; they are remembered with a signed cookie on the visitor's browser.
+You can read these with `cscli metrics show bouncers`, and the CrowdSec Console shows them per origin ([screenshots](introduction.md#what-it-looks-like)).

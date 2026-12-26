@@ -68,7 +68,7 @@ A router whose backoff action is stricter than its failure action (`passthrough`
 
 ## LAPI
 
-How LAPI's outage reaches a request depends on [`lapiMode`](concepts.md#lapi-modes). The timeout of one lookup on the request path is [`lapiHttpTimeout`](configuration.md#lapihttptimeout) (default `2s`); stream pulls, CAPI calls, and the metrics push use [`lapiStreamTimeout`](configuration.md#lapistreamtimeout) (default `60s`). [Choose what happens when CrowdSec is down](how-to/crowdsec-down.md) is the short how-to.
+How LAPI's outage reaches a request depends on [`lapiMode`](modes.md#which-mode-to-use). The timeout of one lookup on the request path is [`lapiHttpTimeout`](configuration.md#lapihttptimeout) (default `2s`); stream pulls, CAPI calls, and the metrics push use [`lapiStreamTimeout`](configuration.md#lapistreamtimeout) (default `60s`). [Choose what happens when CrowdSec is down](how-to/crowdsec-down.md) is the short how-to.
 
 **`stream`.** Requests never call LAPI; they are checked against the decisions in memory.
 
@@ -99,7 +99,7 @@ How LAPI's outage reaches a request depends on [`lapiMode`](concepts.md#lapi-mod
 
 ## The LAPI Redis cache
 
-With [`lapiRedisEnabled`](configuration.md#lapiredisenabled), LAPI decisions are kept in Redis instead of memory (see [Cache](concepts.md#cache)). Every request in `live`, `stream` and `alone` reads Redis. There is no fallback: not to memory, not to LAPI.
+With [`lapiRedisEnabled`](configuration.md#lapiredisenabled), LAPI decisions are kept in Redis instead of memory (see [Cache](modes.md#cache)). Every request in `live`, `stream` and `alone` reads Redis. There is no fallback: not to memory, not to LAPI.
 
 A failed read gets [`bouncerLapiRedisFailureAction`](configuration.md#bouncerlapiredisfailureaction) (default `ban`), whatever the cause: Redis cannot be reached (connection refused, no connection available), answers in more than about 1 second, or answers with an error (TLS rejected, wrong or missing password).
 
@@ -221,7 +221,7 @@ A router that names an instance no loaded middleware shares runs that leg withou
 
 The rate limit differs because its failure action is part of the policy, and without the middleware that holds the policy there is none to apply.
 
-A misspelled `lapiInstanceName` bans every request of that router with the default failure action, and only the verdict header says why. A misspelled `appsecInstanceName` or `modsecInstanceName` lets every request through unchecked by that WAF, with no verdict header. When you add a router, set `bouncerRemediationHeadersCustomName` and check its first responses. [Middleware architecture](middleware-architecture.md) shows how to keep the window after startup short.
+A misspelled `lapiInstanceName` bans every request of that router with the default failure action, and only the verdict header says why. A misspelled `appsecInstanceName` or `modsecInstanceName` lets every request through unchecked by that WAF, with no verdict header. When you add a router, set `bouncerRemediationHeadersCustomName` and check its first responses. [Share connections between routers](middleware-architecture.md) shows how to keep the window after startup short.
 
 ## How you notice an outage
 

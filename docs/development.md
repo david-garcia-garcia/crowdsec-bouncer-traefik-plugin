@@ -76,7 +76,7 @@ The protected routes are `/foo`, `/bar`, `/bar2` and `/bar3` on <http://localhos
 
 ## Documentation site
 
-The pages under `docs/` and the root `README.md` are also published as a site on GitHub Pages, built with [Zensical](https://zensical.org/). Write them for GitHub as usual: `docs-site/site.py` stages a copy for the site, turns the root README into the Introduction page, rewrites links (anything outside `docs/` points to GitHub), drops the breadcrumb line, turns GitHub alerts into admonitions, and leaves out anything between `<!-- docs-site:skip -->` and `<!-- /docs-site:skip -->` (such as the documentation banner in the README). A new page also goes in the `nav` of `docs-site/mkdocs.yml`.
+The pages under `docs/` are also published as a site on GitHub Pages, built with [Zensical](https://zensical.org/). Write them for GitHub as usual: `docs-site/site.py` stages a copy for the site, rewrites links (anything outside `docs/` points to GitHub), drops the breadcrumb line, and turns GitHub alerts into admonitions. The root `README.md` is not part of the site: keep it short, with the details in `docs/`. A new page also goes in the `nav` of `docs-site/mkdocs.yml`.
 
 Preview it with live reload on <http://localhost:8000> (needs [uv](https://docs.astral.sh/uv/)):
 
@@ -88,7 +88,9 @@ uv run --no-project --with-requirements docs-site/requirements.txt python docs-s
 
 The charts have their data in `.assets/charts/*.json`. After changing it, run `python docs-site/charts.py` to redraw the SVG files; the site build fails if one does not match its data.
 
+The animated diagrams of [Architecture](architecture.md) and [AppSec](concepts.md#appsec) are drawn by `docs-site/diagrams.py`. After changing the boxes, connections or scenes of one, run `python docs-site/diagrams.py`; the site build fails if an SVG in `.assets/diagrams/` does not match it.
+
 ## Design notes
 
-- [LAPI modes in detail](modes.md): sequence diagrams for each `lapiMode`.
+- [LAPI modes](modes.md): sequence diagrams for each `lapiMode`.
 - [traefikemulator](traefikemulator.md): the test helper that reproduces Traefik's router construction.

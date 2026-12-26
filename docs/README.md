@@ -2,22 +2,26 @@
 
 # Documentation
 
-Start with the [README](../README.md) for what the plugin does and a minimal setup. Then pick the page for what you want to do.
+Start with the [Introduction](introduction.md) for what the plugin does and a minimal setup. Then pick the page for what you want to do.
 
 ## Understand
 
+Read them in this order: each page builds on the one before.
+
 | Page | What it covers |
 | ---- | -------------- |
-| [How the middleware works](how-it-works.md) | The legs (LAPI, rate limit, AppSec, captcha, ModSec), the order of the checks, what the middleware that connects holds and what stays per router |
+| [Architecture](architecture.md) | The big picture: every piece around the plugin, how they connect, and the logs CrowdSec reads |
+| [CrowdSec concepts](concepts.md) | The vocabulary: decisions and scopes, ban and captcha, AppSec and bot detection, metrics |
+| [How a request is checked](how-it-works.md) | The order of the checks, the legs (LAPI, rate limit, AppSec, ModSec, captcha), your own rules, the request body |
+| [LAPI modes](modes.md) | How decisions reach the plugin: `stream`, `live`, `none` and `alone`, with sequence diagrams, and the cache |
+| [Share connections between routers](middleware-architecture.md) | One middleware or several: what the middleware that connects holds, what stays per router, several engines, AppSec only, reloads |
 | [When a dependency is down](failure-modes.md) | What each leg does when LAPI, AppSec, the ModSecurity sidecar, Redis or the captcha provider fails, and the settings that decide it |
-| [Concepts](concepts.md) | CrowdSec terms, decisions and scopes, ban and captcha, AppSec and bot detection, LAPI modes, metrics, cache |
-| [Middleware architecture](middleware-architecture.md) | One middleware or several: sharing a connection between routers, holding connections on a router with no backend, several engines, AppSec only |
-| [LAPI modes in detail](modes.md) | Sequence diagrams for `stream`, `live`, `none` and `alone` |
 
 ## Set up
 
 | Page | What it covers |
 | ---- | -------------- |
+| [Set up the full stack](setup.md) | Every piece in order, with a check after each step: decisions, access log, AppSec, CRS sidecar, rate limit, captcha |
 | [Configuration reference](configuration.md) | Static and dynamic Traefik configuration, and every setting grouped by area |
 | [Connect to CrowdSec](connect-to-crowdsec.md) | LAPI and AppSec keys, client certificates, HTTPS to LAPI and AppSec |
 | [ModSecurity (OWASP CRS)](modsecurity.md) | The CRS sidecar, with ModSecurity or Coraza: how the leg works, speed, setup, tuning, reading why a request was blocked |

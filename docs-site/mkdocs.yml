@@ -1,4 +1,4 @@
-# Documentation site. Pages are staged from docs/ and README.md by site.py;
+# Documentation site. Pages are staged from docs/ by site.py;
 # edit those files, not docs-site/.build/.
 site_name: CrowdSec Bouncer Traefik Plugin
 site_description: CrowdSec bouncer for Traefik with AppSec, captcha, ModSecurity or Coraza CRS and rate limiting.
@@ -52,6 +52,7 @@ extra_css:
 
 extra_javascript:
   - javascripts/charts.js
+  - javascripts/diagram.js
 
 markdown_extensions:
   - admonition
@@ -79,12 +80,14 @@ nav:
       - Introduction: introduction.md
       - overview.md
   - Understand:
-      - how-it-works.md
-      - failure-modes.md
+      - architecture.md
       - concepts.md
-      - middleware-architecture.md
+      - how-it-works.md
       - modes.md
+      - middleware-architecture.md
+      - failure-modes.md
   - Set up:
+      - setup.md
       - configuration.md
       - connect-to-crowdsec.md
       - modsecurity.md

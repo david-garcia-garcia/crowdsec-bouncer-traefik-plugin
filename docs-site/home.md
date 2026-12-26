@@ -157,9 +157,9 @@ hide:
 
     Declare the plugin and add a first middleware.
 
--   :lucide-book-open:{ .lg } **[How the middleware works](how-it-works.md)**
+-   :lucide-network:{ .lg } **[Architecture](architecture.md)**
 
-    The legs, the order of the checks, what is shared between routers.
+    Every piece, the logs CrowdSec reads, and how to connect them.
 
 -   :lucide-sliders-horizontal:{ .lg } **[Configuration reference](configuration.md)**
 

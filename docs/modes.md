@@ -1,40 +1,82 @@
-[Documentation](README.md) › LAPI modes in detail
+[Documentation](README.md) › LAPI modes
 
-# CrowdSec modes
+# LAPI modes
 
-How this plugin fetches decisions and what happens on a request. [Concepts](concepts.md#lapi-modes) compares the four values of `lapiMode` and says which one to use; this page is the sequence for each path. The [AppSec](#appsec) and [Captcha](#captcha) paths at the end are not values of `lapiMode`.
+How the decisions of CrowdSec reach the plugin, and how fresh they are when a request arrives.
 
 `lapiMode` goes on the middleware with `lapiEnabled: true`. The default is `live`; `stream` is recommended. The diagrams show LAPI answering; for what happens when it does not, see [When a dependency is down](failure-modes.md#lapi). HTTP 403 is the default ban status ([`bouncerRemediationStatusCode`](configuration.md#bouncerremediationstatuscode)). "Forwarding this HTTP Request" stands for the [checks that follow the decision](how-it-works.md#order-of-the-checks) (rate limit, AppSec, ModSec) and then your application.
 
-## none
+- [Which mode to use](#which-mode-to-use)
+- [stream](#stream)
+- [live](#live)
+- [none](#none)
+- [alone](#alone)
+- [Cache](#cache)
 
-Every request asks LAPI and waits for the answer. No decision cache: a new or deleted decision applies on the next request.
+## Which mode to use
 
-> A ban decision exists in CrowdsecLAPI
+`lapiMode` controls how the plugin gets decisions from LAPI.
+
+| LAPI mode | How it works |
+| --------- | ------------ |
+| `stream`  | Downloads all decisions from LAPI and refreshes them on an interval. Requests are checked against memory only. **Recommended.** |
+| `live`    | Asks LAPI about each new client IP and caches the answer for up to `lapiDefaultDecisionSeconds` (default 60). The default when `lapiMode` is not set. |
+| `none`    | Asks LAPI on every request. No cache. |
+| `alone`   | Like `stream`, but downloads the community blocklist directly from CAPI. No local CrowdSec needed. |
+
+`stream` is recommended:
+
+- Requests never wait on LAPI; decisions are refreshed every 60 seconds by default (`lapiUpdateIntervalSeconds`).
+- Expect around 20 MB of memory for a full decision stream, community blocklist included.
+- The plugin still sends usage metrics to LAPI every `lapiMetricsUpdateIntervalSeconds` (set it to `0` to turn metrics off).
+
+To run AppSec without any decision lookup, set `lapiEnabled: false` and `appsecEnabled: true` (see [AppSec only](middleware-architecture.md#appsec-only)).
+
+## stream
+
+Sync the decision list from LAPI every [`lapiUpdateIntervalSeconds`](configuration.md#lapiupdateintervalseconds) (default 60). The first download is the full list; later ones carry only what was added or deleted. The request path hits cache only, so a new decision applies after the next refresh.
+
+> Cache synchronization every lapiUpdateIntervalSeconds
+
+```mermaid
+sequenceDiagram
+    participant TraefikPlugin
+    participant CrowdsecLAPI
+    TraefikPlugin->>CrowdsecLAPI: What are the current decisions
+    destroy CrowdsecLAPI
+    CrowdsecLAPI->>TraefikPlugin: Here is the list
+    create participant PluginCache
+    TraefikPlugin-->>PluginCache: Store this list
+    destroy PluginCache
+    PluginCache-->>TraefikPlugin: Done
+```
+
+> A ban decision exists in cache
 
 ```mermaid
 sequenceDiagram
     participant User
     participant TraefikPlugin
     User->>TraefikPlugin: Can I access that webpage
-    create participant CrowdsecLAPI
-    TraefikPlugin-->>CrowdsecLAPI: Does the User IP has a Crowdsec Decision ?
-    destroy CrowdsecLAPI
-    CrowdsecLAPI-->>TraefikPlugin: Yes a ban Decision
+    create participant PluginCache
+    TraefikPlugin-->>PluginCache: Does the User IP has a crowdsec decision ?
+    destroy PluginCache
+    PluginCache-->>TraefikPlugin: Yes a ban decision
+    destroy TraefikPlugin
     TraefikPlugin->>User: No, HTTP 403
 ```
 
-> No decision in CrowdsecLAPI
+> No decision in cache
 
 ```mermaid
 sequenceDiagram
     participant User
     participant TraefikPlugin
     User->>TraefikPlugin: Can I access that webpage
-    create participant CrowdsecLAPI
-    TraefikPlugin-->>CrowdsecLAPI: Does the User IP has a crowdsec decision ?
-    destroy CrowdsecLAPI
-    CrowdsecLAPI-->>TraefikPlugin: Nothing, all good!
+    create participant PluginCache
+    TraefikPlugin-->>PluginCache: Does the User IP has a crowdsec decision ?
+    destroy PluginCache
+    PluginCache-->>TraefikPlugin: Nothing, all good!
     destroy TraefikPlugin
     TraefikPlugin->>Webserver: Forwarding this HTTP Request from User
     Webserver->>User: HTTP Response
@@ -85,51 +127,35 @@ sequenceDiagram
     Webserver->>User: HTTP Response
 ```
 
-## stream
+## none
 
-Sync the decision list from LAPI every [`lapiUpdateIntervalSeconds`](configuration.md#lapiupdateintervalseconds) (default 60). The first download is the full list; later ones carry only what was added or deleted. The request path hits cache only, so a new decision applies after the next refresh.
+Every request asks LAPI and waits for the answer. No decision cache: a new or deleted decision applies on the next request.
 
-> Cache synchronization every lapiUpdateIntervalSeconds
-
-```mermaid
-sequenceDiagram
-    participant TraefikPlugin
-    participant CrowdsecLAPI
-    TraefikPlugin->>CrowdsecLAPI: What are the current decisions
-    destroy CrowdsecLAPI
-    CrowdsecLAPI->>TraefikPlugin: Here is the list
-    create participant PluginCache
-    TraefikPlugin-->>PluginCache: Store this list
-    destroy PluginCache
-    PluginCache-->>TraefikPlugin: Done
-```
-
-> A ban decision exists in cache
+> A ban decision exists in CrowdsecLAPI
 
 ```mermaid
 sequenceDiagram
     participant User
     participant TraefikPlugin
     User->>TraefikPlugin: Can I access that webpage
-    create participant PluginCache
-    TraefikPlugin-->>PluginCache: Does the User IP has a crowdsec decision ?
-    destroy PluginCache
-    PluginCache-->>TraefikPlugin: Yes a ban decision
-    destroy TraefikPlugin
+    create participant CrowdsecLAPI
+    TraefikPlugin-->>CrowdsecLAPI: Does the User IP has a Crowdsec Decision ?
+    destroy CrowdsecLAPI
+    CrowdsecLAPI-->>TraefikPlugin: Yes a ban Decision
     TraefikPlugin->>User: No, HTTP 403
 ```
 
-> No decision in cache
+> No decision in CrowdsecLAPI
 
 ```mermaid
 sequenceDiagram
     participant User
     participant TraefikPlugin
     User->>TraefikPlugin: Can I access that webpage
-    create participant PluginCache
-    TraefikPlugin-->>PluginCache: Does the User IP has a crowdsec decision ?
-    destroy PluginCache
-    PluginCache-->>TraefikPlugin: Nothing, all good!
+    create participant CrowdsecLAPI
+    TraefikPlugin-->>CrowdsecLAPI: Does the User IP has a crowdsec decision ?
+    destroy CrowdsecLAPI
+    CrowdsecLAPI-->>TraefikPlugin: Nothing, all good!
     destroy TraefikPlugin
     TraefikPlugin->>Webserver: Forwarding this HTTP Request from User
     Webserver->>User: HTTP Response
@@ -185,64 +211,14 @@ sequenceDiagram
     Webserver->>User: HTTP Response
 ```
 
-## appsec
+## Cache
 
-Not a `lapiMode`: AppSec is turned on with `appsecEnabled: true` and works with any mode, after the decision check. The diagrams show it alone, with `lapiEnabled: false` (see [AppSec only](middleware-architecture.md#appsec-only)): the plugin skips IP decisions and sends the HTTP request to CrowdSec AppSec.
+The cache keeps CrowdSec decisions so the plugin does not ask LAPI on every request.
 
-> The request is detected as malicious
+- **`stream` / `alone`**: the full decision list is kept in memory. Redis is supported but not recommended here: it adds a network hop for data already refreshed on an interval.
+- **`live`**: each client's answer (banned, captcha, or clean) is kept for `lapiDefaultDecisionSeconds` (default 60), or until the decision ends if that is sooner. A new ban on a client cached as clean applies when that answer expires. With several Traefik replicas, a shared Redis lets them reuse each other's answers. See [Configuration › Redis cache](configuration.md#redis-cache) and [examples/redis-cache](../examples/redis-cache/README.md).
+- **`none`**: no cache.
 
-```mermaid
-sequenceDiagram
-    participant User
-    participant TraefikPlugin
-    User->>TraefikPlugin: Can I access that webpage
-    create participant CrowdsecAppSec
-    TraefikPlugin-->>CrowdsecAppSec: Is this request malicious ?
-    destroy CrowdsecAppSec
-    CrowdsecAppSec-->>TraefikPlugin: Yes I think so
-    destroy TraefikPlugin
-    TraefikPlugin->>User: No, HTTP 403
-```
+When the Redis cache cannot be read, see [The LAPI Redis cache](failure-modes.md#the-lapi-redis-cache).
 
-> The request is not detected as malicious
-
-```mermaid
-sequenceDiagram
-    participant User
-    participant TraefikPlugin
-    User->>TraefikPlugin: Can I access that webpage
-    create participant CrowdsecAppSec
-    TraefikPlugin-->>CrowdsecAppSec: Is this request malicious ?
-    destroy CrowdsecAppSec
-    CrowdsecAppSec-->>TraefikPlugin: No I don't think so
-    destroy TraefikPlugin
-    TraefikPlugin->>Webserver: Forwarding this HTTP Request from User
-    Webserver->>User: HTTP Response
-```
-
-## Captcha
-
-Not a `lapiMode`: this is what a captcha decision does in any of them. The visitor gets a challenge page. After the provider accepts the answer, the plugin sets a signed cookie, `crowdsec_captcha_gate`, and redirects the visitor to the same URL. That browser is not challenged again for `captchaGracePeriodSeconds` (default 24 hours). By default the cookie only works from the IP that solved the captcha (`captchaGateBindIp`). Nothing is stored in the decision cache.
-
-```mermaid
-sequenceDiagram
-    participant User
-    participant TraefikPlugin
-    User->>TraefikPlugin: Can I access that webpage
-    create participant PluginCache
-    TraefikPlugin-->>PluginCache: Does the User IP has a Crowdsec Decision ?
-    destroy PluginCache
-    PluginCache-->>TraefikPlugin: Yes a Captcha Decision
-    TraefikPlugin->>User: Please complete this captcha
-    User->>TraefikPlugin: Fine, done!
-    create participant ProviderCaptcha
-    TraefikPlugin-->>ProviderCaptcha: Is the validation OK ?
-    destroy ProviderCaptcha
-    ProviderCaptcha-->>TraefikPlugin: Yes
-    TraefikPlugin->>User: Signed cookie, and HTTP 302 to the same URL
-    User->>TraefikPlugin: Same request, with the cookie
-    Note over TraefikPlugin: Captcha decision, but the cookie is valid
-    destroy TraefikPlugin
-    TraefikPlugin->>Webserver: Forwarding this HTTP Request from User
-    Webserver->>User: HTTP Response
-```
+Solved captchas are not stored in this cache; they are remembered with a signed cookie on the visitor's browser.

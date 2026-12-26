@@ -1,7 +1,7 @@
 # Example
 ## With Redis as an external shared cache
 
-In `live` mode the plugin keeps each LAPI answer for `lapiDefaultDecisionSeconds` (60 seconds by default), in memory. With several Traefik replicas, a shared Redis lets them reuse each other's answers. With one Traefik, or in `stream` mode, the memory cache is enough: see [Cache](../../docs/concepts.md#cache).
+In `live` mode the plugin keeps each LAPI answer for `lapiDefaultDecisionSeconds` (60 seconds by default), in memory. With several Traefik replicas, a shared Redis lets them reuse each other's answers. With one Traefik, or in `stream` mode, the memory cache is enough: see [Cache](../../docs/modes.md#cache).
 
 The middleware that connects to LAPI must be configured to use the Redis instance:
 ```yaml
