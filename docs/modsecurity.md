@@ -33,16 +33,18 @@ The plugin itself has no list of methods that may carry a body. CRS decides: a b
 
 ## What to expect (speed)
 
-How many requests each sidecar answers, how they behave with many at once, and how to size them: [Compare the WAFs under load](waf-comparison.md). In short, with 4 CPUs and many clients:
+The cost of a request depends on what it carries, and not in the same way in the three sidecars. Requests per second with 4 CPUs and 32 clients:
 
-| Sidecar | GET | 10 KB form |
-| --- | --- | --- |
-| Coraza | ~7,000 req/s | ~110 req/s |
-| Apache, Debian image | ~2,200 req/s | ~70 req/s |
-| Apache, Alpine image | ~1,700 req/s | ~15 req/s |
-| nginx | ~1,700 req/s | ~90 req/s |
+| Sidecar | GET | 10 KB form, 8 fields | 10 KB form, 80 fields | 100 KB file upload |
+| --- | --- | --- | --- | --- |
+| Coraza | ~7,100 | ~120 | ~110 | ~3,100 |
+| nginx | ~1,800 | ~520 | ~80 | ~770 |
+| Apache, Debian image | ~2,200 | ~350 | ~70 | ~1,300 |
+| Apache, Alpine image | ~1,200 | ~130 | ~13 | ~380 |
 
-Response time of the three sidecars with the images and files of the example, CRS 4.25.3 at paranoia level 1 (median of 15 requests, one at a time, each on a new connection, on a developer machine; the body is a JSON list of small objects):
+In nginx and Apache, many fields are what costs. In Coraza, it is the amount of text. Why, how each one behaves with many requests at once, and how to size it: [Compare the WAFs under load](waf-comparison.md).
+
+Response time of the three sidecars with the images and files of the example, CRS 4.25.3 at paranoia level 1 (median of 15 requests, one at a time, each on a new connection, on a developer machine; the body is a JSON list of small objects, so it has many fields):
 
 | Sidecar | GET | POST 1 KB | POST 10 KB | POST 40 KB | POST 100 KB |
 | --- | --- | --- | --- | --- | --- |
@@ -66,16 +68,17 @@ The three run the same CRS rules and give the plugin the same answers. Apache an
 | --- | --- | --- | --- |
 | Engine | ModSecurity v2 (2.9), a module of Apache | ModSecurity v3 (libmodsecurity), through a connector | Coraza v3, written in Go, a module of Caddy |
 | Image the example pins | `4.25.3-apache-alpine-202612220412-lts` | `4.25.3-nginx-alpine-202612220412-lts` | `4.25.3-caddy-alpine-202612230412` |
-| Speed ([measured](#what-to-expect-speed)) | The slowest for bodies. Use the Debian image under load | Close to Coraza for bodies, the slowest for `GET` | The most requests per second, with and without a body |
+| Speed ([measured](#what-to-expect-speed)) | Good with long texts. Use the Debian image under load | Good with long texts, the slowest for `GET` | The fastest for `GET`, small forms and file uploads, the slowest with long texts |
 | How it answers 200 | A `RewriteRule` in the same server | An internal server on a loopback port | A `respond` in the same server |
 | Matching rules in the log | Always | Only with `LOGLEVEL=info` | Always, with the Caddyfile of the example |
 | CrowdSec collection for its log | `crowdsecurity/modsecurity` | `crowdsecurity/modsecurity` | `barnoux/caddy-coraza`, from the community |
 | Setup file | [crs-apache/httpd-vhosts.conf](../examples/modsecurity/crs-apache/httpd-vhosts.conf) | [crs-nginx/inspect-only.conf](../examples/modsecurity/crs-nginx/inspect-only.conf) | [crs-caddy/Caddyfile](../examples/modsecurity/crs-caddy/Caddyfile) |
 
-**Take Coraza if you start from nothing.** It answers the most requests per second and has the shortest setup file. Give it a memory limit.
+It depends on what your visitors send:
 
-- **Take nginx** when memory is short and bodies are small. A large body stops the small requests behind it for seconds.
-- **Take Apache** when you already run ModSecurity v2 rules: neither ModSecurity v3 nor Coraza supports every v2 directive. Under load, use the Debian image (`4.25.3-apache-202612220412-lts`), which takes the same setup file: with many bodies at once it answers about 4 to 5 times more than the Alpine one.
+- **Take Coraza** when most requests are pages, small forms and file uploads. It has the shortest setup file. Give it a memory limit.
+- **Take nginx** when visitors send long texts, such as articles or HTML from an editor, or when memory is short. A small request can wait for a slow one that is in the same worker.
+- **Take Apache** when you already run ModSecurity v2 rules: neither ModSecurity v3 nor Coraza supports every v2 directive. Under load, use the Debian image (`4.25.3-apache-202612220412-lts`), which takes the same setup file and answers up to 5 times more than the Alpine one.
 
 The numbers and the settings behind this: [Compare the WAFs under load](waf-comparison.md).
 
