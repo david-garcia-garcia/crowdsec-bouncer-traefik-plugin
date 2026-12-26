@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -96,7 +95,6 @@ func newReadTimeoutFront(t *testing.T, leg string) (front readTimeoutFront, wafH
 	start := func(http2 bool) *httptest.Server {
 		srv := httptest.NewUnstartedServer(handler)
 		srv.Config.ReadTimeout = 300 * time.Millisecond
-		srv.Config.ErrorLog = log.New(io.Discard, "", 0)
 		if http2 {
 			srv.EnableHTTP2 = true
 			srv.StartTLS()
