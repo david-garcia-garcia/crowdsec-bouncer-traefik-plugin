@@ -1,8 +1,10 @@
 package wafhop
 
 import (
+	"crypto/tls"
 	"io"
 	"net/http"
+	"slices"
 	"sync"
 )
 
@@ -16,6 +18,9 @@ import (
 // over one connection, but nginx serves a connection with one worker process, so one CPU core would inspect
 // everything. It would also leave the calls unbounded: MaxConnsPerHost counts connections, not calls.
 func NewTransport(base *http.Transport, maxCalls int) *Transport {
+	if base.TLSClientConfig == nil {
+		base.TLSClientConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+	}
 	base.Protocols = new(http.Protocols)
 	base.Protocols.SetHTTP2(true)
 	base.Protocols.SetUnencryptedHTTP2(true)
@@ -40,7 +45,10 @@ func (t *Transport) take() *http.Transport {
 	defer t.mu.Unlock()
 	last := len(t.free) - 1
 	if last < 0 {
-		return t.base.Clone()
+		conn := t.base.Clone()
+		// Clone shares the ALPN list, and the first call of each clone appends to it.
+		conn.TLSClientConfig.NextProtos = slices.Clone(conn.TLSClientConfig.NextProtos)
+		return conn
 	}
 	conn := t.free[last]
 	t.free = t.free[:last]

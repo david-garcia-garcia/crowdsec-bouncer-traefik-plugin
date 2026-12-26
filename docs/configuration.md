@@ -1121,13 +1121,13 @@ captchaEnabled: true
 
 ### Logging
 
-The plugin writes its logs to stdout, next to Traefik's own. Send them to a file, rotate them, or ship them with Traefik's or the container runtime's log handling (for example the Docker logging driver or journald).
+The plugin writes its logs through Traefik's log, which records them at level `DEBUG`: **set Traefik's `log.level` to `DEBUG` to see any plugin log, errors included**. Each plugin line is inside a Traefik line. Send them to a file, rotate them, or ship them with Traefik's or the container runtime's log handling (for example the Docker logging driver or journald).
 
 #### `logLevel`
 
 `string` · default `INFO`
 
-`TRACE`, `DEBUG`, `INFO`, `WARN`, or `ERROR`, in any case. Set per middleware; Traefik's own log level does not change it. `TRACE` logs every request; `DEBUG` logs startup, refreshes, and errors.
+`TRACE`, `DEBUG`, `INFO`, `WARN`, or `ERROR`, in any case. Set per middleware. Traefik's own log level must be `DEBUG` for any of them to show. `TRACE` logs every request; `DEBUG` logs startup, refreshes, and errors.
 
 #### `logFormat`
 
