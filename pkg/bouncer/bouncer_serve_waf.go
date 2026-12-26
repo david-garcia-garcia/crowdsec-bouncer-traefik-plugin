@@ -43,7 +43,7 @@ func (b *Bouncer) handleClientDisconnectedServeHTTP(rw http.ResponseWriter, req 
 // without this middleware. On HTTP/2 it is 400: Traefik's own 502 or 504 there would blame a backend nobody called.
 // Not a ban: no ban template, no dropped metrics, no origin, no leg fallback.
 func (b *Bouncer) handleServerReadTimeoutServeHTTP(rw http.ResponseWriter, req clientrequest.Request, leg string) {
-	b.log.Debug("entry point readTimeout cut the request body", "ip", req.IPAddrString(), "leg", leg)
+	logger.Trace(b.log, "entry point readTimeout cut the request body", "ip", req.IPAddrString(), "leg", leg)
 	b.setRemediationHeader(rw, headerKindError, headerReasonServerReadTimeout, "")
 	if req.Context().Err() != nil {
 		writeNoStoreError(rw, textClientClosedRequest, statusClientClosedRequest)
