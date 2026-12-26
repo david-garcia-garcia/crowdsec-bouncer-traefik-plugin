@@ -13,11 +13,13 @@ make test
 make lint
 ```
 
-Traefik interprets the plugin with Yaegi, which does not support everything the Go compiler does. Run the tests through the interpreter too (needs the `yaegi` command). CI does it with the Yaegi version that Traefik ships:
+Traefik interprets the plugin with Yaegi v2, which does not support everything the Go compiler does. The `TestYaegi_` tests run parts of the plugin through the interpreter, and are skipped when the `yaegi` command is missing. Install the version that Traefik ships:
 
 ```bash
-make yaegi_test
+go install github.com/traefik/yaegi/v2/cmd/yaegi@v2.0.2
 ```
+
+The end-to-end tests load the whole plugin with Yaegi v2 in Traefik.
 
 Redis tests against a real server (need Docker):
 

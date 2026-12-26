@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/appsec"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
 	logger "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 )
@@ -32,7 +33,7 @@ func TestFoldActionRulesChallengePathKeepsAppsec(t *testing.T) {
 // AppSec when the path has more than one reading (a Java backend reads /healthz/..;/admin as /admin).
 func TestServeAppSecAmbiguousPathStillQueriesAppsec(t *testing.T) {
 	var queries atomic.Int32
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		queries.Add(1)
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"action":"allow"}`))

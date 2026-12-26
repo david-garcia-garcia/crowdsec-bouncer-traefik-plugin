@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 )
 
 // bodyReadProtocolTimeout bounds every wait in these tests so a regression fails instead of hanging.
@@ -32,7 +33,7 @@ type queryOutcome struct {
 func newQueryingFrontServer(t *testing.T, http2 bool, readTimeout time.Duration) (*httptest.Server, <-chan struct{}, <-chan queryOutcome, *int32) {
 	t.Helper()
 	var appsecHits int32
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		atomic.AddInt32(&appsecHits, 1)
 		rw.WriteHeader(http.StatusOK)
 	}))

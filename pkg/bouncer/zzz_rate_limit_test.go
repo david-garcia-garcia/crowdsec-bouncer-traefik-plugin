@@ -15,6 +15,7 @@ import (
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/appsec"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionscope"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionstore"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
@@ -140,7 +141,7 @@ func newTestRateLimitFixture(t *testing.T, buckets []ratelimit.BucketRule, chang
 func (fixture *testRateLimitFixture) bindCountingAppSec(t *testing.T) *atomic.Int64 {
 	t.Helper()
 	var queries atomic.Int64
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	server := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		queries.Add(1)
 		_, _ = w.Write([]byte(`{"action":"allow"}`))
 	}))

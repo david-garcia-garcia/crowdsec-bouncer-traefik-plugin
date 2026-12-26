@@ -1,4 +1,4 @@
-.PHONY: default lint test yaegi_test vendor clean e2e_mock e2e_pester test_realredis
+.PHONY: default lint test vendor clean e2e_mock e2e_pester test_realredis
 
 export GO111MODULE=on
 
@@ -14,9 +14,6 @@ lint:
 
 test:
 	go test -v -cover ./...
-
-yaegi_test:
-	yaegi test -v .
 
 e2e_mock: $(addprefix e2e_mock_,$(E2E_MOCK_SCENARIOS))
 

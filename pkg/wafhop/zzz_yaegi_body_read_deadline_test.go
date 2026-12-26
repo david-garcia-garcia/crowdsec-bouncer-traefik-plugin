@@ -8,7 +8,7 @@ import (
 )
 
 // TestYaegi_ReadBodyDeadlineCutsStalledBody runs the body read deadline (time.AfterFunc,
-// http.NewResponseController, Timer.Stop) under yaegi v0.16.1, the interpreter Traefik loads this
+// http.NewResponseController, Timer.Stop) under yaegi v2, the interpreter Traefik loads this
 // plugin with: a real HTTP/1.1 chunked body that never ends, cut through the response controller,
 // and a stalled body with no controller, cut by the Close fallback.
 func TestYaegi_ReadBodyDeadlineCutsStalledBody(t *testing.T) {

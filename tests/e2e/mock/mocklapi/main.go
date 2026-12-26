@@ -215,7 +215,11 @@ func main() {
 		// exact probe from examples/appsec-enabled) so the plugin's AppSec path is
 		// exercised without standing up the real WAF.
 		go func() {
-			log.Fatal(http.ListenAndServe(*appsecAddr, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// Like the real listener: HTTP/1.1, and HTTP/2 without TLS, which the plugin uses.
+			appsec := &http.Server{Addr: *appsecAddr, Protocols: new(http.Protocols)}
+			appsec.Protocols.SetHTTP1(true)
+			appsec.Protocols.SetUnencryptedHTTP2(true)
+			appsec.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				uri := r.Header.Get("X-Crowdsec-Appsec-Uri")
 				// SetRemediation("captcha") on GET only: CrowdSec sends no page, and the
 				// captcha form POST to the same URI is allowed, as a GET-keyed rule would.
@@ -261,7 +265,8 @@ func main() {
 					w.WriteHeader(http.StatusForbidden)
 					return
 				}
-			})))
+			})
+			log.Fatal(appsec.ListenAndServe())
 		}()
 
 		go serveRedis(*redisAddr, false)

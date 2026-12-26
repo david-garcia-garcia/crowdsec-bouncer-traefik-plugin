@@ -16,6 +16,7 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/appsec"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionscope"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionstore"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
@@ -262,7 +263,7 @@ func TestHandleBanServeHTTPContentType(t *testing.T) {
 
 func testBouncerWithAppsec(t *testing.T, handler http.HandlerFunc, banTemplate *template.Template) (*Bouncer, *httptest.Server) {
 	t.Helper()
-	appsecServer := httptest.NewServer(handler)
+	appsecServer := connectiontest.NewServer(handler)
 	appsecURL, err := url.Parse(appsecServer.URL)
 	if err != nil {
 		t.Fatal(err)
@@ -575,7 +576,7 @@ func TestHandleNextServeHTTPZeroStatusIs200(t *testing.T) {
 }
 
 func TestHandleNextServeHTTPAllowCallsNext(t *testing.T) {
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"action":"allow"}`))
 	}))
@@ -601,7 +602,7 @@ func TestHandleNextServeHTTPAllowCallsNext(t *testing.T) {
 // TestHandleNextServeHTTPAllowKeepsChallengePathsFromOrigin proves AppSec allow
 // (and unpublished passthrough) on /crowdsec-internal/challenge/ is 404, not origin.
 func TestHandleNextServeHTTPAllowKeepsChallengePathsFromOrigin(t *testing.T) {
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"action":"allow"}`))
 	}))
@@ -711,7 +712,7 @@ func (r *statusWatchRecorder) WriteHeader(code int) {
 // https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin/issues/395
 func TestHandleNextServeHTTP_clientDisconnected(t *testing.T) {
 	var appsecHits int
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		appsecHits++
 		w.WriteHeader(http.StatusOK)
 	}))
@@ -777,7 +778,7 @@ func TestHandleNextServeHTTP_clientDisconnected(t *testing.T) {
 func newBodyReadTestBouncer(t *testing.T, failureAction string) (*Bouncer, *lapi.Client, *bool, *int) {
 	t.Helper()
 	appsecHits := new(int)
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		*appsecHits++
 		w.WriteHeader(http.StatusOK)
 	}))
@@ -939,7 +940,7 @@ func TestApplyLapiFailureAction(t *testing.T) {
 
 func TestHandleNextServeHTTPAppsecFailureAction(t *testing.T) {
 	t.Run("500 passthrough calls next", func(t *testing.T) {
-		appsecServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		appsecServer := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusInternalServerError)
 		}))
 		defer appsecServer.Close()

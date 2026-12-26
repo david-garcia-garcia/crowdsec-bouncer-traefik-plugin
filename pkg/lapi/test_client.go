@@ -2,7 +2,6 @@ package lapi
 
 import (
 	"fmt"
-	"io"
 	"log/slog"
 	"sync/atomic"
 	"testing"
@@ -107,7 +106,7 @@ func StartPollTimerForTest(interval time.Duration, work func()) func() {
 
 // discardLoggerForTest returns a logger that drops all output, for tests that do not read logs.
 func discardLoggerForTest() *slog.Logger {
-	return slog.New(slog.NewTextHandler(io.Discard, nil))
+	return slog.New(slog.DiscardHandler)
 }
 
 // TestDroppedCount is the current window dropped count for origin+ipType+remediation.

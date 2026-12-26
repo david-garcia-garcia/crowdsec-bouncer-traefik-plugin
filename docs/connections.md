@@ -23,8 +23,10 @@ Each value counts per service and per Traefik replica. Set it on the middleware 
 
 ## What happens at the limit
 
-- A connection carries **one request at a time**. It opens when it is needed and **stays open for the next one**. A connection that is idle for 30 seconds is closed (90 seconds for ModSecurity).
-- A request that waits for a connection does not wait forever. The wait counts towards the timeout of the service (`appsecHttpTimeout`, `modsecHttpTimeout`, `lapiHttpTimeout`). For the rate limit, it is 200 ms at most.
+- A connection carries **one request at a time**, also to AppSec and ModSecurity, which are called over **HTTP/2**. One HTTP/2 connection could carry them all, but nginx serves each connection with a single worker process, so one CPU core would do all the inspection.
+- A connection opens when it is needed and **stays open for the next request**. A connection that is idle for 30 seconds is closed (90 seconds for ModSecurity).
+- A request that waits for its turn does not wait forever. The wait counts towards the timeout of the service (`appsecHttpTimeout`, `modsecHttpTimeout`, `lapiHttpTimeout`). For the rate limit, it is 200 ms at most.
+- A client that disconnects ends its call to AppSec or to the ModSecurity sidecar, or leaves the line if the call is still waiting. HTTP/2 ends one call and keeps the connection, so this does not use up local ports. The WAF decides whether it stops working on that request: the plugin no longer counts it, so a WAF that keeps working on it can have more than the limit in progress.
 - When that time runs out, the check has failed, and the [failure action](failure-modes.md) of that check decides what happens to the request. By default, AppSec and ModSecurity let it through without inspecting it, and LAPI (`live` and `none`) **bans** it.
 - After 5 failures in a row, the service is not asked for 10 seconds, and the backoff action decides instead. It has the same defaults.
 - The rate limit does this only with the token bucket or with `rateLimitSyncRate: 0`, and lets the request through by default. The default sliding window does not fail: that Traefik replica counts on its own until Redis answers. See [When Redis is down](rate-limit.md).

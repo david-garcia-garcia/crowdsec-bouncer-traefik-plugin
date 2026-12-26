@@ -11,6 +11,7 @@ import (
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/appsec"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/captcha"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
 	logger "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
@@ -28,7 +29,7 @@ type recordedNextRequest struct {
 // testAppsecVerdictBouncer wires AppSec (answering with verdict), an optional captcha client, and a metrics-counting LAPI client.
 func testAppsecVerdictBouncer(t *testing.T, verdict http.HandlerFunc, captchaClient *captcha.Client) (*Bouncer, *recordedNextRequest, *lapi.Client) {
 	t.Helper()
-	appsecServer := httptest.NewServer(verdict)
+	appsecServer := connectiontest.NewServer(verdict)
 	t.Cleanup(appsecServer.Close)
 	appsecURL, err := url.Parse(appsecServer.URL)
 	if err != nil {
@@ -72,7 +73,7 @@ func appsecAnswers(status int, body string) http.HandlerFunc {
 // testSiteverifyCaptchaClient is a captcha client whose provider accepts every token.
 func testSiteverifyCaptchaClient(t *testing.T) *captcha.Client {
 	t.Helper()
-	siteverify := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	siteverify := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"success":true}`))
 	}))

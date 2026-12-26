@@ -3,6 +3,7 @@ package bouncer
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -14,6 +15,7 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/admission"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/appsec"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/ip"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
@@ -37,7 +39,7 @@ func countingModsec(t *testing.T, hits *atomic.Int32) *modsecurity.Client {
 // countingAppsec returns an AppSec client that counts its calls and allows every request.
 func countingAppsec(t *testing.T, hits *atomic.Int32) *appsec.Client {
 	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		hits.Add(1)
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"action":"allow"}`))
@@ -265,14 +267,21 @@ func assertClientBodyErrorAnswer(t *testing.T, rw *statusWatchRecorder, wantHead
 
 // hangingWafBouncer binds one WAF leg ("appsec" or "modsec") with failure action ban, a 30 s HTTP timeout
 // and a 30 s backoff. While hang is true its backend signals started and then never answers; otherwise it allows.
-func hangingWafBouncer(t *testing.T, leg string, hang *atomic.Bool, started chan<- struct{}) (*Bouncer, *bool) {
+// conns counts the connections opened to it.
+func hangingWafBouncer(t *testing.T, leg string, hang *atomic.Bool, started chan<- struct{}, conns *atomic.Int32) (*Bouncer, *bool) {
 	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		if hang.Load() {
 			started <- struct{}{}
 			<-r.Context().Done()
 		}
 	}))
+	srv.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			conns.Add(1)
+		}
+	}
+	connectiontest.Start(srv)
 	t.Cleanup(srv.Close)
 	cfg := configuration.New()
 	b, passed := testModsecBouncer(t, configuration.FailureActionBan, nil)
@@ -306,14 +315,16 @@ func hangingWafBouncer(t *testing.T, leg string, hang *atomic.Bool, started chan
 
 // TestServeHTTP_clientLeavingEndsTheWafCall proves that on each WAF leg a client that leaves ends the call
 // at once instead of holding a backend connection until the leg's HTTP timeout. It is a client disconnect:
-// no ban, no origin call, and nothing spent on the backoff gate.
+// no ban, no origin call, and nothing spent on the backoff gate. HTTP/2 keeps the connection, so every call
+// shares one; over HTTP/1.1 each cancel would cost a new connection.
 func TestServeHTTP_clientLeavingEndsTheWafCall(t *testing.T) {
 	for _, leg := range []string{legAppsec, legModsec} {
 		t.Run(leg, func(t *testing.T) {
+			var conns atomic.Int32
 			var hang atomic.Bool
 			hang.Store(true)
 			started := make(chan struct{}, 1)
-			b, passed := hangingWafBouncer(t, leg, &hang, started)
+			b, passed := hangingWafBouncer(t, leg, &hang, started, &conns)
 			// More canceled calls than the failure budget.
 			for i := range admission.TripFailures + 1 {
 				assertCancelEndsWafCall(t, b, started, i+1)
@@ -325,6 +336,9 @@ func TestServeHTTP_clientLeavingEndsTheWafCall(t *testing.T) {
 			rw := serveModsecAfterLAPI(b, "/")
 			if !*passed {
 				t.Fatalf("a later request must be inspected and allowed, header=%q", rw.Header().Get("X-Remediation"))
+			}
+			if got := conns.Load(); got != 1 {
+				t.Fatalf("WAF connections=%d want 1", got)
 			}
 		})
 	}

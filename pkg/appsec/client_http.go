@@ -6,6 +6,7 @@ import (
 	"time"
 
 	configuration "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/wafhop"
 )
 
 // transport is AppSec HTTP plus the API key.
@@ -37,13 +38,10 @@ func newTransport(config *configuration.Config, log *slog.Logger) (*transport, e
 	maxConnections := int(config.AppsecMaxConnections)
 	return &transport{
 		httpClient: &http.Client{
-			Transport: &http.Transport{
-				MaxConnsPerHost:     maxConnections,
-				MaxIdleConns:        maxConnections,
-				MaxIdleConnsPerHost: maxConnections,
-				IdleConnTimeout:     30 * time.Second,
-				TLSClientConfig:     tlsConfig,
-			},
+			Transport: wafhop.NewTransport(&http.Transport{
+				IdleConnTimeout: 30 * time.Second,
+				TLSClientConfig: tlsConfig,
+			}, maxConnections),
 			Timeout: httpTimeout,
 		},
 		key:                           config.AppsecKey,

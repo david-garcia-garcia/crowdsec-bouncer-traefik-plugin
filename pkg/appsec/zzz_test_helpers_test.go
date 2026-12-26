@@ -14,6 +14,7 @@ import (
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	logger "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 )
 
@@ -25,6 +26,7 @@ func testAppsecConfig(host string) *configuration.Config {
 		AppsecHost:              host,
 		AppsecHTTPTimeout:       "1s",
 		AppsecKey:               "test-key",
+		AppsecMaxConnections:    configuration.DefaultAppsecMaxConnections,
 		AppsecPath:              "/",
 		AppsecScheme:            "http",
 		AppsecTLSInsecureVerify: true,
@@ -126,7 +128,7 @@ func newUnknownLengthTestRequest(method, body string) *http.Request {
 func assertClientDisconnectedQuery(t *testing.T, readErr error, failureAction string) {
 	t.Helper()
 	var appsecHits int
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		appsecHits++
 		rw.WriteHeader(http.StatusOK)
 		_, _ = rw.Write([]byte(`{"action":"allow"}`))
@@ -151,7 +153,7 @@ func assertClientDisconnectedQuery(t *testing.T, readErr error, failureAction st
 func assertUnclassifiedBodyReadIsClientBodyRead(t *testing.T) {
 	t.Helper()
 	var appsecHits int
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		appsecHits++
 		rw.WriteHeader(http.StatusOK)
 	}))
@@ -180,7 +182,7 @@ func assertUnclassifiedBodyReadIsClientBodyRead(t *testing.T) {
 func assertCanceledContextReadErrIsDisconnect(t *testing.T) {
 	t.Helper()
 	var appsecHits int
-	appsecServer := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+	appsecServer := connectiontest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		appsecHits++
 		rw.WriteHeader(http.StatusOK)
 	}))

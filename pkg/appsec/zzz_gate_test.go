@@ -16,6 +16,7 @@ import (
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/admission"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	logger "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 )
 
@@ -59,7 +60,7 @@ func TestNew_zeroBackoffDisablesGate(t *testing.T) {
 
 func TestQuery_gateSkipDoesNotCallAppSecOrFailureAction(t *testing.T) {
 	hits := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		hits++
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
@@ -87,7 +88,7 @@ func TestQuery_gateSkipDoesNotCallAppSecOrFailureAction(t *testing.T) {
 }
 
 func TestQuery_admittedMissStillUsesFailureAction(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	defer srv.Close()
@@ -110,7 +111,7 @@ func Test_appsecQuery_hopCancelDoesNotTripGate(t *testing.T) {
 	hits := 0
 	block := true
 	started := make(chan struct{}, 1)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		hits++
 		blocking := block
@@ -172,7 +173,7 @@ func TestQuery_cancelDuringResponseBodyIsClientDisconnected(t *testing.T) {
 	var stall atomic.Bool
 	stall.Store(true)
 	headersSent := make(chan struct{}, 1)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 		if !stall.Load() {
 			return
@@ -220,7 +221,7 @@ func TestQuery_cancelDuringResponseBodyIsClientDisconnected(t *testing.T) {
 
 func TestQuery_backoffLogsStartedAndEndedOnce(t *testing.T) {
 	healthy := false
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		if healthy {
 			w.WriteHeader(http.StatusOK)
 			return
@@ -269,7 +270,7 @@ func TestQuery_backoffLogsStartedAndEndedOnce(t *testing.T) {
 func trippedAppsecClient(t *testing.T, next *int) (*Client, *int) {
 	t.Helper()
 	hits := new(int)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		*hits++
 		if *hits <= admission.TripFailures {
 			w.WriteHeader(http.StatusInternalServerError)
@@ -312,7 +313,7 @@ func TestQuery_bodyReadTimeoutWhileBackingOffIsNotAGateSkip(t *testing.T) {
 // the failure action like any other AppSec outage, and never bans under passthrough.
 func TestQuery_admissionErrorUsesFailureAction(t *testing.T) {
 	hits := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		hits++
 		w.WriteHeader(http.StatusOK)
 	}))

@@ -13,6 +13,7 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/captcha"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionscope"
 	logger "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 )
@@ -103,7 +104,7 @@ func solveTestGateCookie(t *testing.T, client *captcha.Client) string {
 }
 
 func TestHandleRemediationServeHTTP_solvedFormPostRedirects(t *testing.T) {
-	siteverify := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	siteverify := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"success":true}`))
 	}))
@@ -133,7 +134,7 @@ func TestHandleRemediationServeHTTP_solvedFormPostRedirects(t *testing.T) {
 }
 
 func TestHandleRemediationServeHTTP_ordinaryPostAfterSolveReachesOrigin(t *testing.T) {
-	siteverify := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	siteverify := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"success":true}`))
 	}))
@@ -158,7 +159,7 @@ func TestHandleRemediationServeHTTP_ordinaryPostAfterSolveReachesOrigin(t *testi
 }
 
 func TestHandleRemediationServeHTTP_vendorTokenPostWithoutMarkerReachesOrigin(t *testing.T) {
-	siteverify := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	siteverify := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"success":true}`))
 	}))
@@ -203,7 +204,7 @@ func TestHandleRemediationServeHTTP_vendorTokenPostWithoutMarkerReachesOrigin(t 
 // upload is not sacrificed to challenge-marker detection: it reaches origin byte for byte even
 // though it happens to contain the challenge marker name.
 func TestHandleRemediationServeHTTP_overMaxPostAfterSolveReachesOriginIntact(t *testing.T) {
-	siteverify := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	siteverify := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"success":true}`))
 	}))
@@ -245,7 +246,7 @@ func TestHandleRemediationServeHTTP_overMaxPostAfterSolveReachesOriginIntact(t *
 }
 
 func TestHandleRemediationServeHTTP_queryTokenGetIsNotFormPost(t *testing.T) {
-	siteverify := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	siteverify := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"success":true}`))
 	}))

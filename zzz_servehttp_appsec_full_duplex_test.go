@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/reclaim"
 )
 
@@ -38,7 +39,7 @@ type appsecFullDuplexCase struct {
 // would discard part of a chunked body the proxy sends it, with or without the plugin in front.
 func streamingEchoOrigin(t *testing.T) *httptest.Server {
 	t.Helper()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := connectiontest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctrl := http.NewResponseController(w)
 		_ = ctrl.EnableFullDuplex()
 		w.Header().Set("Content-Type", "application/octet-stream")
@@ -95,7 +96,7 @@ func TestServeHTTP_AppsecFullDuplex(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			front := httptest.NewServer(handler)
+			front := connectiontest.NewServer(handler)
 			t.Cleanup(func() { front.Close() })
 			client := &http.Client{Timeout: 30 * time.Second}
 
