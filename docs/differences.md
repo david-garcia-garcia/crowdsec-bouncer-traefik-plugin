@@ -4,6 +4,7 @@
 
 This plugin is a rewrite of [maxlerebourg/crowdsec-bouncer-traefik-plugin](https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin), forked in September 2026 from version 1.7.1. "The original" on this page is that version. Later versions of it are not tracked here.
 
+- [AI-first](#ai-first)
 - [New checks](#new-checks)
 - [CrowdSec decisions](#crowdsec-decisions)
 - [AppSec](#appsec)
@@ -11,7 +12,14 @@ This plugin is a rewrite of [maxlerebourg/crowdsec-bouncer-traefik-plugin](https
 - [Outages and load](#outages-and-load)
 - [Several routers and engines](#several-routers-and-engines)
 - [Diagnostics](#diagnostics)
-- [Tests and tooling](#tests-and-tooling)
+
+## AI-first
+
+The repository is set up for development with AI agents, with the specifications and tests that keep their changes in check:
+
+- **OpenSpec specifications** of what the plugin does, kept with the code.
+- **A knowledge base** in the repository, with the design of each part and the research behind it.
+- **Intensive test coverage**: unit tests, which also run through Yaegi, a mock harness, and end-to-end tests against real Traefik, CrowdSec, ModSecurity, Coraza and Redis-compatible storage. See [Development](development.md).
 
 ## New checks
 
@@ -64,9 +72,4 @@ The original had two checks: CrowdSec decisions and AppSec.
 - **Detailed metrics in CrowdSec.** Requests processed, requests and estimated bytes blocked per origin and per blocklist, and active decisions. The original reported one total of blocked requests. See [LAPI metrics reporting](concepts.md#lapi-metrics-reporting).
 - **One request id everywhere.** The id on the ban page is also the one in the AppSec logs of CrowdSec. See [Put a request id on the ban page](how-to/request-id-on-ban-page.md).
 - **A `TRACE` log level**, with the steps of each request.
-
-## Tests and tooling
-
-- **End-to-end tests against real services**: Traefik, CrowdSec, ModSecurity, Coraza and Redis-compatible storage, besides the unit tests, which also run through Yaegi. See [Development](development.md).
-- **Written specifications and a knowledge base** in the repository, kept with the code and made for work with AI agents.
 - **Published measurements** of [Yaegi against a compiled plugin](yaegi-vs-compiled.md) and of [what each check costs](cost-per-check.md).
