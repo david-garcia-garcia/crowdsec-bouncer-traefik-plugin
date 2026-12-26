@@ -834,7 +834,7 @@ Timeout of one sidecar call. Must be more than `0`. CRS can take seconds on a la
 
 `int64` · default `128`
 
-Most connections open to the sidecar at once, all of them kept for reuse. When they are all busy, the next request waits, within `modsecHttpTimeout`. Must be at least `1`. See [Connections and load](connections.md).
+Most connections open to the sidecar at once, all of them kept for reuse, and most requests it inspects at once, also over HTTP/2, where requests share connections. At the limit, the next request waits, within `modsecHttpTimeout`. Must be at least `1`. See [Connections and load](connections.md).
 
 #### `modsecBodyLimit`
 
