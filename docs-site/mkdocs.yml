@@ -93,6 +93,7 @@ nav:
   - Scalability and performance:
       - yaegi-vs-compiled.md
       - cost-per-check.md
+      - waf-comparison.md
       - scalability.md
       - connections.md
   - How-to:

@@ -20,6 +20,8 @@ What each one costs, measured: [What each check costs](cost-per-check.md).
 
 Every check that asks another service needs a free connection to it. The defaults suit services next to Traefik; a slow or distant one needs more. See [Connections and load](connections.md).
 
+A WAF that inspects request bodies needs its own sizing: CPUs, memory, and a setting or two of its own. CrowdSec AppSec, for example, inspects one request at a time by default. See [Compare the WAFs under load](waf-comparison.md).
+
 ## 4. Add replicas
 
 | | With several Traefik replicas |
