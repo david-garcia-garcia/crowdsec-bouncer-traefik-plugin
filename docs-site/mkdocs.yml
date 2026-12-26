@@ -1,4 +1,4 @@
-# Documentation site. Pages are staged from docs/ and README.md by site.py;
+# Documentation site. Pages are staged from docs/ by site.py;
 # edit those files, not docs-site/.build/.
 site_name: CrowdSec Bouncer Traefik Plugin
 site_description: CrowdSec bouncer for Traefik with AppSec, captcha, ModSecurity or Coraza CRS and rate limiting.
@@ -52,6 +52,7 @@ extra_css:
 
 extra_javascript:
   - javascripts/charts.js
+  - javascripts/diagram.js
 
 markdown_extensions:
   - admonition
@@ -76,20 +77,27 @@ markdown_extensions:
 nav:
   - Home: index.md
   - Get started:
-      - Introduction: introduction.md
-      - overview.md
+      - introduction.md
+      - quick-start.md
+      - differences.md
+      - All pages: overview.md
   - Understand:
+      - architecture.md
       - how-it-works.md
-      - failure-modes.md
-      - concepts.md
       - middleware-architecture.md
-      - modes.md
-  - Set up:
-      - configuration.md
-      - connect-to-crowdsec.md
+      - failure-modes.md
+  - Checks:
+      - rules.md
+      - decisions.md
+      - Rate limit: rate-limit.md
+      - appsec.md
       - modsecurity.md
-      - rate-limit.md
+      - captcha.md
       - recaptcha-enterprise.md
+  - Set up:
+      - setup.md
+      - connect-to-crowdsec.md
+      - configuration.md
   - Scalability and performance:
       - yaegi-vs-compiled.md
       - cost-per-check.md
@@ -100,6 +108,7 @@ nav:
       - how-to/index.md
       - how-to/test-ban-or-captcha.md
       - how-to/verdict-in-access-logs.md
+      - how-to/metrics.md
       - how-to/behind-proxy.md
       - how-to/trusted-ips.md
       - how-to/crowdsec-down.md

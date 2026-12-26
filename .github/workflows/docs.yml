@@ -1,6 +1,6 @@
 name: Docs
 
-# Builds the documentation site from docs/ and README.md (see docs-site/site.py).
+# Builds the documentation site from docs/ (see docs-site/site.py).
 # Pull requests only build it, which fails on broken links and anchors. The
 # site is published to GitHub Pages when a release lands on master, so it
 # describes the latest release, or on demand.
@@ -9,7 +9,6 @@ on:
   pull_request:
     paths:
       - "docs/**"
-      - "README.md"
       - ".assets/**"
       - "docs-site/**"
       - ".github/workflows/docs.yml"

@@ -1,0 +1,172 @@
+<svg class="cap" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 400" width="760" height="400" role="img" aria-labelledby="cap-t cap-d" data-scenes="[{&quot;label&quot;:&quot;No decision&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;The IP of the visitor has no decision, so there is no captcha: the request goes on.&quot;},{&quot;label&quot;:&quot;Captcha page&quot;,&quot;at&quot;:5.45,&quot;caption&quot;:&quot;The IP has a captcha decision. The visitor gets the captcha page instead of the application.&quot;},{&quot;label&quot;:&quot;Solved&quot;,&quot;at&quot;:11.33,&quot;caption&quot;:&quot;The visitor solves it, and the plugin checks the answer with the provider. Then it sets a signed cookie and redirects to the same URL.&quot;},{&quot;label&quot;:&quot;With the cookie&quot;,&quot;at&quot;:19.21,&quot;caption&quot;:&quot;The captcha decision is still there, but the cookie is valid: the request goes on, with no new captcha during the grace period.&quot;},{&quot;label&quot;:&quot;Ban&quot;,&quot;at&quot;:26.76,&quot;caption&quot;:&quot;A ban decision is not a captcha: the visitor gets a 403 and cannot solve anything.&quot;}]">
+<title id="cap-t">How a captcha works</title>
+<desc id="cap-d">The IP of the visitor has no decision, so there is no captcha: the request goes on. The IP has a captcha decision. The visitor gets the captcha page instead of the application. The visitor solves it, and the plugin checks the answer with the provider. Then it sets a signed cookie and redirects to the same URL. The captcha decision is still there, but the cookie is valid: the request goes on, with no new captcha during the grace period. A ban decision is not a captcha: the visitor gets a 403 and cannot solve anything.</desc>
+<style>
+.cap{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+@media (prefers-color-scheme:dark){.cap{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}}
+[data-md-color-scheme=default] .cap{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5}
+[data-md-color-scheme=slate] .cap{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}
+.cap-bg{fill:var(--a-bg);stroke:var(--a-border)}
+.cap-frame{fill:var(--a-frame);stroke:var(--a-border);stroke-width:1.5}
+.cap-frame.cap-plugin{fill:var(--a-plugin);stroke:var(--a-main);stroke-width:2}
+.cap-title{fill:var(--a-muted);font-size:13px;font-weight:600}.cap-title.cap-plugin{fill:var(--a-main)}
+.cap-node{fill:var(--a-node);stroke:var(--a-edge);stroke-width:1.5}
+.cap-node.cap-log{fill:var(--a-log-bg);stroke:var(--a-log);stroke-width:2}
+.cap-name{fill:var(--a-text);font-size:14.5px;font-weight:600;text-anchor:middle}
+.cap-sub{fill:var(--a-muted);font-size:12px;text-anchor:middle}
+.cap-edge{fill:none;stroke:var(--a-edge);stroke-width:1.8}
+.cap-edge.cap-call{stroke-dasharray:5 4}
+.cap-edge.cap-log{stroke:var(--a-log);stroke-width:2.4;stroke-dasharray:1 6;stroke-linecap:round}
+.cap-edge.cap-decision{stroke:var(--a-bad);stroke-width:2}
+.cap-label{fill:var(--a-muted);font-size:12.5px}
+.cap-label.cap-log{fill:var(--a-log);font-weight:600}.cap-label.cap-decision{fill:var(--a-bad);font-weight:600}
+.cap-head-edge{fill:var(--a-edge)}.cap-head-log{fill:var(--a-log)}.cap-head-decision{fill:var(--a-bad)}
+.cap-slot{fill:var(--a-node);stroke:var(--a-bad);stroke-width:1.2}
+.cap-badge{fill:var(--a-on);font-size:13px;font-weight:700;text-anchor:middle}
+.cap-caption{fill:var(--a-text);font-size:17px;font-weight:600;text-anchor:middle}
+.cap-glow{fill-opacity:.13;stroke-width:3}.cap-trail{fill:none;stroke-width:6;stroke-linecap:round}
+.cap-glow.cap-ok,.cap-dot.cap-ok{fill:var(--a-ok)}.cap-glow.cap-ok,.cap-trail.cap-ok{stroke:var(--a-ok)}
+.cap-glow.cap-bad,.cap-dot.cap-bad{fill:var(--a-bad)}.cap-glow.cap-bad,.cap-trail.cap-bad{stroke:var(--a-bad)}
+.cap-glow.cap-log,.cap-dot.cap-log{fill:var(--a-log)}.cap-glow.cap-log,.cap-trail.cap-log{stroke:var(--a-log)}
+.cap-glow.cap-info,.cap-dot.cap-info{fill:var(--a-info)}.cap-glow.cap-info,.cap-trail.cap-info{stroke:var(--a-info)}
+.cap-anim{opacity:0;animation:32.17s linear infinite}.cap-still{opacity:0}
+@media (prefers-reduced-motion:reduce){.cap .cap-anim{animation:none}.cap-still{opacity:1}}
+.cap .cap-0{animation-name:cap-0}@keyframes cap-0{0%{opacity:0}1.523%{opacity:0}1.554%{opacity:1;transform:translate(144px,116px)}2.642%{opacity:1;transform:translate(287px,116px)}2.674%{opacity:0}100%{opacity:0}}
+.cap .cap-1{animation-name:cap-1}@keyframes cap-1{0%{opacity:0}1.523%{opacity:0}1.554%{opacity:0.5;stroke-dashoffset:60}3.099%{opacity:0.5;stroke-dashoffset:-143}3.13%{opacity:0}100%{opacity:0}}
+.cap .cap-2{animation-name:cap-2}@keyframes cap-2{0%{opacity:0}2.611%{opacity:0}2.642%{opacity:1;transform:translate(287px,116px)}3.929%{opacity:1;transform:translate(465px,116px)}3.96%{opacity:0}100%{opacity:0}}
+.cap .cap-3{animation-name:cap-3}@keyframes cap-3{0%{opacity:0}2.611%{opacity:0}2.642%{opacity:0.5;stroke-dashoffset:60}4.363%{opacity:0.5;stroke-dashoffset:-178}4.394%{opacity:0}100%{opacity:0}}
+.cap .cap-4{animation-name:cap-4}@keyframes cap-4{0%{opacity:0}3.898%{opacity:0}3.929%{opacity:1;transform:translate(465px,116px)}5.021%{opacity:1;transform:translate(616px,116px)}5.052%{opacity:0}100%{opacity:0}}
+.cap .cap-5{animation-name:cap-5}@keyframes cap-5{0%{opacity:0}3.898%{opacity:0}3.929%{opacity:0.5;stroke-dashoffset:60}5.455%{opacity:0.5;stroke-dashoffset:-151}5.486%{opacity:0}100%{opacity:0}}
+.cap .cap-6{animation-name:cap-6}@keyframes cap-6{0%{opacity:0}2.487%{opacity:0}3.109%{opacity:1}16.329%{opacity:1}16.95%{opacity:0}100%{opacity:0}}
+.cap .cap-7{animation-name:cap-7}@keyframes cap-7{0%{opacity:0}3.774%{opacity:0}4.396%{opacity:1}16.329%{opacity:1}16.95%{opacity:0}100%{opacity:0}}
+.cap .cap-8{animation-name:cap-8}@keyframes cap-8{0%{opacity:0}4.866%{opacity:0}5.487%{opacity:1}16.329%{opacity:1}16.95%{opacity:0}100%{opacity:0}}
+.cap .cap-9{animation-name:cap-9}@keyframes cap-9{0%{opacity:0}4.866%{opacity:0}5.487%{opacity:1}16.329%{opacity:1}16.95%{opacity:0}100%{opacity:0}}
+.cap .cap-10{animation-name:cap-10}@keyframes cap-10{0%{opacity:0}0.622%{opacity:1}16.329%{opacity:1}16.95%{opacity:0}100%{opacity:0}}
+.cap .cap-11{animation-name:cap-11}@keyframes cap-11{0%{opacity:0}18.474%{opacity:0}18.505%{opacity:1;transform:translate(144px,116px)}19.593%{opacity:1;transform:translate(287px,116px)}19.624%{opacity:0}100%{opacity:0}}
+.cap .cap-12{animation-name:cap-12}@keyframes cap-12{0%{opacity:0}18.474%{opacity:0}18.505%{opacity:0.5;stroke-dashoffset:60}20.049%{opacity:0.5;stroke-dashoffset:-143}20.081%{opacity:0}100%{opacity:0}}
+.cap .cap-13{animation-name:cap-13}@keyframes cap-13{0%{opacity:0}20.028%{opacity:0}20.059%{opacity:1;transform:translate(287px,116px)}21.147%{opacity:1;transform:translate(144px,116px)}21.178%{opacity:0}100%{opacity:0}}
+.cap .cap-14{animation-name:cap-14}@keyframes cap-14{0%{opacity:0}20.028%{opacity:0}20.059%{opacity:0.5;stroke-dashoffset:60}21.604%{opacity:0.5;stroke-dashoffset:-143}21.635%{opacity:0}100%{opacity:0}}
+.cap .cap-15{animation-name:cap-15}@keyframes cap-15{0%{opacity:0}19.437%{opacity:0}20.059%{opacity:1}34.611%{opacity:1}35.233%{opacity:0}100%{opacity:0}}
+.cap .cap-16{animation-name:cap-16}@keyframes cap-16{0%{opacity:0}20.992%{opacity:0}21.614%{opacity:1}34.611%{opacity:1}35.233%{opacity:0}100%{opacity:0}}
+.cap .cap-17{animation-name:cap-17}@keyframes cap-17{0%{opacity:0}16.95%{opacity:0}17.572%{opacity:1}34.611%{opacity:1}35.233%{opacity:0}100%{opacity:0}}
+.cap .cap-18{animation-name:cap-18}@keyframes cap-18{0%{opacity:0}36.756%{opacity:0}36.788%{opacity:1;transform:translate(82px,144px)}37.742%{transform:translate(82px,276px)}38.711%{opacity:1;transform:translate(216px,276px)}38.742%{opacity:0}100%{opacity:0}}
+.cap .cap-19{animation-name:cap-19}@keyframes cap-19{0%{opacity:0}36.756%{opacity:0}36.788%{opacity:0.5;stroke-dashoffset:60}39.144%{opacity:0.5;stroke-dashoffset:-266}39.176%{opacity:0}100%{opacity:0}}
+.cap .cap-20{animation-name:cap-20}@keyframes cap-20{0%{opacity:0}38.68%{opacity:0}38.711%{opacity:1;transform:translate(216px,276px)}39.679%{transform:translate(82px,276px)}40.634%{opacity:1;transform:translate(82px,144px)}40.665%{opacity:0}100%{opacity:0}}
+.cap .cap-21{animation-name:cap-21}@keyframes cap-21{0%{opacity:0}38.68%{opacity:0}38.711%{opacity:0.5;stroke-dashoffset:60}41.068%{opacity:0.5;stroke-dashoffset:-266}41.099%{opacity:0}100%{opacity:0}}
+.cap .cap-22{animation-name:cap-22}@keyframes cap-22{0%{opacity:0}40.603%{opacity:0}40.634%{opacity:1;transform:translate(144px,116px)}41.722%{opacity:1;transform:translate(287px,116px)}41.753%{opacity:0}100%{opacity:0}}
+.cap .cap-23{animation-name:cap-23}@keyframes cap-23{0%{opacity:0}40.603%{opacity:0}40.634%{opacity:0.5;stroke-dashoffset:60}42.178%{opacity:0.5;stroke-dashoffset:-143}42.21%{opacity:0}100%{opacity:0}}
+.cap .cap-24{animation-name:cap-24}@keyframes cap-24{0%{opacity:0}41.691%{opacity:0}41.722%{opacity:1;transform:translate(287px,140px)}42.81%{opacity:1;transform:translate(287px,250px)}42.841%{opacity:0}100%{opacity:0}}
+.cap .cap-25{animation-name:cap-25}@keyframes cap-25{0%{opacity:0}41.691%{opacity:0}41.722%{opacity:0.5;stroke-dashoffset:55}43.354%{opacity:0.5;stroke-dashoffset:-110}43.385%{opacity:0}100%{opacity:0}}
+.cap .cap-26{animation-name:cap-26}@keyframes cap-26{0%{opacity:0}43.09%{opacity:0}43.121%{opacity:1;transform:translate(287px,250px)}44.209%{opacity:1;transform:translate(287px,140px)}44.24%{opacity:0}100%{opacity:0}}
+.cap .cap-27{animation-name:cap-27}@keyframes cap-27{0%{opacity:0}43.09%{opacity:0}43.121%{opacity:0.5;stroke-dashoffset:55}44.753%{opacity:0.5;stroke-dashoffset:-110}44.784%{opacity:0}100%{opacity:0}}
+.cap .cap-28{animation-name:cap-28}@keyframes cap-28{0%{opacity:0}44.489%{opacity:0}44.52%{opacity:1;transform:translate(287px,116px)}45.608%{opacity:1;transform:translate(144px,116px)}45.639%{opacity:0}100%{opacity:0}}
+.cap .cap-29{animation-name:cap-29}@keyframes cap-29{0%{opacity:0}44.489%{opacity:0}44.52%{opacity:0.5;stroke-dashoffset:60}46.064%{opacity:0.5;stroke-dashoffset:-143}46.096%{opacity:0}100%{opacity:0}}
+.cap .cap-30{animation-name:cap-30}@keyframes cap-30{0%{opacity:0}38.555%{opacity:0}39.177%{opacity:1}42.655%{opacity:1}43.276%{opacity:0}100%{opacity:0}}
+.cap .cap-31{animation-name:cap-31}@keyframes cap-31{0%{opacity:0}42.655%{opacity:0}43.276%{opacity:1}59.112%{opacity:1}59.734%{opacity:0}100%{opacity:0}}
+.cap .cap-32{animation-name:cap-32}@keyframes cap-32{0%{opacity:0}44.054%{opacity:0}44.675%{opacity:1}59.112%{opacity:1}59.734%{opacity:0}100%{opacity:0}}
+.cap .cap-33{animation-name:cap-33}@keyframes cap-33{0%{opacity:0}45.452%{opacity:0}46.074%{opacity:1}59.112%{opacity:1}59.734%{opacity:0}100%{opacity:0}}
+.cap .cap-34{animation-name:cap-34}@keyframes cap-34{0%{opacity:0}35.233%{opacity:0}35.855%{opacity:1}59.112%{opacity:1}59.734%{opacity:0}100%{opacity:0}}
+.cap .cap-35{animation-name:cap-35}@keyframes cap-35{0%{opacity:0}62.189%{opacity:0}62.221%{opacity:1;transform:translate(144px,116px)}63.309%{opacity:1;transform:translate(287px,116px)}63.34%{opacity:0}100%{opacity:0}}
+.cap .cap-36{animation-name:cap-36}@keyframes cap-36{0%{opacity:0}62.189%{opacity:0}62.221%{opacity:0.5;stroke-dashoffset:60}63.765%{opacity:0.5;stroke-dashoffset:-143}63.796%{opacity:0}100%{opacity:0}}
+.cap .cap-37{animation-name:cap-37}@keyframes cap-37{0%{opacity:0}63.278%{opacity:0}63.309%{opacity:1;transform:translate(287px,116px)}64.596%{opacity:1;transform:translate(465px,116px)}64.627%{opacity:0}100%{opacity:0}}
+.cap .cap-38{animation-name:cap-38}@keyframes cap-38{0%{opacity:0}63.278%{opacity:0}63.309%{opacity:0.5;stroke-dashoffset:60}65.029%{opacity:0.5;stroke-dashoffset:-178}65.06%{opacity:0}100%{opacity:0}}
+.cap .cap-39{animation-name:cap-39}@keyframes cap-39{0%{opacity:0}64.564%{opacity:0}64.596%{opacity:1;transform:translate(465px,116px)}65.687%{opacity:1;transform:translate(616px,116px)}65.718%{opacity:0}100%{opacity:0}}
+.cap .cap-40{animation-name:cap-40}@keyframes cap-40{0%{opacity:0}64.564%{opacity:0}64.596%{opacity:0.5;stroke-dashoffset:60}66.121%{opacity:0.5;stroke-dashoffset:-151}66.152%{opacity:0}100%{opacity:0}}
+.cap .cap-41{animation-name:cap-41}@keyframes cap-41{0%{opacity:0}61.132%{opacity:0}61.754%{opacity:1}82.576%{opacity:1}83.198%{opacity:0}100%{opacity:0}}
+.cap .cap-42{animation-name:cap-42}@keyframes cap-42{0%{opacity:0}63.153%{opacity:0}63.775%{opacity:1}82.576%{opacity:1}83.198%{opacity:0}100%{opacity:0}}
+.cap .cap-43{animation-name:cap-43}@keyframes cap-43{0%{opacity:0}64.44%{opacity:0}65.062%{opacity:1}82.576%{opacity:1}83.198%{opacity:0}100%{opacity:0}}
+.cap .cap-44{animation-name:cap-44}@keyframes cap-44{0%{opacity:0}65.532%{opacity:0}66.154%{opacity:1}82.576%{opacity:1}83.198%{opacity:0}100%{opacity:0}}
+.cap .cap-45{animation-name:cap-45}@keyframes cap-45{0%{opacity:0}65.532%{opacity:0}66.154%{opacity:1}82.576%{opacity:1}83.198%{opacity:0}100%{opacity:0}}
+.cap .cap-46{animation-name:cap-46}@keyframes cap-46{0%{opacity:0}59.734%{opacity:0}60.355%{opacity:1}82.576%{opacity:1}83.198%{opacity:0}100%{opacity:0}}
+.cap .cap-47{animation-name:cap-47}@keyframes cap-47{0%{opacity:0}84.721%{opacity:0}84.752%{opacity:1;transform:translate(144px,116px)}85.84%{opacity:1;transform:translate(287px,116px)}85.871%{opacity:0}100%{opacity:0}}
+.cap .cap-48{animation-name:cap-48}@keyframes cap-48{0%{opacity:0}84.721%{opacity:0}84.752%{opacity:0.5;stroke-dashoffset:60}86.297%{opacity:0.5;stroke-dashoffset:-143}86.328%{opacity:0}100%{opacity:0}}
+.cap .cap-49{animation-name:cap-49}@keyframes cap-49{0%{opacity:0}86.275%{opacity:0}86.306%{opacity:1;transform:translate(287px,116px)}87.395%{opacity:1;transform:translate(144px,116px)}87.426%{opacity:0}100%{opacity:0}}
+.cap .cap-50{animation-name:cap-50}@keyframes cap-50{0%{opacity:0}86.275%{opacity:0}86.306%{opacity:0.5;stroke-dashoffset:60}87.851%{opacity:0.5;stroke-dashoffset:-143}87.882%{opacity:0}100%{opacity:0}}
+.cap .cap-51{animation-name:cap-51}@keyframes cap-51{0%{opacity:0}85.685%{opacity:0}86.306%{opacity:1}99.378%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.cap .cap-52{animation-name:cap-52}@keyframes cap-52{0%{opacity:0}87.239%{opacity:0}87.861%{opacity:1}99.378%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.cap .cap-53{animation-name:cap-53}@keyframes cap-53{0%{opacity:0}83.198%{opacity:0}83.819%{opacity:1}99.378%{opacity:1}100%{opacity:0}100%{opacity:0}}
+</style>
+<defs><marker id="cap-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="cap-head-edge" d="M0 0L10 5L0 10z"/></marker><marker id="cap-log" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="cap-head-log" d="M0 0L10 5L0 10z"/></marker><marker id="cap-decision" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="cap-head-decision" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="cap-bg" x="0.5" y="0.5" width="759" height="399" rx="14"/>
+<rect class="cap-frame" x="184" y="24" width="384" height="156" rx="14"/>
+<text class="cap-title" x="200" y="46">Traefik</text>
+<rect class="cap-frame cap-plugin" x="200" y="56" width="352" height="104" rx="14"/>
+<text class="cap-title cap-plugin" x="216" y="78">This plugin</text>
+<path class="cap-edge cap-request" d="M144 116L216 116" marker-end="url(#cap-edge)"/>
+<path class="cap-edge cap-request" d="M358 116L394 116" marker-end="url(#cap-edge)"/>
+<path class="cap-edge cap-request" d="M536 116L616 116" marker-end="url(#cap-edge)"/>
+<path class="cap-edge cap-call" d="M287 140L287 250" marker-start="url(#cap-edge)" marker-end="url(#cap-edge)"/>
+<path class="cap-edge cap-call" d="M82 144L82 264Q82 276 94 276L216 276" marker-start="url(#cap-edge)" marker-end="url(#cap-edge)"/>
+<text class="cap-label" x="296" y="218" text-anchor="start">checks the answer</text>
+<text class="cap-label" x="92" y="264" text-anchor="start">solves it</text>
+<path class="cap-trail cap-info cap-anim cap-1" d="M144 116L287 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="cap-trail cap-ok cap-anim cap-3" d="M287 116L465 116" pathLength="178" stroke-dasharray="60 356"/>
+<path class="cap-trail cap-ok cap-anim cap-5" d="M465 116L616 116" pathLength="151" stroke-dasharray="60 302"/>
+<path class="cap-trail cap-info cap-anim cap-12" d="M144 116L287 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="cap-trail cap-log cap-anim cap-14" d="M287 116L144 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="cap-trail cap-info cap-anim cap-19" d="M82 144L82 264Q82 276 94 276L216 276" pathLength="266" stroke-dasharray="60 532"/>
+<path class="cap-trail cap-info cap-anim cap-21" d="M216 276L94 276Q82 276 82 264L82 144" pathLength="266" stroke-dasharray="60 532"/>
+<path class="cap-trail cap-info cap-anim cap-23" d="M144 116L287 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="cap-trail cap-info cap-anim cap-25" d="M287 140L287 250" pathLength="110" stroke-dasharray="55 220"/>
+<path class="cap-trail cap-ok cap-anim cap-27" d="M287 250L287 140" pathLength="110" stroke-dasharray="55 220"/>
+<path class="cap-trail cap-ok cap-anim cap-29" d="M287 116L144 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="cap-trail cap-info cap-anim cap-36" d="M144 116L287 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="cap-trail cap-ok cap-anim cap-38" d="M287 116L465 116" pathLength="178" stroke-dasharray="60 356"/>
+<path class="cap-trail cap-ok cap-anim cap-40" d="M465 116L616 116" pathLength="151" stroke-dasharray="60 302"/>
+<path class="cap-trail cap-info cap-anim cap-48" d="M144 116L287 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="cap-trail cap-bad cap-anim cap-50" d="M287 116L144 116" pathLength="143" stroke-dasharray="60 286"/>
+<rect class="cap-node" x="20" y="88" width="124" height="56" rx="10"/>
+<text class="cap-name" x="82" y="113">Visitor</text>
+<text class="cap-sub" x="82" y="130">browser or bot</text>
+<rect class="cap-node" x="616" y="88" width="124" height="56" rx="10"/>
+<text class="cap-name" x="678" y="113">Application</text>
+<text class="cap-sub" x="678" y="130">your service</text>
+<rect class="cap-node" x="216" y="92" width="142" height="48" rx="10"/>
+<text class="cap-name" x="287" y="113">Decisions check</text>
+<text class="cap-sub" x="287" y="130">ban or captcha</text>
+<rect class="cap-node" x="394" y="92" width="142" height="48" rx="10"/>
+<text class="cap-name" x="465" y="113">Later checks</text>
+<text class="cap-sub" x="465" y="130">rate limit, WAFs</text>
+<rect class="cap-node" x="216" y="250" width="142" height="52" rx="10"/>
+<text class="cap-name" x="287" y="273">Captcha provider</text>
+<text class="cap-sub" x="287" y="290">hCaptcha, Turnstile…</text>
+<circle class="cap-dot cap-info cap-anim cap-0" r="6.5"/>
+<circle class="cap-dot cap-ok cap-anim cap-2" r="6.5"/>
+<circle class="cap-dot cap-ok cap-anim cap-4" r="6.5"/>
+<rect class="cap-glow cap-ok cap-anim cap-6" x="216" y="92" width="142" height="48" rx="10"/>
+<rect class="cap-glow cap-ok cap-anim cap-7" x="394" y="92" width="142" height="48" rx="10"/>
+<rect class="cap-glow cap-ok cap-anim cap-8" x="616" y="88" width="124" height="56" rx="10"/>
+<text class="cap-caption cap-anim cap-10"><tspan x="380" y="355">The IP of the visitor has no decision, so there is no captcha: the request</tspan><tspan x="380" y="377">goes on.</tspan></text>
+<circle class="cap-dot cap-info cap-anim cap-11" r="6.5"/>
+<circle class="cap-dot cap-log cap-anim cap-13" r="6.5"/>
+<rect class="cap-glow cap-log cap-anim cap-15" x="216" y="92" width="142" height="48" rx="10"/>
+<text class="cap-caption cap-anim cap-17"><tspan x="380" y="355">The IP has a captcha decision. The visitor gets the captcha page instead of</tspan><tspan x="380" y="377">the application.</tspan></text>
+<circle class="cap-dot cap-info cap-anim cap-18" r="6.5"/>
+<circle class="cap-dot cap-info cap-anim cap-20" r="6.5"/>
+<circle class="cap-dot cap-info cap-anim cap-22" r="6.5"/>
+<circle class="cap-dot cap-info cap-anim cap-24" r="6.5"/>
+<circle class="cap-dot cap-ok cap-anim cap-26" r="6.5"/>
+<circle class="cap-dot cap-ok cap-anim cap-28" r="6.5"/>
+<rect class="cap-glow cap-info cap-anim cap-30" x="216" y="250" width="142" height="52" rx="10"/>
+<rect class="cap-glow cap-ok cap-anim cap-31" x="216" y="250" width="142" height="52" rx="10"/>
+<rect class="cap-glow cap-ok cap-anim cap-32" x="216" y="92" width="142" height="48" rx="10"/>
+<text class="cap-caption cap-anim cap-34"><tspan x="380" y="355">The visitor solves it, and the plugin checks the answer with the provider.</tspan><tspan x="380" y="377">Then it sets a signed cookie and redirects to the same URL.</tspan></text>
+<circle class="cap-dot cap-info cap-anim cap-35" r="6.5"/>
+<circle class="cap-dot cap-ok cap-anim cap-37" r="6.5"/>
+<circle class="cap-dot cap-ok cap-anim cap-39" r="6.5"/>
+<rect class="cap-glow cap-ok cap-anim cap-42" x="216" y="92" width="142" height="48" rx="10"/>
+<rect class="cap-glow cap-ok cap-anim cap-43" x="394" y="92" width="142" height="48" rx="10"/>
+<rect class="cap-glow cap-ok cap-anim cap-44" x="616" y="88" width="124" height="56" rx="10"/>
+<text class="cap-caption cap-anim cap-46"><tspan x="380" y="355">The captcha decision is still there, but the cookie is valid: the request goes</tspan><tspan x="380" y="377">on, with no new captcha during the grace period.</tspan></text>
+<circle class="cap-dot cap-info cap-anim cap-47" r="6.5"/>
+<circle class="cap-dot cap-bad cap-anim cap-49" r="6.5"/>
+<rect class="cap-glow cap-bad cap-anim cap-51" x="216" y="92" width="142" height="48" rx="10"/>
+<text class="cap-caption cap-anim cap-53"><tspan x="380" y="355">A ban decision is not a captcha: the visitor gets a 403 and cannot solve</tspan><tspan x="380" y="377">anything.</tspan></text>
+<g class="cap-anim cap-9"><rect class="cap-dot cap-ok" x="657" y="75" width="42" height="24" rx="12"/><text class="cap-badge" x="678" y="92">200</text></g>
+<g class="cap-anim cap-16"><rect class="cap-dot cap-log" x="45" y="75" width="74" height="24" rx="12"/><text class="cap-badge" x="82" y="92">captcha</text></g>
+<g class="cap-anim cap-33"><rect class="cap-dot cap-ok" x="25" y="75" width="114" height="24" rx="12"/><text class="cap-badge" x="82" y="92">302 + cookie</text></g>
+<g class="cap-anim cap-41"><rect class="cap-dot cap-info" x="49" y="75" width="66" height="24" rx="12"/><text class="cap-badge" x="82" y="92">cookie</text></g>
+<g class="cap-anim cap-45"><rect class="cap-dot cap-ok" x="657" y="75" width="42" height="24" rx="12"/><text class="cap-badge" x="678" y="92">200</text></g>
+<g class="cap-anim cap-52"><rect class="cap-dot cap-bad" x="61" y="75" width="42" height="24" rx="12"/><text class="cap-badge" x="82" y="92">403</text></g>
+<text class="cap-caption cap-still"><tspan x="380" y="355">A captcha decision shows the captcha page. Once solved, a signed cookie lets</tspan><tspan x="380" y="377">that browser through for the grace period.</tspan></text>
+</svg>

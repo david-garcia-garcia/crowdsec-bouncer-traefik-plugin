@@ -261,3 +261,74 @@
 .chart__panels:not(.chart__panels--grid) .chart__plot {
   height: 16rem;
 }
+
+/* Animated diagram (javascripts/diagram.js) */
+.diagram {
+  margin: 1.5em 0;
+}
+.diagram__view {
+  overflow-x: auto;
+}
+.diagram__view > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.diagram__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.7rem;
+}
+.md-typeset .diagram__scene,
+.md-typeset .diagram__icon {
+  border: 1px solid var(--card-border);
+  border-radius: 1rem;
+  color: var(--md-default-fg-color);
+  cursor: pointer;
+}
+.md-typeset .diagram__scene {
+  padding: 0.2rem 0.7rem;
+  font-size: 0.7rem;
+  background: linear-gradient(var(--hero-from), var(--hero-from)) no-repeat 0 / calc(var(--progress, 0) * 100%) 100%;
+}
+.md-typeset .diagram__scene[aria-current] {
+  border-color: var(--md-primary-fg-color);
+  font-weight: 600;
+}
+.md-typeset .diagram__icon {
+  display: inline-flex;
+  padding: 0.25rem;
+}
+.diagram__icon svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  fill: currentcolor;
+}
+.diagram__full {
+  margin-left: auto;
+}
+/* The drawing has its own caption; this one is for small screens, where the drawing scrolls. */
+.md-typeset .diagram__caption {
+  display: none;
+  min-height: 5em;
+  margin: 0.7rem 0 0;
+  font-size: 0.75rem;
+}
+@media screen and (max-width: 59.9375em) {
+  .md-typeset .diagram__caption {
+    display: block;
+  }
+}
+.diagram:fullscreen {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin: 0;
+  padding: 1rem;
+  background: var(--md-default-bg-color);
+}
+.diagram:fullscreen .diagram__view > svg {
+  max-height: calc(100vh - 5rem);
+}

@@ -1,0 +1,194 @@
+<svg class="mli" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 460" width="760" height="460" role="img" aria-labelledby="mli-t mli-d" data-scenes="[{&quot;label&quot;:&quot;New IP, ban&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;The IP is not in the cache, so the plugin asks LAPI. LAPI has a ban: the plugin stores it for lapiDefaultDecisionSeconds and answers 403.&quot;},{&quot;label&quot;:&quot;New IP, no decision&quot;,&quot;at&quot;:8.02,&quot;caption&quot;:&quot;LAPI has no decision for the IP. The plugin stores that answer too, for lapiDefaultDecisionSeconds, and the request goes on.&quot;},{&quot;label&quot;:&quot;Known IP&quot;,&quot;at&quot;:15.43,&quot;caption&quot;:&quot;While the answer is cached, LAPI is not called. A new ban for an IP seen as clean applies when that answer expires.&quot;}]">
+<title id="mli-t">How decisions reach the plugin in live mode</title>
+<desc id="mli-d">The IP is not in the cache, so the plugin asks LAPI. LAPI has a ban: the plugin stores it for lapiDefaultDecisionSeconds and answers 403. LAPI has no decision for the IP. The plugin stores that answer too, for lapiDefaultDecisionSeconds, and the request goes on. While the answer is cached, LAPI is not called. A new ban for an IP seen as clean applies when that answer expires.</desc>
+<style>
+.mli{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+@media (prefers-color-scheme:dark){.mli{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}}
+[data-md-color-scheme=default] .mli{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5}
+[data-md-color-scheme=slate] .mli{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}
+.mli-bg{fill:var(--a-bg);stroke:var(--a-border)}
+.mli-frame{fill:var(--a-frame);stroke:var(--a-border);stroke-width:1.5}
+.mli-frame.mli-plugin{fill:var(--a-plugin);stroke:var(--a-main);stroke-width:2}
+.mli-title{fill:var(--a-muted);font-size:13px;font-weight:600}.mli-title.mli-plugin{fill:var(--a-main)}
+.mli-node{fill:var(--a-node);stroke:var(--a-edge);stroke-width:1.5}
+.mli-node.mli-log{fill:var(--a-log-bg);stroke:var(--a-log);stroke-width:2}
+.mli-name{fill:var(--a-text);font-size:14.5px;font-weight:600;text-anchor:middle}
+.mli-sub{fill:var(--a-muted);font-size:12px;text-anchor:middle}
+.mli-edge{fill:none;stroke:var(--a-edge);stroke-width:1.8}
+.mli-edge.mli-call{stroke-dasharray:5 4}
+.mli-edge.mli-log{stroke:var(--a-log);stroke-width:2.4;stroke-dasharray:1 6;stroke-linecap:round}
+.mli-edge.mli-decision{stroke:var(--a-bad);stroke-width:2}
+.mli-label{fill:var(--a-muted);font-size:12.5px}
+.mli-label.mli-log{fill:var(--a-log);font-weight:600}.mli-label.mli-decision{fill:var(--a-bad);font-weight:600}
+.mli-head-edge{fill:var(--a-edge)}.mli-head-log{fill:var(--a-log)}.mli-head-decision{fill:var(--a-bad)}
+.mli-slot{fill:var(--a-node);stroke:var(--a-bad);stroke-width:1.2}
+.mli-badge{fill:var(--a-on);font-size:13px;font-weight:700;text-anchor:middle}
+.mli-caption{fill:var(--a-text);font-size:17px;font-weight:600;text-anchor:middle}
+.mli-glow{fill-opacity:.13;stroke-width:3}.mli-trail{fill:none;stroke-width:6;stroke-linecap:round}
+.mli-glow.mli-ok,.mli-dot.mli-ok{fill:var(--a-ok)}.mli-glow.mli-ok,.mli-trail.mli-ok{stroke:var(--a-ok)}
+.mli-glow.mli-bad,.mli-dot.mli-bad{fill:var(--a-bad)}.mli-glow.mli-bad,.mli-trail.mli-bad{stroke:var(--a-bad)}
+.mli-glow.mli-log,.mli-dot.mli-log{fill:var(--a-log)}.mli-glow.mli-log,.mli-trail.mli-log{stroke:var(--a-log)}
+.mli-glow.mli-info,.mli-dot.mli-info{fill:var(--a-info)}.mli-glow.mli-info,.mli-trail.mli-info{stroke:var(--a-info)}
+.mli-anim{opacity:0;animation:22.40s linear infinite}.mli-still{opacity:0}
+@media (prefers-reduced-motion:reduce){.mli .mli-anim{animation:none}.mli-still{opacity:1}}
+.mli .mli-0{animation-name:mli-0}@keyframes mli-0{0%{opacity:0}2.187%{opacity:0}2.232%{opacity:1;transform:translate(144px,116px)}3.794%{opacity:1;transform:translate(287px,116px)}3.838%{opacity:0}100%{opacity:0}}
+.mli .mli-1{animation-name:mli-1}@keyframes mli-1{0%{opacity:0}2.187%{opacity:0}2.232%{opacity:0.5;stroke-dashoffset:60}4.449%{opacity:0.5;stroke-dashoffset:-143}4.494%{opacity:0}100%{opacity:0}}
+.mli .mli-2{animation-name:mli-2}@keyframes mli-2{0%{opacity:0}3.749%{opacity:0}3.794%{opacity:1;transform:translate(266px,140px)}5.356%{opacity:1;transform:translate(266px,180px)}5.401%{opacity:0}100%{opacity:0}}
+.mli .mli-3{animation-name:mli-3}@keyframes mli-3{0%{opacity:0}3.749%{opacity:0}3.794%{opacity:0.5;stroke-dashoffset:20}6.137%{opacity:0.5;stroke-dashoffset:-40}6.182%{opacity:0}100%{opacity:0}}
+.mli .mli-4{animation-name:mli-4}@keyframes mli-4{0%{opacity:0}5.758%{opacity:0}5.802%{opacity:1;transform:translate(266px,180px)}7.365%{opacity:1;transform:translate(266px,140px)}7.409%{opacity:0}100%{opacity:0}}
+.mli .mli-5{animation-name:mli-5}@keyframes mli-5{0%{opacity:0}5.758%{opacity:0}5.802%{opacity:0.5;stroke-dashoffset:20}8.146%{opacity:0.5;stroke-dashoffset:-40}8.19%{opacity:0}100%{opacity:0}}
+.mli .mli-6{animation-name:mli-6}@keyframes mli-6{0%{opacity:0}8.659%{opacity:0}8.704%{opacity:1;transform:translate(342px,140px)}10.551%{opacity:1;transform:translate(342px,318px)}10.596%{opacity:0}100%{opacity:0}}
+.mli .mli-7{animation-name:mli-7}@keyframes mli-7{0%{opacity:0}8.659%{opacity:0}8.704%{opacity:0.5;stroke-dashoffset:60}11.174%{opacity:0.5;stroke-dashoffset:-178}11.219%{opacity:0}100%{opacity:0}}
+.mli .mli-8{animation-name:mli-8}@keyframes mli-8{0%{opacity:0}10.953%{opacity:0}10.997%{opacity:1;transform:translate(342px,318px)}12.845%{opacity:1;transform:translate(342px,140px)}12.89%{opacity:0}100%{opacity:0}}
+.mli .mli-9{animation-name:mli-9}@keyframes mli-9{0%{opacity:0}10.953%{opacity:0}10.997%{opacity:0.5;stroke-dashoffset:60}13.468%{opacity:0.5;stroke-dashoffset:-178}13.512%{opacity:0}100%{opacity:0}}
+.mli .mli-10{animation-name:mli-10}@keyframes mli-10{0%{opacity:0}13.247%{opacity:0}13.291%{opacity:1;transform:translate(266px,140px)}14.854%{opacity:1;transform:translate(266px,180px)}14.898%{opacity:0}100%{opacity:0}}
+.mli .mli-11{animation-name:mli-11}@keyframes mli-11{0%{opacity:0}13.247%{opacity:0}13.291%{opacity:0.5;stroke-dashoffset:20}15.635%{opacity:0.5;stroke-dashoffset:-40}15.679%{opacity:0}100%{opacity:0}}
+.mli .mli-12{animation-name:mli-12}@keyframes mli-12{0%{opacity:0}15.478%{opacity:0}15.523%{opacity:1;transform:translate(287px,116px)}17.085%{opacity:1;transform:translate(144px,116px)}17.13%{opacity:0}100%{opacity:0}}
+.mli .mli-13{animation-name:mli-13}@keyframes mli-13{0%{opacity:0}15.478%{opacity:0}15.523%{opacity:0.5;stroke-dashoffset:60}17.741%{opacity:0.5;stroke-dashoffset:-143}17.785%{opacity:0}100%{opacity:0}}
+.mli .mli-14{animation-name:mli-14}@keyframes mli-14{0%{opacity:0}5.133%{opacity:0}6.026%{opacity:1}14.63%{opacity:1}15.523%{opacity:0}100%{opacity:0}}
+.mli .mli-15{animation-name:mli-15}@keyframes mli-15{0%{opacity:0}7.141%{opacity:0}8.034%{opacity:1}14.63%{opacity:1}15.523%{opacity:0}100%{opacity:0}}
+.mli .mli-16{animation-name:mli-16}@keyframes mli-16{0%{opacity:0}10.328%{opacity:0}11.221%{opacity:1}34.92%{opacity:1}35.813%{opacity:0}100%{opacity:0}}
+.mli .mli-17{animation-name:mli-17}@keyframes mli-17{0%{opacity:0}14.63%{opacity:0}15.523%{opacity:1}34.92%{opacity:1}35.813%{opacity:0}100%{opacity:0}}
+.mli .mli-18{animation-name:mli-18}@keyframes mli-18{0%{opacity:0}14.63%{opacity:0}15.523%{opacity:1}34.92%{opacity:1}35.813%{opacity:0}100%{opacity:0}}
+.mli .mli-19{animation-name:mli-19}@keyframes mli-19{0%{opacity:0}14.63%{opacity:0}15.523%{opacity:1}34.92%{opacity:1}35.813%{opacity:0}100%{opacity:0}}
+.mli .mli-20{animation-name:mli-20}@keyframes mli-20{0%{opacity:0}16.862%{opacity:0}17.755%{opacity:1}34.92%{opacity:1}35.813%{opacity:0}100%{opacity:0}}
+.mli .mli-21{animation-name:mli-21}@keyframes mli-21{0%{opacity:0}0.893%{opacity:1}34.92%{opacity:1}35.813%{opacity:0}100%{opacity:0}}
+.mli .mli-22{animation-name:mli-22}@keyframes mli-22{0%{opacity:0}38%{opacity:0}38.045%{opacity:1;transform:translate(144px,116px)}39.607%{opacity:1;transform:translate(287px,116px)}39.651%{opacity:0}100%{opacity:0}}
+.mli .mli-23{animation-name:mli-23}@keyframes mli-23{0%{opacity:0}38%{opacity:0}38.045%{opacity:0.5;stroke-dashoffset:60}40.262%{opacity:0.5;stroke-dashoffset:-143}40.307%{opacity:0}100%{opacity:0}}
+.mli .mli-24{animation-name:mli-24}@keyframes mli-24{0%{opacity:0}39.562%{opacity:0}39.607%{opacity:1;transform:translate(266px,140px)}41.169%{opacity:1;transform:translate(266px,180px)}41.214%{opacity:0}100%{opacity:0}}
+.mli .mli-25{animation-name:mli-25}@keyframes mli-25{0%{opacity:0}39.562%{opacity:0}39.607%{opacity:0.5;stroke-dashoffset:20}41.95%{opacity:0.5;stroke-dashoffset:-40}41.995%{opacity:0}100%{opacity:0}}
+.mli .mli-26{animation-name:mli-26}@keyframes mli-26{0%{opacity:0}41.571%{opacity:0}41.615%{opacity:1;transform:translate(266px,180px)}43.177%{opacity:1;transform:translate(266px,140px)}43.222%{opacity:0}100%{opacity:0}}
+.mli .mli-27{animation-name:mli-27}@keyframes mli-27{0%{opacity:0}41.571%{opacity:0}41.615%{opacity:0.5;stroke-dashoffset:20}43.959%{opacity:0.5;stroke-dashoffset:-40}44.003%{opacity:0}100%{opacity:0}}
+.mli .mli-28{animation-name:mli-28}@keyframes mli-28{0%{opacity:0}44.472%{opacity:0}44.516%{opacity:1;transform:translate(342px,140px)}46.364%{opacity:1;transform:translate(342px,318px)}46.409%{opacity:0}100%{opacity:0}}
+.mli .mli-29{animation-name:mli-29}@keyframes mli-29{0%{opacity:0}44.472%{opacity:0}44.516%{opacity:0.5;stroke-dashoffset:60}46.987%{opacity:0.5;stroke-dashoffset:-178}47.032%{opacity:0}100%{opacity:0}}
+.mli .mli-30{animation-name:mli-30}@keyframes mli-30{0%{opacity:0}46.766%{opacity:0}46.81%{opacity:1;transform:translate(342px,318px)}48.658%{opacity:1;transform:translate(342px,140px)}48.703%{opacity:0}100%{opacity:0}}
+.mli .mli-31{animation-name:mli-31}@keyframes mli-31{0%{opacity:0}46.766%{opacity:0}46.81%{opacity:0.5;stroke-dashoffset:60}49.281%{opacity:0.5;stroke-dashoffset:-178}49.325%{opacity:0}100%{opacity:0}}
+.mli .mli-32{animation-name:mli-32}@keyframes mli-32{0%{opacity:0}49.06%{opacity:0}49.104%{opacity:1;transform:translate(266px,140px)}50.667%{opacity:1;transform:translate(266px,180px)}50.711%{opacity:0}100%{opacity:0}}
+.mli .mli-33{animation-name:mli-33}@keyframes mli-33{0%{opacity:0}49.06%{opacity:0}49.104%{opacity:0.5;stroke-dashoffset:20}51.448%{opacity:0.5;stroke-dashoffset:-40}51.492%{opacity:0}100%{opacity:0}}
+.mli .mli-34{animation-name:mli-34}@keyframes mli-34{0%{opacity:0}50.622%{opacity:0}50.667%{opacity:1;transform:translate(287px,116px)}52.514%{opacity:1;transform:translate(465px,116px)}52.559%{opacity:0}100%{opacity:0}}
+.mli .mli-35{animation-name:mli-35}@keyframes mli-35{0%{opacity:0}50.622%{opacity:0}50.667%{opacity:0.5;stroke-dashoffset:60}53.137%{opacity:0.5;stroke-dashoffset:-178}53.182%{opacity:0}100%{opacity:0}}
+.mli .mli-36{animation-name:mli-36}@keyframes mli-36{0%{opacity:0}52.47%{opacity:0}52.514%{opacity:1;transform:translate(465px,116px)}54.082%{opacity:1;transform:translate(616px,116px)}54.126%{opacity:0}100%{opacity:0}}
+.mli .mli-37{animation-name:mli-37}@keyframes mli-37{0%{opacity:0}52.47%{opacity:0}52.514%{opacity:0.5;stroke-dashoffset:60}54.704%{opacity:0.5;stroke-dashoffset:-151}54.749%{opacity:0}100%{opacity:0}}
+.mli .mli-38{animation-name:mli-38}@keyframes mli-38{0%{opacity:0}40.946%{opacity:0}41.838%{opacity:1}50.443%{opacity:1}51.336%{opacity:0}100%{opacity:0}}
+.mli .mli-39{animation-name:mli-39}@keyframes mli-39{0%{opacity:0}42.954%{opacity:0}43.847%{opacity:1}50.443%{opacity:1}51.336%{opacity:0}100%{opacity:0}}
+.mli .mli-40{animation-name:mli-40}@keyframes mli-40{0%{opacity:0}46.141%{opacity:0}47.034%{opacity:1}67.97%{opacity:1}68.863%{opacity:0}100%{opacity:0}}
+.mli .mli-41{animation-name:mli-41}@keyframes mli-41{0%{opacity:0}50.443%{opacity:0}51.336%{opacity:1}67.97%{opacity:1}68.863%{opacity:0}100%{opacity:0}}
+.mli .mli-42{animation-name:mli-42}@keyframes mli-42{0%{opacity:0}50.443%{opacity:0}51.336%{opacity:1}67.97%{opacity:1}68.863%{opacity:0}100%{opacity:0}}
+.mli .mli-43{animation-name:mli-43}@keyframes mli-43{0%{opacity:0}50.443%{opacity:0}51.336%{opacity:1}67.97%{opacity:1}68.863%{opacity:0}100%{opacity:0}}
+.mli .mli-44{animation-name:mli-44}@keyframes mli-44{0%{opacity:0}52.291%{opacity:0}53.184%{opacity:1}67.97%{opacity:1}68.863%{opacity:0}100%{opacity:0}}
+.mli .mli-45{animation-name:mli-45}@keyframes mli-45{0%{opacity:0}53.858%{opacity:0}54.751%{opacity:1}67.97%{opacity:1}68.863%{opacity:0}100%{opacity:0}}
+.mli .mli-46{animation-name:mli-46}@keyframes mli-46{0%{opacity:0}53.858%{opacity:0}54.751%{opacity:1}67.97%{opacity:1}68.863%{opacity:0}100%{opacity:0}}
+.mli .mli-47{animation-name:mli-47}@keyframes mli-47{0%{opacity:0}35.813%{opacity:0}36.706%{opacity:1}67.97%{opacity:1}68.863%{opacity:0}100%{opacity:0}}
+.mli .mli-48{animation-name:mli-48}@keyframes mli-48{0%{opacity:0}71.05%{opacity:0}71.095%{opacity:1;transform:translate(144px,116px)}72.657%{opacity:1;transform:translate(287px,116px)}72.701%{opacity:0}100%{opacity:0}}
+.mli .mli-49{animation-name:mli-49}@keyframes mli-49{0%{opacity:0}71.05%{opacity:0}71.095%{opacity:0.5;stroke-dashoffset:60}73.312%{opacity:0.5;stroke-dashoffset:-143}73.357%{opacity:0}100%{opacity:0}}
+.mli .mli-50{animation-name:mli-50}@keyframes mli-50{0%{opacity:0}72.612%{opacity:0}72.657%{opacity:1;transform:translate(266px,140px)}74.219%{opacity:1;transform:translate(266px,180px)}74.264%{opacity:0}100%{opacity:0}}
+.mli .mli-51{animation-name:mli-51}@keyframes mli-51{0%{opacity:0}72.612%{opacity:0}72.657%{opacity:0.5;stroke-dashoffset:20}75%{opacity:0.5;stroke-dashoffset:-40}75.045%{opacity:0}100%{opacity:0}}
+.mli .mli-52{animation-name:mli-52}@keyframes mli-52{0%{opacity:0}74.621%{opacity:0}74.665%{opacity:1;transform:translate(266px,180px)}76.227%{opacity:1;transform:translate(266px,140px)}76.272%{opacity:0}100%{opacity:0}}
+.mli .mli-53{animation-name:mli-53}@keyframes mli-53{0%{opacity:0}74.621%{opacity:0}74.665%{opacity:0.5;stroke-dashoffset:20}77.009%{opacity:0.5;stroke-dashoffset:-40}77.053%{opacity:0}100%{opacity:0}}
+.mli .mli-54{animation-name:mli-54}@keyframes mli-54{0%{opacity:0}76.183%{opacity:0}76.227%{opacity:1;transform:translate(287px,116px)}78.075%{opacity:1;transform:translate(465px,116px)}78.12%{opacity:0}100%{opacity:0}}
+.mli .mli-55{animation-name:mli-55}@keyframes mli-55{0%{opacity:0}76.183%{opacity:0}76.227%{opacity:0.5;stroke-dashoffset:60}78.698%{opacity:0.5;stroke-dashoffset:-178}78.742%{opacity:0}100%{opacity:0}}
+.mli .mli-56{animation-name:mli-56}@keyframes mli-56{0%{opacity:0}78.03%{opacity:0}78.075%{opacity:1;transform:translate(465px,116px)}79.642%{opacity:1;transform:translate(616px,116px)}79.687%{opacity:0}100%{opacity:0}}
+.mli .mli-57{animation-name:mli-57}@keyframes mli-57{0%{opacity:0}78.03%{opacity:0}78.075%{opacity:0.5;stroke-dashoffset:60}80.265%{opacity:0.5;stroke-dashoffset:-151}80.31%{opacity:0}100%{opacity:0}}
+.mli .mli-58{animation-name:mli-58}@keyframes mli-58{0%{opacity:0}73.996%{opacity:0}74.888%{opacity:1}99.107%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.mli .mli-59{animation-name:mli-59}@keyframes mli-59{0%{opacity:0}76.004%{opacity:0}76.897%{opacity:1}99.107%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.mli .mli-60{animation-name:mli-60}@keyframes mli-60{0%{opacity:0}77.852%{opacity:0}78.745%{opacity:1}99.107%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.mli .mli-61{animation-name:mli-61}@keyframes mli-61{0%{opacity:0}79.419%{opacity:0}80.312%{opacity:1}99.107%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.mli .mli-62{animation-name:mli-62}@keyframes mli-62{0%{opacity:0}79.419%{opacity:0}80.312%{opacity:1}99.107%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.mli .mli-63{animation-name:mli-63}@keyframes mli-63{0%{opacity:0}68.863%{opacity:0}69.756%{opacity:1}99.107%{opacity:1}100%{opacity:0}100%{opacity:0}}
+</style>
+<defs><marker id="mli-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="mli-head-edge" d="M0 0L10 5L0 10z"/></marker><marker id="mli-log" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="mli-head-log" d="M0 0L10 5L0 10z"/></marker><marker id="mli-decision" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="mli-head-decision" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="mli-bg" x="0.5" y="0.5" width="759" height="459" rx="14"/>
+<rect class="mli-frame" x="184" y="24" width="384" height="244" rx="14"/>
+<text class="mli-title" x="200" y="46">Traefik</text>
+<rect class="mli-frame mli-plugin" x="200" y="56" width="352" height="196" rx="14"/>
+<text class="mli-title mli-plugin" x="216" y="78">This plugin</text>
+<path class="mli-edge mli-request" d="M144 116L216 116" marker-end="url(#mli-edge)"/>
+<path class="mli-edge mli-request" d="M358 116L394 116" marker-end="url(#mli-edge)"/>
+<path class="mli-edge mli-request" d="M536 116L616 116" marker-end="url(#mli-edge)"/>
+<path class="mli-edge mli-call" d="M266 140L266 180" marker-start="url(#mli-edge)" marker-end="url(#mli-edge)"/>
+<path class="mli-edge mli-call" d="M342 140L342 318" marker-start="url(#mli-edge)" marker-end="url(#mli-edge)"/>
+<text class="mli-label" x="350" y="298" text-anchor="start">asks when the IP is not cached</text>
+<path class="mli-trail mli-info mli-anim mli-1" d="M144 116L287 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="mli-trail mli-info mli-anim mli-3" d="M266 140L266 180" pathLength="40" stroke-dasharray="20 80"/>
+<path class="mli-trail mli-log mli-anim mli-5" d="M266 180L266 140" pathLength="40" stroke-dasharray="20 80"/>
+<path class="mli-trail mli-info mli-anim mli-7" d="M342 140L342 318" pathLength="178" stroke-dasharray="60 356"/>
+<path class="mli-trail mli-bad mli-anim mli-9" d="M342 318L342 140" pathLength="178" stroke-dasharray="60 356"/>
+<path class="mli-trail mli-bad mli-anim mli-11" d="M266 140L266 180" pathLength="40" stroke-dasharray="20 80"/>
+<path class="mli-trail mli-bad mli-anim mli-13" d="M287 116L144 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="mli-trail mli-info mli-anim mli-23" d="M144 116L287 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="mli-trail mli-info mli-anim mli-25" d="M266 140L266 180" pathLength="40" stroke-dasharray="20 80"/>
+<path class="mli-trail mli-log mli-anim mli-27" d="M266 180L266 140" pathLength="40" stroke-dasharray="20 80"/>
+<path class="mli-trail mli-info mli-anim mli-29" d="M342 140L342 318" pathLength="178" stroke-dasharray="60 356"/>
+<path class="mli-trail mli-ok mli-anim mli-31" d="M342 318L342 140" pathLength="178" stroke-dasharray="60 356"/>
+<path class="mli-trail mli-ok mli-anim mli-33" d="M266 140L266 180" pathLength="40" stroke-dasharray="20 80"/>
+<path class="mli-trail mli-ok mli-anim mli-35" d="M287 116L465 116" pathLength="178" stroke-dasharray="60 356"/>
+<path class="mli-trail mli-ok mli-anim mli-37" d="M465 116L616 116" pathLength="151" stroke-dasharray="60 302"/>
+<path class="mli-trail mli-info mli-anim mli-49" d="M144 116L287 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="mli-trail mli-info mli-anim mli-51" d="M266 140L266 180" pathLength="40" stroke-dasharray="20 80"/>
+<path class="mli-trail mli-ok mli-anim mli-53" d="M266 180L266 140" pathLength="40" stroke-dasharray="20 80"/>
+<path class="mli-trail mli-ok mli-anim mli-55" d="M287 116L465 116" pathLength="178" stroke-dasharray="60 356"/>
+<path class="mli-trail mli-ok mli-anim mli-57" d="M465 116L616 116" pathLength="151" stroke-dasharray="60 302"/>
+<rect class="mli-node" x="20" y="88" width="124" height="56" rx="10"/>
+<text class="mli-name" x="82" y="113">Visitor</text>
+<text class="mli-sub" x="82" y="130">browser or bot</text>
+<rect class="mli-node" x="616" y="88" width="124" height="56" rx="10"/>
+<text class="mli-name" x="678" y="113">Application</text>
+<text class="mli-sub" x="678" y="130">your service</text>
+<rect class="mli-node" x="216" y="92" width="142" height="48" rx="10"/>
+<text class="mli-name" x="287" y="113">Decisions check</text>
+<text class="mli-sub" x="287" y="130">ban or captcha</text>
+<rect class="mli-node" x="394" y="92" width="142" height="48" rx="10"/>
+<text class="mli-name" x="465" y="113">Later checks</text>
+<text class="mli-sub" x="465" y="130">rate limit, WAFs</text>
+<rect class="mli-node" x="222" y="318" width="150" height="52" rx="10"/>
+<text class="mli-name" x="297" y="341">LAPI :8080</text>
+<text class="mli-sub" x="297" y="358">stores the decisions</text>
+<rect class="mli-node" x="216" y="180" width="106" height="56" rx="10"/>
+<text class="mli-name" x="269" y="205">Cache</text>
+<text class="mli-sub" x="269" y="222">memory or Redis</text>
+<circle class="mli-dot mli-info mli-anim mli-0" r="6.5"/>
+<circle class="mli-dot mli-info mli-anim mli-2" r="6.5"/>
+<circle class="mli-dot mli-log mli-anim mli-4" r="6.5"/>
+<circle class="mli-dot mli-info mli-anim mli-6" r="6.5"/>
+<circle class="mli-dot mli-bad mli-anim mli-8" r="6.5"/>
+<circle class="mli-dot mli-bad mli-anim mli-10" r="6.5"/>
+<circle class="mli-dot mli-bad mli-anim mli-12" r="6.5"/>
+<rect class="mli-glow mli-log mli-anim mli-14" x="216" y="180" width="106" height="56" rx="10"/>
+<rect class="mli-glow mli-bad mli-anim mli-16" x="222" y="318" width="150" height="52" rx="10"/>
+<rect class="mli-glow mli-bad mli-anim mli-17" x="216" y="180" width="106" height="56" rx="10"/>
+<rect class="mli-glow mli-bad mli-anim mli-19" x="216" y="92" width="142" height="48" rx="10"/>
+<text class="mli-caption mli-anim mli-21"><tspan x="380" y="415">The IP is not in the cache, so the plugin asks LAPI. LAPI has a ban: the</tspan><tspan x="380" y="437">plugin stores it for lapiDefaultDecisionSeconds and answers 403.</tspan></text>
+<circle class="mli-dot mli-info mli-anim mli-22" r="6.5"/>
+<circle class="mli-dot mli-info mli-anim mli-24" r="6.5"/>
+<circle class="mli-dot mli-log mli-anim mli-26" r="6.5"/>
+<circle class="mli-dot mli-info mli-anim mli-28" r="6.5"/>
+<circle class="mli-dot mli-ok mli-anim mli-30" r="6.5"/>
+<circle class="mli-dot mli-ok mli-anim mli-32" r="6.5"/>
+<circle class="mli-dot mli-ok mli-anim mli-34" r="6.5"/>
+<circle class="mli-dot mli-ok mli-anim mli-36" r="6.5"/>
+<rect class="mli-glow mli-log mli-anim mli-38" x="216" y="180" width="106" height="56" rx="10"/>
+<rect class="mli-glow mli-ok mli-anim mli-40" x="222" y="318" width="150" height="52" rx="10"/>
+<rect class="mli-glow mli-ok mli-anim mli-41" x="216" y="180" width="106" height="56" rx="10"/>
+<rect class="mli-glow mli-ok mli-anim mli-43" x="216" y="92" width="142" height="48" rx="10"/>
+<rect class="mli-glow mli-ok mli-anim mli-44" x="394" y="92" width="142" height="48" rx="10"/>
+<rect class="mli-glow mli-ok mli-anim mli-45" x="616" y="88" width="124" height="56" rx="10"/>
+<text class="mli-caption mli-anim mli-47"><tspan x="380" y="415">LAPI has no decision for the IP. The plugin stores that answer too, for</tspan><tspan x="380" y="437">lapiDefaultDecisionSeconds, and the request goes on.</tspan></text>
+<circle class="mli-dot mli-info mli-anim mli-48" r="6.5"/>
+<circle class="mli-dot mli-info mli-anim mli-50" r="6.5"/>
+<circle class="mli-dot mli-ok mli-anim mli-52" r="6.5"/>
+<circle class="mli-dot mli-ok mli-anim mli-54" r="6.5"/>
+<circle class="mli-dot mli-ok mli-anim mli-56" r="6.5"/>
+<rect class="mli-glow mli-ok mli-anim mli-58" x="216" y="180" width="106" height="56" rx="10"/>
+<rect class="mli-glow mli-ok mli-anim mli-59" x="216" y="92" width="142" height="48" rx="10"/>
+<rect class="mli-glow mli-ok mli-anim mli-60" x="394" y="92" width="142" height="48" rx="10"/>
+<rect class="mli-glow mli-ok mli-anim mli-61" x="616" y="88" width="124" height="56" rx="10"/>
+<text class="mli-caption mli-anim mli-63"><tspan x="380" y="415">While the answer is cached, LAPI is not called. A new ban for an IP seen as</tspan><tspan x="380" y="437">clean applies when that answer expires.</tspan></text>
+<g class="mli-anim mli-15"><rect class="mli-dot mli-log" x="220" y="167" width="98" height="24" rx="12"/><text class="mli-badge" x="269" y="184">not cached</text></g>
+<g class="mli-anim mli-18"><rect class="mli-dot mli-bad" x="236" y="167" width="66" height="24" rx="12"/><text class="mli-badge" x="269" y="184">stored</text></g>
+<g class="mli-anim mli-20"><rect class="mli-dot mli-bad" x="61" y="75" width="42" height="24" rx="12"/><text class="mli-badge" x="82" y="92">403</text></g>
+<g class="mli-anim mli-39"><rect class="mli-dot mli-log" x="220" y="167" width="98" height="24" rx="12"/><text class="mli-badge" x="269" y="184">not cached</text></g>
+<g class="mli-anim mli-42"><rect class="mli-dot mli-ok" x="236" y="167" width="66" height="24" rx="12"/><text class="mli-badge" x="269" y="184">stored</text></g>
+<g class="mli-anim mli-46"><rect class="mli-dot mli-ok" x="657" y="75" width="42" height="24" rx="12"/><text class="mli-badge" x="678" y="92">200</text></g>
+<g class="mli-anim mli-62"><rect class="mli-dot mli-ok" x="657" y="75" width="42" height="24" rx="12"/><text class="mli-badge" x="678" y="92">200</text></g>
+<text class="mli-caption mli-still"><tspan x="380" y="415">The plugin asks LAPI about each new IP and caches the answer.</tspan></text>
+</svg>

@@ -8,16 +8,7 @@ The settings are named `modsec*` whichever engine the sidecar runs: the plugin o
 
 ## How the ModSec leg works
 
-```mermaid
-flowchart LR
-  Visitor["Visitor"] --> Plugin["Traefik + this plugin"]
-  Plugin -->|"1. decision lookup"| LAPI["CrowdSec LAPI"]
-  Plugin -->|"2. copy of the request"| AppSec["CrowdSec AppSec"]
-  Plugin -->|"3. copy of the request"| Sidecar["CRS sidecar<br/>ModSecurity or Coraza"]
-  Plugin -->|"4. original request,<br/>if every check allowed it"| App["Your application"]
-  Sidecar -->|"error log: rule id, message, URI, client IP"| Engine["CrowdSec engine"]
-  Engine -->|"ban for IPs that attack"| LAPI
-```
+![Animated diagram. The plugin looks up the decision in the CrowdSec LAPI, sends a copy of the request to CrowdSec AppSec, then a copy to the CRS sidecar, and sends the original request to the application if every check allowed it. The error log of the sidecar, with the rule id, message, URI and client IP, goes to CrowdSec, which stores bans in LAPI for IPs that attack.](../.assets/diagrams/modsecurity.svg)
 
 The checks run in that order, and the first one that blocks answers: a request AppSec blocks never reaches the sidecar. When the router applies a [rate limit](rate-limit.md), it runs between steps 1 and 2. `bouncerClientTrustedIps` skips all of them. `bypassModsec` in [BouncerActionRules](configuration.md#bounceractionrules) skips only the sidecar; `bypass` skips LAPI, AppSec, and the sidecar, not the rate limit. The full order is in [Order of the checks](how-it-works.md#order-of-the-checks).
 
