@@ -16,7 +16,7 @@ hide:
 <p class="hero__lead">For every request, let the visitor through, ban them, or show them a captcha, based on CrowdSec decisions, the CrowdSec AppSec WAF, an optional OWASP CRS sidecar and a rate limit shared across replicas.</p>
 
 <div class="hero__actions" markdown>
-[Get started](introduction.md#quick-start){ .md-button .md-button--primary }
+[Get started](quick-start.md){ .md-button .md-button--primary }
 [Configuration reference](configuration.md){ .md-button }
 </div>
 
@@ -41,7 +41,7 @@ hide:
 
     <p class="component__setting">Turn on with <code>lapiEnabled</code></p>
 
-    [:lucide-arrow-right: Decisions](concepts.md#decisions)
+    [:lucide-arrow-right: Decisions](decisions.md)
 
 -   :lucide-scan-search:{ .lg } **CrowdSec AppSec WAF**
 
@@ -56,7 +56,7 @@ hide:
 
     <p class="component__setting">Turn on with <code>appsecEnabled</code></p>
 
-    [:lucide-arrow-right: AppSec](concepts.md#appsec)
+    [:lucide-arrow-right: AppSec](appsec.md)
 
 -   :lucide-brick-wall-shield:{ .lg } **ModSecurity or Coraza OWASP CRS WAF**
 
@@ -88,7 +88,7 @@ hide:
 
     <p class="component__setting">Turn on with <code>captchaEnabled</code></p>
 
-    [:lucide-arrow-right: Captcha settings](configuration.md#captcha)
+    [:lucide-arrow-right: Captcha](captcha.md)
 
 -   :lucide-gauge:{ .lg } **Distributed rate limit**
 
@@ -145,7 +145,7 @@ hide:
 
     <p class="component__setting">Set with <code>bouncerActionRules</code></p>
 
-    [:lucide-arrow-right: bouncerActionRules](configuration.md#bounceractionrules)
+    [:lucide-arrow-right: Your own rules](rules.md)
 
 </div>
 
@@ -153,13 +153,13 @@ hide:
 
 <div class="grid cards next" markdown>
 
--   :lucide-rocket:{ .lg } **[Quick start](introduction.md#quick-start)**
+-   :lucide-rocket:{ .lg } **[Quick start](quick-start.md)**
 
     Declare the plugin and add a first middleware.
 
--   :lucide-book-open:{ .lg } **[How the middleware works](how-it-works.md)**
+-   :lucide-network:{ .lg } **[Architecture](architecture.md)**
 
-    The legs, the order of the checks, what is shared between routers.
+    Every piece, the logs CrowdSec reads, and how to connect them.
 
 -   :lucide-sliders-horizontal:{ .lg } **[Configuration reference](configuration.md)**
 

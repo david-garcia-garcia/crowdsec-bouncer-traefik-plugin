@@ -1,0 +1,138 @@
+<svg class="mal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 460" width="760" height="460" role="img" aria-labelledby="mal-t mal-d" data-scenes="[{&quot;label&quot;:&quot;Refresh&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;Every 2 hours the plugin downloads the community blocklist from the CrowdSec Central API and stores it. There is no local CrowdSec.&quot;},{&quot;label&quot;:&quot;Ban in cache&quot;,&quot;at&quot;:7.74,&quot;caption&quot;:&quot;The plugin finds a ban for the IP in its cache and answers 403. The request does not wait for CAPI.&quot;},{&quot;label&quot;:&quot;No decision&quot;,&quot;at&quot;:13.95,&quot;caption&quot;:&quot;The cache has no decision for the IP, so the request goes on to the later checks and the application. CAPI is not called.&quot;}]">
+<title id="mal-t">How decisions reach the plugin in alone mode</title>
+<desc id="mal-d">Every 2 hours the plugin downloads the community blocklist from the CrowdSec Central API and stores it. There is no local CrowdSec. The plugin finds a ban for the IP in its cache and answers 403. The request does not wait for CAPI. The cache has no decision for the IP, so the request goes on to the later checks and the application. CAPI is not called.</desc>
+<style>
+.mal{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+@media (prefers-color-scheme:dark){.mal{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}}
+[data-md-color-scheme=default] .mal{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5}
+[data-md-color-scheme=slate] .mal{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}
+.mal-bg{fill:var(--a-bg);stroke:var(--a-border)}
+.mal-frame{fill:var(--a-frame);stroke:var(--a-border);stroke-width:1.5}
+.mal-frame.mal-plugin{fill:var(--a-plugin);stroke:var(--a-main);stroke-width:2}
+.mal-title{fill:var(--a-muted);font-size:13px;font-weight:600}.mal-title.mal-plugin{fill:var(--a-main)}
+.mal-node{fill:var(--a-node);stroke:var(--a-edge);stroke-width:1.5}
+.mal-node.mal-log{fill:var(--a-log-bg);stroke:var(--a-log);stroke-width:2}
+.mal-name{fill:var(--a-text);font-size:14.5px;font-weight:600;text-anchor:middle}
+.mal-sub{fill:var(--a-muted);font-size:12px;text-anchor:middle}
+.mal-edge{fill:none;stroke:var(--a-edge);stroke-width:1.8}
+.mal-edge.mal-call{stroke-dasharray:5 4}
+.mal-edge.mal-log{stroke:var(--a-log);stroke-width:2.4;stroke-dasharray:1 6;stroke-linecap:round}
+.mal-edge.mal-decision{stroke:var(--a-bad);stroke-width:2}
+.mal-label{fill:var(--a-muted);font-size:12.5px}
+.mal-label.mal-log{fill:var(--a-log);font-weight:600}.mal-label.mal-decision{fill:var(--a-bad);font-weight:600}
+.mal-head-edge{fill:var(--a-edge)}.mal-head-log{fill:var(--a-log)}.mal-head-decision{fill:var(--a-bad)}
+.mal-slot{fill:var(--a-node);stroke:var(--a-bad);stroke-width:1.2}
+.mal-badge{fill:var(--a-on);font-size:13px;font-weight:700;text-anchor:middle}
+.mal-caption{fill:var(--a-text);font-size:17px;font-weight:600;text-anchor:middle}
+.mal-glow{fill-opacity:.13;stroke-width:3}.mal-trail{fill:none;stroke-width:6;stroke-linecap:round}
+.mal-glow.mal-ok,.mal-dot.mal-ok{fill:var(--a-ok)}.mal-glow.mal-ok,.mal-trail.mal-ok{stroke:var(--a-ok)}
+.mal-glow.mal-bad,.mal-dot.mal-bad{fill:var(--a-bad)}.mal-glow.mal-bad,.mal-trail.mal-bad{stroke:var(--a-bad)}
+.mal-glow.mal-log,.mal-dot.mal-log{fill:var(--a-log)}.mal-glow.mal-log,.mal-trail.mal-log{stroke:var(--a-log)}
+.mal-glow.mal-info,.mal-dot.mal-info{fill:var(--a-info)}.mal-glow.mal-info,.mal-trail.mal-info{stroke:var(--a-info)}
+.mal-anim{opacity:0;animation:21.21s linear infinite}.mal-still{opacity:0}
+@media (prefers-reduced-motion:reduce){.mal .mal-anim{animation:none}.mal-still{opacity:1}}
+.mal .mal-0{animation-name:mal-0}@keyframes mal-0{0%{opacity:0}2.31%{opacity:0}2.357%{opacity:1;transform:translate(266px,236px)}4.007%{opacity:1;transform:translate(266px,318px)}4.054%{opacity:0}100%{opacity:0}}
+.mal .mal-1{animation-name:mal-1}@keyframes mal-1{0%{opacity:0}2.31%{opacity:0}2.357%{opacity:0.5;stroke-dashoffset:41}4.832%{opacity:0.5;stroke-dashoffset:-82}4.879%{opacity:0}100%{opacity:0}}
+.mal .mal-2{animation-name:mal-2}@keyframes mal-2{0%{opacity:0}4.902%{opacity:0}4.949%{opacity:1;transform:translate(266px,318px)}6.599%{opacity:1;transform:translate(266px,236px)}6.646%{opacity:0}100%{opacity:0}}
+.mal .mal-3{animation-name:mal-3}@keyframes mal-3{0%{opacity:0}4.902%{opacity:0}4.949%{opacity:0.5;stroke-dashoffset:41}7.424%{opacity:0.5;stroke-dashoffset:-82}7.471%{opacity:0}100%{opacity:0}}
+.mal .mal-4{animation-name:mal-4}@keyframes mal-4{0%{opacity:0}3.771%{opacity:0}4.714%{opacity:1}35.533%{opacity:1}36.476%{opacity:0}100%{opacity:0}}
+.mal .mal-5{animation-name:mal-5}@keyframes mal-5{0%{opacity:0}6.364%{opacity:0}7.306%{opacity:1}35.533%{opacity:1}36.476%{opacity:0}100%{opacity:0}}
+.mal .mal-6{animation-name:mal-6}@keyframes mal-6{0%{opacity:0}6.364%{opacity:0}7.306%{opacity:1}35.533%{opacity:1}36.476%{opacity:0}100%{opacity:0}}
+.mal .mal-7{animation-name:mal-7}@keyframes mal-7{0%{opacity:0}0.943%{opacity:1}35.533%{opacity:1}36.476%{opacity:0}100%{opacity:0}}
+.mal .mal-8{animation-name:mal-8}@keyframes mal-8{0%{opacity:0}38.786%{opacity:0}38.833%{opacity:1;transform:translate(144px,116px)}40.483%{opacity:1;transform:translate(287px,116px)}40.53%{opacity:0}100%{opacity:0}}
+.mal .mal-9{animation-name:mal-9}@keyframes mal-9{0%{opacity:0}38.786%{opacity:0}38.833%{opacity:0.5;stroke-dashoffset:60}41.175%{opacity:0.5;stroke-dashoffset:-143}41.222%{opacity:0}100%{opacity:0}}
+.mal .mal-10{animation-name:mal-10}@keyframes mal-10{0%{opacity:0}40.435%{opacity:0}40.483%{opacity:1;transform:translate(266px,140px)}42.132%{opacity:1;transform:translate(266px,180px)}42.18%{opacity:0}100%{opacity:0}}
+.mal .mal-11{animation-name:mal-11}@keyframes mal-11{0%{opacity:0}40.435%{opacity:0}40.483%{opacity:0.5;stroke-dashoffset:20}42.957%{opacity:0.5;stroke-dashoffset:-40}43.004%{opacity:0}100%{opacity:0}}
+.mal .mal-12{animation-name:mal-12}@keyframes mal-12{0%{opacity:0}42.557%{opacity:0}42.604%{opacity:1;transform:translate(266px,180px)}44.254%{opacity:1;transform:translate(266px,140px)}44.301%{opacity:0}100%{opacity:0}}
+.mal .mal-13{animation-name:mal-13}@keyframes mal-13{0%{opacity:0}42.557%{opacity:0}42.604%{opacity:0.5;stroke-dashoffset:20}45.079%{opacity:0.5;stroke-dashoffset:-40}45.126%{opacity:0}100%{opacity:0}}
+.mal .mal-14{animation-name:mal-14}@keyframes mal-14{0%{opacity:0}44.914%{opacity:0}44.961%{opacity:1;transform:translate(287px,116px)}46.611%{opacity:1;transform:translate(144px,116px)}46.658%{opacity:0}100%{opacity:0}}
+.mal .mal-15{animation-name:mal-15}@keyframes mal-15{0%{opacity:0}44.914%{opacity:0}44.961%{opacity:0.5;stroke-dashoffset:60}47.303%{opacity:0.5;stroke-dashoffset:-143}47.35%{opacity:0}100%{opacity:0}}
+.mal .mal-16{animation-name:mal-16}@keyframes mal-16{0%{opacity:0}41.897%{opacity:0}42.84%{opacity:1}64.826%{opacity:1}65.769%{opacity:0}100%{opacity:0}}
+.mal .mal-17{animation-name:mal-17}@keyframes mal-17{0%{opacity:0}44.018%{opacity:0}44.961%{opacity:1}64.826%{opacity:1}65.769%{opacity:0}100%{opacity:0}}
+.mal .mal-18{animation-name:mal-18}@keyframes mal-18{0%{opacity:0}46.375%{opacity:0}47.318%{opacity:1}64.826%{opacity:1}65.769%{opacity:0}100%{opacity:0}}
+.mal .mal-19{animation-name:mal-19}@keyframes mal-19{0%{opacity:0}36.476%{opacity:0}37.419%{opacity:1}64.826%{opacity:1}65.769%{opacity:0}100%{opacity:0}}
+.mal .mal-20{animation-name:mal-20}@keyframes mal-20{0%{opacity:0}68.079%{opacity:0}68.126%{opacity:1;transform:translate(144px,116px)}69.776%{opacity:1;transform:translate(287px,116px)}69.823%{opacity:0}100%{opacity:0}}
+.mal .mal-21{animation-name:mal-21}@keyframes mal-21{0%{opacity:0}68.079%{opacity:0}68.126%{opacity:0.5;stroke-dashoffset:60}70.468%{opacity:0.5;stroke-dashoffset:-143}70.515%{opacity:0}100%{opacity:0}}
+.mal .mal-22{animation-name:mal-22}@keyframes mal-22{0%{opacity:0}69.728%{opacity:0}69.776%{opacity:1;transform:translate(266px,140px)}71.425%{opacity:1;transform:translate(266px,180px)}71.473%{opacity:0}100%{opacity:0}}
+.mal .mal-23{animation-name:mal-23}@keyframes mal-23{0%{opacity:0}69.728%{opacity:0}69.776%{opacity:0.5;stroke-dashoffset:20}72.25%{opacity:0.5;stroke-dashoffset:-40}72.297%{opacity:0}100%{opacity:0}}
+.mal .mal-24{animation-name:mal-24}@keyframes mal-24{0%{opacity:0}71.85%{opacity:0}71.897%{opacity:1;transform:translate(266px,180px)}73.547%{opacity:1;transform:translate(266px,140px)}73.594%{opacity:0}100%{opacity:0}}
+.mal .mal-25{animation-name:mal-25}@keyframes mal-25{0%{opacity:0}71.85%{opacity:0}71.897%{opacity:0.5;stroke-dashoffset:20}74.371%{opacity:0.5;stroke-dashoffset:-40}74.419%{opacity:0}100%{opacity:0}}
+.mal .mal-26{animation-name:mal-26}@keyframes mal-26{0%{opacity:0}73.499%{opacity:0}73.547%{opacity:1;transform:translate(287px,116px)}75.498%{opacity:1;transform:translate(465px,116px)}75.545%{opacity:0}100%{opacity:0}}
+.mal .mal-27{animation-name:mal-27}@keyframes mal-27{0%{opacity:0}73.499%{opacity:0}73.547%{opacity:0.5;stroke-dashoffset:60}76.156%{opacity:0.5;stroke-dashoffset:-178}76.203%{opacity:0}100%{opacity:0}}
+.mal .mal-28{animation-name:mal-28}@keyframes mal-28{0%{opacity:0}75.451%{opacity:0}75.498%{opacity:1;transform:translate(465px,116px)}77.153%{opacity:1;transform:translate(616px,116px)}77.2%{opacity:0}100%{opacity:0}}
+.mal .mal-29{animation-name:mal-29}@keyframes mal-29{0%{opacity:0}75.451%{opacity:0}75.498%{opacity:0.5;stroke-dashoffset:60}77.811%{opacity:0.5;stroke-dashoffset:-151}77.858%{opacity:0}100%{opacity:0}}
+.mal .mal-30{animation-name:mal-30}@keyframes mal-30{0%{opacity:0}71.19%{opacity:0}72.132%{opacity:1}99.057%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.mal .mal-31{animation-name:mal-31}@keyframes mal-31{0%{opacity:0}73.311%{opacity:0}74.254%{opacity:1}99.057%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.mal .mal-32{animation-name:mal-32}@keyframes mal-32{0%{opacity:0}75.262%{opacity:0}76.205%{opacity:1}99.057%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.mal .mal-33{animation-name:mal-33}@keyframes mal-33{0%{opacity:0}76.917%{opacity:0}77.86%{opacity:1}99.057%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.mal .mal-34{animation-name:mal-34}@keyframes mal-34{0%{opacity:0}76.917%{opacity:0}77.86%{opacity:1}99.057%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.mal .mal-35{animation-name:mal-35}@keyframes mal-35{0%{opacity:0}65.769%{opacity:0}66.712%{opacity:1}99.057%{opacity:1}100%{opacity:0}100%{opacity:0}}
+</style>
+<defs><marker id="mal-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="mal-head-edge" d="M0 0L10 5L0 10z"/></marker><marker id="mal-log" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="mal-head-log" d="M0 0L10 5L0 10z"/></marker><marker id="mal-decision" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="mal-head-decision" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="mal-bg" x="0.5" y="0.5" width="759" height="459" rx="14"/>
+<rect class="mal-frame" x="184" y="24" width="384" height="244" rx="14"/>
+<text class="mal-title" x="200" y="46">Traefik</text>
+<rect class="mal-frame mal-plugin" x="200" y="56" width="352" height="196" rx="14"/>
+<text class="mal-title mal-plugin" x="216" y="78">This plugin</text>
+<path class="mal-edge mal-request" d="M144 116L216 116" marker-end="url(#mal-edge)"/>
+<path class="mal-edge mal-request" d="M358 116L394 116" marker-end="url(#mal-edge)"/>
+<path class="mal-edge mal-request" d="M536 116L616 116" marker-end="url(#mal-edge)"/>
+<path class="mal-edge mal-call" d="M266 140L266 180" marker-start="url(#mal-edge)" marker-end="url(#mal-edge)"/>
+<path class="mal-edge mal-decision" d="M266 318L266 236" marker-end="url(#mal-decision)"/>
+<text class="mal-label mal-decision" x="276" y="298" text-anchor="start">every 2 hours</text>
+<path class="mal-trail mal-info mal-anim mal-1" d="M266 236L266 318" pathLength="82" stroke-dasharray="41 164"/>
+<path class="mal-trail mal-bad mal-anim mal-3" d="M266 318L266 236" pathLength="82" stroke-dasharray="41 164"/>
+<path class="mal-trail mal-info mal-anim mal-9" d="M144 116L287 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="mal-trail mal-info mal-anim mal-11" d="M266 140L266 180" pathLength="40" stroke-dasharray="20 80"/>
+<path class="mal-trail mal-bad mal-anim mal-13" d="M266 180L266 140" pathLength="40" stroke-dasharray="20 80"/>
+<path class="mal-trail mal-bad mal-anim mal-15" d="M287 116L144 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="mal-trail mal-info mal-anim mal-21" d="M144 116L287 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="mal-trail mal-info mal-anim mal-23" d="M266 140L266 180" pathLength="40" stroke-dasharray="20 80"/>
+<path class="mal-trail mal-ok mal-anim mal-25" d="M266 180L266 140" pathLength="40" stroke-dasharray="20 80"/>
+<path class="mal-trail mal-ok mal-anim mal-27" d="M287 116L465 116" pathLength="178" stroke-dasharray="60 356"/>
+<path class="mal-trail mal-ok mal-anim mal-29" d="M465 116L616 116" pathLength="151" stroke-dasharray="60 302"/>
+<rect class="mal-node" x="20" y="88" width="124" height="56" rx="10"/>
+<text class="mal-name" x="82" y="113">Visitor</text>
+<text class="mal-sub" x="82" y="130">browser or bot</text>
+<rect class="mal-node" x="616" y="88" width="124" height="56" rx="10"/>
+<text class="mal-name" x="678" y="113">Application</text>
+<text class="mal-sub" x="678" y="130">your service</text>
+<rect class="mal-node" x="216" y="92" width="142" height="48" rx="10"/>
+<text class="mal-name" x="287" y="113">Decisions check</text>
+<text class="mal-sub" x="287" y="130">ban or captcha</text>
+<rect class="mal-node" x="394" y="92" width="142" height="48" rx="10"/>
+<text class="mal-name" x="465" y="113">Later checks</text>
+<text class="mal-sub" x="465" y="130">rate limit, WAFs</text>
+<rect class="mal-node" x="222" y="318" width="150" height="52" rx="10"/>
+<text class="mal-name" x="297" y="341">CAPI</text>
+<text class="mal-sub" x="297" y="358">community blocklist</text>
+<rect class="mal-node" x="216" y="180" width="106" height="56" rx="10"/>
+<text class="mal-name" x="269" y="205">Cache</text>
+<text class="mal-sub" x="269" y="222">memory or Redis</text>
+<circle class="mal-dot mal-info mal-anim mal-0" r="6.5"/>
+<circle class="mal-dot mal-bad mal-anim mal-2" r="6.5"/>
+<rect class="mal-glow mal-info mal-anim mal-4" x="222" y="318" width="150" height="52" rx="10"/>
+<rect class="mal-glow mal-bad mal-anim mal-5" x="216" y="180" width="106" height="56" rx="10"/>
+<text class="mal-caption mal-anim mal-7"><tspan x="380" y="415">Every 2 hours the plugin downloads the community blocklist from the CrowdSec</tspan><tspan x="380" y="437">Central API and stores it. There is no local CrowdSec.</tspan></text>
+<circle class="mal-dot mal-info mal-anim mal-8" r="6.5"/>
+<circle class="mal-dot mal-info mal-anim mal-10" r="6.5"/>
+<circle class="mal-dot mal-bad mal-anim mal-12" r="6.5"/>
+<circle class="mal-dot mal-bad mal-anim mal-14" r="6.5"/>
+<rect class="mal-glow mal-bad mal-anim mal-16" x="216" y="180" width="106" height="56" rx="10"/>
+<rect class="mal-glow mal-bad mal-anim mal-17" x="216" y="92" width="142" height="48" rx="10"/>
+<text class="mal-caption mal-anim mal-19"><tspan x="380" y="415">The plugin finds a ban for the IP in its cache and answers 403. The request</tspan><tspan x="380" y="437">does not wait for CAPI.</tspan></text>
+<circle class="mal-dot mal-info mal-anim mal-20" r="6.5"/>
+<circle class="mal-dot mal-info mal-anim mal-22" r="6.5"/>
+<circle class="mal-dot mal-ok mal-anim mal-24" r="6.5"/>
+<circle class="mal-dot mal-ok mal-anim mal-26" r="6.5"/>
+<circle class="mal-dot mal-ok mal-anim mal-28" r="6.5"/>
+<rect class="mal-glow mal-ok mal-anim mal-30" x="216" y="180" width="106" height="56" rx="10"/>
+<rect class="mal-glow mal-ok mal-anim mal-31" x="216" y="92" width="142" height="48" rx="10"/>
+<rect class="mal-glow mal-ok mal-anim mal-32" x="394" y="92" width="142" height="48" rx="10"/>
+<rect class="mal-glow mal-ok mal-anim mal-33" x="616" y="88" width="124" height="56" rx="10"/>
+<text class="mal-caption mal-anim mal-35"><tspan x="380" y="415">The cache has no decision for the IP, so the request goes on to the later</tspan><tspan x="380" y="437">checks and the application. CAPI is not called.</tspan></text>
+<g class="mal-anim mal-6"><rect class="mal-dot mal-bad" x="236" y="167" width="66" height="24" rx="12"/><text class="mal-badge" x="269" y="184">stored</text></g>
+<g class="mal-anim mal-18"><rect class="mal-dot mal-bad" x="61" y="75" width="42" height="24" rx="12"/><text class="mal-badge" x="82" y="92">403</text></g>
+<g class="mal-anim mal-34"><rect class="mal-dot mal-ok" x="657" y="75" width="42" height="24" rx="12"/><text class="mal-badge" x="678" y="92">200</text></g>
+<text class="mal-caption mal-still"><tspan x="380" y="415">The plugin downloads the community blocklist every 2 hours, without a local</tspan><tspan x="380" y="437">CrowdSec.</tspan></text>
+</svg>

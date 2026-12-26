@@ -1,0 +1,239 @@
+<svg class="aps" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 460" width="760" height="460" role="img" aria-labelledby="aps-t aps-d" data-scenes="[{&quot;label&quot;:&quot;Allowed&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;The visitor waits while AppSec inspects a copy of the request. Nothing is wrong, so the request goes on.&quot;},{&quot;label&quot;:&quot;Blocked&quot;,&quot;at&quot;:6.45,&quot;caption&quot;:&quot;AppSec finds an attack. The plugin answers with a ban, and the application never sees the request. CrowdSec also gets the event.&quot;},{&quot;label&quot;:&quot;Captcha&quot;,&quot;at&quot;:14.05,&quot;caption&quot;:&quot;An AppSec rule can ask for a captcha instead of a ban. The page is the plugin&#x27;s own captcha, so the router needs a captcha provider.&quot;},{&quot;label&quot;:&quot;Bot detection&quot;,&quot;at&quot;:21.83,&quot;caption&quot;:&quot;AppSec can answer with a JavaScript challenge. The browser sends its proof through the plugin, AppSec verifies it, and the visitor goes on.&quot;}]">
+<title id="aps-t">What AppSec does with a request</title>
+<desc id="aps-d">The visitor waits while AppSec inspects a copy of the request. Nothing is wrong, so the request goes on. AppSec finds an attack. The plugin answers with a ban, and the application never sees the request. CrowdSec also gets the event. An AppSec rule can ask for a captcha instead of a ban. The page is the plugin&#x27;s own captcha, so the router needs a captcha provider. AppSec can answer with a JavaScript challenge. The browser sends its proof through the plugin, AppSec verifies it, and the visitor goes on.</desc>
+<style>
+.aps{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+@media (prefers-color-scheme:dark){.aps{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}}
+[data-md-color-scheme=default] .aps{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5}
+[data-md-color-scheme=slate] .aps{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}
+.aps-bg{fill:var(--a-bg);stroke:var(--a-border)}
+.aps-frame{fill:var(--a-frame);stroke:var(--a-border);stroke-width:1.5}
+.aps-frame.aps-plugin{fill:var(--a-plugin);stroke:var(--a-main);stroke-width:2}
+.aps-title{fill:var(--a-muted);font-size:13px;font-weight:600}.aps-title.aps-plugin{fill:var(--a-main)}
+.aps-node{fill:var(--a-node);stroke:var(--a-edge);stroke-width:1.5}
+.aps-node.aps-log{fill:var(--a-log-bg);stroke:var(--a-log);stroke-width:2}
+.aps-name{fill:var(--a-text);font-size:14.5px;font-weight:600;text-anchor:middle}
+.aps-sub{fill:var(--a-muted);font-size:12px;text-anchor:middle}
+.aps-edge{fill:none;stroke:var(--a-edge);stroke-width:1.8}
+.aps-edge.aps-call{stroke-dasharray:5 4}
+.aps-edge.aps-log{stroke:var(--a-log);stroke-width:2.4;stroke-dasharray:1 6;stroke-linecap:round}
+.aps-edge.aps-decision{stroke:var(--a-bad);stroke-width:2}
+.aps-label{fill:var(--a-muted);font-size:12.5px}
+.aps-label.aps-log{fill:var(--a-log);font-weight:600}.aps-label.aps-decision{fill:var(--a-bad);font-weight:600}
+.aps-head-edge{fill:var(--a-edge)}.aps-head-log{fill:var(--a-log)}.aps-head-decision{fill:var(--a-bad)}
+.aps-slot{fill:var(--a-node);stroke:var(--a-bad);stroke-width:1.2}
+.aps-badge{fill:var(--a-on);font-size:13px;font-weight:700;text-anchor:middle}
+.aps-caption{fill:var(--a-text);font-size:17px;font-weight:600;text-anchor:middle}
+.aps-glow{fill-opacity:.13;stroke-width:3}.aps-trail{fill:none;stroke-width:6;stroke-linecap:round}
+.aps-glow.aps-ok,.aps-dot.aps-ok{fill:var(--a-ok)}.aps-glow.aps-ok,.aps-trail.aps-ok{stroke:var(--a-ok)}
+.aps-glow.aps-bad,.aps-dot.aps-bad{fill:var(--a-bad)}.aps-glow.aps-bad,.aps-trail.aps-bad{stroke:var(--a-bad)}
+.aps-glow.aps-log,.aps-dot.aps-log{fill:var(--a-log)}.aps-glow.aps-log,.aps-trail.aps-log{stroke:var(--a-log)}
+.aps-glow.aps-info,.aps-dot.aps-info{fill:var(--a-info)}.aps-glow.aps-info,.aps-trail.aps-info{stroke:var(--a-info)}
+.aps-anim{opacity:0;animation:31.52s linear infinite}.aps-still{opacity:0}
+@media (prefers-reduced-motion:reduce){.aps .aps-anim{animation:none}.aps-still{opacity:1}}
+.aps .aps-0{animation-name:aps-0}@keyframes aps-0{0%{opacity:0}1.555%{opacity:0}1.586%{opacity:1;transform:translate(144px,116px)}2.697%{opacity:1;transform:translate(287px,116px)}2.729%{opacity:0}100%{opacity:0}}
+.aps .aps-1{animation-name:aps-1}@keyframes aps-1{0%{opacity:0}1.555%{opacity:0}1.586%{opacity:0.5;stroke-dashoffset:60}3.163%{opacity:0.5;stroke-dashoffset:-143}3.195%{opacity:0}100%{opacity:0}}
+.aps .aps-2{animation-name:aps-2}@keyframes aps-2{0%{opacity:0}2.665%{opacity:0}2.697%{opacity:1;transform:translate(287px,116px)}4.01%{opacity:1;transform:translate(465px,116px)}4.042%{opacity:0}100%{opacity:0}}
+.aps .aps-3{animation-name:aps-3}@keyframes aps-3{0%{opacity:0}2.665%{opacity:0}2.697%{opacity:0.5;stroke-dashoffset:60}4.453%{opacity:0.5;stroke-dashoffset:-178}4.485%{opacity:0}100%{opacity:0}}
+.aps .aps-4{animation-name:aps-4}@keyframes aps-4{0%{opacity:0}3.979%{opacity:0}4.01%{opacity:1;transform:translate(465px,140px)}5.191%{opacity:1;transform:translate(465px,300px)}5.223%{opacity:0}100%{opacity:0}}
+.aps .aps-5{animation-name:aps-5}@keyframes aps-5{0%{opacity:0}3.979%{opacity:0}4.01%{opacity:0.5;stroke-dashoffset:60}5.634%{opacity:0.5;stroke-dashoffset:-160}5.665%{opacity:0}100%{opacity:0}}
+.aps .aps-6{animation-name:aps-6}@keyframes aps-6{0%{opacity:0}5.477%{opacity:0}5.508%{opacity:1;transform:translate(465px,300px)}6.689%{opacity:1;transform:translate(465px,140px)}6.721%{opacity:0}100%{opacity:0}}
+.aps .aps-7{animation-name:aps-7}@keyframes aps-7{0%{opacity:0}5.477%{opacity:0}5.508%{opacity:0.5;stroke-dashoffset:60}7.132%{opacity:0.5;stroke-dashoffset:-160}7.163%{opacity:0}100%{opacity:0}}
+.aps .aps-8{animation-name:aps-8}@keyframes aps-8{0%{opacity:0}6.657%{opacity:0}6.689%{opacity:1;transform:translate(465px,116px)}7.803%{opacity:1;transform:translate(616px,116px)}7.835%{opacity:0}100%{opacity:0}}
+.aps .aps-9{animation-name:aps-9}@keyframes aps-9{0%{opacity:0}6.657%{opacity:0}6.689%{opacity:0.5;stroke-dashoffset:60}8.246%{opacity:0.5;stroke-dashoffset:-151}8.278%{opacity:0}100%{opacity:0}}
+.aps .aps-10{animation-name:aps-10}@keyframes aps-10{0%{opacity:0}2.538%{opacity:0}3.173%{opacity:1}19.838%{opacity:1}20.473%{opacity:0}100%{opacity:0}}
+.aps .aps-11{animation-name:aps-11}@keyframes aps-11{0%{opacity:0}5.032%{opacity:0}5.667%{opacity:1}19.838%{opacity:1}20.473%{opacity:0}100%{opacity:0}}
+.aps .aps-12{animation-name:aps-12}@keyframes aps-12{0%{opacity:0}6.53%{opacity:0}7.165%{opacity:1}19.838%{opacity:1}20.473%{opacity:0}100%{opacity:0}}
+.aps .aps-13{animation-name:aps-13}@keyframes aps-13{0%{opacity:0}7.644%{opacity:0}8.279%{opacity:1}19.838%{opacity:1}20.473%{opacity:0}100%{opacity:0}}
+.aps .aps-14{animation-name:aps-14}@keyframes aps-14{0%{opacity:0}7.644%{opacity:0}8.279%{opacity:1}19.838%{opacity:1}20.473%{opacity:0}100%{opacity:0}}
+.aps .aps-15{animation-name:aps-15}@keyframes aps-15{0%{opacity:0}0.635%{opacity:1}19.838%{opacity:1}20.473%{opacity:0}100%{opacity:0}}
+.aps .aps-16{animation-name:aps-16}@keyframes aps-16{0%{opacity:0}22.027%{opacity:0}22.059%{opacity:1;transform:translate(144px,116px)}23.17%{opacity:1;transform:translate(287px,116px)}23.201%{opacity:0}100%{opacity:0}}
+.aps .aps-17{animation-name:aps-17}@keyframes aps-17{0%{opacity:0}22.027%{opacity:0}22.059%{opacity:0.5;stroke-dashoffset:60}23.636%{opacity:0.5;stroke-dashoffset:-143}23.667%{opacity:0}100%{opacity:0}}
+.aps .aps-18{animation-name:aps-18}@keyframes aps-18{0%{opacity:0}23.138%{opacity:0}23.17%{opacity:1;transform:translate(287px,116px)}24.483%{opacity:1;transform:translate(465px,116px)}24.515%{opacity:0}100%{opacity:0}}
+.aps .aps-19{animation-name:aps-19}@keyframes aps-19{0%{opacity:0}23.138%{opacity:0}23.17%{opacity:0.5;stroke-dashoffset:60}24.926%{opacity:0.5;stroke-dashoffset:-178}24.958%{opacity:0}100%{opacity:0}}
+.aps .aps-20{animation-name:aps-20}@keyframes aps-20{0%{opacity:0}24.451%{opacity:0}24.483%{opacity:1;transform:translate(465px,140px)}25.664%{opacity:1;transform:translate(465px,300px)}25.695%{opacity:0}100%{opacity:0}}
+.aps .aps-21{animation-name:aps-21}@keyframes aps-21{0%{opacity:0}24.451%{opacity:0}24.483%{opacity:0.5;stroke-dashoffset:60}26.106%{opacity:0.5;stroke-dashoffset:-160}26.138%{opacity:0}100%{opacity:0}}
+.aps .aps-22{animation-name:aps-22}@keyframes aps-22{0%{opacity:0}25.949%{opacity:0}25.981%{opacity:1;transform:translate(465px,300px)}27.162%{opacity:1;transform:translate(465px,140px)}27.193%{opacity:0}100%{opacity:0}}
+.aps .aps-23{animation-name:aps-23}@keyframes aps-23{0%{opacity:0}25.949%{opacity:0}25.981%{opacity:0.5;stroke-dashoffset:60}27.604%{opacity:0.5;stroke-dashoffset:-160}27.636%{opacity:0}100%{opacity:0}}
+.aps .aps-24{animation-name:aps-24}@keyframes aps-24{0%{opacity:0}27.606%{opacity:0}27.637%{opacity:1;transform:translate(465px,116px)}30.006%{opacity:1;transform:translate(144px,116px)}30.038%{opacity:0}100%{opacity:0}}
+.aps .aps-25{animation-name:aps-25}@keyframes aps-25{0%{opacity:0}27.606%{opacity:0}27.637%{opacity:0.5;stroke-dashoffset:60}30.449%{opacity:0.5;stroke-dashoffset:-321}30.481%{opacity:0}100%{opacity:0}}
+.aps .aps-26{animation-name:aps-26}@keyframes aps-26{0%{opacity:0}28.082%{opacity:0}28.113%{opacity:1;transform:translate(394px,326px)}29.224%{opacity:1;transform:translate(340px,326px)}29.256%{opacity:0}100%{opacity:0}}
+.aps .aps-27{animation-name:aps-27}@keyframes aps-27{0%{opacity:0}28.082%{opacity:0}28.113%{opacity:0.5;stroke-dashoffset:27}29.779%{opacity:0.5;stroke-dashoffset:-54}29.811%{opacity:0}100%{opacity:0}}
+.aps .aps-28{animation-name:aps-28}@keyframes aps-28{0%{opacity:0}23.011%{opacity:0}23.646%{opacity:1}43.937%{opacity:1}44.571%{opacity:0}100%{opacity:0}}
+.aps .aps-29{animation-name:aps-29}@keyframes aps-29{0%{opacity:0}25.505%{opacity:0}26.14%{opacity:1}43.937%{opacity:1}44.571%{opacity:0}100%{opacity:0}}
+.aps .aps-30{animation-name:aps-30}@keyframes aps-30{0%{opacity:0}27.003%{opacity:0}27.637%{opacity:1}43.937%{opacity:1}44.571%{opacity:0}100%{opacity:0}}
+.aps .aps-31{animation-name:aps-31}@keyframes aps-31{0%{opacity:0}29.847%{opacity:0}30.482%{opacity:1}43.937%{opacity:1}44.571%{opacity:0}100%{opacity:0}}
+.aps .aps-32{animation-name:aps-32}@keyframes aps-32{0%{opacity:0}29.065%{opacity:0}29.7%{opacity:1}43.937%{opacity:1}44.571%{opacity:0}100%{opacity:0}}
+.aps .aps-33{animation-name:aps-33}@keyframes aps-33{0%{opacity:0}20.473%{opacity:0}21.107%{opacity:1}43.937%{opacity:1}44.571%{opacity:0}100%{opacity:0}}
+.aps .aps-34{animation-name:aps-34}@keyframes aps-34{0%{opacity:0}46.126%{opacity:0}46.158%{opacity:1;transform:translate(144px,116px)}47.268%{opacity:1;transform:translate(287px,116px)}47.3%{opacity:0}100%{opacity:0}}
+.aps .aps-35{animation-name:aps-35}@keyframes aps-35{0%{opacity:0}46.126%{opacity:0}46.158%{opacity:0.5;stroke-dashoffset:60}47.734%{opacity:0.5;stroke-dashoffset:-143}47.766%{opacity:0}100%{opacity:0}}
+.aps .aps-36{animation-name:aps-36}@keyframes aps-36{0%{opacity:0}47.237%{opacity:0}47.268%{opacity:1;transform:translate(287px,116px)}48.582%{opacity:1;transform:translate(465px,116px)}48.614%{opacity:0}100%{opacity:0}}
+.aps .aps-37{animation-name:aps-37}@keyframes aps-37{0%{opacity:0}47.237%{opacity:0}47.268%{opacity:0.5;stroke-dashoffset:60}49.025%{opacity:0.5;stroke-dashoffset:-178}49.056%{opacity:0}100%{opacity:0}}
+.aps .aps-38{animation-name:aps-38}@keyframes aps-38{0%{opacity:0}48.55%{opacity:0}48.582%{opacity:1;transform:translate(465px,140px)}49.762%{opacity:1;transform:translate(465px,300px)}49.794%{opacity:0}100%{opacity:0}}
+.aps .aps-39{animation-name:aps-39}@keyframes aps-39{0%{opacity:0}48.55%{opacity:0}48.582%{opacity:0.5;stroke-dashoffset:60}50.205%{opacity:0.5;stroke-dashoffset:-160}50.237%{opacity:0}100%{opacity:0}}
+.aps .aps-40{animation-name:aps-40}@keyframes aps-40{0%{opacity:0}50.048%{opacity:0}50.08%{opacity:1;transform:translate(465px,300px)}51.26%{opacity:1;transform:translate(465px,140px)}51.292%{opacity:0}100%{opacity:0}}
+.aps .aps-41{animation-name:aps-41}@keyframes aps-41{0%{opacity:0}50.048%{opacity:0}50.08%{opacity:0.5;stroke-dashoffset:60}51.703%{opacity:0.5;stroke-dashoffset:-160}51.735%{opacity:0}100%{opacity:0}}
+.aps .aps-42{animation-name:aps-42}@keyframes aps-42{0%{opacity:0}51.705%{opacity:0}51.736%{opacity:1;transform:translate(465px,116px)}54.105%{opacity:1;transform:translate(144px,116px)}54.137%{opacity:0}100%{opacity:0}}
+.aps .aps-43{animation-name:aps-43}@keyframes aps-43{0%{opacity:0}51.705%{opacity:0}51.736%{opacity:0.5;stroke-dashoffset:60}54.548%{opacity:0.5;stroke-dashoffset:-321}54.579%{opacity:0}100%{opacity:0}}
+.aps .aps-44{animation-name:aps-44}@keyframes aps-44{0%{opacity:0}47.11%{opacity:0}47.744%{opacity:1}68.64%{opacity:1}69.275%{opacity:0}100%{opacity:0}}
+.aps .aps-45{animation-name:aps-45}@keyframes aps-45{0%{opacity:0}49.604%{opacity:0}50.238%{opacity:1}68.64%{opacity:1}69.275%{opacity:0}100%{opacity:0}}
+.aps .aps-46{animation-name:aps-46}@keyframes aps-46{0%{opacity:0}51.102%{opacity:0}51.736%{opacity:1}68.64%{opacity:1}69.275%{opacity:0}100%{opacity:0}}
+.aps .aps-47{animation-name:aps-47}@keyframes aps-47{0%{opacity:0}53.946%{opacity:0}54.581%{opacity:1}68.64%{opacity:1}69.275%{opacity:0}100%{opacity:0}}
+.aps .aps-48{animation-name:aps-48}@keyframes aps-48{0%{opacity:0}44.571%{opacity:0}45.206%{opacity:1}68.64%{opacity:1}69.275%{opacity:0}100%{opacity:0}}
+.aps .aps-49{animation-name:aps-49}@keyframes aps-49{0%{opacity:0}70.829%{opacity:0}70.861%{opacity:1;transform:translate(144px,116px)}71.972%{opacity:1;transform:translate(287px,116px)}72.003%{opacity:0}100%{opacity:0}}
+.aps .aps-50{animation-name:aps-50}@keyframes aps-50{0%{opacity:0}70.829%{opacity:0}70.861%{opacity:0.5;stroke-dashoffset:60}72.438%{opacity:0.5;stroke-dashoffset:-143}72.469%{opacity:0}100%{opacity:0}}
+.aps .aps-51{animation-name:aps-51}@keyframes aps-51{0%{opacity:0}71.94%{opacity:0}71.972%{opacity:1;transform:translate(287px,116px)}73.285%{opacity:1;transform:translate(465px,116px)}73.317%{opacity:0}100%{opacity:0}}
+.aps .aps-52{animation-name:aps-52}@keyframes aps-52{0%{opacity:0}71.94%{opacity:0}71.972%{opacity:0.5;stroke-dashoffset:60}73.728%{opacity:0.5;stroke-dashoffset:-178}73.76%{opacity:0}100%{opacity:0}}
+.aps .aps-53{animation-name:aps-53}@keyframes aps-53{0%{opacity:0}73.253%{opacity:0}73.285%{opacity:1;transform:translate(465px,140px)}74.466%{opacity:1;transform:translate(465px,300px)}74.497%{opacity:0}100%{opacity:0}}
+.aps .aps-54{animation-name:aps-54}@keyframes aps-54{0%{opacity:0}73.253%{opacity:0}73.285%{opacity:0.5;stroke-dashoffset:60}74.908%{opacity:0.5;stroke-dashoffset:-160}74.94%{opacity:0}100%{opacity:0}}
+.aps .aps-55{animation-name:aps-55}@keyframes aps-55{0%{opacity:0}74.751%{opacity:0}74.783%{opacity:1;transform:translate(465px,300px)}75.964%{opacity:1;transform:translate(465px,140px)}75.995%{opacity:0}100%{opacity:0}}
+.aps .aps-56{animation-name:aps-56}@keyframes aps-56{0%{opacity:0}74.751%{opacity:0}74.783%{opacity:0.5;stroke-dashoffset:60}76.406%{opacity:0.5;stroke-dashoffset:-160}76.438%{opacity:0}100%{opacity:0}}
+.aps .aps-57{animation-name:aps-57}@keyframes aps-57{0%{opacity:0}76.408%{opacity:0}76.439%{opacity:1;transform:translate(465px,116px)}78.808%{opacity:1;transform:translate(144px,116px)}78.84%{opacity:0}100%{opacity:0}}
+.aps .aps-58{animation-name:aps-58}@keyframes aps-58{0%{opacity:0}76.408%{opacity:0}76.439%{opacity:0.5;stroke-dashoffset:60}79.251%{opacity:0.5;stroke-dashoffset:-321}79.283%{opacity:0}100%{opacity:0}}
+.aps .aps-59{animation-name:aps-59}@keyframes aps-59{0%{opacity:0}80.363%{opacity:0}80.395%{opacity:1;transform:translate(144px,116px)}82.763%{opacity:1;transform:translate(465px,116px)}82.795%{opacity:0}100%{opacity:0}}
+.aps .aps-60{animation-name:aps-60}@keyframes aps-60{0%{opacity:0}80.363%{opacity:0}80.395%{opacity:0.5;stroke-dashoffset:60}83.206%{opacity:0.5;stroke-dashoffset:-321}83.238%{opacity:0}100%{opacity:0}}
+.aps .aps-61{animation-name:aps-61}@keyframes aps-61{0%{opacity:0}82.731%{opacity:0}82.763%{opacity:1;transform:translate(465px,140px)}83.944%{opacity:1;transform:translate(465px,300px)}83.975%{opacity:0}100%{opacity:0}}
+.aps .aps-62{animation-name:aps-62}@keyframes aps-62{0%{opacity:0}82.731%{opacity:0}82.763%{opacity:0.5;stroke-dashoffset:60}84.386%{opacity:0.5;stroke-dashoffset:-160}84.418%{opacity:0}100%{opacity:0}}
+.aps .aps-63{animation-name:aps-63}@keyframes aps-63{0%{opacity:0}84.229%{opacity:0}84.261%{opacity:1;transform:translate(465px,300px)}85.442%{opacity:1;transform:translate(465px,140px)}85.473%{opacity:0}100%{opacity:0}}
+.aps .aps-64{animation-name:aps-64}@keyframes aps-64{0%{opacity:0}84.229%{opacity:0}84.261%{opacity:0.5;stroke-dashoffset:60}85.884%{opacity:0.5;stroke-dashoffset:-160}85.916%{opacity:0}100%{opacity:0}}
+.aps .aps-65{animation-name:aps-65}@keyframes aps-65{0%{opacity:0}85.41%{opacity:0}85.442%{opacity:1;transform:translate(465px,116px)}87.81%{opacity:1;transform:translate(144px,116px)}87.842%{opacity:0}100%{opacity:0}}
+.aps .aps-66{animation-name:aps-66}@keyframes aps-66{0%{opacity:0}85.41%{opacity:0}85.442%{opacity:0.5;stroke-dashoffset:60}88.253%{opacity:0.5;stroke-dashoffset:-321}88.285%{opacity:0}100%{opacity:0}}
+.aps .aps-67{animation-name:aps-67}@keyframes aps-67{0%{opacity:0}88.73%{opacity:0}88.762%{opacity:1;transform:translate(144px,116px)}91.131%{opacity:1;transform:translate(465px,116px)}91.162%{opacity:0}100%{opacity:0}}
+.aps .aps-68{animation-name:aps-68}@keyframes aps-68{0%{opacity:0}88.73%{opacity:0}88.762%{opacity:0.5;stroke-dashoffset:60}91.573%{opacity:0.5;stroke-dashoffset:-321}91.605%{opacity:0}100%{opacity:0}}
+.aps .aps-69{animation-name:aps-69}@keyframes aps-69{0%{opacity:0}91.099%{opacity:0}91.131%{opacity:1;transform:translate(465px,140px)}92.311%{opacity:1;transform:translate(465px,300px)}92.343%{opacity:0}100%{opacity:0}}
+.aps .aps-70{animation-name:aps-70}@keyframes aps-70{0%{opacity:0}91.099%{opacity:0}91.131%{opacity:0.5;stroke-dashoffset:60}92.754%{opacity:0.5;stroke-dashoffset:-160}92.786%{opacity:0}100%{opacity:0}}
+.aps .aps-71{animation-name:aps-71}@keyframes aps-71{0%{opacity:0}92.597%{opacity:0}92.629%{opacity:1;transform:translate(465px,300px)}93.809%{opacity:1;transform:translate(465px,140px)}93.841%{opacity:0}100%{opacity:0}}
+.aps .aps-72{animation-name:aps-72}@keyframes aps-72{0%{opacity:0}92.597%{opacity:0}92.629%{opacity:0.5;stroke-dashoffset:60}94.252%{opacity:0.5;stroke-dashoffset:-160}94.284%{opacity:0}100%{opacity:0}}
+.aps .aps-73{animation-name:aps-73}@keyframes aps-73{0%{opacity:0}93.777%{opacity:0}93.809%{opacity:1;transform:translate(465px,116px)}94.923%{opacity:1;transform:translate(616px,116px)}94.955%{opacity:0}100%{opacity:0}}
+.aps .aps-74{animation-name:aps-74}@keyframes aps-74{0%{opacity:0}93.777%{opacity:0}93.809%{opacity:0.5;stroke-dashoffset:60}95.366%{opacity:0.5;stroke-dashoffset:-151}95.398%{opacity:0}100%{opacity:0}}
+.aps .aps-75{animation-name:aps-75}@keyframes aps-75{0%{opacity:0}71.813%{opacity:0}72.448%{opacity:1}99.365%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.aps .aps-76{animation-name:aps-76}@keyframes aps-76{0%{opacity:0}74.307%{opacity:0}74.942%{opacity:1}83.785%{opacity:1}84.42%{opacity:0}100%{opacity:0}}
+.aps .aps-77{animation-name:aps-77}@keyframes aps-77{0%{opacity:0}75.805%{opacity:0}76.439%{opacity:1}85.283%{opacity:1}85.918%{opacity:0}100%{opacity:0}}
+.aps .aps-78{animation-name:aps-78}@keyframes aps-78{0%{opacity:0}78.649%{opacity:0}79.284%{opacity:1}87.652%{opacity:1}88.286%{opacity:0}100%{opacity:0}}
+.aps .aps-79{animation-name:aps-79}@keyframes aps-79{0%{opacity:0}83.785%{opacity:0}84.42%{opacity:1}99.365%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.aps .aps-80{animation-name:aps-80}@keyframes aps-80{0%{opacity:0}85.283%{opacity:0}85.918%{opacity:1}99.365%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.aps .aps-81{animation-name:aps-81}@keyframes aps-81{0%{opacity:0}87.652%{opacity:0}88.286%{opacity:1}99.365%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.aps .aps-82{animation-name:aps-82}@keyframes aps-82{0%{opacity:0}94.765%{opacity:0}95.399%{opacity:1}99.365%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.aps .aps-83{animation-name:aps-83}@keyframes aps-83{0%{opacity:0}94.765%{opacity:0}95.399%{opacity:1}99.365%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.aps .aps-84{animation-name:aps-84}@keyframes aps-84{0%{opacity:0}69.275%{opacity:0}69.909%{opacity:1}99.365%{opacity:1}100%{opacity:0}100%{opacity:0}}
+</style>
+<defs><marker id="aps-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="aps-head-edge" d="M0 0L10 5L0 10z"/></marker><marker id="aps-log" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="aps-head-log" d="M0 0L10 5L0 10z"/></marker><marker id="aps-decision" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="aps-head-decision" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="aps-bg" x="0.5" y="0.5" width="759" height="459" rx="14"/>
+<rect class="aps-frame" x="184" y="24" width="384" height="156" rx="14"/>
+<text class="aps-title" x="200" y="46">Traefik</text>
+<rect class="aps-frame aps-plugin" x="200" y="56" width="352" height="104" rx="14"/>
+<text class="aps-title aps-plugin" x="216" y="78">This plugin</text>
+<rect class="aps-frame" x="200" y="262" width="352" height="110" rx="14"/>
+<text class="aps-title" x="216" y="284">CrowdSec</text>
+<path class="aps-edge aps-request" d="M144 116L216 116" marker-end="url(#aps-edge)"/>
+<path class="aps-edge aps-request" d="M358 116L394 116" marker-end="url(#aps-edge)"/>
+<path class="aps-edge aps-request" d="M536 116L616 116" marker-end="url(#aps-edge)"/>
+<path class="aps-edge aps-call" d="M465 140L465 300" marker-start="url(#aps-edge)" marker-end="url(#aps-edge)"/>
+<path class="aps-edge aps-log" d="M394 326L340 326" marker-end="url(#aps-log)"/>
+<text class="aps-label" x="474" y="236" text-anchor="start">copy of the request</text>
+<text class="aps-label aps-log" x="367" y="316" text-anchor="middle">events</text>
+<path class="aps-trail aps-info aps-anim aps-1" d="M144 116L287 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="aps-trail aps-info aps-anim aps-3" d="M287 116L465 116" pathLength="178" stroke-dasharray="60 356"/>
+<path class="aps-trail aps-info aps-anim aps-5" d="M465 140L465 300" pathLength="160" stroke-dasharray="60 320"/>
+<path class="aps-trail aps-ok aps-anim aps-7" d="M465 300L465 140" pathLength="160" stroke-dasharray="60 320"/>
+<path class="aps-trail aps-ok aps-anim aps-9" d="M465 116L616 116" pathLength="151" stroke-dasharray="60 302"/>
+<path class="aps-trail aps-info aps-anim aps-17" d="M144 116L287 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="aps-trail aps-info aps-anim aps-19" d="M287 116L465 116" pathLength="178" stroke-dasharray="60 356"/>
+<path class="aps-trail aps-info aps-anim aps-21" d="M465 140L465 300" pathLength="160" stroke-dasharray="60 320"/>
+<path class="aps-trail aps-bad aps-anim aps-23" d="M465 300L465 140" pathLength="160" stroke-dasharray="60 320"/>
+<path class="aps-trail aps-bad aps-anim aps-25" d="M465 116L144 116" pathLength="321" stroke-dasharray="60 642"/>
+<path class="aps-trail aps-log aps-anim aps-27" d="M394 326L340 326" pathLength="54" stroke-dasharray="27 108"/>
+<path class="aps-trail aps-info aps-anim aps-35" d="M144 116L287 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="aps-trail aps-info aps-anim aps-37" d="M287 116L465 116" pathLength="178" stroke-dasharray="60 356"/>
+<path class="aps-trail aps-info aps-anim aps-39" d="M465 140L465 300" pathLength="160" stroke-dasharray="60 320"/>
+<path class="aps-trail aps-log aps-anim aps-41" d="M465 300L465 140" pathLength="160" stroke-dasharray="60 320"/>
+<path class="aps-trail aps-log aps-anim aps-43" d="M465 116L144 116" pathLength="321" stroke-dasharray="60 642"/>
+<path class="aps-trail aps-info aps-anim aps-50" d="M144 116L287 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="aps-trail aps-info aps-anim aps-52" d="M287 116L465 116" pathLength="178" stroke-dasharray="60 356"/>
+<path class="aps-trail aps-info aps-anim aps-54" d="M465 140L465 300" pathLength="160" stroke-dasharray="60 320"/>
+<path class="aps-trail aps-log aps-anim aps-56" d="M465 300L465 140" pathLength="160" stroke-dasharray="60 320"/>
+<path class="aps-trail aps-log aps-anim aps-58" d="M465 116L144 116" pathLength="321" stroke-dasharray="60 642"/>
+<path class="aps-trail aps-info aps-anim aps-60" d="M144 116L465 116" pathLength="321" stroke-dasharray="60 642"/>
+<path class="aps-trail aps-info aps-anim aps-62" d="M465 140L465 300" pathLength="160" stroke-dasharray="60 320"/>
+<path class="aps-trail aps-ok aps-anim aps-64" d="M465 300L465 140" pathLength="160" stroke-dasharray="60 320"/>
+<path class="aps-trail aps-ok aps-anim aps-66" d="M465 116L144 116" pathLength="321" stroke-dasharray="60 642"/>
+<path class="aps-trail aps-info aps-anim aps-68" d="M144 116L465 116" pathLength="321" stroke-dasharray="60 642"/>
+<path class="aps-trail aps-info aps-anim aps-70" d="M465 140L465 300" pathLength="160" stroke-dasharray="60 320"/>
+<path class="aps-trail aps-ok aps-anim aps-72" d="M465 300L465 140" pathLength="160" stroke-dasharray="60 320"/>
+<path class="aps-trail aps-ok aps-anim aps-74" d="M465 116L616 116" pathLength="151" stroke-dasharray="60 302"/>
+<rect class="aps-node" x="20" y="88" width="124" height="56" rx="10"/>
+<text class="aps-name" x="82" y="113">Visitor</text>
+<text class="aps-sub" x="82" y="130">browser or bot</text>
+<rect class="aps-node" x="216" y="92" width="142" height="48" rx="10"/>
+<text class="aps-name" x="287" y="113">Earlier checks</text>
+<text class="aps-sub" x="287" y="130">decisions, rate limit</text>
+<rect class="aps-node" x="394" y="92" width="142" height="48" rx="10"/>
+<text class="aps-name" x="465" y="113">AppSec check</text>
+<text class="aps-sub" x="465" y="130">waits for the answer</text>
+<rect class="aps-node" x="616" y="88" width="124" height="56" rx="10"/>
+<text class="aps-name" x="678" y="113">Application</text>
+<text class="aps-sub" x="678" y="130">your service</text>
+<rect class="aps-node" x="394" y="300" width="142" height="52" rx="10"/>
+<text class="aps-name" x="465" y="323">AppSec :7422</text>
+<text class="aps-sub" x="465" y="340">inspects</text>
+<rect class="aps-node" x="216" y="300" width="124" height="52" rx="10"/>
+<text class="aps-name" x="278" y="323">Log processor</text>
+<text class="aps-sub" x="278" y="340">bans repeat attacks</text>
+<circle class="aps-dot aps-info aps-anim aps-0" r="6.5"/>
+<circle class="aps-dot aps-info aps-anim aps-2" r="6.5"/>
+<circle class="aps-dot aps-info aps-anim aps-4" r="6.5"/>
+<circle class="aps-dot aps-ok aps-anim aps-6" r="6.5"/>
+<circle class="aps-dot aps-ok aps-anim aps-8" r="6.5"/>
+<rect class="aps-glow aps-ok aps-anim aps-10" x="216" y="92" width="142" height="48" rx="10"/>
+<rect class="aps-glow aps-ok aps-anim aps-11" x="394" y="300" width="142" height="52" rx="10"/>
+<rect class="aps-glow aps-ok aps-anim aps-12" x="394" y="92" width="142" height="48" rx="10"/>
+<rect class="aps-glow aps-ok aps-anim aps-13" x="616" y="88" width="124" height="56" rx="10"/>
+<text class="aps-caption aps-anim aps-15"><tspan x="380" y="415">The visitor waits while AppSec inspects a copy of the request. Nothing is</tspan><tspan x="380" y="437">wrong, so the request goes on.</tspan></text>
+<circle class="aps-dot aps-info aps-anim aps-16" r="6.5"/>
+<circle class="aps-dot aps-info aps-anim aps-18" r="6.5"/>
+<circle class="aps-dot aps-info aps-anim aps-20" r="6.5"/>
+<circle class="aps-dot aps-bad aps-anim aps-22" r="6.5"/>
+<circle class="aps-dot aps-bad aps-anim aps-24" r="6.5"/>
+<circle class="aps-dot aps-log aps-anim aps-26" r="6.5"/>
+<rect class="aps-glow aps-ok aps-anim aps-28" x="216" y="92" width="142" height="48" rx="10"/>
+<rect class="aps-glow aps-bad aps-anim aps-29" x="394" y="300" width="142" height="52" rx="10"/>
+<rect class="aps-glow aps-bad aps-anim aps-30" x="394" y="92" width="142" height="48" rx="10"/>
+<rect class="aps-glow aps-log aps-anim aps-32" x="216" y="300" width="124" height="52" rx="10"/>
+<text class="aps-caption aps-anim aps-33"><tspan x="380" y="415">AppSec finds an attack. The plugin answers with a ban, and the application</tspan><tspan x="380" y="437">never sees the request. CrowdSec also gets the event.</tspan></text>
+<circle class="aps-dot aps-info aps-anim aps-34" r="6.5"/>
+<circle class="aps-dot aps-info aps-anim aps-36" r="6.5"/>
+<circle class="aps-dot aps-info aps-anim aps-38" r="6.5"/>
+<circle class="aps-dot aps-log aps-anim aps-40" r="6.5"/>
+<circle class="aps-dot aps-log aps-anim aps-42" r="6.5"/>
+<rect class="aps-glow aps-ok aps-anim aps-44" x="216" y="92" width="142" height="48" rx="10"/>
+<rect class="aps-glow aps-log aps-anim aps-45" x="394" y="300" width="142" height="52" rx="10"/>
+<rect class="aps-glow aps-log aps-anim aps-46" x="394" y="92" width="142" height="48" rx="10"/>
+<text class="aps-caption aps-anim aps-48"><tspan x="380" y="415">An AppSec rule can ask for a captcha instead of a ban. The page is the</tspan><tspan x="380" y="437">plugin&#x27;s own captcha, so the router needs a captcha provider.</tspan></text>
+<circle class="aps-dot aps-info aps-anim aps-49" r="6.5"/>
+<circle class="aps-dot aps-info aps-anim aps-51" r="6.5"/>
+<circle class="aps-dot aps-info aps-anim aps-53" r="6.5"/>
+<circle class="aps-dot aps-log aps-anim aps-55" r="6.5"/>
+<circle class="aps-dot aps-log aps-anim aps-57" r="6.5"/>
+<circle class="aps-dot aps-info aps-anim aps-59" r="6.5"/>
+<circle class="aps-dot aps-info aps-anim aps-61" r="6.5"/>
+<circle class="aps-dot aps-ok aps-anim aps-63" r="6.5"/>
+<circle class="aps-dot aps-ok aps-anim aps-65" r="6.5"/>
+<circle class="aps-dot aps-info aps-anim aps-67" r="6.5"/>
+<circle class="aps-dot aps-info aps-anim aps-69" r="6.5"/>
+<circle class="aps-dot aps-ok aps-anim aps-71" r="6.5"/>
+<circle class="aps-dot aps-ok aps-anim aps-73" r="6.5"/>
+<rect class="aps-glow aps-ok aps-anim aps-75" x="216" y="92" width="142" height="48" rx="10"/>
+<rect class="aps-glow aps-log aps-anim aps-76" x="394" y="300" width="142" height="52" rx="10"/>
+<rect class="aps-glow aps-log aps-anim aps-77" x="394" y="92" width="142" height="48" rx="10"/>
+<rect class="aps-glow aps-ok aps-anim aps-79" x="394" y="300" width="142" height="52" rx="10"/>
+<rect class="aps-glow aps-ok aps-anim aps-80" x="394" y="92" width="142" height="48" rx="10"/>
+<rect class="aps-glow aps-ok aps-anim aps-82" x="616" y="88" width="124" height="56" rx="10"/>
+<text class="aps-caption aps-anim aps-84"><tspan x="380" y="415">AppSec can answer with a JavaScript challenge. The browser sends its proof</tspan><tspan x="380" y="437">through the plugin, AppSec verifies it, and the visitor goes on.</tspan></text>
+<g class="aps-anim aps-14"><rect class="aps-dot aps-ok" x="657" y="75" width="42" height="24" rx="12"/><text class="aps-badge" x="678" y="92">200</text></g>
+<g class="aps-anim aps-31"><rect class="aps-dot aps-bad" x="61" y="75" width="42" height="24" rx="12"/><text class="aps-badge" x="82" y="92">403</text></g>
+<g class="aps-anim aps-47"><rect class="aps-dot aps-log" x="45" y="75" width="74" height="24" rx="12"/><text class="aps-badge" x="82" y="92">captcha</text></g>
+<g class="aps-anim aps-78"><rect class="aps-dot aps-log" x="37" y="75" width="90" height="24" rx="12"/><text class="aps-badge" x="82" y="92">challenge</text></g>
+<g class="aps-anim aps-81"><rect class="aps-dot aps-ok" x="41" y="75" width="82" height="24" rx="12"/><text class="aps-badge" x="82" y="92">verified</text></g>
+<g class="aps-anim aps-83"><rect class="aps-dot aps-ok" x="657" y="75" width="42" height="24" rx="12"/><text class="aps-badge" x="678" y="92">200</text></g>
+<text class="aps-caption aps-still"><tspan x="380" y="415">The plugin sends AppSec a copy of each request and waits for the answer:</tspan><tspan x="380" y="437">allow, ban, captcha or challenge.</tspan></text>
+</svg>

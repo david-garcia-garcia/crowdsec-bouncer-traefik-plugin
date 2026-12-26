@@ -1,22 +1,21 @@
 """Build or preview the documentation site.
 
-The Markdown under docs/ and the root README.md stay the single source and keep
-reading well on GitHub. This script stages a copy of them in docs-site/.build/
+The Markdown under docs/ stays the single source and keeps reading well on
+GitHub. This script stages a copy of them in docs-site/.build/
 for Zensical, adapted to a site:
 
-- docs-site/home.md is the landing page, the root README.md the introduction
-  (without the badges above its title), docs/README.md the overview page;
+- docs-site/home.md is the landing page, docs/README.md the overview page;
 - links to pages are rewritten to their staged location, including absolute
   GitHub links to docs/ pages;
 - links to anything outside docs/ (examples, sources) point to GitHub;
 - the "Documentation › Page" breadcrumb line at the top of a page is dropped,
   the site has its own navigation;
 - GitHub alerts (> [!WARNING]) become admonitions;
-- lines between <!-- docs-site:skip --> and <!-- /docs-site:skip --> are
-  left out, for content that only makes sense on GitHub.
-
 - chart images (.assets/charts/*.svg) are marked, so that javascripts/charts.js
-  turns them into interactive charts.
+  turns them into interactive charts;
+- animated diagrams (.assets/diagrams/*.svg) are marked, so that
+  javascripts/diagram.js adds their controls. The page of the wide one, the
+  architecture, gets the full width.
 
 Files under docs-site/ other than the build tooling (home.md, stylesheets/,
 javascripts/) are site-only and copied as they are.
@@ -27,7 +26,7 @@ Usage (from the repository root):
     uv run --with-requirements docs-site/requirements.txt python docs-site/site.py build
 
 `build` fails on a link to a page or anchor that does not exist, and on a chart
-image that does not match its data (see charts.py).
+image or diagram that does not match its source (see charts.py, diagrams.py).
 """
 
 from __future__ import annotations
@@ -42,6 +41,7 @@ import time
 from pathlib import Path
 
 import charts
+import diagrams
 
 SITE_DIR = Path(__file__).resolve().parent
 REPO = SITE_DIR.parent
@@ -55,10 +55,12 @@ GITHUB_TREE = f"{GITHUB}/tree/master/"
 
 # Repository path -> staged path, for pages that move.
 RENAMES = {
-    "README.md": "introduction.md",
     "docs/README.md": "overview.md",
     "docs/how-to/README.md": "how-to/index.md",
 }
+
+# Pages split into others. Their address stays, out of the menu and of the search.
+MOVED = {"docs/concepts.md", "docs/modes.md"}
 
 # Site-only files, copied as they are: docs-site path -> staged path.
 SITE_ONLY = {"home.md": "index.md", "stylesheets": "stylesheets", "javascripts": "javascripts"}
@@ -74,16 +76,15 @@ ALERT_TYPES = {
 LINK_RE = re.compile(r"(\]\()([^)\s]+)((?:\s+\"[^\"]*\")?\))")
 HTML_SRC_RE = re.compile(r"((?:src|href)=\")([^\"]+)(\")")
 CHART_RE = re.compile(r"(!\[[^\]]*\]\([^)\s]*/charts/[^)\s]+\.svg\))")
+DIAGRAM_RE = re.compile(r"(!\[[^\]]*\]\([^)\s]*/diagrams/[^)\s]+\.svg\))")
 BREADCRUMB_RE = re.compile(r"^\[[^\]]+\]\([^)]+\).*›")
 ALERT_RE = re.compile(r"^>\s*\[!(\w+)\]\s*$")
 FENCE_RE = re.compile(r"^\s*(```|~~~)")
-SKIP_START = "<!-- docs-site:skip -->"
-SKIP_END = "<!-- /docs-site:skip -->"
 
 
 def source_files() -> list[Path]:
     """Repository-relative paths of every file the site is built from."""
-    files = [Path("README.md")]
+    files: list[Path] = []
     for folder in ("docs", ".assets"):
         files += sorted(p.relative_to(REPO) for p in (REPO / folder).rglob("*") if p.is_file())
     return files
@@ -151,21 +152,6 @@ def convert_alerts(lines: list[str]) -> list[str]:
 
 def transform(text: str, src_repo_path: str) -> str:
     lines = text.splitlines()
-    kept: list[str] = []
-    skipping = False
-    for line in lines:
-        if line.strip() == SKIP_START:
-            skipping = True
-        elif line.strip() == SKIP_END:
-            skipping = False
-        elif not skipping:
-            kept.append(line)
-    lines = kept
-    if src_repo_path == "README.md":
-        # Drop the badges above the title.
-        title = next((n for n, line in enumerate(lines) if line.startswith("# ")), 0)
-        lines = lines[title:]
-
     first = next((n for n, line in enumerate(lines) if line.strip()), None)
     if first is not None and BREADCRUMB_RE.match(lines[first]):
         del lines[first]
@@ -179,9 +165,16 @@ def transform(text: str, src_repo_path: str) -> str:
             continue
         line = LINK_RE.sub(lambda m: m.group(1) + rewrite_url(m.group(2), src_repo_path) + m.group(3), line)
         line = HTML_SRC_RE.sub(lambda m: m.group(1) + rewrite_url(m.group(2), src_repo_path) + m.group(3), line)
-        lines[n] = CHART_RE.sub(r"\1{ data-chart=1 }", line)
+        line = CHART_RE.sub(r"\1{ data-chart=1 }", line)
+        lines[n] = DIAGRAM_RE.sub(r"\1{ data-diagram=1 }", line)
 
-    return "\n".join(convert_alerts(lines)) + "\n"
+    text = "\n".join(convert_alerts(lines)) + "\n"
+    if src_repo_path in MOVED:
+        text = "---\nsearch:\n  exclude: true\n---\n\n" + text.lstrip("\n")
+    if "/diagrams/architecture.svg" in text:
+        # The outline would take a quarter of the width of the drawing.
+        text = "---\nhide:\n  - toc\n---\n\n" + text.lstrip("\n")
+    return text
 
 
 def write_if_changed(dest: Path, data: bytes) -> bool:
@@ -280,6 +273,9 @@ def zensical(*args: str) -> list[str]:
 def build() -> int:
     if outdated := charts.outdated():
         print(f"Run `python docs-site/charts.py`: {', '.join(outdated)} does not match its data", file=sys.stderr)
+        return 1
+    if outdated := diagrams.outdated():
+        print(f"Run `python docs-site/diagrams.py`: {', '.join(outdated)} does not match it", file=sys.stderr)
         return 1
     stage()
     if OUTPUT.exists():
