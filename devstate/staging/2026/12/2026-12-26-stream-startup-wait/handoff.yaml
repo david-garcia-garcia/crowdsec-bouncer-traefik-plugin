@@ -1,0 +1,16 @@
+issueKey: 2026-12-26-stream-startup-wait
+jobName: 2026-12-26-stream-startup-wait
+issueHost: local
+issueRef: none
+prHost: github
+ciHost: github
+repoSlug: crowdsec-bouncer-traefik-plugin
+destBranch: master
+qualify: qualified
+src: a539bb6f6e193a0a
+localTests: none
+requirement: requirement.md
+comments: none
+explore: none
+change: none
+pr: none
