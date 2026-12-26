@@ -161,10 +161,12 @@ Describe "CRS sidecar nginx server" -Tag "modsec" {
         docker exec waf-nginx-test curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080/healthz?file=../../etc/passwd" | Should -Be "403"
     }
 
-    It "Should inspect again after the container restarts" {
-        docker restart -t 5 waf-nginx-test | Out-Null
+    It "Should inspect again after the container is killed and started" {
+        # A kill, not a stop: a clean stop removes what a killed nginx leaves behind.
+        docker kill waf-nginx-test | Out-Null
+        docker start waf-nginx-test | Out-Null
         # A sidecar that does not come back lets everything through (passthrough), so wait for a block.
-        $result = Wait-ForCondition -Description "CRS block after the restart" -TimeoutSeconds 60 -RetryIntervalSeconds 2 -Condition {
+        $result = Wait-ForCondition -Description "CRS block after the kill" -TimeoutSeconds 60 -RetryIntervalSeconds 2 -Condition {
             return ((Invoke-Engine -Endpoint "/modsec-nginx/restart?file=../../etc/passwd").StatusCode -eq 403)
         }
         $result.Success | Should -Be $true
