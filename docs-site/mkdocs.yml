@@ -77,8 +77,10 @@ markdown_extensions:
 nav:
   - Home: index.md
   - Get started:
-      - Introduction: introduction.md
-      - overview.md
+      - quick-start.md
+      - introduction.md
+      - differences.md
+      - All pages: overview.md
   - Understand:
       - architecture.md
       - concepts.md

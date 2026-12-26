@@ -16,7 +16,7 @@ hide:
 <p class="hero__lead">For every request, let the visitor through, ban them, or show them a captcha, based on CrowdSec decisions, the CrowdSec AppSec WAF, an optional OWASP CRS sidecar and a rate limit shared across replicas.</p>
 
 <div class="hero__actions" markdown>
-[Get started](introduction.md#quick-start){ .md-button .md-button--primary }
+[Get started](quick-start.md){ .md-button .md-button--primary }
 [Configuration reference](configuration.md){ .md-button }
 </div>
 
@@ -153,7 +153,7 @@ hide:
 
 <div class="grid cards next" markdown>
 
--   :lucide-rocket:{ .lg } **[Quick start](introduction.md#quick-start)**
+-   :lucide-rocket:{ .lg } **[Quick start](quick-start.md)**
 
     Declare the plugin and add a first middleware.
 

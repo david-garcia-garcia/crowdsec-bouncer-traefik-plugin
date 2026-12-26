@@ -14,7 +14,7 @@ The order to connect every piece of the [architecture](architecture.md), with a 
 
 For a stack that already has steps 1 to 4 connected, start from [examples/modsecurity](../examples/modsecurity/README.md).
 
-**1. Decisions: Traefik, the plugin and LAPI.** Follow [Add it to your Traefik](introduction.md#add-it-to-your-traefik), with `lapiMode: stream`.
+**1. Decisions: Traefik, the plugin and LAPI.** Follow [Add it to your Traefik](quick-start.md#add-it-to-your-traefik), with `lapiMode: stream`.
 
 *Check:* `cscli bouncers list` shows a recent pull for the key, and [a test ban](how-to/test-ban-or-captcha.md) blocks you.
 

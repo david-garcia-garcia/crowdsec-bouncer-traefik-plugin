@@ -2,7 +2,15 @@
 
 # Documentation
 
-Start with the [Introduction](introduction.md) for what the plugin does and a minimal setup. Then pick the page for what you want to do.
+Pick the page for what you want to do.
+
+## Get started
+
+| Page | What it covers |
+| ---- | -------------- |
+| [Quick start](quick-start.md) | Run a demo on your machine, or add the plugin to your Traefik |
+| [Introduction](introduction.md) | What the plugin does, what it looks like, and what CrowdSec is |
+| [Differences from the original plugin](differences.md) | What this rewrite changes and adds |
 
 ## Understand
 

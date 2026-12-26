@@ -27,11 +27,11 @@ A CrowdSec bouncer for Traefik. For every request it lets the visitor through, b
 
 [![Animated diagram. The plugin runs its checks inside Traefik. CrowdSec reads the Traefik access log, the CRS sidecar log and the AppSec events, and stores decisions in LAPI, which the plugin enforces.](https://raw.githubusercontent.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/master/.assets/diagrams/architecture.svg)](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/architecture.md)
 
-It is a rewrite of [maxlerebourg/crowdsec-bouncer-traefik-plugin](https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin): see [what changed](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/introduction.md#what-this-plugin-is).
+It is a rewrite of [maxlerebourg/crowdsec-bouncer-traefik-plugin](https://github.com/maxlerebourg/crowdsec-bouncer-traefik-plugin): see [what changed](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/differences.md).
 
 ## Quick start
 
-You need a CrowdSec engine that Traefik can reach, and a key for the plugin: `cscli bouncers add traefik` prints one. To try everything on your machine first, see [Try it locally](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/introduction.md#try-it-locally).
+You need a CrowdSec engine that Traefik can reach, and a key for the plugin: `cscli bouncers add traefik` prints one. To try everything on your machine first, see [Try it locally](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/master/docs/quick-start.md#try-it-locally).
 
 Declare the plugin in the static configuration, and restart Traefik:
 
