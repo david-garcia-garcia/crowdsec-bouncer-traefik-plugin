@@ -520,7 +520,6 @@ Requests that reach your application are never cut by this setting. To bound tho
 What it does not cover:
 
 - It does not limit how many responses are written at once. A burst of large pages needs the memory of all of them until each one is read or cut. Limit the simultaneous requests per client in front of the plugin, for example with Traefik's [`inFlightReq`](https://doc.traefik.io/traefik/reference/routing-configuration/http/middlewares/inflightreq/) middleware.
-- An HTTP/2 client that announces a large window and then stops reading its TCP connection is not cut, because the stream reset waits for that same connection. Traefik's entry point `writeTimeout` does not cut it either (measured on v3.8.3).
 - An HTTP/1.1 client that is still sending a request body of up to 256 KiB gets the response only when the body has arrived. A client that never finishes sending it is released by the entry point `readTimeout` of Traefik, not by this setting, and a client that needs longer than this setting to finish gets no response: the connection is closed.
 - It needs Traefik v3.7.17 or later. On v3.7.11 and v3.7.16 the response is written without a limit (measured).
 

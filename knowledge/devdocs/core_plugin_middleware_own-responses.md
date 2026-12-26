@@ -8,7 +8,7 @@ _Avoid_: remediation response (an error is not one), the response of `next`, blo
 
 ## Overview
 
-`Bouncer.ServeHTTP` builds one `answerwriter.Writer` over the client writer and gives it to every step in `answerRequest`. When a step returns true, `finishOwnAnswer` sends what is held, flushes inside the write deadline, clears the deadline, and adds `w=timeout` or `w=closed` to the verdict header of a response that was cut. The client already has its headers, so only the access log shows it. `next` gets the original writer. Spec: `core_plugin_middleware_bouncer`. Traefik and `net/http` facts: `knowledge/research/ext_traefik_plugins_response-write-deadline/`.
+`Bouncer.ServeHTTP` builds one `answerwriter.Writer` (package `answerwriter` of `traefik-middleware-utilities`) over the client writer and gives it to every step in `answerRequest`. When a step returns true, `finishOwnAnswer` flushes inside the write deadline, clears the deadline, and adds `w=timeout` or `w=closed` to the verdict header of a response that was cut. The client already has its headers, so only the access log shows it. `next` gets the original writer. Spec: `core_plugin_middleware_bouncer`. Traefik and `net/http` facts: `knowledge/research/ext_traefik_plugins_response-write-deadline/`.
 
 ## How to use
 
@@ -21,7 +21,7 @@ _Avoid_: remediation response (an error is not one), the response of `next`, blo
 ## Pattern snippet
 
 ```go
-answer := answerwriter.New(rw, httpReq, b.responseWriteTimeout)
+answer := answerwriter.New(rw, b.responseWriteTimeout)
 if b.answerRequest(answer, req) {
 	b.finishOwnAnswer(answer)
 	return
@@ -31,7 +31,7 @@ b.next.ServeHTTP(rw, req.Request)
 
 ## Key files
 
-- `pkg/answerwriter/writer.go`
+- `vendor/github.com/david-garcia-garcia/traefik-middleware-utilities/answerwriter/writer.go` (change it in the library)
 - `pkg/bouncer/bouncer.go` (`ServeHTTP`, `answerRequest`)
 - `pkg/bouncer/remediation_header.go` (`finishOwnAnswer`)
 - `zzz_servehttp_response_write_deadline_test.go` (native and Yaegi, HTTP/1.1 and HTTP/2)
@@ -39,7 +39,7 @@ b.next.ServeHTTP(rw, req.Request)
 ## Gotchas
 
 - Set the deadline after `WriteHeader`: a Traefik router `writeTimeout` arms its own there and replaces an earlier one.
-- Clear it only after a flush: `net/http` sends a small response after the handler returns. Leave it after a failed write.
+- `Finish` clears the deadline only after a flush, because a middleware in front, such as Traefik `errors`, may still write. `net/http` clears it between requests by itself. After a failed write it stays.
 - HTTP/2 reports an expired deadline as a closed stream, so `Finish` follows the clock, not the error.
 - On HTTP/1.1, `net/http` reads the rest of a request body of up to 256 KiB before it sends the response. The write deadline does not end that read, and a read that ends after it loses the response.
 - `httptest.ResponseRecorder` has no write deadline: the response is written without one and without a flush.

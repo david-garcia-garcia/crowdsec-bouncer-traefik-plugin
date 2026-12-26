@@ -16,7 +16,6 @@ Tested: a client that stops reading, a second request on the same connection aft
 
 Not covered by the limit:
 - How many responses are written at once. A burst still needs the memory of all of them. The docs recommend a limit of simultaneous requests per client, such as Traefik's `inFlightReq`, which was not tested here.
-- An HTTP/2 client that stops reading its TCP connection behind a large window. Traefik's own `writeTimeout` does not cut it either (measured).
 - An HTTP/1.1 client that never finishes sending a small request body (up to 256 KiB): Traefik's `readTimeout` releases it, as before. If it finishes after the limit, it no longer gets the page.
 - Traefik before v3.7.17, where the response is written without a limit. HTTP/3 was not tested.
 
@@ -75,7 +74,7 @@ Ticket 2026-12-25-response-write-deadline on branch 2026-12-25-response-write-de
 ## Explore Decisions
 | Question | Rank | Decision | By |
 | --- | --- | --- | --- |
-| What happens to an HTTP/2 client that opens a large window and never reads the TCP connection? | additive asked — no contract moves; Desired 2 | assumed — not cut. The stream reset waits for the same blocked connection, and Traefik's own entrypoint `writeTimeout` does not cut it either (measured). The docs name this limit and recommend a concurrency limit per client. | explore |
+| None. | | | |
 
 
 ## Findings

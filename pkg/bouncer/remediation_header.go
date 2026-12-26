@@ -4,9 +4,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/answerwriter"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/appsec"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
+	"github.com/david-garcia-garcia/traefik-middleware-utilities/answerwriter"
 )
 
 // Closed header kind and reason tokens for bouncerRemediationHeadersCustomName.

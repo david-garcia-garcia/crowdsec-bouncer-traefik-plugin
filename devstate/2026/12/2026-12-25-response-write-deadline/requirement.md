@@ -33,7 +33,6 @@ The plugin writes its own responses without a time limit. Traefik sets none by d
 ## Unknowns
 - How the plugin's deadline and Traefik's entrypoint and router `writeTimeout` combine.
 - Whether an HTTP/1.1 write deadline works from a plugin before Traefik v3.7.17.
-- Whether an HTTP/2 stream deadline releases a request when the TCP connection itself is blocked.
 
 ## Tensions
 - none

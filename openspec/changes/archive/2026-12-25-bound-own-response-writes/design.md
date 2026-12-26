@@ -10,7 +10,7 @@
 - **The deadline starts with the response.** It is set when the status line is sent, not when the request arrives.
 - **Set after `WriteHeader`.** Traefik's router `writeTimeout` arms its own deadline on the first `WriteHeader`; a deadline set before it is lost.
 - **One limit.** The deadline is `bouncerResponseWriteTimeout` from the start of the response, and it replaces a `writeTimeout` of Traefik for that response. Following a shorter one needs the request context and the `*http.Server`, for a gain of less than the 5 seconds of the default.
-- **Flush, then clear.** `net/http` sends a small response after the handler returns, so `Finish` flushes inside the deadline. It then clears the deadline, or the next request of a kept-alive connection inherits it. After a failed write the deadline stays: that connection or stream is not reused.
+- **Flush, then clear.** `net/http` sends a small response after the handler returns, so `Finish` flushes inside the deadline. It then clears the deadline, which would cut what a middleware in front, such as Traefik `errors`, may still write. After a failed write the deadline stays: that connection or stream is not reused.
 - **No `Content-Length`.** A flush before the end of the handler turns a small HTTP/1.1 response into a chunked one. Holding the body to set the length would copy every page.
 - **Original writer for the request body.** Under Yaegi, `net/http` does not see an `Unwrap` method of an interpreted type. `answerwriter.Controller` returns the controller of the original writer, for the two legs that cut a stalled request body.
 - **No support, no deadline.** When the client writer has no write deadline, the response is written as before.
@@ -18,7 +18,6 @@
 
 ## Risks
 
-- HTTP/2 with a blocked TCP connection is not cut: the stream reset waits for the same connection. Traefik's entrypoint `writeTimeout` has the same limit. Documented.
 - A burst of responses still needs the memory of all of them at once. The docs recommend a concurrency limit.
 - A page that a slow client needs more than 5 seconds to download is cut. The setting can be raised.
 - On HTTP/1.1, `net/http` reads the rest of a small request body (up to 256 KiB) before it sends the response, inside the write deadline. A client that finishes its upload after the deadline loses the page it would have received; the request ends at the same moment as without the deadline. Reading that body in the plugin first would change how `Expect: 100-continue` requests are answered, so this is documented instead.

@@ -10,8 +10,8 @@ import (
 	"text/template"
 	"time"
 
-	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/answerwriter"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
+	"github.com/david-garcia-garcia/traefik-middleware-utilities/answerwriter"
 )
 
 // failingClient is a client writer whose body writes fail with err, or work when err is nil.

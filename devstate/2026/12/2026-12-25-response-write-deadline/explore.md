@@ -24,10 +24,6 @@ ServeHTTP(rw) -- answer := answerwriter over rw --> steps(answer) -- true --> an
 - Live contract: `core_plugin_middleware_bouncer` and `core_plugin_middleware_config-validation`.
 
 ## Open questions
-- Q: What happens to an HTTP/2 client that opens a large window and never reads the TCP connection?
-  Rank: additive asked — no contract moves; Desired 2
-  Decision: assumed — not cut. The stream reset waits for the same blocked connection, and Traefik's own entrypoint `writeTimeout` does not cut it either (measured). The docs name this limit and recommend a concurrency limit per client.
-  By: explore
 - Q: How does the deadline combine with Traefik's own `writeTimeout`?
   Rank: additive asked — new code; Desired 5
   Decision: resolved — the shortest wins, for the entrypoint and for the router. One case remains: a router with `writeTimeout: 0` on an entrypoint that has one cannot be told apart, so the plugin's responses still follow the entrypoint limit there.

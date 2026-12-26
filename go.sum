@@ -1,4 +1,4 @@
-github.com/david-garcia-garcia/traefik-middleware-utilities v1.0.16 h1:vyXvJTVVy7ADJ+CY5f/h+T4x+TQ1ksFctwSYtJhNKbo=
-github.com/david-garcia-garcia/traefik-middleware-utilities v1.0.16/go.mod h1:oQP+EKFW8Wa+iWd9VuHuqS/8jeMKZWs/jJr0O8WKfEQ=
+github.com/david-garcia-garcia/traefik-middleware-utilities v1.0.17-0.20261226070118-3703797f6329 h1:6iAcc2RRCZg/DW9XqJPcjIY4IQDD8GThNbV3olu2Axw=
+github.com/david-garcia-garcia/traefik-middleware-utilities v1.0.17-0.20261226070118-3703797f6329/go.mod h1:oQP+EKFW8Wa+iWd9VuHuqS/8jeMKZWs/jJr0O8WKfEQ=
 github.com/traefik/yaegi v0.16.1 h1:f1De3DVJqIDKmnasUF6MwmWv1dSEEat0wcpXhD2On3E=
 github.com/traefik/yaegi v0.16.1/go.mod h1:4eVhbPb3LnD2VigQjhYbEJ69vDRFdT2HQNrXx8eEwUY=
