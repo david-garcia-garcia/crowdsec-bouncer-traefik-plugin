@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -297,5 +298,47 @@ func TestQuery_bodyReadErrorDoesNotHoldProbe(t *testing.T) {
 	}
 	if client.GateForTest().BackingOff() {
 		t.Fatal("a successful probe must end the backoff")
+	}
+}
+
+// TestQuery_probeOutlivesItsClient: a probe whose client leaves the line still reaches the WAF and ends the backoff. Dropped, it would report nothing and keep the leg in backoff.
+func TestQuery_probeOutlivesItsClient(t *testing.T) {
+	var healthy atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if !healthy.Load() {
+			w.WriteHeader(http.StatusInternalServerError)
+		}
+	}))
+	defer srv.Close()
+	u, _ := url.Parse(srv.URL)
+	client := gatedAppsecClient(t, u.Host, 1)
+	query := func(ctx context.Context) error {
+		req := httptest.NewRequest(http.MethodGet, "http://localhost/", nil).WithContext(ctx)
+		_, err := client.Query(withTestAddress(req), Policy{FailureAction: configuration.FailureActionBan}, nil)
+		return err
+	}
+	for range admission.TripFailures {
+		_ = query(context.Background())
+	}
+	healthy.Store(true)
+	time.Sleep(1100 * time.Millisecond) // the backoff period
+	queue := client.currentTransport().queue
+	for range cap(queue) {
+		queue <- struct{}{} // every place is taken, so the probe waits
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- query(ctx) }()
+	time.Sleep(50 * time.Millisecond)
+	cancel()
+	time.Sleep(50 * time.Millisecond)
+	for range cap(queue) {
+		<-queue
+	}
+	if err := <-done; err != nil {
+		t.Fatalf("probe err=%v want the WAF's answer", err)
+	}
+	if err := query(context.Background()); err != nil {
+		t.Fatalf("request after the probe err=%v want the backoff ended", err)
 	}
 }

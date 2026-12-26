@@ -54,6 +54,12 @@ type Ticket struct {
 	permit backendbackoff.Permit
 }
 
+// Probe reports the one admission that tests a backend after its cooldown. Only its outcome ends the backoff,
+// so the caller should not give the attempt up before it reports one.
+func (t Ticket) Probe() bool {
+	return t.permit.Probe()
+}
+
 // New builds a Gate when cfg.PeriodSecs is greater than zero, else returns nil.
 // The cooldown is fixed (no exponential growth). Jitter and TTL stay unset so a partial
 // utilities Config disables jitter.

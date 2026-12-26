@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -513,5 +514,47 @@ func TestInspect_hangHonorsModsecTimeout(t *testing.T) {
 	mustFail(t, client, getRequest("http://example.com/"), ErrUnavailable)
 	if elapsed := time.Since(started); elapsed >= time.Second {
 		t.Fatalf("Inspect took %v, want about the 300ms timeout", elapsed)
+	}
+}
+
+// TestInspect_probeOutlivesItsClient: a probe whose client leaves the line still reaches the WAF and ends the backoff. Dropped, it would report nothing and keep the leg in backoff.
+func TestInspect_probeOutlivesItsClient(t *testing.T) {
+	var healthy atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if !healthy.Load() {
+			w.WriteHeader(http.StatusInternalServerError)
+		}
+	}))
+	defer srv.Close()
+	cfg := testModsecConfig(srv.URL)
+	cfg.ModsecUnhealthyBackOffPeriodSecs = 1
+	client := newTestClient(t, cfg)
+	inspect := func(ctx context.Context) error {
+		_, err := client.Inspect(getRequest("http://example.com/").WithContext(ctx), nil)
+		return err
+	}
+	for range admission.TripFailures {
+		_ = inspect(context.Background())
+	}
+	healthy.Store(true)
+	time.Sleep(1100 * time.Millisecond) // the backoff period
+	queue := client.queue
+	for range cap(queue) {
+		queue <- struct{}{} // every place is taken, so the probe waits
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- inspect(ctx) }()
+	time.Sleep(50 * time.Millisecond)
+	cancel()
+	time.Sleep(50 * time.Millisecond)
+	for range cap(queue) {
+		<-queue
+	}
+	if err := <-done; err != nil {
+		t.Fatalf("probe err=%v want the WAF's answer", err)
+	}
+	if err := inspect(context.Background()); err != nil {
+		t.Fatalf("request after the probe err=%v want the backoff ended", err)
 	}
 }

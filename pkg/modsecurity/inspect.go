@@ -2,6 +2,7 @@ package modsecurity
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -42,8 +43,8 @@ var (
 // response controller: a body without Content-Length is read under modsecBodyReadTimeout, and
 // ctrl cuts that read when the deadline fires (nil falls back to closing the body, which cuts HTTP/2 only).
 //
-// The sidecar call does not run on the inbound context: a client that leaves does not cut it, so its
-// connection is reused. It ends when the sidecar answers or at modsecHttpTimeout, as the AppSec call does.
+// A client that leaves takes its call out of the queue for a connection, but does not cut a call that was
+// sent (wafhop.Queue). That call ends when the sidecar answers or at modsecHttpTimeout.
 func (c *Client) Inspect(req *http.Request, ctrl *http.ResponseController) (*http.Response, error) {
 	var body []byte
 	if wafhop.HasBody(req) {
@@ -75,7 +76,12 @@ func (c *Client) Inspect(req *http.Request, ctrl *http.ResponseController) (*htt
 	wafhop.CopyEndToEndHeaders(proxyReq.Header, req.Header, "Content-Length")
 	proxyReq.Host = req.Host
 
-	resp, err := c.httpClient.Do(proxyReq) //nolint:gosec // G704 same request
+	inbound := req.Context()
+	if ticket.Probe() {
+		// Only the outcome of the probe ends the backoff, so it does not leave with its client.
+		inbound = context.Background()
+	}
+	resp, err := c.queue.Do(inbound, c.httpClient, proxyReq)
 	if err != nil {
 		if wafhop.IsInboundCanceled(req, err) {
 			return nil, wafhop.ErrClientDisconnected
