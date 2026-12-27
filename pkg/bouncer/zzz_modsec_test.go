@@ -113,6 +113,19 @@ func TestServeHTTP_modsecBlockRelaysSidecarPage(t *testing.T) {
 	}
 }
 
+func TestServeHTTP_targetWithoutPathIs400(t *testing.T) {
+	hits := 0
+	b, passed := testModsecBouncer(t, configuration.FailureActionPassthrough, nil)
+	bindTestModSec(b, modsecWithSidecar(t, func(http.ResponseWriter, *http.Request) { hits++ }, 0))
+	req := testModsecRequest("/")
+	req.URL = &url.URL{Scheme: "x", Opaque: "y"}
+	rw := httptest.NewRecorder()
+	b.ServeHTTP(rw, req)
+	if rw.Code != http.StatusBadRequest || *passed || hits != 0 {
+		t.Fatalf("status=%d next=%v sidecar hits=%d, want 400 and no call", rw.Code, *passed, hits)
+	}
+}
+
 func TestServeHTTP_modsecAllowReachesOrigin(t *testing.T) {
 	b, passed := testModsecBouncer(t, configuration.FailureActionBan, nil)
 	bindTestModSec(b, blockingModsec(t))

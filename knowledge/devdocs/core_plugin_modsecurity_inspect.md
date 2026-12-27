@@ -3,8 +3,8 @@
 ## Language
 
 **Inspect copy**:
-The sidecar HTTP request this plugin builds from the inbound request: same method and `RequestURI`, `Host` set to inbound `req.Host`, headers as Traefik left them minus the shared hop-by-hop list and `Content-Length` (`wafhop.CopyEndToEndHeaders`), and the buffered body (with or without a client `Content-Length`) with a `Content-Length` rebuilt from the forwarded bytes. Not an AppSec JSON forward.
-_Avoid_: `X-Crowdsec-Appsec-*`, setting `X-Real-IP`, appending `RemoteAddr` to `X-Forwarded-For`
+The sidecar HTTP request this plugin builds from the inbound request: same method, the origin-form URI (`clientrequest.Request.OriginFormURI`) after `modsecUrl`, `Host` set to inbound `req.Host`, headers as Traefik left them minus the shared hop-by-hop list and `Content-Length` (`wafhop.CopyEndToEndHeaders`), and the buffered body (with or without a client `Content-Length`) with a `Content-Length` rebuilt from the forwarded bytes. Not an AppSec JSON forward.
+_Avoid_: `URL.RequestURI()`, `X-Crowdsec-Appsec-*`, setting `X-Real-IP`, appending `RemoteAddr` to `X-Forwarded-For`
 
 **Copied block**:
 Sidecar HTTP 3xx or 4xx copied to the client by `modsecurity.WriteBlock` (end-to-end headers except `Server`, status, body). `Cache-Control` defaults to `no-cache, no-store`; a sidecar `Cache-Control` replaces it. `next` is not called. Not a WAF failure.
@@ -41,7 +41,7 @@ _Avoid_: `bouncerModsecFailMode`, `open`/`close`, an empty 502
 ## Pattern snippet
 
 ```go
-blocked, err := client.Inspect(req.Request, http.NewResponseController(rw))
+blocked, err := client.Inspect(req, http.NewResponseController(rw))
 switch {
 case err == nil && blocked == nil:
 	return false

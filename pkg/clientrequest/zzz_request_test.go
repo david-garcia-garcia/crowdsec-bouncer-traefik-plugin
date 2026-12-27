@@ -128,6 +128,9 @@ func TestOriginFormURI_targets(t *testing.T) {
 		{name: "encoded path keeps its spelling", requestURL: &url.URL{Path: "/a/b", RawPath: "/a%2Fb"}, want: "/a%2Fb"},
 		{name: "double slash stays a path", requestURL: &url.URL{Path: "//x/y"}, want: "//x/y"},
 		{name: "nil URL is a slash", requestURL: nil, want: "/"},
+		{name: "path without a slash gets one", requestURL: &url.URL{Path: "x/y"}, want: "/x/y"},
+		{name: "asterisk gets a slash", requestURL: &url.URL{Path: "*"}, want: "/*"},
+		{name: "opaque part is left out", requestURL: &url.URL{Scheme: "x", Opaque: "y", RawQuery: "q=1"}, want: "/?q=1"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -135,6 +138,33 @@ func TestOriginFormURI_targets(t *testing.T) {
 			httpReq.URL = tt.requestURL
 			if got := New(httpReq, "192.0.2.1", nil).OriginFormURI(); got != tt.want {
 				t.Fatalf("OriginFormURI=%q want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+// TestHasPathTarget is false only for a target parsed as an opaque URL.
+func TestHasPathTarget(t *testing.T) {
+	tests := []struct {
+		target string
+		want   bool
+	}{
+		{target: "/a?q=1", want: true},
+		{target: "//a", want: true},
+		{target: "http://h.example/a", want: true},
+		{target: "http://h.example", want: true},
+		{target: "x:y", want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.target, func(t *testing.T) {
+			requestURL, err := url.ParseRequestURI(tt.target)
+			if err != nil {
+				t.Fatal(err)
+			}
+			httpReq := httptest.NewRequest(http.MethodGet, "/", nil)
+			httpReq.URL = requestURL
+			if got := New(httpReq, "192.0.2.1", nil).HasPathTarget(); got != tt.want {
+				t.Fatalf("HasPathTarget=%v want %v", got, tt.want)
 			}
 		})
 	}

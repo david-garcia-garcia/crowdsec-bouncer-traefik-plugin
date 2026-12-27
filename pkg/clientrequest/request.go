@@ -85,10 +85,16 @@ func (r Request) Hostname() string {
 	return r.hostname
 }
 
+// HasPathTarget reports a request target the checks can read as a path. It is false for a target Go parses
+// as an opaque URL ("scheme:rest"), where URL.Path is empty.
+func (r Request) HasPathTarget() bool {
+	return r.URL == nil || r.URL.Opaque == ""
+}
+
 // OriginFormURI is the origin-form request URI captured by New: the escaped path (a valid encoded
 // spelling is kept), "/" when the path is empty, plus "?" and the raw query when there is one.
 // It never carries a scheme or a host, whatever form the request target had (origin-form,
-// absolute-form, or HTTP/2 :path).
+// absolute-form, or HTTP/2 :path), and it always starts with a slash.
 func (r Request) OriginFormURI() string {
 	return r.originForm
 }
@@ -131,7 +137,11 @@ func originFormURIOf(requestURL *url.URL) string {
 		RawPath:  requestURL.RawPath,
 		RawQuery: requestURL.RawQuery,
 	}
-	return originForm.RequestURI()
+	uri := originForm.RequestURI()
+	if !strings.HasPrefix(uri, "/") {
+		return "/" + uri
+	}
+	return uri
 }
 
 // hostnameOf drops the port when SplitHostPort succeeds, then one trailing dot, then lowers the case.

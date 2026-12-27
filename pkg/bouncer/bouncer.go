@@ -182,6 +182,13 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 		return
 	}
 
+	// Every check reads the path, so a target without one is a bad request, as Traefik 3.8 answers it.
+	if !req.HasPathTarget() {
+		logger.Trace(b.log, "request target is not a path", "ip", req.IPAddrString())
+		writeNoStoreError(rw, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
+		return
+	}
+
 	// If we have a lapi client, add this to metrics
 	if lapiClient := b.loadedLAPI(); lapiClient != nil {
 		lapiClient.IncProcessed(req.IPType())

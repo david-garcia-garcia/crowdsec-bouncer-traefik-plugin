@@ -683,6 +683,14 @@ A matching action row that has a `path` predicate SHALL contribute its `bypass`,
 - **AND** the bouncer subscribed to LAPI, AppSec, and ModSec
 - **THEN** ServeHTTP skips LAPI, AppSec, and ModSec
 
+### Requirement: A request target without a path is a 400
+For a client that is not trusted, `ServeHTTP` SHALL answer HTTP 400 with `Cache-Control: no-cache, no-store` when the request target is not a path (`Request.HasPathTarget` is false), before any check runs. It MUST NOT call `next` or any backend. This is not a ban.
+
+#### Scenario: Target without a path
+- **WHEN** an untrusted client sends a request whose URL has an opaque part
+- **THEN** the response is 400
+- **AND** neither `next` nor a WAF is called
+
 ### Requirement: ServeHTTP runs ModSec after AppSec and captcha write
 When the bouncer subscribed to ModSec and no earlier writer returned, ServeHTTP SHALL run ModSec inspect after LAPI and AppSec and after an existing captcha-flag write (unsolved captcha still short-circuits before ModSec). A valid captcha gate cookie SHALL fall through to ModSec then `next`. Trusted clients SHALL skip LAPI, AppSec, and ModSec. Action-rule ban SHALL return before any WAF. AppSec FailureAction ban on an admitted miss SHALL return before ModSec. AppSec gate skip SHALL NOT return: ServeHTTP SHALL continue to ModSec when subscribed. A ModSec copied block, HTTP 413, or a ModSec failure action `ban` (or an unsolved `captcha`) SHALL return before `next`. A ModSec gate skip SHALL NOT return and SHALL NOT apply the ModSec failure action: ServeHTTP SHALL continue to `next`.
 

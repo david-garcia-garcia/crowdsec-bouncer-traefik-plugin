@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"time"
 
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/wafhop"
 )
@@ -44,10 +45,10 @@ var (
 //
 // A client that leaves takes its call out of the queue for a connection, but does not cut a call that was
 // sent (wafhop.Queue). That call ends when the sidecar answers or at modsecHttpTimeout.
-func (c *Client) Inspect(req *http.Request, ctrl *http.ResponseController) (*http.Response, error) {
+func (c *Client) Inspect(req clientrequest.Request, ctrl *http.ResponseController) (*http.Response, error) {
 	var body []byte
-	if wafhop.HasBody(req) {
-		read, err := wafhop.ReadBody(req, c.bodyLimit, wafhop.RejectOverLimit, ctrl, c.bodyReadTimeout)
+	if wafhop.HasBody(req.Request) {
+		read, err := wafhop.ReadBody(req.Request, c.bodyLimit, wafhop.RejectOverLimit, ctrl, c.bodyReadTimeout)
 		if err != nil {
 			return nil, err
 		}
@@ -56,7 +57,7 @@ func (c *Client) Inspect(req *http.Request, ctrl *http.ResponseController) (*htt
 
 	ticket, admitErr := c.gate.Admit(req.Context())
 	if admitErr != nil {
-		if wafhop.IsInboundCanceled(req, admitErr) {
+		if wafhop.IsInboundCanceled(req.Request, admitErr) {
 			return nil, wafhop.ErrClientDisconnected
 		}
 		c.log.Error("fail to admit ModSec request", "error", admitErr)
@@ -66,7 +67,8 @@ func (c *Client) Inspect(req *http.Request, ctrl *http.ResponseController) (*htt
 		return nil, ErrGateSkip
 	}
 
-	proxyReq, err := http.NewRequest(req.Method, c.modsecURL+req.URL.RequestURI(), bytes.NewReader(body)) //nolint:gosec // G704 the sidecar URL comes from the operator configuration
+	// The origin-form URI, the same one AppSec gets.
+	proxyReq, err := http.NewRequest(req.Method, c.modsecURL+req.OriginFormURI(), bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("%w: build request: %s", ErrUnavailable, err.Error())
 	}
@@ -77,7 +79,7 @@ func (c *Client) Inspect(req *http.Request, ctrl *http.ResponseController) (*htt
 
 	resp, err := c.queue.Do(ticket.QueueContext(req.Context()), c.httpClient, proxyReq)
 	if err != nil {
-		if wafhop.IsInboundCanceled(req, err) {
+		if wafhop.IsInboundCanceled(req.Request, err) {
 			return nil, wafhop.ErrClientDisconnected
 		}
 		c.gate.Record(ticket, false)
