@@ -235,12 +235,17 @@ start_stack() {
     lapi_curl=(-k) # the readiness probe ignores trust; the bouncer's trust is what we test
   fi
 
+  # Opt-in mocklapi flags for one scenario, separated by spaces.
+  local mock_extra_args=()
+  read -r -a mock_extra_args <<<"${MOCK_EXTRA_ARGS:-}"
+
   "$mock_bin" \
     --lapi-addr "127.0.0.1:${LAPI_PORT}" \
     --backend-addr "127.0.0.1:${BACKEND_PORT}" \
     --appsec-addr "127.0.0.1:${APPSEC_PORT}" \
     --redis-addr "127.0.0.1:${REDIS_PORT}" \
     --redis-read-addr "127.0.0.1:${REDIS_READ_PORT}" \
+    "${mock_extra_args[@]}" \
     "${mock_tls_args[@]}" >"$WORKDIR/mock.log" 2>&1 &
   MOCK_PID=$!
 

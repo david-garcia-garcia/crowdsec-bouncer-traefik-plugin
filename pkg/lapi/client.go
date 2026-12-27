@@ -24,6 +24,10 @@ const (
 	MsgConnectionClosed   = "crowdsec lapi instance closed"
 	MsgStreamUnhealthy    = "crowdsec stream became unhealthy"
 	MsgStreamHealthy      = "crowdsec stream became healthy"
+	// MsgStartupWaitTimedOut is the WARN line when lapiStreamStartupWaitSeconds ends without a stream sync.
+	MsgStartupWaitTimedOut = "crowdsec stream startup wait timed out"
+	// MsgStartupWaitOutlastsGrace is the WARN line when lapiStreamStartupWaitSeconds is not below reclaimGraceSeconds.
+	MsgStartupWaitOutlastsGrace = "crowdsec stream startup wait is not shorter than reclaimGraceSeconds"
 	// MsgBackoffStarted is the WARN line when the live/none admission gate starts skipping LAPI.
 	MsgBackoffStarted = "crowdsec lapi backoff started"
 	// MsgBackoffEnded is the INFO line when a live/none LAPI probe succeeds after a backoff.
@@ -93,6 +97,7 @@ type Client struct {
 	isCrowdsecStreamHealthy int64
 	updateFailure           int64
 	streamTimer             *pollTimer
+	startup                 *startupWait // set before the first poll, then read-only; nil without a wait
 	metricsTimer            *pollTimer
 	metricsReporter         *MetricsReporter
 	streamFetches           int64
@@ -210,7 +215,10 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, s
 
 	if config.LapiMetricsUpdateIntervalSeconds > 0 {
 		client.metricsReporter.lastMetricsPush = time.Now()
-		go client.handleMetricsTicker()
+		// With a startup wait in alone, only the first poll logs in: a push now would have no token.
+		if config.LapiMode != configuration.AloneMode || client.startup == nil {
+			go client.handleMetricsTicker()
+		}
 		client.metricsTimer = startPollTimer("metrics", client.metricsInterval, log, func() {
 			client.handleMetricsTicker()
 		})
@@ -272,6 +280,7 @@ func (c *Client) Close() {
 	}
 	c.closed = true
 	c.sleeping = false
+	c.startup.end(nil)
 	c.streamTimer.stop()
 	c.metricsTimer.stop()
 	c.streamTimer = nil
@@ -322,7 +331,7 @@ func (c *Client) Wake() {
 	resumeStream := c.crowdsecMode == configuration.StreamMode || c.crowdsecMode == configuration.AloneMode
 	if resumeStream && c.streamTimer == nil {
 		// The timer's first poll runs now.
-		c.streamTimer = startRetryPollTimer("stream", c.updateInterval, c.log, c.handleStreamTicker)
+		c.streamTimer = startRetryPollTimer("stream", c.updateInterval, c.log, c.handleStreamTicker, c.streamRetryDelay)
 	}
 	if c.metricsInterval > 0 && c.metricsTimer == nil {
 		c.metricsTimer = startPollTimer("metrics", c.metricsInterval, c.log, func() {

@@ -107,6 +107,7 @@ func openDecisionStore(ctx context.Context, cfg *configuration.Config, log *slog
 }
 
 // Open reclaims one Client per ownership key (middleware name plus knobs).
+// With lapiStreamStartupWaitSeconds it returns after the first stream sync or that Client's deadline.
 func Open(ctx context.Context, cfg *configuration.Config, log *slog.Logger, middlewareName, pluginVersion string) (*Client, error) {
 	store, storeErr := openDecisionStore(ctx, cfg, log, middlewareName)
 	if storeErr != nil {
@@ -129,6 +130,8 @@ func Open(ctx context.Context, cfg *configuration.Config, log *slog.Logger, midd
 	}
 	client.bindIdentity(middlewareName, bindKey)
 	noteStreamOwner(cfg, middlewareName, log)
+	// Outside the reclaim hooks, so no slot is busy meanwhile.
+	client.startup.block()
 	return client, nil
 }
 

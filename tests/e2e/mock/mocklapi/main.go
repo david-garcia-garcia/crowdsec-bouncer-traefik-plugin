@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 // Decision is the subset of a LAPI decision the plugin actually reads.
@@ -200,7 +201,13 @@ func main() {
 	lapiTLSCert := flag.String("lapi-tls-cert", "", "PEM cert to serve the LAPI over HTTPS (optional)")
 	lapiTLSKey := flag.String("lapi-tls-key", "", "PEM key for --lapi-tls-cert")
 	lapiOnly := flag.Bool("lapi-only", false, "serve only the LAPI mux (second Crowdsec backend in dual-bouncer)")
+	streamFailFirst := flag.Int64("stream-fail-first", 0, "answer 503 to this many stream polls before serving them")
+	seedBanIP := flag.String("seed-ban-ip", "", "IP with a ban decision from the start (optional)")
 	flag.Parse()
+
+	if *seedBanIP != "" {
+		active[decisionKey("Ip", *seedBanIP)] = Decision{Scope: "Ip", Value: *seedBanIP, Type: "ban", Duration: "4h", Origin: "crowdsec"}
+	}
 
 	if !*lapiOnly {
 		go func() {
@@ -316,7 +323,12 @@ func main() {
 	// stream mode: report the whole active set as "new" and anything removed as
 	// "deleted". Re-sending the same on every poll is harmless — the plugin just
 	// re-adds to / re-deletes from its cache.
+	var streamPolls int64
 	mux.HandleFunc("/v1/decisions/stream", func(w http.ResponseWriter, _ *http.Request) {
+		if atomic.AddInt64(&streamPolls, 1) <= *streamFailFirst {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
 		mu.Lock()
 		defer mu.Unlock()
 		writeJSON(w, map[string][]Decision{"new": list(active), "deleted": list(deleted)})

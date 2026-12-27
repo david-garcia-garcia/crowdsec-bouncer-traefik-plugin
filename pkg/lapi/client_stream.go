@@ -24,11 +24,13 @@ type Stream struct {
 // startStream starts the stream poll timer, whose first poll runs now, for stream and alone modes.
 // A failed CAPI login in alone mode is logged and does not fail New: the polls log in again,
 // and until one succeeds the stream-health rules and bouncerLapiFailureAction apply.
+// With a startup wait, only the polls log in, so the login counts against the limit.
 func (c *Client) startStream(config *configuration.Config, log *slog.Logger) {
 	if config.LapiMode != configuration.StreamMode && config.LapiMode != configuration.AloneMode {
 		return
 	}
-	if config.LapiMode == configuration.AloneMode {
+	c.openStartupWait(config)
+	if config.LapiMode == configuration.AloneMode && c.startup == nil {
 		if err := c.getToken(); err != nil {
 			c.log.Error("startStream:getToken", "error", err)
 		}
@@ -36,7 +38,7 @@ func (c *Client) startStream(config *configuration.Config, log *slog.Logger) {
 	if c.decisionStore != nil {
 		c.decisionStore.HydrateRange()
 	}
-	c.streamTimer = startRetryPollTimer("stream", config.LapiUpdateIntervalSeconds, log, c.handleStreamTicker)
+	c.streamTimer = startRetryPollTimer("stream", config.LapiUpdateIntervalSeconds, log, c.handleStreamTicker, c.streamRetryDelay)
 }
 
 // handleStreamTicker runs one stream poll unless the store already owns a poll.
@@ -76,6 +78,9 @@ func (c *Client) handleStreamTicker() bool {
 	if atomic.LoadInt64(&c.isCrowdsecStreamHealthy) == 0 {
 		c.log.Info(MsgStreamHealthy, "mode", c.crowdsecMode, "host", c.crowdsecHost, "reason", "healthy")
 	}
+	// Healthy is set before the wait ends, so Open never returns a synced stream still marked unhealthy,
+	// and under the wait's lock, so a deadline firing now cannot overwrite it.
+	c.startup.end(func() { atomic.StoreInt64(&c.isCrowdsecStreamHealthy, 1) })
 	atomic.StoreInt64(&c.isCrowdsecStreamHealthy, 1)
 	atomic.StoreInt64(&c.updateFailure, 0)
 	return true

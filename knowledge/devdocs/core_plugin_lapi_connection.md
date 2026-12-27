@@ -14,6 +14,10 @@ _Avoid_: foreground call, lookup timeout
 A LAPI or CAPI call no request waits on: stream pulls (the first one after startup included), the alone CAPI login and downloads, and the metrics push (`pathBackground`). Uses `backgroundClient`, timeout `lapiStreamTimeout`.
 _Avoid_: stream call, async call, ticker call
 
+**startup wait**:
+The hold on `Open` until the first stream sync or the deadline of `lapiStreamStartupWaitSeconds` (`startupWait`, `Client.startup`; nil without one). One per Client, shared by every `Open` that gets it.
+_Avoid_: startup block, stream startup (that is the `startup=true` GET)
+
 ## Overview
 
 `package lapi` keeps construct/close in `client.go` and LAPI/CAPI HTTP in `client_http.go`. HTTP+auth lives as unexported `transport`. After `Open` bind, `AdoptTransport` last-wins TLS/timeout on the same Client. Specs: `core_plugin_lapi_connection` (concurrent `AdoptTransport` last-write). Open key: `core_plugin_lapi_reclaim-key.md`.
@@ -36,6 +40,10 @@ _Avoid_: stream call, async call, ticker call
 - Do not put a startup flag on the Client. A missing subscribed client uses that leg's failure action (`core_plugin_middleware.md`).
 - Publish stream startup, healthy, and update-failure as `int64` fields with `atomic.LoadInt64` / `StoreInt64`. `StreamHealthy` loads. Do not use `atomic.Bool` or `atomic.Int64`. Intra-instance poll overlap is `core_plugin_lapi_stream-single-flight.md`.
 - `logInfo` includes reclaim `sessionKey` (stream/alone `SessionKey`, live/none `Key`) and `reason` (`started|sleeping|waking|closed`). Name transport replace and a live joiner `adopted` at INFO. Do not log `ignored` or warn-and-wire.
+- Hold a constructor for the first stream sync only through `Client.startup`, in `Open`, after `OpenWithHooks` returned: a wait inside the create or wake hook keeps the reclaim slot busy. End it with `startup.end`, and write stream health inside that call, so the success and the deadline cannot overwrite each other.
+- Traefik ends the previous configuration's holders before it builds the next one, so a constructor that blocks for `reclaimGraceSeconds` lets the reclaim table close connections the previous routes still use. Keep any constructor wait below the grace.
+- `streamRetryDelay` is the delay after a failed poll: `startupPollRetry` while the startup wait is open, `failedPollDelay` otherwise. `pollTimer` asks for it after each failure.
+- With a startup wait in `alone`, `startStream` does not log in; the first poll does (`ensureCapiToken`), so the login counts against the limit.
 
 ## Pattern snippet
 
@@ -51,6 +59,7 @@ value, err := client.LiveLookup(remoteIP, scopes, defaultDecisionSeconds)
 - `pkg/lapi/client_live.go`
 - `pkg/lapi/client_decisions.go` (`queryLiveDecisions`, `liveQueryHealthy`)
 - `pkg/lapi/session.go`
+- `pkg/lapi/startup_wait.go`
 
 ## Gotchas
 

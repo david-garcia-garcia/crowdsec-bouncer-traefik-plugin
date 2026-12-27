@@ -1,0 +1,47 @@
+{
+  "issueKey": "2026-12-26-stream-startup-wait",
+  "jobName": "2026-12-26-stream-startup-wait",
+  "startedAt": "2026-12-26T17:43:48.356Z",
+  "phases": {
+    "prepare": {
+      "work": true,
+      "card": false,
+      "at": null
+    },
+    "explore": {
+      "work": true,
+      "card": false,
+      "at": null
+    },
+    "propose": {
+      "work": true,
+      "card": false,
+      "at": null
+    },
+    "implement": {
+      "work": true,
+      "card": false,
+      "at": null
+    },
+    "codereview": {
+      "work": true,
+      "card": false,
+      "at": null
+    },
+    "devdocsimpact": {
+      "work": true,
+      "card": false,
+      "at": null
+    },
+    "archive": {
+      "work": true,
+      "card": false,
+      "at": null
+    },
+    "pullrequest": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-26T18:12:57.706Z"
+    }
+  }
+}

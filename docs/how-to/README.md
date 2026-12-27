@@ -18,6 +18,7 @@ Common tasks and the settings behind them. The [Configuration reference](../conf
 | Let my office, LAN or VPN skip the checks | [Let a LAN or VPN through](trusted-ips.md) |
 | Run behind Cloudflare, a load balancer or another proxy | [Remediate the visitor, not the proxy](behind-proxy.md) |
 | Decide between failing open and failing closed | [Choose what happens when CrowdSec is down](crowdsec-down.md) |
+| Serve no request before the decisions are loaded, and set the Kubernetes probes for it | [Wait for the decisions at startup](wait-for-decisions-at-startup.md) |
 | Add OWASP CRS next to AppSec, tune it, and read why it blocked | [ModSecurity (OWASP CRS)](../modsecurity.md) |
 | Keep gRPC streams and long uploads working behind AppSec or ModSec | [Run streaming request bodies through the WAF legs](streaming-request-bodies.md) |
 | Act on country or ASN decisions | [Match a country or an ASN](country-or-asn.md) |
