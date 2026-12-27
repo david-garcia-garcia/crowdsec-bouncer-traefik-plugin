@@ -15,7 +15,7 @@ func TestInspect_maxConnectionsAreCappedAndReused(t *testing.T) {
 	cfg.ModsecMaxConnections = connectiontest.MaxConnections
 	client := newTestClient(t, cfg)
 	backend.AssertReuse(t, func() error {
-		resp, err := client.Inspect(getRequest("/"), nil)
+		resp, err := client.Inspect(inbound(getRequest("/")), nil)
 		if err != nil {
 			return err
 		}

@@ -8,8 +8,10 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/wafhop"
 )
@@ -44,10 +46,10 @@ var (
 //
 // A client that leaves takes its call out of the queue for a connection, but does not cut a call that was
 // sent (wafhop.Queue). That call ends when the sidecar answers or at modsecHttpTimeout.
-func (c *Client) Inspect(req *http.Request, ctrl *http.ResponseController) (*http.Response, error) {
+func (c *Client) Inspect(req clientrequest.Request, ctrl *http.ResponseController) (*http.Response, error) {
 	var body []byte
-	if wafhop.HasBody(req) {
-		read, err := wafhop.ReadBody(req, c.bodyLimit, wafhop.RejectOverLimit, ctrl, c.bodyReadTimeout)
+	if wafhop.HasBody(req.Request) {
+		read, err := wafhop.ReadBody(req.Request, c.bodyLimit, wafhop.RejectOverLimit, ctrl, c.bodyReadTimeout)
 		if err != nil {
 			return nil, err
 		}
@@ -56,7 +58,7 @@ func (c *Client) Inspect(req *http.Request, ctrl *http.ResponseController) (*htt
 
 	ticket, admitErr := c.gate.Admit(req.Context())
 	if admitErr != nil {
-		if wafhop.IsInboundCanceled(req, admitErr) {
+		if wafhop.IsInboundCanceled(req.Request, admitErr) {
 			return nil, wafhop.ErrClientDisconnected
 		}
 		c.log.Error("fail to admit ModSec request", "error", admitErr)
@@ -66,10 +68,11 @@ func (c *Client) Inspect(req *http.Request, ctrl *http.ResponseController) (*htt
 		return nil, ErrGateSkip
 	}
 
-	proxyReq, err := http.NewRequest(req.Method, c.modsecURL+req.URL.RequestURI(), bytes.NewReader(body)) //nolint:gosec // G704 the sidecar URL comes from the operator configuration
+	proxyReq, err := http.NewRequest(req.Method, c.modsecURL, bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("%w: build request: %s", ErrUnavailable, err.Error())
 	}
+	appendRequestURI(proxyReq.URL, req.URL)
 	// The sidecar sees the end-to-end request. Hop-by-hop headers belong to the client connection,
 	// and Content-Length is rebuilt from the bytes forwarded.
 	wafhop.CopyEndToEndHeaders(proxyReq.Header, req.Header, "Content-Length")
@@ -77,7 +80,7 @@ func (c *Client) Inspect(req *http.Request, ctrl *http.ResponseController) (*htt
 
 	resp, err := c.queue.Do(ticket.QueueContext(req.Context()), c.httpClient, proxyReq)
 	if err != nil {
-		if wafhop.IsInboundCanceled(req, err) {
+		if wafhop.IsInboundCanceled(req.Request, err) {
 			return nil, wafhop.ErrClientDisconnected
 		}
 		c.gate.Record(ticket, false)
@@ -99,6 +102,20 @@ func (c *Client) Inspect(req *http.Request, ctrl *http.ResponseController) (*htt
 		c.gate.Record(ticket, true)
 		return nil, nil //nolint:nilnil // a nil response with a nil error is the allow verdict
 	}
+}
+
+// appendRequestURI puts the path and the query of visitorURL after the path of sidecarURL. It sets nothing
+// else, so the scheme, the host and the port always come from modsecUrl. The result is what
+// clientrequest.Request.OriginFormURI gives AppSec, leading slash included (RFC 9112 section 3.2.1). The path
+// is not cleaned: CRS has to see "../" and "%2F" as the visitor sent them.
+func appendRequestURI(sidecarURL, visitorURL *url.URL) {
+	path, escapedPath := visitorURL.Path, visitorURL.EscapedPath()
+	if !strings.HasPrefix(escapedPath, "/") {
+		path, escapedPath = "/"+path, "/"+escapedPath
+	}
+	sidecarURL.RawPath = sidecarURL.EscapedPath() + escapedPath
+	sidecarURL.Path += path
+	sidecarURL.RawQuery = visitorURL.RawQuery
 }
 
 // WriteBlock copies a sidecar block to the visitor and closes it: end-to-end headers except Server,

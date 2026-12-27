@@ -128,6 +128,9 @@ func TestOriginFormURI_targets(t *testing.T) {
 		{name: "encoded path keeps its spelling", requestURL: &url.URL{Path: "/a/b", RawPath: "/a%2Fb"}, want: "/a%2Fb"},
 		{name: "double slash stays a path", requestURL: &url.URL{Path: "//x/y"}, want: "//x/y"},
 		{name: "nil URL is a slash", requestURL: nil, want: "/"},
+		{name: "path without a slash gets one", requestURL: &url.URL{Path: "x/y"}, want: "/x/y"},
+		{name: "asterisk gets a slash", requestURL: &url.URL{Path: "*"}, want: "/*"},
+		{name: "opaque part is left out", requestURL: &url.URL{Scheme: "x", Opaque: "y", RawQuery: "q=1"}, want: "/?q=1"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -13,6 +13,7 @@ import (
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/admission"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/appsec"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionstore"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
@@ -135,7 +136,7 @@ func trippedModSec(t *testing.T) (*modsecurity.Client, *int) {
 	hits := 0
 	client := failingModsec(t, 10, &hits)
 	for range admission.TripFailures + 1 {
-		_, _ = client.Inspect(httptest.NewRequest(http.MethodGet, "http://example.com/", nil), nil)
+		_, _ = client.Inspect(clientrequest.New(httptest.NewRequest(http.MethodGet, "http://example.com/", nil), "192.0.2.1", nil), nil)
 	}
 	return client, &hits
 }
