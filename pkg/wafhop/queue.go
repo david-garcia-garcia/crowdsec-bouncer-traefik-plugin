@@ -7,12 +7,15 @@ import (
 	"time"
 )
 
-// Queue is the line for one WAF's connections: a place per connection. A nil Queue has no limit.
+// Queue is the line for one WAF's connections: a place per connection. A nil Queue has no line of its own:
+// calls wait for a connection in the http.Transport. appsecQueueEnabled and modsecQueueEnabled turn it on.
+// Under Yaegi v1, goroutines share the cases of a select statement, so with two Queues a call can take a place
+// in the other one and wait forever to free its own.
 type Queue chan struct{}
 
-// NewQueue returns a Queue with one place per connection. Zero or less has no limit.
-func NewQueue(maxConnections int) Queue {
-	if maxConnections <= 0 {
+// NewQueue returns a Queue with one place per connection, or nil when it is not enabled.
+func NewQueue(enabled bool, maxConnections int) Queue {
+	if !enabled || maxConnections <= 0 {
 		return nil
 	}
 	return make(Queue, maxConnections)

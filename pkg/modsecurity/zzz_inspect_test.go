@@ -528,6 +528,7 @@ func TestInspect_probeOutlivesItsClient(t *testing.T) {
 	defer srv.Close()
 	cfg := testModsecConfig(srv.URL)
 	cfg.ModsecUnhealthyBackOffPeriodSecs = 1
+	cfg.ModsecQueueEnabled = true
 	client := newTestClient(t, cfg)
 	inspect := func(ctx context.Context) error {
 		_, err := client.Inspect(getRequest("http://example.com/").WithContext(ctx), nil)

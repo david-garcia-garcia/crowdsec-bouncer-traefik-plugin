@@ -3,7 +3,7 @@
 ## Language
 
 **ModSec Client**:
-The reclaim value for one OWASP CRS sidecar inspect listener (`pkg/modsecurity`). Opened by ownership key (middleware name plus `modsecUrl`, `modsecHttpTimeout`, `modsecMaxConnections`, `modsecBodyLimit`, `modsecBodyReadTimeout`, and `modsecUnhealthyBackOffPeriodSecs`). Owns sidecar HTTP and the admission gate. Body buffering is `pkg/wafhop` (no pool). Not the AppSec Client and not CrowdSec AppSec JSON.
+The reclaim value for one OWASP CRS sidecar inspect listener (`pkg/modsecurity`). Opened by ownership key (middleware name plus `modsecUrl`, `modsecHttpTimeout`, `modsecMaxConnections`, `modsecBodyLimit`, `modsecBodyReadTimeout`, `modsecUnhealthyBackOffPeriodSecs`, and `modsecQueueEnabled`). Owns sidecar HTTP and the admission gate. Body buffering is `pkg/wafhop` (no pool). Not the AppSec Client and not CrowdSec AppSec JSON.
 _Avoid_: AppSec client, `modSecurityUrl`, the failure action as ownership, `atomic.Pointer[T]`, `X-Crowdsec-Appsec-*`
 
 **Admission gate**:

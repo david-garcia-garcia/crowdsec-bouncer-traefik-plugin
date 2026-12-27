@@ -19,7 +19,7 @@ func TestQueue_waitCountsTowardsTheTimeout(t *testing.T) {
 		<-r.Context().Done()
 	}))
 	defer waf.Close()
-	queue := NewQueue(1)
+	queue := NewQueue(true, 1)
 	queue <- struct{}{}
 	send := func() (time.Duration, error) {
 		req, _ := http.NewRequest(http.MethodGet, waf.URL, nil)

@@ -40,7 +40,7 @@ func main() {
 		<-release
 	}))
 	client := &http.Client{Timeout: 10 * time.Second}
-	queue := wafhop.NewQueue(1)
+	queue := wafhop.NewQueue(true, 1)
 	call := func(ctx context.Context, done chan error) {
 		req, _ := http.NewRequest(http.MethodGet, waf.URL, nil)
 		res, err := queue.Do(ctx, client, req)

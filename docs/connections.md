@@ -24,12 +24,22 @@ Each value counts per service and per Traefik replica. Set it on the middleware 
 ## What happens at the limit
 
 - A connection carries **one request at a time**. It opens when it is needed and **stays open for the next one**. A connection that is idle for 30 seconds is closed (90 seconds for ModSecurity).
-- The exception is a ModSecurity sidecar behind `https://` that speaks HTTP/2: its requests share connections. `modsecMaxConnections` still limits how many requests it inspects at once, so raise it if the sidecar has CPU to spare.
+- The exception is a ModSecurity sidecar behind `https://` that speaks HTTP/2: its requests share connections, so `modsecMaxConnections` limits how many it inspects at once only with [`modsecQueueEnabled`](configuration.md#modsecqueueenabled).
 - A request that waits for a connection does not wait forever. The wait counts towards the timeout of the service (`appsecHttpTimeout`, `modsecHttpTimeout`, `lapiHttpTimeout`). For the rate limit, it is 200 ms at most.
-- A client that disconnects while its request waits for a connection to AppSec or to the ModSecurity sidecar leaves the line, and the WAF never gets that request. A call that was already sent is not cut: it ends when the WAF answers or at `appsecHttpTimeout` / `modsecHttpTimeout`, and after an answer the connection is reused.
+- When a client disconnects while its request waits for a connection to AppSec or to the ModSecurity sidecar, the WAF still inspects that request. With [`appsecQueueEnabled`](configuration.md#appsecqueueenabled) or [`modsecQueueEnabled`](configuration.md#modsecqueueenabled) it leaves the line, and the WAF never gets it. A call that was already sent is not cut: it ends when the WAF answers or at `appsecHttpTimeout` / `modsecHttpTimeout`, and after an answer the connection is reused.
 - When that time runs out, the check has failed, and the [failure action](failure-modes.md) of that check decides what happens to the request. By default, AppSec and ModSecurity let it through without inspecting it, and LAPI (`live` and `none`) **bans** it.
 - After 5 failures in a row, the service is not asked for 10 seconds, and the backoff action decides instead. It has the same defaults.
 - The rate limit does this only with the token bucket or with `rateLimitSyncRate: 0`, and lets the request through by default. The default sliding window does not fail: that Traefik replica counts on its own until Redis answers. See [When Redis is down](rate-limit.md).
+
+## Turn on the WAF queue
+
+[`appsecQueueEnabled`](configuration.md#appsecqueueenabled) and [`modsecQueueEnabled`](configuration.md#modsecqueueenabled) keep a saturated WAF from inspecting requests of clients that already left. Whether to turn them on depends on how Traefik runs the plugin:
+
+| The plugin runs on | Queue |
+| --- | --- |
+| Yaegi v2 (`experimental.defaultRuntimeVersion: v2`) | **Recommended:** set both to `true` |
+| Compiled into Traefik | **Recommended:** set both to `true` |
+| Yaegi v1, the default of Traefik v3.8 | **Leave both `false`.** With more than one queue in the same Traefik, requests can hang forever |
 
 ## Choose a value
 

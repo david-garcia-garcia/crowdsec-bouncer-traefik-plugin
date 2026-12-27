@@ -82,7 +82,7 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, m
 		bodyReadTimeout: bodyReadTimeout,
 		gate:            gate,
 		httpClient:      newHTTPClient(httpTimeout, int(config.ModsecMaxConnections)),
-		queue:           wafhop.NewQueue(int(config.ModsecMaxConnections)),
+		queue:           wafhop.NewQueue(config.ModsecQueueEnabled, int(config.ModsecMaxConnections)),
 		instanceName:    config.ModsecInstanceName,
 		log:             log,
 		middlewareName:  middlewareName,
