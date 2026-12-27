@@ -59,8 +59,9 @@ A captcha solved on `app.example.com` then also counts on `api.example.com` and 
 Before you set it:
 
 - **Use the same `captchaGateSecret` on every host.** If two middlewares list the same domain with different secrets, each one overwrites the cookie of the other, and the visitor is asked again on every change of host.
+- **Use the same `captchaGateBindIp` too.** A captcha solved on a host with `false` does not count on a host with `true`. With `true`, the visitor also has to reach both hosts from the same IP: IPv6 on one and IPv4 on the other are two different IPs.
 - **Unrelated domains cannot share.** A captcha solved on `example.com` never counts on `example.org`, even with both in the list.
-- **The browser sends the cookie to every subdomain**, also to those that are not behind the plugin. With `captchaGateBindIp: true` the cookie contains the visitor's IP. List a domain only if you trust all its subdomains.
+- **The browser sends the cookie to every subdomain**, also to those that are not behind the plugin. With `captchaGateBindIp: true` the cookie contains the visitor's IP; with `false`, a server that receives the cookie can reuse it from any IP. List a domain only if you trust all its subdomains.
 - **Do not list a public suffix such as `co.uk`.** The plugin does not detect it, and browsers drop the cookie, so the visitor is asked again and again.
 - **Serve all the hosts over HTTPS.** Once the browser holds the `Secure` cookie of an HTTPS host, it ignores the one that a plain HTTP host of the same domain sets.
 

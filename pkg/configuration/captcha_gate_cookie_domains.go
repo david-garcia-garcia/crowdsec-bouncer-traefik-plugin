@@ -31,7 +31,8 @@ func CaptchaGateCookieDomainList(config *Config) ([]string, error) {
 
 // validateGateCookieDomain rejects a normalized entry that is not a bare domain with at least one dot.
 func validateGateCookieDomain(domain string) error {
-	// net/http accepts these four, but no browser would return the cookie as the operator expects.
+	// Checked here because Valid lets a blank, dotless, dot-edged or IPv4 domain through.
+	// A leading dot would work in a browser; it is rejected so that a domain has one spelling.
 	if domain == "" {
 		return errors.New("is empty")
 	}

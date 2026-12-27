@@ -1005,7 +1005,7 @@ Domains whose subdomains share a solved captcha, for example `[example.com, exam
 
 An entry is a bare domain with at least one dot; write a non-ASCII name in punycode (`xn--...`). An empty entry, an IP address, a leading or trailing dot, an underscore, or an entry with a scheme, port, path or wildcard stops the middleware at startup with an error that names `CaptchaGateCookieDomains`.
 
-Read [Share a solved captcha across subdomains](captcha.md#share-a-solved-captcha-across-subdomains) before setting it: every host needs the same `captchaGateSecret`, and the browser sends the cookie to every subdomain.
+Read [Share a solved captcha across subdomains](captcha.md#share-a-solved-captcha-across-subdomains) before setting it: every host needs the same `captchaGateSecret` and `captchaGateBindIp`, and the browser sends the cookie to every subdomain.
 
 #### `captchaGracePeriodSeconds`
 
