@@ -104,6 +104,8 @@ Every response of the router then carries the header, and the value ends with on
 | `backoff` | Was skipped by its backoff gate after repeated failures. |
 | `bypass` | Was skipped on purpose: an action rule, an address in `bouncerClientTrustedIps`, or, for the rate limit, a request of the captcha page itself. |
 
+When a [`bouncerActionRules`](../configuration.md#bounceractionrules) rule matches, `rules` comes before those keys with its name, whatever the rule does, a bypass included. Several matching rules are joined by `:` in the order of the configuration: `rules=no-appsec:health`. When a `ban` rule matches, `rules` has only that rule, because the others no longer apply. Characters outside printable ASCII are left out of the name, and a name with no other character gives `rules=unknown`.
+
 A key is missing when the router does not use the check, when an earlier check answered first, and when the visitor disconnected, or the request body could not be read, before the check had a verdict (`a=error`).
 
 The state is what happened to the check, not what the plugin did about it. A failure answered with a ban is `failure`. Read `a` to know whether the request was stopped.
@@ -114,7 +116,9 @@ The state is what happened to the check, not what the plugin did about it. A fai
 | AppSec is backing off and ModSec is down, both with `passthrough` | `a=pass,lapi=ok,ratelimit=ok,appsec=backoff,modsec=failure` |
 | AppSec is down with `passthrough`, and ModSec blocks | `a=ban,r=modsec,lapi=ok,ratelimit=ok,appsec=failure,modsec=blocked` |
 | ModSec is down, and its failure action is `ban` | `a=ban,r=modsec-failure,lapi=ok,ratelimit=ok,appsec=ok,modsec=failure` |
-| A `bypassAppsec` rule matches | `a=pass,lapi=ok,ratelimit=ok,appsec=bypass,modsec=ok` |
+| The `bypassAppsec` rule `no-appsec` matches | `a=pass,rules=no-appsec,lapi=ok,ratelimit=ok,appsec=bypass,modsec=ok` |
+| The `ban` rule `deny-admin` matches | `a=ban,r=rules,rules=deny-admin` |
+| The rate-limit bucket `login` is over its limit | `a=ban,r=ratelimit,b=login,lapi=ok,ratelimit=blocked` |
 | CrowdSec bans the address | `a=ban,r=lapi,o=CAPI,lapi=blocked` |
 
 These values exist only with the leg states on:
@@ -137,12 +141,14 @@ Some states need a second look:
 - `ratelimit=ok` with the default buffered sliding window also covers a Redis outage, because each replica then counts on its own. ERROR `crowdsec ratelimit redis unavailable` in the Traefik log reports it.
 - `appsec=ok` also covers an HTTP 200 without an action the plugin can read. An `appsecHost` that points to another web server can therefore look healthy.
 - `appsec=failure` does not always mean that AppSec is down. AppSec also gives it when it answers 401 (wrong key), 500 or another unexpected status, or a 403 without an action the plugin can read. That 403 is always a ban, whatever the failure action.
-- `blocked` with `a=pass` is a captcha that was let through: the visitor already solved it, or a `bypassCaptcha` rule matched.
+- `blocked` with `a=pass` is a captcha that was let through: the visitor already solved it, or a `bypassCaptcha` rule matched. With the rule, its name is in `rules`.
+- `bypass` without `rules` is not a rule: it is an address in `bouncerClientTrustedIps`, or a request of the captcha page itself.
+- `rules` with `ok` on the check the rule skips means that the plugin did not apply the skip: the request path can be read in more than one way, or the request belongs to the AppSec challenge.
 - `a=pass` with an `r` is not a passed request. It is a page AppSec served with a custom action named `pass`: `a=pass,r=appsec`.
 
 ### Limits
 
-- **The visitor receives the header.** It shows which protections the router has and which are down. To keep it in the log only, see [Keep the header in the log and hide it from visitors](#keep-the-header-in-the-log-and-hide-it-from-visitors).
+- **The visitor receives the header.** It shows which protections the router has, which are down, and the names of the rules that matched. To keep it in the log only, see [Keep the header in the log and hide it from visitors](#keep-the-header-in-the-log-and-hide-it-from-visitors).
 - **Traefik's `headers` middleware cannot do that.** A `headers` middleware that removes the header removes it from the access log too. It does not remove it from a 101 (WebSocket) or 103 answer.
 - **103 Early Hints.** When the application sends a 103, the header goes out with the 103 and is missing from the final response and from the log. With the setup that hides the header, the log has it.
 - **Another sender of the same name.** An application that sends the same header name adds a second value next to the plugin's, and a block from the ModSecurity sidecar that carries the name replaces it. Choose a name nothing else sends.

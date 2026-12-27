@@ -389,6 +389,11 @@ The real-stack Pester suite SHALL run a subscriber that also subscribes to the s
 - **THEN** the origin answers with header `a=pass,lapi=ok,ratelimit=ok,appsec=ok,modsec=ok`
 - **AND** Traefik's JSON access log carries that value for the request
 
+#### Scenario: Action rules are named
+- **WHEN** a clean request matches the `bypassModsec` rule `e2e-no-modsec` of the route
+- **THEN** the origin answers with header `a=pass,rules=e2e-no-modsec,lapi=ok,ratelimit=ok,appsec=ok,modsec=bypass`, and the access log carries that value
+- **AND** a request that matches the `ban` rule `e2e-deny` gets `a=ban,r=rules,rules=e2e-deny`
+
 #### Scenario: AppSec outage
 - **WHEN** `appsec-flaky-test` is stopped
 - **THEN** a clean request reaches the origin with `a=pass,lapi=ok,ratelimit=ok,appsec=failure,modsec=ok`

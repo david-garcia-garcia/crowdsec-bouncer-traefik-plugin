@@ -45,7 +45,7 @@ func TestLegStates_everyExit(t *testing.T) {
 		{name: "trusted client, four legs", change: trusted, prepare: lapiBan, wantOn: "a=pass,lapi=bypass,ratelimit=bypass,appsec=bypass,modsec=bypass"},
 		{name: "trusted client, one leg", change: trusted, legs: onlyLapi, wantOn: "a=pass,lapi=bypass"},
 		{name: "allowed", wantOn: "a=pass" + allLegsOK},
-		{name: "ban rule", rules: matchAllRule("deny", httprule.ActionBan), wantStatus: forbidden, wantOn: "a=ban,r=rules", wantOff: "a=ban,r=rules"},
+		{name: "ban rule", rules: matchAllRule("deny", httprule.ActionBan), wantStatus: forbidden, wantOn: "a=ban,r=rules,rules=deny", wantOff: "a=ban,r=rules"},
 		{name: "ban by GET", prepare: lapiBan, wantStatus: forbidden, wantOn: "a=ban,r=lapi,o=crowdsec,lapi=blocked", wantOff: "a=ban,r=lapi,o=crowdsec"},
 		{name: "ban by HEAD", prepare: lapiBan, request: targetRequest(http.MethodHead, "/"), wantStatus: forbidden, wantOn: "a=ban,r=lapi,o=crowdsec,lapi=blocked", wantOff: "a=ban,r=lapi,o=crowdsec"},
 		{name: "ban with no template", prepare: func(t *testing.T, fixture *legStatesFixture) {
@@ -61,9 +61,9 @@ func TestLegStates_everyExit(t *testing.T) {
 		{name: "second-tab POST", captcha: true, legs: onlyLapi, prepare: lapiCaptcha, request: captchaFormRequest(true), wantStatus: http.StatusFound, wantOn: "a=captcha,r=solved,lapi=blocked", wantOff: "a=captcha,r=solved"},
 		{name: "widget asset", captcha: true, legs: Subscriptions{LAPI: true, RateLimit: true}, prepare: lapiCaptcha, request: targetRequest(http.MethodGet, testCaptchaWidgetAsset), wantOn: "a=pass,lapi=blocked,ratelimit=bypass"},
 		{name: "cleared gate", captcha: true, prepare: lapiCaptcha, request: clearedGateRequest, wantOn: "a=pass,lapi=blocked,ratelimit=ok,appsec=ok,modsec=ok"},
-		{name: "bypassCaptcha", captcha: true, rules: matchAllRule("api", httprule.ActionBypassCaptcha), prepare: lapiCaptcha, wantOn: "a=pass,lapi=blocked,ratelimit=ok,appsec=ok,modsec=ok"},
-		{name: "captcha rule, unsolved", captcha: true, rules: matchAllRule("gate", httprule.ActionCaptcha), wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules" + threeLegsOK, wantOff: "a=captcha,r=rules"},
-		{name: "captcha rule, solved", captcha: true, rules: matchAllRule("gate", httprule.ActionCaptcha), request: clearedGateRequest, wantOn: "a=pass" + allLegsOK},
+		{name: "bypassCaptcha", captcha: true, rules: matchAllRule("api", httprule.ActionBypassCaptcha), prepare: lapiCaptcha, wantOn: "a=pass,rules=api,lapi=blocked,ratelimit=ok,appsec=ok,modsec=ok"},
+		{name: "captcha rule, unsolved", captcha: true, rules: matchAllRule("gate", httprule.ActionCaptcha), wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate" + threeLegsOK, wantOff: "a=captcha,r=rules"},
+		{name: "captcha rule, solved", captcha: true, rules: matchAllRule("gate", httprule.ActionCaptcha), request: clearedGateRequest, wantOn: "a=pass,rules=gate" + allLegsOK},
 		// The rate limit.
 		{name: "rate-limit answer", change: func(cfg *configuration.Config) {
 			cfg.RateLimitBuckets = []ratelimit.BucketRule{perIPTestBucket("login", 1)}

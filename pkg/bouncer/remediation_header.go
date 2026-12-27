@@ -15,7 +15,7 @@ const (
 	headerKindError   = "error"
 	// headerKindPass is the action of a request no check answered. It has no reason. Leg states only.
 	headerKindPass = "pass"
-	// headerKindUnknown replaces an AppSec action with no character the header can hold. Leg states only.
+	// headerKindUnknown replaces an AppSec action, or rule names, with no character the header can hold. Leg states only.
 	headerKindUnknown = "unknown"
 
 	headerReasonLAPI                 = "lapi"
@@ -53,6 +53,7 @@ const (
 	headerKeyReason = "r"
 	headerKeyOrigin = "o"
 	headerKeyBucket = "b"
+	headerKeyRules  = "rules" // names of the action rules that matched. Leg states only.
 
 	// State of one leg for a request (bouncerRemediationHeadersLegStates). The member key is legBinding.leg.
 	legStateOK      = "ok"      // gave a verdict: allow
@@ -101,15 +102,16 @@ func headerThirdField(reason, origin string) (key, value string) {
 	}
 }
 
-// legStates collects the state of each leg of one request (bouncerRemediationHeadersLegStates).
+// legStates collects the action rules that matched one request and the state of each leg
+// (bouncerRemediationHeadersLegStates).
 // It is nil with leg states off; every method accepts nil.
 type legStates struct {
-	// parts are the pieces of ",<leg>=<state>" members, joined once: under Yaegi each + costs an allocation.
+	// parts are the pieces of the ",rules=<names>" and ",<leg>=<state>" members, joined once: under Yaegi each + costs an allocation.
 	parts []string
 }
 
-// legStatesParts is the room for four legs of four pieces each.
-const legStatesParts = 16
+// legStatesParts is the room for the rules (two pieces) and four legs of four pieces each.
+const legStatesParts = 18
 
 // newLegStates starts the leg states of one request, or returns nil with leg states off. The header says
 // a=error,r=unfinished until the writer of the response replaces it, so a panic or an exit that sets no
@@ -120,6 +122,19 @@ func (b *Bouncer) newLegStates(rw http.ResponseWriter) *legStates {
 	}
 	rw.Header().Set(b.remediationCustomHeader, headerValueUnfinished)
 	return &legStates{parts: make([]string, 0, legStatesParts)}
+}
+
+// setRules records the action rules that matched (httprule.ActionMatch.RuleNames), before any leg sets its
+// state. Names with no character the header can hold give rules=unknown, so a match always leaves a trace.
+func (s *legStates) setRules(names string) {
+	if s == nil || names == "" {
+		return
+	}
+	item := sfBareItem(names)
+	if item == "" {
+		item = headerKindUnknown
+	}
+	s.parts = append(s.parts, ","+headerKeyRules+"=", item)
 }
 
 // set records the state of one leg. It ignores a leg this router does not use. A leg sets its state once

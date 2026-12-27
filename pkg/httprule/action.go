@@ -82,11 +82,14 @@ func NewActionSet(rules []ActionRule) (*ActionSet, error) {
 // SkipLapi, SkipAppsec, SkipModsec, and SkipRateLimit are OR'd across every non-ban hit. A ban row contributes only its name.
 // AmbiguousPathName is the first matching rule with a path predicate whose skips were dropped
 // because the request path has more than one reading (see SingleReadingPath). Empty means none.
+// RuleNames is every matching rule in list order, joined by ":", which no name contains. It is the ban rule alone when
+// one matched, because nothing else applies then. It is a string so that ActionMatch stays comparable.
 type ActionMatch struct {
 	AmbiguousPathName string
 	BanName           string
 	BypassCaptchaName string
 	CaptchaName       string
+	RuleNames         string
 	SkipAppsec        bool
 	SkipLapi          bool
 	SkipModsec        bool
@@ -114,11 +117,10 @@ func (set *ActionSet) Fold(req clientrequest.Request) ActionMatch {
 	reading := pathReading{requestURL: req.URL}
 	for _, i := range set.Matching(req) {
 		if set.Ban(i) {
-			if match.BanName == "" {
-				match.BanName = set.Name(i)
-			}
+			match.BanName = firstName(match.BanName, set.Name(i))
 			continue
 		}
+		match.RuleNames = joinRuleName(match.RuleNames, set.Name(i))
 		if set.Captcha(i) && match.CaptchaName == "" {
 			match.CaptchaName = set.Name(i)
 		}
@@ -129,9 +131,7 @@ func (set *ActionSet) Fold(req clientrequest.Request) ActionMatch {
 			continue
 		}
 		if set.set.hasPath(i) && reading.ambiguous() {
-			if match.AmbiguousPathName == "" {
-				match.AmbiguousPathName = set.Name(i)
-			}
+			match.AmbiguousPathName = firstName(match.AmbiguousPathName, set.Name(i))
 			continue
 		}
 		if set.SkipLapi(i) {
@@ -150,7 +150,26 @@ func (set *ActionSet) Fold(req clientrequest.Request) ActionMatch {
 	if match.BypassCaptchaName != "" {
 		match.CaptchaName = ""
 	}
+	if match.BanName != "" {
+		match.RuleNames = match.BanName
+	}
 	return match
+}
+
+// firstName keeps current when it is set, so the first matching rule wins.
+func firstName(current, name string) string {
+	if current == "" {
+		return name
+	}
+	return current
+}
+
+// joinRuleName adds name to the ":"-joined names. The first name costs no allocation.
+func joinRuleName(names, name string) string {
+	if names == "" {
+		return name
+	}
+	return names + ":" + name
 }
 
 // pathReading answers SingleReadingPath once per Fold, on the first path row that would skip a leg.

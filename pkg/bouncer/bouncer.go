@@ -199,6 +199,7 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 
 	// Return ASAP a ban that comes from an action rule
 	match := b.foldActionRules(req)
+	states.setRules(match.RuleNames)
 	if match.BanName != "" {
 		logger.Trace(b.log, "ServeHTTP", "ip", req.IPAddrString(), "actionRule", match.BanName)
 		b.handleRemediationServeHTTP(rw, req, states, decisionscope.BannedValue, lapi.OriginPluginRules(match.BanName))

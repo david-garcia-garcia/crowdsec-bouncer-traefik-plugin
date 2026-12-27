@@ -19,7 +19,8 @@
 # leg-states: the four legs on one router with bouncerRemediationHeadersLegStates, each on a
 #   connection of its own: LAPI in none mode (own bouncer key, metrics off), a rate limit the test
 #   never reaches (exact sync), AppSec through appsec-flaky and ModSec through waf-flaky with the
-#   default passthrough actions. The test stops and starts both flaky containers.
+#   default passthrough actions. The test stops and starts both flaky containers. Two action rules
+#   (bypassModsec and ban) on their own paths show that the header names the rule.
 #
 # Both cycle routes use a 10 s cooldown and the ban failure action, so each admitted failure
 # shows as a=ban,r=<leg>-failure until the gate trips.
@@ -134,6 +135,15 @@ http:
           appsecHttpTimeout: "2s"
           appsecKey: c51a1c70000000000000000000000005
           appsecUnhealthyBackOffPeriodSecs: "10"
+          bouncerActionRules:
+            - name: e2e-no-modsec
+              path: ^/leg-states/no-modsec
+              action:
+                - bypassModsec
+            - name: e2e-deny
+              path: ^/leg-states/deny
+              action:
+                - ban
           bouncerEnabled: "true"
           bouncerForwardedHeadersCustomName: X-Forwarded-For
           bouncerForwardedHeadersTrustedIps:

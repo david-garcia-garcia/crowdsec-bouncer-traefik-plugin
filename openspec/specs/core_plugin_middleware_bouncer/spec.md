@@ -295,7 +295,7 @@ A change that sends `Retry-After` on a ban needs a source that gives a real retr
 
 ### Requirement: Structured remediation header values
 
-When `bouncerRemediationHeadersCustomName` is non-empty, each remediating response this bouncer writes SHALL set that header to a Structured Fields Dictionary (RFC 9651) with one-letter keys (a leg member has the name of its leg), members joined by `,` with no space: `a=<kind>,r=<reason>`, then `o=<origin>` or `b=<bucket>` when the reason carries one. Each value SHALL be a token when it is one (a letter or `*` first, then tchar, `:` or `/`), otherwise a quoted string with `\` and `"` escaped. Bytes a string cannot hold (controls, DEL, non-ASCII) SHALL be dropped and surrounding spaces trimmed; a member left empty SHALL be omitted, and while `bouncerRemediationHeadersLegStates` is off an empty kind or reason SHALL omit the header. With it on, a relayed AppSec action left empty SHALL be `a=unknown`. An AppSec action outside the closed table SHALL be the `a` value, serialized the same way. Consumers SHALL read members by key, not by position. Empty header name SHALL still omit the header. While `bouncerRemediationHeadersLegStates` is off, pass, skip-to-next from action rules, trusted IP, failure-action passthrough, backoff-action passthrough, remap-to-pass, widget-asset passthrough, valid gate-cookie origin GET, disabled bouncer, and startup 503 MUST NOT set this header. With it on, "The verdict header can report the state of every leg" and "No response leaves with an unfinished verdict value" say what they carry; a disabled bouncer still sets none. The plugin MUST NOT emit `allow: pass`.
+When `bouncerRemediationHeadersCustomName` is non-empty, each remediating response this bouncer writes SHALL set that header to a Structured Fields Dictionary (RFC 9651) with one-letter keys (a leg member has the name of its leg, and the matching action rules are `rules`), members joined by `,` with no space: `a=<kind>,r=<reason>`, then `o=<origin>` or `b=<bucket>` when the reason carries one. Each value SHALL be a token when it is one (a letter or `*` first, then tchar, `:` or `/`), otherwise a quoted string with `\` and `"` escaped. Bytes a string cannot hold (controls, DEL, non-ASCII) SHALL be dropped and surrounding spaces trimmed; a member left empty SHALL be omitted, and while `bouncerRemediationHeadersLegStates` is off an empty kind or reason SHALL omit the header. With it on, a relayed AppSec action left empty SHALL be `a=unknown`. An AppSec action outside the closed table SHALL be the `a` value, serialized the same way. Consumers SHALL read members by key, not by position. Empty header name SHALL still omit the header. While `bouncerRemediationHeadersLegStates` is off, pass, skip-to-next from action rules, trusted IP, failure-action passthrough, backoff-action passthrough, remap-to-pass, widget-asset passthrough, valid gate-cookie origin GET, disabled bouncer, and startup 503 MUST NOT set this header. With it on, "The verdict header can report the state of every leg" and "No response leaves with an unfinished verdict value" say what they carry; a disabled bouncer still sets none. The plugin MUST NOT emit `allow: pass`.
 
 Only two reasons carry an extra member: `lapi` takes `o` (the metrics origin) and `ratelimit` takes `b` (the bucket name). The closed vocabulary is:
 
@@ -978,11 +978,12 @@ When `bouncerTraceHeadersCustomName` is set, the bouncer SHALL derive one trace 
 - **AND** the AppSec request for that request carried `X-Crowdsec-Appsec-Transaction-Id: req-42`
 
 ### Requirement: The verdict header can report the state of every leg
-`bouncerRemediationHeadersLegStates` (boolean, default `false`) SHALL make every response of the router carry the `bouncerRemediationHeadersCustomName` header with one member per leg the router uses. The member keys SHALL be `lapi`, `ratelimit`, `appsec` and `modsec`, in that order, which is the order the legs run in. They SHALL follow `a`, `r` and the `o` or `b` member, joined by `,` with no space. The value of a leg SHALL be one of the tokens in "Leg values in the verdict header".
+`bouncerRemediationHeadersLegStates` (boolean, default `false`) SHALL make every response of the router carry the `bouncerRemediationHeadersCustomName` header with one member per leg the router uses. The member keys SHALL be `lapi`, `ratelimit`, `appsec` and `modsec`, in that order, which is the order the legs run in. They SHALL follow `a`, `r`, the `o` or `b` member and the `rules` member, joined by `,` with no space. The value of a leg SHALL be one of the tokens in "Leg values in the verdict header".
 
 - `a` and `r` SHALL keep their meaning: what was done, and which check decided. A request the router hands to `next` SHALL carry `a=pass` and no `r`, because no check decided.
 - The members SHALL be added to every value of "Structured remediation header values", to the solved redirect, and to relayed AppSec answers. A spec that quotes a header value quotes it without the leg members.
 - The leg value SHALL be the state of the leg, never the action taken for it.
+- When action rules match, the value SHALL carry `rules=<names>` before the leg members, whatever the tokens of the rules, on a request that goes to `next` too. The names SHALL be in list order, joined by `:`, which no rule name contains. When a `ban` rule matches, `rules` SHALL be the first ban rule alone. A matching rule whose skip was dropped (a path with more than one reading, the AppSec challenge prefix) SHALL still be named. Names left empty by the serialization SHALL give `rules=unknown`. Without a matching rule, and for a trusted client, the member SHALL be omitted.
 - With the setting off, or on while `bouncerRemediationHeadersCustomName` is empty, every response SHALL be identical to the one the router gives without the setting. The second case SHALL NOT fail startup and SHALL NOT log.
 - A router with `bouncerEnabled: false` SHALL NOT set the header, whatever the setting.
 - The setting SHALL NOT change which leg runs, any failure or backoff action, any gate, or any metric. The states of one request SHALL NOT be visible to another request.
@@ -1009,8 +1010,17 @@ When `bouncerTraceHeadersCustomName` is set, the bouncer SHALL derive one trace 
 
 #### Scenario: Rule skips AppSec
 - **GIVEN** a router that uses the four legs, with a header name and `bouncerRemediationHeadersLegStates` on
-- **WHEN** a `bypassAppsec` rule matches and the other legs allow the request
-- **THEN** the header is `a=pass,lapi=ok,ratelimit=ok,appsec=bypass,modsec=ok`
+- **WHEN** the `bypassAppsec` rule `no-appsec` matches and the other legs allow the request
+- **THEN** the header is `a=pass,rules=no-appsec,lapi=ok,ratelimit=ok,appsec=bypass,modsec=ok`
+
+#### Scenario: Two rules match
+- **GIVEN** a router that uses the four legs, with a header name and `bouncerRemediationHeadersLegStates` on
+- **WHEN** the `bypassAppsec` rule `no-appsec` and the `bypassRateLimit` rule `health` match, in that list order
+- **THEN** the header is `a=pass,rules=no-appsec:health,lapi=ok,ratelimit=bypass,appsec=bypass,modsec=ok`
+
+#### Scenario: Rule bans
+- **WHEN** the setting is on and the `ban` rule `deny` matches
+- **THEN** the header is `a=ban,r=rules,rules=deny`
 
 #### Scenario: LAPI bans
 - **GIVEN** a router that uses the four legs, with a header name and `bouncerRemediationHeadersLegStates` on
@@ -1024,7 +1034,7 @@ When `bouncerTraceHeadersCustomName` is set, the bouncer SHALL derive one trace 
 #### Scenario: Setting off changes nothing
 - **WHEN** `bouncerRemediationHeadersCustomName` is set and `bouncerRemediationHeadersLegStates` is omitted
 - **THEN** a passed request carries no header from the plugin
-- **AND** a ban, captcha, error, or relayed answer carries its value with no leg member
+- **AND** a ban, captcha, error, or relayed answer carries its value with no leg member and no `rules` member
 - **AND** a header of that name that an earlier middleware set stays on a passed request
 
 #### Scenario: Setting on without a header name

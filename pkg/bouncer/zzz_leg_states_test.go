@@ -114,7 +114,23 @@ func TestLegStates_requirementExamples(t *testing.T) {
 		{
 			name:   "Rule skips AppSec",
 			rules:  matchAllRule("no-appsec", httprule.ActionBypassAppsec),
-			wantOn: "a=pass,lapi=ok,ratelimit=ok,appsec=bypass,modsec=ok",
+			wantOn: "a=pass,rules=no-appsec,lapi=ok,ratelimit=ok,appsec=bypass,modsec=ok",
+		},
+		{
+			name: "Two rules match, in list order",
+			rules: append(matchAllRule("no-appsec", httprule.ActionBypassAppsec),
+				matchAllRule("health", httprule.ActionBypassRateLimit)...),
+			wantOn: "a=pass,rules=no-appsec:health,lapi=ok,ratelimit=bypass,appsec=bypass,modsec=ok",
+		},
+		{
+			name:   "Rule name that is not a token",
+			rules:  matchAllRule("no waf, \"api\"", httprule.ActionBypassAppsec),
+			wantOn: `a=pass,rules="no waf, \"api\"",lapi=ok,ratelimit=ok,appsec=bypass,modsec=ok`,
+		},
+		{
+			name:   "Rule name with no character the header can hold",
+			rules:  matchAllRule("ñ", httprule.ActionBypassAppsec),
+			wantOn: "a=pass,rules=unknown,lapi=ok,ratelimit=ok,appsec=bypass,modsec=ok",
 		},
 		{
 			name:       "LAPI bans",
@@ -216,7 +232,7 @@ func TestLegStates_lapi(t *testing.T) {
 		}, wantStatus: forbidden, wantOn: "a=ban,r=lapi,o=crowdsec,lapi=blocked", wantOff: "a=ban,r=lapi,o=crowdsec"},
 		{name: "blocked: captcha", captcha: true, prepare: seedDecision(decisionscope.CaptchaValue, "cscli"), wantStatus: http.StatusOK, wantOn: "a=captcha,r=lapi,o=cscli,lapi=blocked", wantOff: "a=captcha,r=lapi,o=cscli"},
 		{name: "blocked: captcha let through by a cleared gate", captcha: true, prepare: seedDecision(decisionscope.CaptchaValue, "cscli"), request: clearedGateRequest, wantOn: "a=pass,lapi=blocked"},
-		{name: "blocked: captcha let through by bypassCaptcha", captcha: true, rules: matchAllRule("api", httprule.ActionBypassCaptcha), prepare: seedDecision(decisionscope.CaptchaValue, "cscli"), wantOn: "a=pass,lapi=blocked"},
+		{name: "blocked: captcha let through by bypassCaptcha", captcha: true, rules: matchAllRule("api", httprule.ActionBypassCaptcha), prepare: seedDecision(decisionscope.CaptchaValue, "cscli"), wantOn: "a=pass,rules=api,lapi=blocked"},
 		{name: "blocked: live decision while another query fails", change: countryScope, request: countryRequest, prepare: live(configuration.LiveMode, liveDecisions(liveBanDecision)), wantStatus: forbidden, wantOn: "a=ban,r=lapi,o=cscli,lapi=blocked", wantOff: "a=ban,r=lapi,o=cscli"},
 		// LAPI gives no verdict, whatever the action.
 		{name: "failure: no client, passthrough", change: lapiAction(configuration.FailureActionPassthrough), prepare: noClient, wantOn: "a=pass,lapi=failure"},
@@ -245,8 +261,8 @@ func TestLegStates_lapi(t *testing.T) {
 		{name: "backoff: passthrough", change: lapiAction(configuration.FailureActionPassthrough), prepare: backingOff, wantOn: "a=pass,lapi=backoff"},
 		{name: "backoff: ban", prepare: backingOff, wantStatus: forbidden, wantOn: "a=ban,r=lapi-backoff,lapi=backoff", wantOff: "a=ban,r=lapi-backoff"},
 		// Legs skipped on purpose.
-		{name: "bypass: rule", rules: matchAllRule("no-lapi", httprule.ActionBypassLapi), prepare: seedDecision(decisionscope.BannedValue, "crowdsec"), wantOn: "a=pass,lapi=bypass"},
-		{name: "bypass: rule wins over a missing connection", rules: matchAllRule("no-lapi", httprule.ActionBypassLapi), prepare: noClient, wantOn: "a=pass,lapi=bypass"},
+		{name: "bypass: rule", rules: matchAllRule("no-lapi", httprule.ActionBypassLapi), prepare: seedDecision(decisionscope.BannedValue, "crowdsec"), wantOn: "a=pass,rules=no-lapi,lapi=bypass"},
+		{name: "bypass: rule wins over a missing connection", rules: matchAllRule("no-lapi", httprule.ActionBypassLapi), prepare: noClient, wantOn: "a=pass,rules=no-lapi,lapi=bypass"},
 	} {
 		testCase.legs = onlyLapi
 		runLegStatesCase(t, testCase)
@@ -296,7 +312,7 @@ func TestLegStates_rateLimit(t *testing.T) {
 		},
 		{name: "backoff: passthrough", change: rateLimitAction(configuration.FailureActionPassthrough), prepare: counterError(ratelimit.ErrGateSkip), wantOn: "a=pass,ratelimit=backoff"},
 		{name: "backoff: ban", change: rateLimitAction(configuration.FailureActionBan), prepare: counterError(ratelimit.ErrGateSkip), wantStatus: http.StatusForbidden, wantOn: "a=ban,r=ratelimit-backoff,ratelimit=backoff", wantOff: "a=ban,r=ratelimit-backoff"},
-		{name: "bypass: rule", rules: matchAllRule("no-rate-limit", httprule.ActionBypassRateLimit), wantOn: "a=pass,ratelimit=bypass"},
+		{name: "bypass: rule", rules: matchAllRule("no-rate-limit", httprule.ActionBypassRateLimit), wantOn: "a=pass,rules=no-rate-limit,ratelimit=bypass"},
 		{name: "bypass: widget asset", captcha: true, request: targetRequest(http.MethodGet, testCaptchaWidgetAsset), wantOn: "a=pass,ratelimit=bypass"},
 		{name: "bypass: challenge-form POST", captcha: true, change: buckets(perIPSoftTestCaptchaBucket(1)), request: captchaFormRequest(false), wantStatus: http.StatusFound, wantOn: "a=captcha,r=solved,ratelimit=bypass", wantOff: "a=captcha,r=solved"},
 	} {
@@ -394,14 +410,14 @@ func TestLegStates_appsec(t *testing.T) {
 		{name: "backoff: ban", change: appsecAction(configuration.FailureActionBan), prepare: backingOff, wantStatus: forbidden, wantOn: "a=ban,r=appsec-backoff,appsec=backoff", wantOff: "a=ban,r=appsec-backoff"},
 		{name: "backoff: captcha let through by a cleared gate", captcha: true, change: appsecAction(configuration.FailureActionCaptcha), prepare: backingOff, request: clearedGateRequest, wantOn: "a=pass,appsec=backoff"},
 		{name: "failure: captcha", captcha: true, change: appsecAction(configuration.FailureActionCaptcha), prepare: bindUnreachableAppsec, wantStatus: http.StatusOK, wantOn: "a=captcha,r=appsec-failure,appsec=failure", wantOff: "a=captcha,r=appsec-failure"},
-		{name: "bypass: rule", rules: matchAllRule("no-appsec", httprule.ActionBypassAppsec), wantOn: "a=pass,appsec=bypass"},
-		{name: "bypass: rule wins over a missing connection", rules: matchAllRule("no-appsec", httprule.ActionBypassAppsec), prepare: noClient, wantOn: "a=pass,appsec=bypass"},
+		{name: "bypass: rule", rules: matchAllRule("no-appsec", httprule.ActionBypassAppsec), wantOn: "a=pass,rules=no-appsec,appsec=bypass"},
+		{name: "bypass: rule wins over a missing connection", rules: matchAllRule("no-appsec", httprule.ActionBypassAppsec), prepare: noClient, wantOn: "a=pass,rules=no-appsec,appsec=bypass"},
 		// A captcha action rule: AppSec runs first and keeps its own state.
-		{name: "captcha rule: ok", captcha: true, rules: captchaRule, wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,appsec=ok", wantOff: "a=captcha,r=rules"},
-		{name: "captcha rule: blocked by a captcha verdict", captcha: true, rules: captchaRule, prepare: appsecVerdict(forbidden, appsecCaptchaEnvelope), wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,appsec=blocked", wantOff: "a=captcha,r=rules"},
-		{name: "captcha rule: failure", captcha: true, rules: captchaRule, prepare: bindUnreachableAppsec, wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,appsec=failure", wantOff: "a=captcha,r=rules"},
-		{name: "captcha rule: backoff", captcha: true, rules: captchaRule, prepare: backingOff, wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,appsec=backoff", wantOff: "a=captcha,r=rules"},
-		{name: "captcha rule: bypass", captcha: true, rules: matchAllRule("gate", httprule.ActionCaptcha, httprule.ActionBypassAppsec), wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,appsec=bypass", wantOff: "a=captcha,r=rules"},
+		{name: "captcha rule: ok", captcha: true, rules: captchaRule, wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate,appsec=ok", wantOff: "a=captcha,r=rules"},
+		{name: "captcha rule: blocked by a captcha verdict", captcha: true, rules: captchaRule, prepare: appsecVerdict(forbidden, appsecCaptchaEnvelope), wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate,appsec=blocked", wantOff: "a=captcha,r=rules"},
+		{name: "captcha rule: failure", captcha: true, rules: captchaRule, prepare: bindUnreachableAppsec, wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate,appsec=failure", wantOff: "a=captcha,r=rules"},
+		{name: "captcha rule: backoff", captcha: true, rules: captchaRule, prepare: backingOff, wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate,appsec=backoff", wantOff: "a=captcha,r=rules"},
+		{name: "captcha rule: bypass", captcha: true, rules: matchAllRule("gate", httprule.ActionCaptcha, httprule.ActionBypassAppsec), wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate,appsec=bypass", wantOff: "a=captcha,r=rules"},
 	}
 	// AppSec gives no verdict: passthrough and ban for each cause.
 	for cause, prepare := range map[string]func(*testing.T, *legStatesFixture){
@@ -464,8 +480,8 @@ func TestLegStates_modsec(t *testing.T) {
 		{name: "failure: 5xx, ban", change: modsecAction(configuration.FailureActionBan), prepare: bindFailingModsec, wantStatus: forbidden, wantOn: "a=ban,r=modsec-failure,modsec=failure", wantOff: "a=ban,r=modsec-failure"},
 		{name: "backoff: passthrough", prepare: backingOff, wantOn: "a=pass,modsec=backoff"},
 		{name: "backoff: ban", change: modsecAction(configuration.FailureActionBan), prepare: backingOff, wantStatus: forbidden, wantOn: "a=ban,r=modsec-backoff,modsec=backoff", wantOff: "a=ban,r=modsec-backoff"},
-		{name: "bypass: rule", rules: matchAllRule("no-modsec", httprule.ActionBypassModsec), wantOn: "a=pass,modsec=bypass"},
-		{name: "bypass: rule wins over a missing connection", rules: matchAllRule("no-modsec", httprule.ActionBypassModsec), prepare: noClient, wantOn: "a=pass,modsec=bypass"},
+		{name: "bypass: rule", rules: matchAllRule("no-modsec", httprule.ActionBypassModsec), wantOn: "a=pass,rules=no-modsec,modsec=bypass"},
+		{name: "bypass: rule wins over a missing connection", rules: matchAllRule("no-modsec", httprule.ActionBypassModsec), prepare: noClient, wantOn: "a=pass,rules=no-modsec,modsec=bypass"},
 		{name: "no key: 413", request: overLimitBodyRequest, wantStatus: http.StatusRequestEntityTooLarge, wantOn: "a=error,r=body-too-large"},
 	}
 	for _, bodyError := range clientBodyErrorCases() {

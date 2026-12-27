@@ -249,7 +249,7 @@ func runLegStatesCase(t *testing.T, testCase legStatesCase) {
 }
 
 // finishedVerdict is a complete value: a= first, then members, each key=value with no space between members.
-var finishedVerdict = regexp.MustCompile(`^a=[^,]+(,[a-z]+=("[^"]*"|[^,]+))*$`)
+var finishedVerdict = regexp.MustCompile(`^a=[^,]+(,[a-z]+=("([^"\\]|\\.)*"|[^,]+))*$`)
 
 // assertFinishedVerdict checks the header as sent: one value, starting with a=, no repeated key, exactly want.
 func assertFinishedVerdict(t *testing.T, header http.Header, want string) {

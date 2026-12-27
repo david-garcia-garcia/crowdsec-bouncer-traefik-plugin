@@ -257,6 +257,25 @@ Describe "WAF admission gates" {
             ($script:LogLine[0] | ConvertFrom-Json)."downstream_X-Crowdsec-Remediation" | Should -Be $script:Healthy
         }
 
+        It "Should name the action rule that matched, on a bypass and on a ban" {
+            $value = "a=pass,rules=e2e-no-modsec,lapi=ok,ratelimit=ok,appsec=ok,modsec=bypass"
+            $path = "/leg-states/no-modsec-$([guid]::NewGuid().ToString('N'))"
+            $bypassed = Invoke-Cycle -Endpoint $path -IP $script:IP
+            $bypassed.StatusCode | Should -Be 200
+            Get-ResponseHeader $bypassed $script:Header | Should -Be $value
+
+            $logged = Wait-ForCondition -Description "rule access log line" -TimeoutSeconds 10 -Silent -Condition {
+                $script:LogLine = @(docker exec traefik-test grep -F $path /var/log/traefik/access.log)
+                return ($script:LogLine.Count -ge 1)
+            }
+            $logged.Success | Should -Be $true
+            ($script:LogLine[0] | ConvertFrom-Json)."downstream_X-Crowdsec-Remediation" | Should -Be $value
+
+            $banned = Invoke-Cycle -Endpoint "/leg-states/deny" -IP $script:IP
+            $banned.StatusCode | Should -Be 403
+            Get-ResponseHeader $banned $script:Header | Should -Be "a=ban,r=rules,rules=e2e-deny"
+        }
+
         It "Should report an AppSec outage as failure and then backoff, on passed and on blocked requests" {
             Stop-Container $script:AppsecContainer
 

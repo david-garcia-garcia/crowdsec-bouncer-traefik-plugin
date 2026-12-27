@@ -313,7 +313,7 @@ func TestActionSet_fold(t *testing.T) {
 		t.Fatalf("miss Fold=%+v", miss)
 	}
 	got := set.Fold(testReq(httptest.NewRequest(http.MethodGet, "http://example.com/abc", nil)))
-	want := ActionMatch{BanName: "first-ban", CaptchaName: "wide-captcha", SkipAppsec: true, SkipLapi: true, SkipModsec: true}
+	want := ActionMatch{BanName: "first-ban", CaptchaName: "wide-captcha", RuleNames: "first-ban", SkipAppsec: true, SkipLapi: true, SkipModsec: true}
 	if got != want {
 		t.Fatalf("Fold=%+v want %+v", got, want)
 	}
@@ -398,16 +398,16 @@ func TestActionSet_foldAmbiguousPathDropsPathSkipsOnly(t *testing.T) {
 		{Name: "internal-host", Action: []string{ActionBypassLapi}, Rule: Rule{Host: `^internal\.example$`}},
 	})
 	clean := set.Fold(testReq(httptest.NewRequest(http.MethodGet, "http://example.com/healthz/live", nil)))
-	if want := (ActionMatch{CaptchaName: "login-captcha", SkipAppsec: true, SkipLapi: true, SkipModsec: true}); clean != want {
+	if want := (ActionMatch{CaptchaName: "login-captcha", RuleNames: "healthz:login-captcha", SkipAppsec: true, SkipLapi: true, SkipModsec: true}); clean != want {
 		t.Fatalf("clean Fold=%+v want %+v", clean, want)
 	}
 	ambiguous := set.Fold(testReq(httptest.NewRequest(http.MethodGet, "http://example.com/healthz/..;/admin", nil)))
-	if want := (ActionMatch{AmbiguousPathName: "healthz", CaptchaName: "login-captcha"}); ambiguous != want {
+	if want := (ActionMatch{AmbiguousPathName: "healthz", CaptchaName: "login-captcha", RuleNames: "healthz:login-captcha"}); ambiguous != want {
 		t.Fatalf("ambiguous Fold=%+v want %+v", ambiguous, want)
 	}
 	// A rule without a path predicate does not read the path, so its skip stays.
 	hostOnly := set.Fold(testReq(httptest.NewRequest(http.MethodGet, "http://internal.example/healthz/..;/admin", nil)))
-	if want := (ActionMatch{AmbiguousPathName: "healthz", CaptchaName: "login-captcha", SkipLapi: true}); hostOnly != want {
+	if want := (ActionMatch{AmbiguousPathName: "healthz", CaptchaName: "login-captcha", RuleNames: "healthz:login-captcha:internal-host", SkipLapi: true}); hostOnly != want {
 		t.Fatalf("host-only Fold=%+v want %+v", hostOnly, want)
 	}
 }
@@ -440,15 +440,15 @@ func TestActionSet_foldBypassCaptcha(t *testing.T) {
 		{Name: "api-admin-ban", Action: []string{ActionBan}, Rule: Rule{Path: "^/api/admin"}},
 	})
 	outside := set.Fold(testReq(httptest.NewRequest(http.MethodGet, "http://shop.example/catalog", nil)))
-	if want := (ActionMatch{CaptchaName: "shop-captcha"}); outside != want {
+	if want := (ActionMatch{CaptchaName: "shop-captcha", RuleNames: "shop-captcha"}); outside != want {
 		t.Fatalf("outside Fold=%+v want %+v", outside, want)
 	}
 	api := set.Fold(testReq(httptest.NewRequest(http.MethodGet, "http://shop.example/api/v2/items", nil)))
-	if want := (ActionMatch{BypassCaptchaName: "api"}); api != want {
+	if want := (ActionMatch{BypassCaptchaName: "api", RuleNames: "shop-captcha:api:api-v2"}); api != want {
 		t.Fatalf("api Fold=%+v want %+v", api, want)
 	}
 	banned := set.Fold(testReq(httptest.NewRequest(http.MethodGet, "http://shop.example/api/admin", nil)))
-	if want := (ActionMatch{BanName: "api-admin-ban", BypassCaptchaName: "api"}); banned != want {
+	if want := (ActionMatch{BanName: "api-admin-ban", BypassCaptchaName: "api", RuleNames: "api-admin-ban"}); banned != want {
 		t.Fatalf("banned Fold=%+v want %+v", banned, want)
 	}
 }
@@ -461,12 +461,12 @@ func TestActionSet_foldBypassCaptchaIgnoresPathReading(t *testing.T) {
 		{Name: "api", Action: []string{ActionBypassCaptcha, ActionBypassLapi}, Rule: Rule{Path: "^/api/"}},
 	})
 	clean := set.Fold(testReq(httptest.NewRequest(http.MethodGet, "http://example.com/api/items", nil)))
-	if want := (ActionMatch{BypassCaptchaName: "api", SkipLapi: true}); clean != want {
+	if want := (ActionMatch{BypassCaptchaName: "api", RuleNames: "api", SkipLapi: true}); clean != want {
 		t.Fatalf("clean Fold=%+v want %+v", clean, want)
 	}
 	for _, target := range []string{"/api/..;/admin", "/api/..%2Fadmin", "/api/..%5Cadmin", "/api/items%20x"} {
 		ambiguous := set.Fold(testReq(httptest.NewRequest(http.MethodGet, "http://example.com"+target, nil)))
-		if want := (ActionMatch{AmbiguousPathName: "api", BypassCaptchaName: "api"}); ambiguous != want {
+		if want := (ActionMatch{AmbiguousPathName: "api", BypassCaptchaName: "api", RuleNames: "api"}); ambiguous != want {
 			t.Errorf("%s Fold=%+v want %+v", target, ambiguous, want)
 		}
 	}
@@ -489,7 +489,7 @@ func TestNewActionSet_bypassRateLimitSkipsOnlyTheRateLimit(t *testing.T) {
 		t.Fatal("out of range and nil set must report no rate-limit skip")
 	}
 	api := set.Fold(testReq(httptest.NewRequest(http.MethodGet, "http://example.com/api/items", nil)))
-	if want := (ActionMatch{SkipAppsec: true, SkipLapi: true, SkipModsec: true}); api != want {
+	if want := (ActionMatch{RuleNames: "api", SkipAppsec: true, SkipLapi: true, SkipModsec: true}); api != want {
 		t.Fatalf("bypass Fold=%+v want %+v", api, want)
 	}
 	_, err := NewActionSet([]ActionRule{{Name: "x", Action: []string{ActionBan, ActionBypassRateLimit}, Rule: Rule{Path: "^/x$"}}})
@@ -506,11 +506,11 @@ func TestActionSet_foldBypassRateLimit(t *testing.T) {
 		{Name: "lapi", Action: []string{ActionBypassLapi}, Rule: Rule{Path: "^/x/"}},
 	})
 	clean := set.Fold(testReq(httptest.NewRequest(http.MethodGet, "http://example.com/x/y", nil)))
-	if want := (ActionMatch{SkipLapi: true, SkipRateLimit: true}); clean != want {
+	if want := (ActionMatch{RuleNames: "health:lapi", SkipLapi: true, SkipRateLimit: true}); clean != want {
 		t.Fatalf("clean Fold=%+v want %+v", clean, want)
 	}
 	ambiguous := set.Fold(testReq(httptest.NewRequest(http.MethodGet, "http://example.com/x/..;/y", nil)))
-	if want := (ActionMatch{AmbiguousPathName: "health"}); ambiguous != want {
+	if want := (ActionMatch{AmbiguousPathName: "health", RuleNames: "health:lapi"}); ambiguous != want {
 		t.Fatalf("ambiguous Fold=%+v want %+v", ambiguous, want)
 	}
 }
