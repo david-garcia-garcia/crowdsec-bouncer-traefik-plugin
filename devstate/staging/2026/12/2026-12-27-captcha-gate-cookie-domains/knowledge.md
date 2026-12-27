@@ -4,3 +4,4 @@
 - updated knowledge/devdocs/core_plugin_middleware_captcha-gate.md
 - updated knowledge/devdocs/core_plugin_middleware_config-validation.md
 - updated knowledge/devdocs/core_plugin_middleware_instance-slots.md
+- updated knowledge/devdocs/core_plugin_clientrequest_inbound-request.md
