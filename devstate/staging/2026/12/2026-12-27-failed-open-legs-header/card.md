@@ -35,7 +35,7 @@ Known limits, documented and not handled in code: a 103 Early Hints answer from 
 Ready for review. 0 items remain.
 
 Priority: P2 — real operator pain with limited blast radius: requests that passed uninspected cannot be told apart in the access log, while the Traefik log still reports the outage
-Reviewed head: 0bfd7d91
+Reviewed head: 58aa0efe
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -104,7 +104,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 8 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 0bfd7d91f0feecac74e0bc137c69e2f2a5e335a6 | Card must match the branch you measured |
+| Reviewed head | 58aa0efe48ec6182c1a92e3dbc05cf40f0e57d0f | Card must match the branch you measured |
 
 ### Stored data model
 None.
