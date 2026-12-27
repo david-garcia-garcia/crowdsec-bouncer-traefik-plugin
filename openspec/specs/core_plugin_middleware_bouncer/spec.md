@@ -1038,7 +1038,7 @@ With `bouncerRemediationHeadersLegStates` on, each leg the router uses SHALL rep
 | `backoff` | was skipped by its backoff gate |
 | `bypass` | was skipped on purpose: an action rule, a trusted client, or, for the rate limit, a request of the captcha page itself |
 
-The member SHALL be missing when the router does not use the leg, when an earlier check answered first, and when the client's body or connection failed before AppSec or ModSec had a verdict (the answer is then `a=error`). A rate-limit take that ends because the client left SHALL be a counter error, `failure`. A skip by an action rule SHALL win over a missing connection. A captcha that a cleared gate or a `bypassCaptcha` rule lets through SHALL NOT change the value: whether the request was stopped is read from `a`.
+The member SHALL be missing when the router does not use the leg, when an earlier check answered first, and when the client's connection failed before the rate limit, AppSec, or ModSec had a verdict, or its body failed before AppSec or ModSec had one (the answer is then `a=error`). A client that left SHALL NOT make the rate limit `failure` or `backoff`. A skip by an action rule SHALL win over a missing connection. A captcha that a cleared gate or a `bypassCaptcha` rule lets through SHALL NOT change the value: whether the request was stopped is read from `a`.
 
 In `stream` and `alone` mode, a request with no matching decision SHALL be `ok` only when at least one stream load has finished and the stream counts as healthy. Before the first load it SHALL be `failure`, and the request SHALL still continue as "Live stream and alone lookup uses one Store entry" and the failure-action rules say.
 
@@ -1068,9 +1068,13 @@ In `stream` and `alone` mode, a request with no matching decision SHALL be `ok` 
 - **THEN** the header has `ratelimit=blocked`
 
 #### Scenario: Rate limit gives no verdict
-- **WHEN** the counter returns an error, or the rate-limit instance the router names has no owner
+- **WHEN** the counter returns an error while the client is still connected, or the rate-limit instance the router names has no owner
 - **THEN** the header has `ratelimit=failure`
 - **AND** with a missing owner the request still continues and nothing is charged
+
+#### Scenario: Client leaves before the rate limit answers
+- **WHEN** the client cancels before the counter answers, or while the rate-limit gate is backing off, on a router that uses the four legs
+- **THEN** the header is `a=error,r=client-disconnected,lapi=ok`, with no `ratelimit`, `appsec`, or `modsec` member
 
 #### Scenario: Requests of the captcha page
 - **WHEN** a widget asset or a challenge-form POST skips the buckets of a router with a usable captcha

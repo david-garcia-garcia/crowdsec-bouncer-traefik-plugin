@@ -303,6 +303,29 @@ func TestLegStates_rateLimit(t *testing.T) {
 		testCase.legs = Subscriptions{RateLimit: true}
 		runLegStatesCase(t, testCase)
 	}
+	// A client that left is neither a failure nor a backoff of the rate limit: only the earlier leg has a key.
+	clientThatLeft := func(*testing.T, *legStatesFixture) *http.Request {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		return legStatesRequest(http.MethodGet, "/").WithContext(ctx)
+	}
+	for _, action := range []string{configuration.FailureActionPassthrough, configuration.FailureActionBan} {
+		for cause, prepare := range map[string]func(*testing.T, *legStatesFixture){
+			"while the counter waits":  func(_ *testing.T, fixture *legStatesFixture) { fixture.counter.block = true },
+			"while the gate backs off": counterError(ratelimit.ErrGateSkip),
+		} {
+			runLegStatesCase(t, legStatesCase{
+				name:       "no key: client left " + cause + ", " + action,
+				legs:       Subscriptions{LAPI: true, RateLimit: true, AppSec: true, ModSec: true},
+				change:     rateLimitAction(action),
+				prepare:    prepare,
+				request:    clientThatLeft,
+				wantStatus: statusClientClosedRequest,
+				wantOn:     "a=error,r=client-disconnected,lapi=ok",
+				wantOff:    "a=error,r=client-disconnected",
+			})
+		}
+	}
 	runLegStatesCase(t, legStatesCase{name: "no key: router without the rate limit", legs: Subscriptions{LAPI: true, AppSec: true}, wantOn: "a=pass,lapi=ok,appsec=ok"})
 }
 
