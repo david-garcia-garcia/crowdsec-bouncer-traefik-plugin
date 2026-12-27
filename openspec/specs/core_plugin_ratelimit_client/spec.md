@@ -116,7 +116,7 @@ With `tokenBucket` there is no buffered mode: every take is one Redis round trip
 
 When counting a hit returns an error (in exact mode or with `tokenBucket`: Redis unreachable or timeout; in every mode: the deadline or the request context), the step SHALL stop evaluating buckets and SHALL apply the owner's `rateLimitFailureAction`, even when a `captcha` bucket was already over its limit in that walk:
 
-- `passthrough` (default): the request continues to the AppSec step as if no bucket answered. No remediation header. No drop is counted.
+- `passthrough` (default): the request continues to the AppSec step as if no bucket answered. No remediation header while `bouncerRemediationHeadersLegStates` is off (`core_plugin_middleware_bouncer`). No drop is counted.
 - `ban`: the ban page with `bouncerRemediationStatusCode`, remediation header `a=ban,r=ratelimit-failure`, drop origin `plugin:ratelimit_failure`.
 - `captcha`: the subscribing router's captcha gate, remediation header `a=captcha,r=ratelimit-failure`, drop origin `plugin:ratelimit_failure`. A valid gate cookie lets the request continue. A request matched by a `bypassCaptcha` action rule continues. A router without a usable captcha client serves a ban (`a=ban,r=captcha-downgrade`) and logs it as `core_plugin_ratelimit_buckets` "Rate-limit captcha downgrades log on transitions" says, never WARN `crowdsec bouncer captcha unsubscribed`.
 

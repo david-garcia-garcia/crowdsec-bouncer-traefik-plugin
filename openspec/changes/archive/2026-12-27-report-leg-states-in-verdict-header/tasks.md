@@ -55,6 +55,7 @@ Present tense, impersonal voice, no history. Verify the group with `go test ./te
 
 - [x] 6.1 Add one route and middleware to `tests/e2e/real/config/dynamic/waf-backoff.yml` as `build_e2e_pester_crowdsec-stack` says, with connections of its own (LAPI in `none` mode with metrics reporting off, a bucket with a limit the test never reaches, exact sync), and one context in `waf_backoff.Tests.ps1`. Send the CRS payload while AppSec still reports `failure`, before the fifth failure trips the gate. `AfterAll` starts both containers. Verify: `Assert-PesterDomainPartition` passes, and the existing contexts of the file are unchanged.
 - [x] 6.2 Run `waf_backoff.Tests.ps1` and `waf_dual.Tests.ps1` on **Yaegi v2**: a scratch copy of the stack with `experimental.defaultRuntimeVersion: v2` (and any port or subnet remap), never committed. Verify: Traefik logs `Loading plugin with Yaegi v2`, and both files pass; report the counts. The runs prove: all healthy; AppSec down with passthrough, failure then backoff; ModSec down the same way; a ModSec block with AppSec down.
+  - Result: `waf_backoff.Tests.ps1` and `waf_dual.Tests.ps1`, 13/13 on Yaegi v2 and 13/13 on Yaegi v1, run on the implement head, before the edits of the code review.
 - [x] 6.3 Verify the change folder: `openspec validate report-leg-states-in-verdict-header` passes and `gofmt`, `go vet` are clean on the touched packages.
 
 ## Workflow follow-up

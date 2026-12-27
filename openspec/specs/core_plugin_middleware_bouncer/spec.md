@@ -73,7 +73,7 @@ A missing subscribed LAPI client SHALL use this router's LAPI failure action. A 
 
 #### Scenario: Missing rate-limit client charges nothing
 - **WHEN** the bouncer subscribes to rate-limit instance `shared` and no owner publishes it, or its owner went away
-- **THEN** the request continues to the AppSec step without a remediation header
+- **THEN** the request continues to the AppSec step, without a remediation header while `bouncerRemediationHeadersLegStates` is off
 - **AND** no rate-limit drop is counted
 - **AND** no WARN is logged for the request itself
 
@@ -206,7 +206,7 @@ When the remediation kind is captcha and the loaded captcha binding is empty or 
 - **AND** a captcha verdict remediates as a ban
 
 ### Requirement: Remediation header is not stored on the shared captcha client
-The remediation header name SHALL stay on the Bouncer (`bouncerRemediationHeadersCustomName`). Challenge page, solved redirect, and captcha-kind responses SHALL write this router's header. The published `captcha.Client` MUST NOT store a remediation header copied from the owner. The bouncer SHALL pass the already-formatted challenge-page value into `ServeHTTP`. Pass 302 and Check-true form POST SHALL write `a=captcha,r=solved` inside captcha. Captcha MUST NOT import plugin origins or the closed reason table.
+The remediation header name SHALL stay on the Bouncer (`bouncerRemediationHeadersCustomName`). Challenge page, solved redirect, and captcha-kind responses SHALL write this router's header. The published `captcha.Client` MUST NOT store a remediation header copied from the owner. The bouncer SHALL pass the already-formatted challenge-page value and solved value into captcha, which writes them unchanged: the first on the challenge page, the second (`a=captcha,r=solved`, plus the leg members when they are on) on the Pass 302 and the Check-true form POST. Captcha MUST NOT import plugin origins or the closed reason table.
 
 #### Scenario: Subscriber uses its own header name
 - **WHEN** the owner sets `bouncerRemediationHeadersCustomName` to `X-Owner` and a subscriber of that captcha name sets `X-Route`
@@ -295,7 +295,7 @@ A change that sends `Retry-After` on a ban needs a source that gives a real retr
 
 ### Requirement: Structured remediation header values
 
-When `bouncerRemediationHeadersCustomName` is non-empty, each remediating response this bouncer writes SHALL set that header to a Structured Fields Dictionary (RFC 9651) with one-letter keys, members joined by `,` with no space: `a=<kind>,r=<reason>`, then `o=<origin>` or `b=<bucket>` when the reason carries one. Each value SHALL be a token when it is one (a letter or `*` first, then tchar, `:` or `/`), otherwise a quoted string with `\` and `"` escaped. Bytes a string cannot hold (controls, DEL, non-ASCII) SHALL be dropped and surrounding spaces trimmed; a member left empty SHALL be omitted, and an empty kind or reason SHALL omit the header. An AppSec action outside the closed table SHALL be the `a` value, serialized the same way. Consumers SHALL read members by key, not by position. Empty header name SHALL still omit the header. Pass, skip-to-next from action rules, trusted IP, failure-action passthrough, backoff-action passthrough, remap-to-pass, widget-asset passthrough, valid gate-cookie origin GET, disabled bouncer, and startup 503 MUST NOT set this header. The plugin MUST NOT emit `allow: pass`. The plugin MUST NOT add a public config key for this header.
+When `bouncerRemediationHeadersCustomName` is non-empty, each remediating response this bouncer writes SHALL set that header to a Structured Fields Dictionary (RFC 9651) with one-letter keys (a leg member has the name of its leg), members joined by `,` with no space: `a=<kind>,r=<reason>`, then `o=<origin>` or `b=<bucket>` when the reason carries one. Each value SHALL be a token when it is one (a letter or `*` first, then tchar, `:` or `/`), otherwise a quoted string with `\` and `"` escaped. Bytes a string cannot hold (controls, DEL, non-ASCII) SHALL be dropped and surrounding spaces trimmed; a member left empty SHALL be omitted, and while `bouncerRemediationHeadersLegStates` is off an empty kind or reason SHALL omit the header. With it on, a relayed AppSec action left empty SHALL be `a=unknown`. An AppSec action outside the closed table SHALL be the `a` value, serialized the same way. Consumers SHALL read members by key, not by position. Empty header name SHALL still omit the header. While `bouncerRemediationHeadersLegStates` is off, pass, skip-to-next from action rules, trusted IP, failure-action passthrough, backoff-action passthrough, remap-to-pass, widget-asset passthrough, valid gate-cookie origin GET, disabled bouncer, and startup 503 MUST NOT set this header. With it on, "The verdict header can report the state of every leg" and "No response leaves with an unfinished verdict value" say what they carry; a disabled bouncer still sets none. The plugin MUST NOT emit `allow: pass`.
 
 Only two reasons carry an extra member: `lapi` takes `o` (the metrics origin) and `ratelimit` takes `b` (the bucket name). The closed vocabulary is:
 
@@ -341,10 +341,15 @@ Only two reasons carry an extra member: `lapi` takes `o` (the metrics origin) an
 | `a=error,r=server-read-timeout` | Entry point `readTimeout` cut an AppSec or ModSec body copy (HTTP 499 on HTTP/1.1, HTTP 400 on HTTP/2) |
 | `a=error,r=client-body-read` | Client body could not be read whole during an AppSec or ModSec body copy (HTTP 400) |
 | `a=error,r=body-read-timeout` | A body of unknown length did not arrive within the leg's `appsecBodyReadTimeout` or `modsecBodyReadTimeout` (HTTP 400), whatever the leg's failure action |
+| `a=error,r=body-too-large` | Body over `modsecBodyLimit` (HTTP 413). Only with `bouncerRemediationHeadersLegStates` on |
+| `a=error,r=challenge-unanswered` | AppSec did not answer a request under `/crowdsec-internal/challenge/` (HTTP 404). Only with `bouncerRemediationHeadersLegStates` on |
+| `a=error,r=client-address` | The client address could not be read (HTTP 502). Only with `bouncerRemediationHeadersLegStates` on |
+| `a=unknown,r=appsec` | Relayed AppSec answer whose action has no character the header can hold. Only with `bouncerRemediationHeadersLegStates` on |
+| `a=pass` | No check answered and the request went to `next`; no `r`. Only with `bouncerRemediationHeadersLegStates` on |
 
 The LAPI `o` member SHALL be the usage-metrics origin already returned by `LookupRemediation` / `LiveLookup` (`MetricsOrigin`), serialized as above; `lists:<name>` stays a token. Empty origin omits `o`. The plugin MUST NOT change `MetricsOrigin` or DecisionStore packing. Plugin origins, including `plugin:rules:<name>`, and AppSec specials are reason tokens, never an `o` member. A metrics origin that starts with `plugin:rules:` SHALL map to closed reason `rules`. A metrics origin that starts with `plugin:ratelimit:` SHALL map to reason `ratelimit` with the rest of the origin (the bucket name) as `b`, serialized as above. Origin `plugin:ratelimit_failure` SHALL map to closed reason `ratelimit-failure`. Origin `plugin:ratelimit` (no bucket) SHALL map to reason `ratelimit` with no `b`. A `*-backoff` reason SHALL be passed to the writer by the leg that answered the gate skip, never derived from the metrics origin: a backoff answer shares its leg's failure origin (`plugin:lapi_failure`, `plugin:appsec_failure`, `plugin:modsec_failure`), and that origin SHALL keep mapping to `<leg>-failure`. Client address stays `pkg/ip.GetRemoteIP` on `clientRequest`; this header MUST NOT reconstruct identity.
 
-The bouncer SHALL format ban, AppSec relay, disconnect, client-body, captcha-downgrade, and captcha challenge-page values. `pkg/captcha` MUST NOT own the closed table. Challenge page SHALL receive the already-formatted value. Pass 302 and Check-true form POST SHALL write `a=captcha,r=solved`.
+The bouncer SHALL format ban, AppSec relay, disconnect, client-body, captcha-downgrade, captcha challenge-page, and captcha solved values. `pkg/captcha` MUST NOT own the closed table. Captcha SHALL receive the already-formatted challenge-page and solved values. Pass 302 and Check-true form POST SHALL write the solved value, `a=captcha,r=solved`.
 
 #### Scenario: LAPI crowdsec origin on a ban
 - **WHEN** `bouncerRemediationHeadersCustomName` is `X-Remediation`
@@ -379,13 +384,13 @@ The bouncer SHALL format ban, AppSec relay, disconnect, client-body, captcha-dow
 - **AND** the header value is `a=ban,r=captcha-downgrade`
 
 #### Scenario: GetRemoteIP error is HTTP 502
-- **WHEN** `GetRemoteIP` returns an error
+- **WHEN** `GetRemoteIP` returns an error while `bouncerRemediationHeadersLegStates` is off
 - **THEN** the response status is 502
 - **AND** the body is plain text `Bad Gateway`
 - **AND** the remediation header is not set
 
 #### Scenario: Pass path still omits the header
-- **WHEN** `bouncerRemediationHeadersCustomName` is set
+- **WHEN** `bouncerRemediationHeadersCustomName` is set while `bouncerRemediationHeadersLegStates` is off
 - **AND** the request is trusted, skipped to next by action rules, remapped to pass, or otherwise calls `next` without a remediating writer
 - **THEN** that response does not set the remediation header
 
@@ -427,7 +432,7 @@ The bouncer SHALL format ban, AppSec relay, disconnect, client-body, captcha-dow
 - **THEN** the header value is `a=captcha,r=appsec-backoff`
 
 #### Scenario: Backoff passthrough sets no header
-- **WHEN** `bouncerRemediationHeadersCustomName` is set
+- **WHEN** `bouncerRemediationHeadersCustomName` is set while `bouncerRemediationHeadersLegStates` is off
 - **AND** a gate is backing off and that leg's backoff action is `passthrough`
 - **THEN** the response from the backend does not carry the remediation header
 
@@ -447,7 +452,7 @@ The bouncer SHALL format ban, AppSec relay, disconnect, client-body, captcha-dow
 - **THEN** the header value is `a=ban,r=ratelimit-failure`
 
 #### Scenario: Rate-limit log bucket sets no header
-- **WHEN** `bouncerRemediationHeadersCustomName` is set
+- **WHEN** `bouncerRemediationHeadersCustomName` is set while `bouncerRemediationHeadersLegStates` is off
 - **AND** only a `log` bucket is over its limit
 - **THEN** the response from the backend does not carry the remediation header
 
@@ -708,7 +713,7 @@ When the bouncer subscribed to ModSec and no earlier writer returned, ServeHTTP 
 - **WHEN** the ModSec Gate denies admission
 - **AND** `bouncerModsecFailureAction` is `ban`
 - **THEN** the sidecar is not called
-- **AND** the request reaches `next` with no remediation header
+- **AND** the request reaches `next`, with no remediation header while `bouncerRemediationHeadersLegStates` is off
 
 ### Requirement: bypassCaptcha lets a request through where a captcha would be served
 `bouncerActionRules` SHALL accept the action token `bypassCaptcha`. It is for requests that cannot solve a captcha, such as machine-to-machine API calls. When at least one matching row carries it, ServeHTTP MUST NOT serve this router's captcha gate for that request: wherever the gate would have written a challenge, a solved-form redirect, or a captcha downgrade ban, nothing is written and the request continues to the next leg, then to `next`. `ActionMatch.BypassCaptchaName` SHALL name the first matching row with the token; empty SHALL mean none.
@@ -729,7 +734,7 @@ The captcha sources that continue instead of writing SHALL be:
 - a captcha challenge-form POST that AppSec let through;
 - a captcha challenge-form POST that the rate-limit step hands to the captcha gate.
 
-A bypassed captcha MUST NOT increment `dropped`, MUST NOT set the remediation header, and MUST NOT log WARN `crowdsec bouncer captcha unsubscribed`. It SHALL log TRACE `bypassCaptcha` with attrs `ip` and `name` (the rule). The bypass SHALL apply before the captcha downgrade: on a router with no usable captcha client the request also continues, it is not banned.
+A bypassed captcha MUST NOT increment `dropped`, MUST NOT set the remediation header while `bouncerRemediationHeadersLegStates` is off, and MUST NOT log WARN `crowdsec bouncer captcha unsubscribed`. It SHALL log TRACE `bypassCaptcha` with attrs `ip` and `name` (the rule). The bypass SHALL apply before the captcha downgrade: on a router with no usable captcha client the request also continues, it is not banned.
 
 When a captcha-bypass flag is set, `ActionMatch.CaptchaName` SHALL be empty even when another matching row carries `captcha`. No captcha rule applies to that request, and WARN `warnCaptchaSuperseded` MUST NOT be logged for it.
 
@@ -742,7 +747,7 @@ A row with a `path` predicate SHALL apply `bypassCaptcha` on every request its r
 #### Scenario: LAPI captcha decision continues
 - **WHEN** `bouncerActionRules` contains `{name: api, path: "^/api/", action: [bypassCaptcha]}`
 - **AND** the request path is `/api/items` and the client has an active LAPI `captcha` decision
-- **THEN** no captcha page is written and the remediation header is not set
+- **THEN** no captcha page is written and, while `bouncerRemediationHeadersLegStates` is off, the remediation header is not set
 - **AND** the AppSec leg runs, then `next`
 
 #### Scenario: LAPI ban still bans
@@ -962,3 +967,203 @@ When `bouncerTraceHeadersCustomName` is set, the bouncer SHALL derive one trace 
 - **WHEN** `bouncerTraceHeadersCustomName` is `X-Request-Id`, a request carries `X-Request-Id: req-42`, and AppSec answers `ban`
 - **THEN** the ban page renders `{{ .TraceID }}` as `req-42`
 - **AND** the AppSec request for that request carried `X-Crowdsec-Appsec-Transaction-Id: req-42`
+
+### Requirement: The verdict header can report the state of every leg
+`bouncerRemediationHeadersLegStates` (boolean, default `false`) SHALL make every response of the router carry the `bouncerRemediationHeadersCustomName` header with one member per leg the router uses. The member keys SHALL be `lapi`, `ratelimit`, `appsec` and `modsec`, in that order, which is the order the legs run in. They SHALL follow `a`, `r` and the `o` or `b` member, joined by `,` with no space. The value of a leg SHALL be one of the tokens in "Leg values in the verdict header".
+
+- `a` and `r` SHALL keep their meaning: what was done, and which check decided. A request the router hands to `next` SHALL carry `a=pass` and no `r`, because no check decided.
+- The members SHALL be added to every value of "Structured remediation header values", to the solved redirect, and to relayed AppSec answers. A spec that quotes a header value quotes it without the leg members.
+- The leg value SHALL be the state of the leg, never the action taken for it.
+- With the setting off, or on while `bouncerRemediationHeadersCustomName` is empty, every response SHALL be identical to the one the router gives without the setting. The second case SHALL NOT fail startup and SHALL NOT log.
+- A router with `bouncerEnabled: false` SHALL NOT set the header, whatever the setting.
+- The setting SHALL NOT change which leg runs, any failure or backoff action, any gate, or any metric. The states of one request SHALL NOT be visible to another request.
+
+#### Scenario: All healthy, allowed
+- **GIVEN** a router that uses the four legs, with a header name and `bouncerRemediationHeadersLegStates` on
+- **WHEN** every leg allows the request
+- **THEN** the header is `a=pass,lapi=ok,ratelimit=ok,appsec=ok,modsec=ok`
+
+#### Scenario: AppSec backing off, ModSec down, both passthrough
+- **GIVEN** a router that uses the four legs, with a header name and `bouncerRemediationHeadersLegStates` on
+- **WHEN** the AppSec gate is backing off, the ModSec sidecar is unreachable, and both answers are `passthrough`
+- **THEN** the header is `a=pass,lapi=ok,ratelimit=ok,appsec=backoff,modsec=failure`
+
+#### Scenario: AppSec down (passthrough), ModSec blocks
+- **GIVEN** a router that uses the four legs, with a header name and `bouncerRemediationHeadersLegStates` on
+- **WHEN** AppSec is unreachable with failure action `passthrough` and the sidecar answers HTTP 403
+- **THEN** the header is `a=ban,r=modsec,lapi=ok,ratelimit=ok,appsec=failure,modsec=blocked`
+
+#### Scenario: ModSec down, failure action ban
+- **GIVEN** a router that uses the four legs, with a header name and `bouncerRemediationHeadersLegStates` on
+- **WHEN** the sidecar is unreachable and `bouncerModsecFailureAction` is `ban`
+- **THEN** the header is `a=ban,r=modsec-failure,lapi=ok,ratelimit=ok,appsec=ok,modsec=failure`
+
+#### Scenario: Rule skips AppSec
+- **GIVEN** a router that uses the four legs, with a header name and `bouncerRemediationHeadersLegStates` on
+- **WHEN** a `bypassAppsec` rule matches and the other legs allow the request
+- **THEN** the header is `a=pass,lapi=ok,ratelimit=ok,appsec=bypass,modsec=ok`
+
+#### Scenario: LAPI bans
+- **GIVEN** a router that uses the four legs, with a header name and `bouncerRemediationHeadersLegStates` on
+- **WHEN** the client has a CrowdSec ban with origin `CAPI`
+- **THEN** the header is `a=ban,r=lapi,o=CAPI,lapi=blocked`
+
+#### Scenario: Leg members follow the bucket name
+- **WHEN** the setting is on, the router uses LAPI and the rate limit, and bucket `login` with `action: ratelimit` is over its limit
+- **THEN** the header is `a=ban,r=ratelimit,b=login,lapi=ok,ratelimit=blocked`
+
+#### Scenario: Setting off changes nothing
+- **WHEN** `bouncerRemediationHeadersCustomName` is set and `bouncerRemediationHeadersLegStates` is omitted
+- **THEN** a passed request carries no header from the plugin
+- **AND** a ban, captcha, error, or relayed answer carries its value with no leg member
+- **AND** a header of that name that an earlier middleware set stays on a passed request
+
+#### Scenario: Setting on without a header name
+- **WHEN** `bouncerRemediationHeadersLegStates` is on and `bouncerRemediationHeadersCustomName` is empty
+- **THEN** the middleware starts without an error or a log line about it
+- **AND** no response carries a verdict header
+
+#### Scenario: Disabled bouncer reports nothing
+- **WHEN** `bouncerEnabled` is `false` and the setting is on with a header name
+- **THEN** the request reaches `next` with no header from the plugin
+
+### Requirement: Leg values in the verdict header
+With `bouncerRemediationHeadersLegStates` on, each leg the router uses SHALL report exactly one value, or none, for a request:
+
+| Value | The leg |
+| ----- | ------- |
+| `ok` | gave a verdict, and it was to allow |
+| `blocked` | gave a verdict, and it was to block or challenge |
+| `failure` | was needed and gave no verdict |
+| `backoff` | was skipped by its backoff gate |
+| `bypass` | was skipped on purpose: an action rule, a trusted client, or, for the rate limit, a request of the captcha page itself |
+
+The member SHALL be missing when the router does not use the leg, when an earlier check answered first, and when the client's body or connection failed before AppSec or ModSec had a verdict (the answer is then `a=error`). A rate-limit take that ends because the client left SHALL be a counter error, `failure`. A skip by an action rule SHALL win over a missing connection. A captcha that a cleared gate or a `bypassCaptcha` rule lets through SHALL NOT change the value: whether the request was stopped is read from `a`.
+
+In `stream` and `alone` mode, a request with no matching decision SHALL be `ok` only when at least one stream load has finished and the stream counts as healthy. Before the first load it SHALL be `failure`, and the request SHALL still continue as "Live stream and alone lookup uses one Store entry" and the failure-action rules say.
+
+#### Scenario: LAPI allows
+- **WHEN** the client has no decision in the cache or in a live LAPI answer, or `bouncerOriginBasedDecisionRemap` turns its decision into a pass
+- **THEN** the header has `lapi=ok`
+
+#### Scenario: LAPI has a decision
+- **WHEN** the client has a ban or captcha decision, also when a solved captcha or a `bypassCaptcha` rule lets the request pass, and also when another query of the same lookup failed
+- **THEN** the header has `lapi=blocked`
+- **AND** a captcha decision that was let through reports `a=pass`
+
+#### Scenario: LAPI gives no verdict
+- **WHEN** the LAPI connection is not published, the live lookup returns an error, the Redis cache read fails, the stream is unhealthy and holds no decision for the client, or no stream load has finished and the store holds no decision for the client
+- **THEN** the header has `lapi=failure`, whatever the failure action
+
+#### Scenario: A gate skips the leg
+- **WHEN** the LAPI, rate-limit, AppSec, or ModSec gate is backing off
+- **THEN** that leg's value is `backoff`, whatever its backoff action
+
+#### Scenario: Rate limit allows
+- **WHEN** the client is under every limit, no bucket matches, only a `log` bucket is over its limit, or the buffered sliding window counts on this replica during a Redis outage and is under its limit
+- **THEN** the header has `ratelimit=ok`
+
+#### Scenario: Rate limit blocks
+- **WHEN** a `ratelimit` or `captcha` bucket is over its limit
+- **THEN** the header has `ratelimit=blocked`
+
+#### Scenario: Rate limit gives no verdict
+- **WHEN** the counter returns an error, or the rate-limit instance the router names has no owner
+- **THEN** the header has `ratelimit=failure`
+- **AND** with a missing owner the request still continues and nothing is charged
+
+#### Scenario: Requests of the captcha page
+- **WHEN** a widget asset or a challenge-form POST skips the buckets of a router with a usable captcha
+- **THEN** the header has `ratelimit=bypass`
+
+#### Scenario: AppSec allows
+- **WHEN** AppSec answers HTTP 200, also when the body is over the response limit or has no readable action
+- **THEN** the header has `appsec=ok`
+
+#### Scenario: AppSec blocks
+- **WHEN** AppSec returns the action `ban`, `captcha`, `challenge`, or one the plugin does not know
+- **THEN** the header has `appsec=blocked`
+
+#### Scenario: AppSec gives no verdict
+- **WHEN** the AppSec connection is not published, or AppSec is unreachable, answers 401, 500 or an unexpected status, or answers 403 with no readable action
+- **THEN** the header has `appsec=failure`, also when the failure action is `passthrough`
+
+#### Scenario: ModSec verdicts
+- **WHEN** the sidecar answers 2xx, answers 3xx or 4xx, or its connection is not published or gives no verdict
+- **THEN** the header has `modsec=ok`, `modsec=blocked`, or `modsec=failure`, in that order
+
+#### Scenario: Legs skipped on purpose
+- **WHEN** a trusted client requests a page of a router that uses the four legs
+- **THEN** the header is `a=pass,lapi=bypass,ratelimit=bypass,appsec=bypass,modsec=bypass`
+- **AND** for another client, a leg an action rule skips is `bypass` while the other legs report their own value
+
+#### Scenario: Legs with no value
+- **WHEN** a `ban` action rule matches, or the router uses only LAPI, or the client disconnects while its body is read for AppSec on a router that uses the four legs
+- **THEN** the header is `a=ban,r=rules`, or has no other leg than `lapi`, or is `a=error,r=client-disconnected,lapi=ok,ratelimit=ok`, in that order
+
+### Requirement: No response leaves with an unfinished verdict value
+With `bouncerRemediationHeadersLegStates` on and a header name set, every response the router writes, and every request it hands to `next`, SHALL carry one header of that name from the router. The value SHALL start with `a=`, SHALL hold each key at most once, and SHALL NOT be a list of leg members alone. This SHALL hold for every status and method, HEAD included.
+
+- The plugin's own answers that carry no header with the setting off SHALL carry `a=error` and a reason: `body-too-large` (HTTP 413 over `modsecBodyLimit`), `challenge-unanswered` (HTTP 404 under `/crowdsec-internal/challenge/`), and `client-address` (HTTP 502 for a client address that cannot be read). The members of the legs that ran SHALL follow.
+- A header of that name already on the response when the request arrives SHALL be removed first, so the inner of two chained routers decides the value.
+- A relayed AppSec answer whose `user_headers` carry the same name SHALL have the router's value, complete with the leg members, not the AppSec one.
+- When a relayed AppSec action is empty after serialization, the value SHALL be `a=unknown,r=appsec` followed by the leg members.
+- A ModSec block whose sidecar response carries the same name SHALL keep the sidecar's value, as `core_plugin_modsecurity_inspect` "Copied block omits hop-by-hop response headers" says.
+- What the backend, another middleware, or Traefik does with the header after the router handed the request to `next` is outside this requirement.
+
+#### Scenario: Client address cannot be read
+- **WHEN** the setting is on and `GetRemoteIP` returns an error
+- **THEN** the response is HTTP 502 with `a=error,r=client-address` and no leg member
+
+#### Scenario: Unanswered challenge path
+- **WHEN** the setting is on, the router uses the four legs, and AppSec allows a request under `/crowdsec-internal/challenge/`
+- **THEN** the response is HTTP 404 with `a=error,r=challenge-unanswered,lapi=ok,ratelimit=ok,appsec=ok`
+
+#### Scenario: Body over the ModSec limit
+- **WHEN** the setting is on, the router uses the four legs, and the body is over `modsecBodyLimit`
+- **THEN** the response is HTTP 413 with `a=error,r=body-too-large,lapi=ok,ratelimit=ok,appsec=ok`
+
+#### Scenario: Client body errors
+- **WHEN** the setting is on and the body of a request fails on a WAF leg: client gone, server read timeout, unreadable body, or body read deadline
+- **THEN** the header is the `a=error` value of that failure followed by the members of the legs before it
+- **AND** the failing leg has no member
+
+#### Scenario: HEAD request that is banned
+- **WHEN** the setting is on and a banned client sends HEAD
+- **THEN** the response has no body and carries the same header value a GET gets
+
+#### Scenario: Widget asset of the captcha page
+- **WHEN** the setting is on, the client has a captcha decision, and it requests a same-origin widget asset
+- **THEN** the request reaches `next` with `a=pass`, `lapi=blocked` and, when the router uses the rate limit, `ratelimit=bypass`
+
+#### Scenario: Captcha page, solved redirect, and downgrade
+- **WHEN** the setting is on, the router uses only LAPI, and the client has a captcha decision with origin `cscli`
+- **THEN** the challenge page has `a=captcha,r=lapi,o=cscli,lapi=blocked`
+- **AND** the 302 after a solve, and the 302 of a second-tab form POST, have `a=captcha,r=solved,lapi=blocked`
+- **AND** a router without a usable captcha answers with `a=ban,r=captcha-downgrade,lapi=blocked`
+
+#### Scenario: Captcha let through
+- **WHEN** the setting is on and a cleared gate or a `bypassCaptcha` rule lets the request continue after a leg asked for a captcha
+- **THEN** the request reaches `next` with `a=pass` and that leg's own value: `blocked`, `failure`, or `backoff`
+
+#### Scenario: Captcha action rule
+- **WHEN** the setting is on, the router uses the four legs, a `captcha` action rule matches, AppSec allows, and the client has not solved the captcha
+- **THEN** the header is `a=captcha,r=rules,lapi=ok,ratelimit=ok,appsec=ok`
+- **AND** once the client solved it, the request reaches `next` with `a=pass,lapi=ok,ratelimit=ok,appsec=ok,modsec=ok`
+
+#### Scenario: AppSec relay with the same header name
+- **WHEN** the setting is on, the router uses LAPI and AppSec, and AppSec returns `challenge` with a page and `user_headers` that carry the configured header name in any casing
+- **THEN** the response has one header of that name, `a=captcha,r=challenge,lapi=ok,appsec=blocked`
+
+#### Scenario: AppSec action with no usable character
+- **WHEN** the setting is on, the router uses only AppSec, and AppSec returns a page with an action made only of non-ASCII characters
+- **THEN** the header is `a=unknown,r=appsec,appsec=blocked`
+- **AND** with the setting off the router sets no header for that answer
+
+#### Scenario: Sidecar sends the same header name
+- **WHEN** the setting is on and the sidecar's HTTP 403 carries the configured header name
+- **THEN** the response has the sidecar's value only
+
+#### Scenario: Two routers in a chain
+- **WHEN** two enabled bouncers with the setting on and the same header name are chained and the request passes both
+- **THEN** the response has one header, with the value of the inner one
