@@ -56,6 +56,20 @@ captchaGateCookieDomains:
 
 A captcha solved on `app.example.com` then also counts on `api.example.com` and on `example.com` itself, until `captchaGracePeriodSeconds` ends.
 
+An entry can be the host itself or any domain above it, not only the one directly above. For a captcha solved on `a.b.example.com`:
+
+| Entry in the list | Where the solved captcha counts |
+| --- | --- |
+| none | Only `a.b.example.com` |
+| `a.b.example.com` | `a.b.example.com` and its subdomains |
+| `b.example.com` | `b.example.com` and all its subdomains |
+| `example.com` | `example.com` and all its subdomains |
+| `c.example.com` (a sibling) | Only `a.b.example.com`: the entry does not cover the host |
+| `x.a.b.example.com` (below the host) | Only `a.b.example.com`: the entry does not cover the host |
+| `com` | Nowhere: an entry without a dot stops the middleware at startup |
+
+When several entries cover the host, the shortest one is used: with both `example.com` and `b.example.com` in the list, the captcha counts on all of `example.com`. To share only below `b.example.com`, list only that domain.
+
 Before you set it:
 
 - **Use the same `captchaGateSecret` on every host.** If two middlewares list the same domain with different secrets, each one overwrites the cookie of the other, and the visitor is asked again on every change of host.
