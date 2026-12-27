@@ -172,7 +172,7 @@ func TestLegStates_lapi(t *testing.T) {
 	unhealthy := func(_ *testing.T, fixture *legStatesFixture) { fixture.lapiClient.SetStreamHealthyForTest(false) }
 	redisDown := func(t *testing.T, fixture *legStatesFixture) {
 		t.Helper()
-		store := decisionstore.NewRedis(logger.New("ERROR"), closedTestAddress(t), nil, "", "", "leg-states")
+		store := decisionstore.NewRedis(logger.New("ERROR"), hangUpTestAddress(t), nil, "", "", "leg-states")
 		t.Cleanup(store.Close)
 		fixture.bindLapiMode(t, configuration.LiveMode, store, liveDecisions("null"))
 	}
@@ -306,24 +306,22 @@ func TestLegStates_rateLimit(t *testing.T) {
 	runLegStatesCase(t, legStatesCase{name: "no key: router without the rate limit", legs: Subscriptions{LAPI: true, AppSec: true}, wantOn: "a=pass,lapi=ok,appsec=ok"})
 }
 
-// clientBodyErrorCases are the client-body errors both WAF legs answer the same way.
-func clientBodyErrorCases() []struct {
+// clientBodyErrorCase is one client-body error and the answer of the WAF leg that read the body.
+type clientBodyErrorCase struct {
 	name       string
 	request    func(*testing.T, *legStatesFixture) *http.Request
 	wantStatus int
 	wantValue  string
-} {
+}
+
+// clientBodyErrorCases are the client-body errors both WAF legs answer the same way.
+func clientBodyErrorCases() []clientBodyErrorCase {
 	broken := func(readErr error) func(*testing.T, *legStatesFixture) *http.Request {
 		return func(*testing.T, *legStatesFixture) *http.Request {
 			return legStatesBodyRequest(failingBodyForDisconnectTest{err: readErr})
 		}
 	}
-	return []struct {
-		name       string
-		request    func(*testing.T, *legStatesFixture) *http.Request
-		wantStatus int
-		wantValue  string
-	}{
+	return []clientBodyErrorCase{
 		{"client gone", broken(context.Canceled), statusClientClosedRequest, "a=error,r=client-disconnected"},
 		{"unreadable body", broken(errors.New("malformed chunked encoding")), http.StatusBadRequest, "a=error,r=client-body-read"},
 		{"server read timeout, HTTP/2", broken(os.ErrDeadlineExceeded), http.StatusBadRequest, "a=error,r=server-read-timeout"},

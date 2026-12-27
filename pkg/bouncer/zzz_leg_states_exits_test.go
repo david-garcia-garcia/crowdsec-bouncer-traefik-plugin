@@ -190,7 +190,7 @@ func TestLegStates_writerFunctions(t *testing.T) {
 		write func(rw http.ResponseWriter)
 		want  string
 	}{
-		{"pass", b.setPassHeader, "a=pass" + members},
+		{"pass", b.setLegStatesPassHeader, "a=pass" + members},
 		{"origin", func(rw http.ResponseWriter) { b.setRemediationHeader(rw, headerKindBan, headerReasonLAPI, "CAPI") }, "a=ban,r=lapi,o=CAPI" + members},
 		{"bucket", func(rw http.ResponseWriter) {
 			b.setRemediationHeader(rw, headerKindBan, headerReasonRateLimit, "plugin:ratelimit:login")
@@ -223,7 +223,7 @@ func TestLegStates_offAllocatesNothing(t *testing.T) {
 	allocations := testing.AllocsPerRun(100, func() {
 		b.noteLegState(rw, &b.lapiLeg, legStateOK)
 		b.noteStreamMiss(rw, lapiClient)
-		b.setPassHeader(rw)
+		b.setLegStatesPassHeader(rw)
 		b.setLegStatesErrorHeader(rw, headerReasonBodyTooLarge)
 		_ = b.withLegStates(rw, headerValueCaptchaSolved)
 		_ = b.captchaSolvedHeaderValue(rw)

@@ -104,7 +104,7 @@ Every response of the router then carries the header, and the value ends with on
 | `backoff` | Was skipped by its backoff gate after repeated failures. |
 | `bypass` | Was skipped on purpose: an action rule, an address in `bouncerClientTrustedIps`, or, for the rate limit, a request of the captcha page itself. |
 
-A key is missing when the router does not use the check, when an earlier check answered first, and when the visitor's body or connection failed before the check had a verdict.
+A key is missing when the router does not use the check, when an earlier check answered first, and when the visitor's body or connection failed before AppSec or ModSec had a verdict.
 
 The state is what happened to the check, not what the plugin did about it. A failure answered with a ban is `failure`. Read `a` to know whether the request was stopped.
 
@@ -134,8 +134,11 @@ Some states need a second look:
 - `lapi=failure` covers an unreachable LAPI, an unhealthy stream, a failed Redis cache read, and a request that arrives before the first list of decisions is loaded. On a blocked request `r` tells which one; on a passed request, the Traefik log does ([How you notice an outage](../failure-modes.md#how-you-notice-an-outage)).
 - `lapi=ok` in `stream` and `alone` means that the list in memory has no decision for the address. With `lapiUpdateMaxFailure: -1` the stream never counts as unhealthy, so that list can be old.
 - `ratelimit=ok` with the default buffered sliding window also covers a Redis outage, because each replica then counts on its own. ERROR `crowdsec ratelimit redis unavailable` in the Traefik log reports it.
+- `ratelimit=failure` with `rateLimitSyncRate: 0` or `tokenBucket` also covers a visitor who disconnected while Redis was asked.
+- `appsec=ok` also covers an HTTP 200 without an action the plugin can read. An `appsecHost` that points to another web server can therefore look healthy.
+- `appsec=failure` does not always mean that AppSec is down. AppSec also gives it when it answers 401 (wrong key), 500 or another unexpected status, or a 403 without an action the plugin can read. That 403 is always a ban, whatever the failure action.
 - `blocked` with `a=pass` is a captcha that was let through: the visitor already solved it, or a `bypassCaptcha` rule matched.
-- `appsec=failure` with `a=ban` and AppSec running is a 403 without an action the plugin can read.
+- `a=pass` with an `r` is not a passed request. It is a page AppSec served with a custom action named `pass`: `a=pass,r=appsec`.
 
 ### Limits
 
@@ -194,6 +197,7 @@ In the JSON log, the value is in the field `request_Cs-Remediation` instead of `
 
 - **Put `hide-verdict` outside every other middleware**, above all outside `retry` and `buffering`. These two copy the request, so behind them the visitor does not get the header, but the log does not have it either. The entry point is the simplest place.
 - **Keep `drop-client-verdict`.** Without it, a value that the client sends stays in the log in front of the real one: `a=pass,forged=ok,a=ban,r=appsec`. It must run before the bouncer; directly after or directly before `hide-verdict` both work.
+- **Ignore log lines without `RouterName`.** A request that matches no router runs no entry point middleware, so its line keeps a value sent by the client.
 - **WebSocket.** The 101 answer of an upgrade still carries the header to the visitor, and its value is logged as `downstream_Cs-Remediation`.
 - **Mirroring.** On a service with `mirroring` in its default mode, the mirrors receive the header with the copied request. The main service does not.
 

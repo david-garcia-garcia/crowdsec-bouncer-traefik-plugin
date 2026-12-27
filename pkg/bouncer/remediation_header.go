@@ -128,9 +128,9 @@ func (b *Bouncer) withLegStates(rw http.ResponseWriter, value string) string {
 	return value + rw.Header().Get(b.remediationCustomHeader)
 }
 
-// setPassHeader completes the verdict header of a request that goes on to next: a=pass, no reason, and the
+// setLegStatesPassHeader completes the verdict header of a request that goes on to next: a=pass, no reason, and the
 // noted leg states. It does nothing with leg states off.
-func (b *Bouncer) setPassHeader(rw http.ResponseWriter) {
+func (b *Bouncer) setLegStatesPassHeader(rw http.ResponseWriter) {
 	if !b.legStatesInHeader {
 		return
 	}

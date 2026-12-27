@@ -96,7 +96,7 @@ func New(next http.Handler, name string, config *configuration.Config, trusted c
 	}
 
 	routeHandler := &Bouncer{
-		// One binding per published leg; leg is the plugin's reclaim group name.
+		// One binding per published leg; leg is the plugin's reclaim group name and the verdict header key.
 		lapiLeg:                  legBinding{leg: "lapi", instanceName: config.LapiInstanceName, subscribed: subscriptions.LAPI},
 		appsecLeg:                legBinding{leg: "appsec", instanceName: config.AppsecInstanceName, subscribed: subscriptions.AppSec},
 		captchaLeg:               legBinding{leg: "captcha", instanceName: config.CaptchaInstanceName, subscribed: subscriptions.Captcha},
@@ -190,7 +190,7 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 		b.noteLegState(rw, &b.rateLimitLeg, legStateBypass)
 		b.noteLegState(rw, &b.appsecLeg, legStateBypass)
 		b.noteLegState(rw, &b.modsecLeg, legStateBypass)
-		b.setPassHeader(rw)
+		b.setLegStatesPassHeader(rw)
 		b.next.ServeHTTP(rw, req.Request)
 		return
 	}
@@ -221,7 +221,7 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 		return
 	}
 	b.enableFullDuplexForUnreadClientBody(rw, req)
-	b.setPassHeader(rw)
+	b.setLegStatesPassHeader(rw)
 	b.next.ServeHTTP(rw, req.Request)
 }
 

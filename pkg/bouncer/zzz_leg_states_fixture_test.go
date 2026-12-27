@@ -233,6 +233,9 @@ func runLegStatesCase(t *testing.T, testCase legStatesCase) {
 		off := newLegStatesFixture(t, testCase, legStatesOff()).serve(t, testCase)
 		assertVerdictWithoutLegStates(t, off.header, testCase.wantOff)
 		noName := newLegStatesFixture(t, testCase, legStatesNoName()).serve(t, testCase)
+		if values, ok := noName.header[""]; ok {
+			t.Fatalf("no name: header with an empty name, values=%q", values)
+		}
 		for mode, answer := range map[string]legStatesAnswer{"on": on, "off": off, "no name": noName} {
 			if answer.status != testCase.wantStatus {
 				t.Fatalf("%s: status=%d want %d (0 is next)", mode, answer.status, testCase.wantStatus)
@@ -304,22 +307,31 @@ func assertSameOtherHeaders(t *testing.T, mode string, got, want http.Header) {
 	}
 }
 
-// closedTestAddress is a host:port nothing listens on.
-func closedTestAddress(t *testing.T) string {
+// hangUpTestAddress is a host:port that closes every connection without an answer. The port stays taken until
+// the test ends, so no server of a test package that runs in parallel can get it.
+func hangUpTestAddress(t *testing.T) string {
 	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	address := listener.Addr().String()
-	_ = listener.Close()
-	return address
+	t.Cleanup(func() { _ = listener.Close() })
+	go func() {
+		for {
+			conn, acceptErr := listener.Accept()
+			if acceptErr != nil {
+				return
+			}
+			_ = conn.Close()
+		}
+	}()
+	return listener.Addr().String()
 }
 
 // bindUnreachableAppsec binds an AppSec client whose listener is down.
 func bindUnreachableAppsec(t *testing.T, fixture *legStatesFixture) {
 	t.Helper()
-	serverURL := &url.URL{Scheme: "http", Host: closedTestAddress(t)}
+	serverURL := &url.URL{Scheme: "http", Host: hangUpTestAddress(t)}
 	bindTestAppSec(fixture.b, appsec.NewTestClient(serverURL, http.DefaultClient, slog.New(slog.NewTextHandler(io.Discard, nil))))
 }
 
@@ -336,7 +348,7 @@ func bindBufferedRateLimitWithoutRedis(t *testing.T, fixture *legStatesFixture) 
 	client, err := ratelimit.Open(ctx, t.Name(), ratelimit.Settings{
 		Buckets: []ratelimit.BucketRule{perIPTestBucket("per-ip", 100)},
 		Policy:  ratelimit.Policy{FailureAction: configuration.FailureActionBan, BackOffAction: configuration.FailureActionBan, StatusCode: http.StatusTooManyRequests},
-		Redis:   ratelimit.RedisSettings{Host: closedTestAddress(t), SyncRate: time.Second},
+		Redis:   ratelimit.RedisSettings{Host: hangUpTestAddress(t), SyncRate: time.Second},
 	}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)

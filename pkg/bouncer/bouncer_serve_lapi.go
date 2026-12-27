@@ -78,8 +78,8 @@ func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, m
 			b.noteLegState(rw, &b.lapiLeg, legStateOK)
 			return false
 		}
-		b.noteLegState(rw, &b.lapiLeg, legStateBlocked)
 		logger.Trace(b.log, "serveLAPI:LiveLookup", appendScopesGroup([]any{"ip", req.IPAddrString(), "isBanned", kind}, scopes)...)
+		b.noteLegState(rw, &b.lapiLeg, legStateBlocked)
 		return b.remediateUnderActionRules(rw, req, match, kind, origin)
 	}
 	return true

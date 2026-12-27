@@ -208,7 +208,7 @@ Describe "WAF admission gates" {
             $script:IP = "10.82.0.40"
             $script:Healthy = "a=pass,lapi=ok,ratelimit=ok,appsec=ok,modsec=ok"
 
-            function script:Wait-HealthyLegs {
+            function script:Start-LegContainersAndWaitHealthy {
                 Start-Container $script:AppsecContainer
                 Start-Container $script:ModsecContainer
                 $ready = Wait-ForCondition -Description "leg-states route with every leg ok" -TimeoutSeconds 90 -RetryIntervalSeconds 2 -Condition {
@@ -221,10 +221,9 @@ Describe "WAF admission gates" {
             }
 
             # Sends clean requests until the leg's gate skips it. Each one before that reports $Failure.
-            # Used is the failures this outage has already spent.
             function script:Assert-FailureThenBackoff {
-                param([string]$Failure, [string]$Backoff, [int]$Used)
-                foreach ($i in ($Used + 1)..$script:TripFailures) {
+                param([string]$Failure, [string]$Backoff, [int]$SpentFailures)
+                foreach ($i in ($SpentFailures + 1)..$script:TripFailures) {
                     $response = Invoke-Cycle -Endpoint "/leg-states/clean" -IP $script:IP
                     $response.StatusCode | Should -Be 200 -Because "the default failure action is passthrough"
                     Get-ResponseHeader $response $script:Header | Should -Be $Failure -Because "failure $i of $($script:TripFailures) is an admitted call"
@@ -236,7 +235,7 @@ Describe "WAF admission gates" {
         }
 
         BeforeEach {
-            Wait-HealthyLegs
+            Start-LegContainersAndWaitHealthy
         }
 
         AfterAll {
@@ -266,7 +265,7 @@ Describe "WAF admission gates" {
             $crs.StatusCode | Should -Be 403
             Get-ResponseHeader $crs $script:Header | Should -Be "a=ban,r=modsec,lapi=ok,ratelimit=ok,appsec=failure,modsec=blocked"
 
-            Assert-FailureThenBackoff -Used 1 `
+            Assert-FailureThenBackoff -SpentFailures 1 `
                 -Failure "a=pass,lapi=ok,ratelimit=ok,appsec=failure,modsec=ok" `
                 -Backoff "a=pass,lapi=ok,ratelimit=ok,appsec=backoff,modsec=ok"
         }
@@ -274,7 +273,7 @@ Describe "WAF admission gates" {
         It "Should report a ModSec outage as failure and then backoff" {
             Stop-Container $script:ModsecContainer
 
-            Assert-FailureThenBackoff -Used 0 `
+            Assert-FailureThenBackoff -SpentFailures 0 `
                 -Failure "a=pass,lapi=ok,ratelimit=ok,appsec=ok,modsec=failure" `
                 -Backoff "a=pass,lapi=ok,ratelimit=ok,appsec=ok,modsec=backoff"
         }
