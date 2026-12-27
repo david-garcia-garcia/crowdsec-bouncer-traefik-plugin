@@ -86,7 +86,7 @@ docker logs waf 2>&1 | grep -E "ModSecurity: |Coraza: "
 ```
 
 ```text
-[...] [security2:error] [...] [client 172.18.0.1] ModSecurity: Access denied with code 403 (phase 2). Operator GE matched 5 at TX:blocking_inbound_anomaly_score. [file "/etc/modsecurity.d/owasp-crs/rules/REQUEST-949-BLOCKING-EVALUATION.conf"] [line "233"] [id "949110"] [msg "Inbound Anomaly Score Exceeded (Total Score: 5)"] [...] [uri "/x"] [unique_id "..."]
+[...] [security2:error] [...] [client 172.18.0.1:0]  ModSecurity: Access denied with code 403 (phase 2). Operator GE matched 5 at TX:blocking_inbound_anomaly_score. [file "/etc/modsecurity.d/owasp-crs/rules/REQUEST-949-BLOCKING-EVALUATION.conf"] [line "233"] [id "949110"] [msg "Inbound Anomaly Score Exceeded (Total Score: 5)"] [...] [uri "/x"] [unique_id "..."]
 ```
 
 The nginx sidecar writes the same facts in another format:

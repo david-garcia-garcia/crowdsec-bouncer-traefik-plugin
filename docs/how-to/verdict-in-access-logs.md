@@ -50,7 +50,7 @@ a=ban,r=appsec-failure
 | `a=ban,r=appsec` | Blocked by AppSec. |
 | `a=ban,r=appsec-challenge-empty` | AppSec asked for a bot challenge but sent no page, so a ban was served instead. |
 | `a=ban,r=appsec-action-empty` | AppSec returned an action this plugin cannot show (for example a custom `SetRemediation("tarpit")`) and sent no page, so a ban was served instead. |
-| `a=ban,r=appsec-failure` | AppSec was unreachable, and the failure action is `ban`. |
+| `a=ban,r=appsec-failure` | AppSec was unreachable, and the failure action is `ban`; or AppSec answered 403 without an action the plugin can read, whatever the failure action. |
 | `a=ban,r=appsec-backoff` | AppSec kept failing, so the backoff gate did not call it, and the backoff action is `ban`. |
 | `a=ban,r=modsec` | Blocked by the ModSecurity CRS sidecar. The visitor got the sidecar's response. |
 | `a=ban,r=modsec-failure` | The ModSecurity sidecar gave no verdict, and the failure action is `ban`. |
@@ -76,7 +76,7 @@ a=ban,r=appsec-failure
 | `a=captcha,r=appsec` | AppSec asked for a captcha, and this router served its own captcha page. |
 | `a=captcha,r=challenge` | AppSec served a bot-detection challenge. |
 | `a=captcha,r=solved` | The visitor just solved the captcha and is being redirected back. |
-| `a=error,r=client-disconnected` | The client disconnected while AppSec or ModSec was reading the request body. Answered HTTP 499 `Client Closed Request`. Not a ban. |
+| `a=error,r=client-disconnected` | The client disconnected while the plugin read the request body for AppSec or ModSec, or before the WAF answered, waiting for a connection included. Answered HTTP 499 `Client Closed Request`. Not a ban. |
 | `a=error,r=server-read-timeout` | The entry point [`readTimeout`](https://doc.traefik.io/traefik/reference/install-configuration/entrypoints/) cut the upload while AppSec or ModSec was reading the request body. Answered HTTP 499 `Client Closed Request` on HTTP/1.1 and HTTP 400 `Bad Request` on HTTP/2. Not a ban. |
 | `a=error,r=client-body-read` | The request body could not be read whole for AppSec or ModSec while the client was still connected (for example malformed chunked encoding). Answered HTTP 400 `Bad Request`. Not a ban. |
 | `a=error,r=body-read-timeout` | A request body without `Content-Length` did not arrive within `appsecBodyReadTimeout` or `modsecBodyReadTimeout`. Answered HTTP 400 `Bad Request` whatever the failure action. Not a ban. A gRPC stream or another body that never ends gets this: see [Run streaming request bodies through the WAF legs](streaming-request-bodies.md). |

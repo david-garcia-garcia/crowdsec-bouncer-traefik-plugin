@@ -13,6 +13,8 @@ The plugin reports what it did back to CrowdSec through LAPI's usage-metrics end
 
 Requests from `bouncerClientTrustedIps` are not counted. A router without a LAPI connection (AppSec only, for example) reports nothing.
 
+In `alone` mode there is no LAPI: the reports go to the CrowdSec Central API, and there is no local `cscli` to read them with. Set `lapiMetricsUpdateIntervalSeconds: 0` to turn them off.
+
 You can read these with `cscli metrics show bouncers`, and the CrowdSec Console shows them per origin ([screenshots](../introduction.md#what-it-looks-like)).
 
 To see why a single request was blocked, use the [verdict header](verdict-in-access-logs.md).

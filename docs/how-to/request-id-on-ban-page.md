@@ -19,7 +19,7 @@ The ban template can also use:
 - `{{ .Domain }}` — the requested host
 - `{{ .RemediationReason }}` — `LAPI`, `APPSEC`, `MODSEC`, `RATE_LIMIT`, or `TECHNICAL_ISSUE`. `LAPI` also covers a `ban` action rule. `TECHNICAL_ISSUE` is a decision list that could not be refreshed or a LAPI Redis cache that could not be read. `MODSEC` is a ban because the sidecar gave no verdict: a request that ModSecurity itself blocks shows the sidecar's page, not this one.
 
-A sample page is in [examples/custom-ban-page](../../examples/custom-ban-page/README.md). Without `bouncerBanFilePath`, a ban is just the status code with an empty body. The same happens when the file cannot be read or does not parse: the plugin logs `crowdsec bouncer ban template unavailable` at ERROR at startup and serves the status code alone.
+The [`ban.html`](../../ban.html) at the root of the repository is a page to start from. [examples/custom-ban-page](../../examples/custom-ban-page/README.md) shows how to mount one; its page is static and prints none of these fields. Without `bouncerBanFilePath`, a ban is just the status code with an empty body. The same happens when the file cannot be read or does not parse: the plugin logs `crowdsec bouncer ban template unavailable` at ERROR at startup and serves the status code alone.
 
 ## Find the same request in access logs and in CrowdSec AppSec
 

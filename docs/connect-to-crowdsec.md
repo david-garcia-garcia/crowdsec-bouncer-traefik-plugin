@@ -75,6 +75,6 @@ CrowdSec must be listening on HTTPS. See the [tls-auth example](../examples/tls-
 
 ## Use HTTPS to communicate with AppSec
 
-Set `appsecScheme` to `https` (if left empty, it follows `lapiScheme`). AppSec uses its own `appsecTls…` settings, with the same three options as LAPI: system trust store, a private CA in `appsecTlsCertificateAuthority`, or `appsecTlsInsecureVerify: true`. The `lapiTls…` settings are not reused: with a private CA, set it for both.
+Set `appsecScheme` to `https` (if left empty, it follows `lapiScheme`, or is `https` when `lapiMode` is `alone`). AppSec uses its own `appsecTls…` settings, with the same three options as LAPI: system trust store, a private CA in `appsecTlsCertificateAuthority`, or `appsecTlsInsecureVerify: true`. The `lapiTls…` settings are not reused: with a private CA, set it for both.
 
 To present a client certificate, set `appsecTlsClientCertificate` and `appsecTlsClientKey` (or their `File` variants). CrowdSec must be configured to accept it.

@@ -72,7 +72,7 @@ Equivalent to
 make run_local
 ```
 
-The protected routes are `/foo`, `/bar`, `/bar2` and `/bar3` on <http://localhost:8000>. They answer 403 until CrowdSec has started and the plugin has downloaded the decisions. After changing the code, restart Traefik to load it: `make restart_local`.
+The protected routes are `/foo`, `/bar`, `/bar2` and `/bar3` on <http://localhost:8000>. If CrowdSec is not ready at the first download, `/foo` and `/bar` answer 403 until a later one succeeds. `/bar2` and `/bar3` let requests through meanwhile, because their middleware sets `lapiUpdateMaxFailure: -1`. After changing the code, restart Traefik to load it: `make restart_local`.
 
 ## Documentation site
 

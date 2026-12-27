@@ -44,6 +44,6 @@ docker compose -f examples/appsec-enabled/docker-compose.yml down -v
 
 ## Bot detection
 
-CrowdSec 1.8 bot detection uses the same `appsecEnabled` / `appsecHost` labels, with no extra plugin key. This example runs CrowdSec 1.7.8, so change the image first. Install `crowdsecurity/appsec-bot-challenge` on the engine and list `crowdsecurity/appsec-bot-*` in the AppSec acquisition.
+CrowdSec 1.8 bot detection uses the same `appsecEnabled` / `appsecHost` labels, with no extra plugin key. Install `crowdsecurity/appsec-bot-challenge` on the engine and list `crowdsecurity/appsec-bot-*` in the AppSec acquisition.
 
 The challenge page calls URLs under `/crowdsec-internal/challenge/`, which the `/foo` router does not cover. Add a router for ``PathPrefix(`/crowdsec-internal/challenge`)`` with the same middleware. It can use the whoami service: the plugin never forwards that prefix to it. See [AppSec](../../docs/appsec.md).

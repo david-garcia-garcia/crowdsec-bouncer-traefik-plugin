@@ -17,7 +17,7 @@ On each request the middleware runs these steps in order. The first step that an
 2. **`ban` action rule.** A matching [`bouncerActionRules`](configuration.md#bounceractionrules) row with `ban` answers here, before CrowdSec is asked.
 3. **LAPI decision.** A ban or captcha decision for the client IP, a range that contains it, or a mapped header scope.
 4. **Rate limit.** The buckets of the [rate limit](rate-limit.md). A client that step 3 already banned or challenged is not counted.
-5. **AppSec, then the captcha of a `captcha` action rule.** With a `captcha` rule, AppSec is asked first; when it lets the request through, the client gets the captcha page, or goes on if it already solved one.
+5. **AppSec, then the captcha of a `captcha` action rule.** With a `captcha` rule, AppSec is asked first; when it lets the request through, the client gets the captcha page, or goes on if it already solved one. The rule's captcha replaces a captcha or a challenge that AppSec asks for; an AppSec ban still applies.
 6. **ModSecurity sidecar.** See [ModSecurity (OWASP CRS)](modsecurity.md).
 7. **Your application.**
 
@@ -58,10 +58,10 @@ For the ban page, mount [`ban.html`](../ban.html) in the Traefik container and s
 
 AppSec and ModSec read the request body, once between them; the rate limit only peeks at it:
 
-- **AppSec** reads the body of POST, PUT, PATCH and DELETE requests and sends at most [`appsecBodyLimit`](configuration.md#appsecbodylimit) bytes of it (10 MB by default).
+- **AppSec** reads the body of POST, PUT, PATCH and DELETE requests holds at most [`appsecBodyLimit`](configuration.md#appsecbodylimit) bytes of it in memory (10 MB by default), and sends those.
 - **ModSec** holds the whole body in memory up to [`modsecBodyLimit`](configuration.md#modsecbodylimit) (8 MiB by default) and answers HTTP 413 above it. When AppSec already read the whole body, ModSec reuses those bytes.
-- **The rate limit** looks at the first 64 KiB of a body only to recognise a posted captcha form, and only when it may answer with a captcha (see [Rate limit](rate-limit.md)).
+- **The rate limit** looks at the first 64 KiB of a body only to recognise a posted captcha form, and only when it may answer with a captcha (see [Rate limit](rate-limit.md)). The request waits until that part has arrived or the body ends; no plugin timeout applies, only the entry point `readTimeout`.
 
-Your application receives the same bytes, whole, whatever the limits, also when it starts its response before it has read the whole body (measured over HTTP/1.1 and HTTP/2, not HTTP/3). A client that disconnects while its body is read gets HTTP 499 and the verdict header `a=error,r=client-disconnected`. An upload cut by the entry point `readTimeout` gets `a=error,r=server-read-timeout`, with HTTP 499 on HTTP/1.1 (what Traefik usually answers without the plugin) and HTTP 400 on HTTP/2. A body that cannot be read for another reason gets HTTP 400 and `a=error,r=client-body-read`. None is a ban, and none applies a failure action.
+Your application receives the same bytes, whole, whatever the limits, also when it starts its response before it has read the whole body (measured over HTTP/1.1 and HTTP/2, not HTTP/3). A client that disconnects while its body is read, or before the WAF has answered, gets HTTP 499 and the verdict header `a=error,r=client-disconnected`. An upload cut by the entry point `readTimeout` gets `a=error,r=server-read-timeout`, with HTTP 499 on HTTP/1.1 (what Traefik usually answers without the plugin) and HTTP 400 on HTTP/2. A body that cannot be read for another reason gets HTTP 400 and `a=error,r=client-body-read`. None is a ban, and none applies a failure action.
 
 A body without `Content-Length` (HTTP/1.1 chunked, or HTTP/2 and HTTP/3 without the header) is read like any other, so leaving out `Content-Length` does not skip inspection on either WAF. Each WAF reads it under its own total deadline, [`appsecBodyReadTimeout`](configuration.md#appsecbodyreadtimeout) and [`modsecBodyReadTimeout`](configuration.md#modsecbodyreadtimeout) (`30s` by default). A body that does not arrive in time gets HTTP 400 and `a=error,r=body-read-timeout`, whatever the failure action says. A body with a `Content-Length` has no plugin deadline; Traefik's entry point `readTimeout` still applies. For gRPC streams and other bodies that never end, see [Run streaming request bodies through the WAF legs](how-to/streaming-request-bodies.md).

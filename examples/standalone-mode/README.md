@@ -39,12 +39,12 @@ docker compose -f examples/standalone-mode/docker-compose.yml up -d
 curl -i http://localhost/foo
 ```
 
-You should get a 200, and the Traefik log contains `crowdsec stream became healthy`:
+You should get a 200, and the Traefik log contains `crowdsec lapi instance started` and no `handleStreamTicker` warning. With `logLevel: DEBUG`, `handleStreamCache:updated` shows how many decisions were loaded (`new`):
 ```bash
 docker logs traefik
 ```
 
-A 403 usually means the blocklist could not be downloaded: by default the plugin bans every request until it has the list (`bouncerLapiFailureAction`). With wrong credentials the log contains `startStream:getToken`. The plugin tries again after 60 seconds. Once loaded, the list is refreshed every 2 hours.
+A 403 usually means the blocklist could not be downloaded: after a failed first download, the plugin bans every client without a known decision (`bouncerLapiFailureAction`). While the first download is running, requests pass. With wrong credentials the log contains `startStream:getToken`. The plugin tries again after 60 seconds. Once loaded, the list is refreshed every 2 hours.
 
 #### Stop it
 

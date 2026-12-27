@@ -36,6 +36,8 @@ The two keys and `captchaGateSecret` are required: with an empty one the middlew
 The captcha HTML file must be present in the Traefik container (bind mounted or added during a custom build).  
 It is not directly accessible from Traefik even when importing the plugin, so [download](https://raw.githubusercontent.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/master/captcha.html) it locally to expose it to Traefik.
 
+The `captcha.html` in this directory, which the `docker-compose.yml` mounts, is a simpler page: it shows no failure codes and does not work with a reCAPTCHA Enterprise `score` key. Use the downloaded one for a real site.
+
 ```yaml 
   ...
   traefik:

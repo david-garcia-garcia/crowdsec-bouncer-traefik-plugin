@@ -36,7 +36,7 @@ curl -D - -H "X-Crowdsec-Decision: c" https://app.example/
 | Value | What you get |
 | ----- | ------------ |
 | `b` | Ban immediately, with status `bouncerRemediationStatusCode` (default 403). CrowdSec is not consulted. |
-| `c` | A captcha, unless CrowdSec bans the client anyway (a ban always wins). Use `action: [captcha, bypass]` to skip the CrowdSec checks and always get the captcha. |
+| `c` | A captcha, unless an earlier check answers first (a CrowdSec decision, the rate limit, or an AppSec ban) or this browser already solved one. Use `action: [captcha, bypass]` to skip the CrowdSec checks; the rate limit still runs. |
 | anything else | No rule matches; the request is checked normally. |
 
 If `c` returns a ban (`a=ban,r=captcha-downgrade` in the verdict header) instead of the captcha page, check the startup log for `crowdsec captcha template unavailable`. At ERROR (`reason` `unloadable`), `captchaFilePath` names a file the plugin cannot read or parse; at WARN (`reason` `empty`), it is set to an empty value. If the log shows `crowdsec bouncer captcha unsubscribed` at each attempt instead, this router has no captcha: set `captchaEnabled: true`, or `captchaInstanceName` to reuse the captcha of another middleware. Likewise, a ban with an empty body while `bouncerBanFilePath` is set comes with `crowdsec bouncer ban template unavailable` at ERROR.
