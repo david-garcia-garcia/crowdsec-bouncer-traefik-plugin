@@ -68,7 +68,7 @@ A read failure that wraps `os.ErrDeadlineExceeded` (the server read timeout) SHA
 - **THEN** `ReadBody` returns `ErrBodyReadTimeout`, not `ErrClientDisconnected`
 
 ### Requirement: The WAF copy omits a static hop-by-hop list
-Both legs SHALL build the WAF copy with `wafhop.CopyRequestHeaders`, omitting `Connection`, `Keep-Alive`, `Proxy-Authenticate`, `Proxy-Authorization`, `Proxy-Connection`, `TE`, `Trailer`, `Transfer-Encoding`, `Upgrade`, `Expect`, and the client `Content-Length`. `Trailers` is an ordinary header and MUST be copied. Names the client lists in its own `Connection` header MUST still be copied, and the list MUST NOT be a pattern, so a client cannot hide a header from the WAF. The AppSec verdict relay and the ModSec copied block SHALL use `wafhop.IsHopByHopHeader` for the same list.
+Both legs SHALL build the WAF copy with `wafhop.CopyEndToEndHeaders`, omitting `Connection`, `Keep-Alive`, `Proxy-Authenticate`, `Proxy-Authorization`, `Proxy-Connection`, `TE`, `Trailer`, `Transfer-Encoding`, `Upgrade`, and the client `Content-Length`. `Trailers` and `Expect` MUST be copied: Traefik forwards both to the application, and whether to block them is the WAF's decision. Names the client lists in its own `Connection` header MUST still be copied, and the list MUST NOT be a pattern, so a client cannot hide a header from the WAF. The AppSec verdict relay and the ModSec copied block SHALL use `wafhop.IsHopByHopHeader` for the same list.
 
 #### Scenario: Connection cannot hide Cookie
 - **WHEN** the client sends `Connection: Cookie` and a `Cookie` header

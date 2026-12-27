@@ -252,9 +252,9 @@ func (c *Client) newAppsecForwardRequest(req clientrequest.Request, transactionI
 	if err != nil {
 		return nil, err
 	}
-	// Omit hop-by-hop headers (Transfer-Encoding among them), Expect, and the client Content-Length;
+	// Omit hop-by-hop headers (Transfer-Encoding among them) and the client Content-Length;
 	// the length is rebuilt below from the bytes actually forwarded.
-	wafhop.CopyRequestHeaders(appsecReq.Header, req.Header)
+	wafhop.CopyEndToEndHeaders(appsecReq.Header, req.Header, "Content-Length")
 	// Only the AppSec headers set below reach the listener; a client cannot choose any of them.
 	DropClientAppsecHeaders(appsecReq.Header)
 	// POST is the only outbound method that carries bytes; a bodyless GET gets no length header.

@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/admission"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/wafhop"
@@ -35,10 +37,15 @@ func getRequest(target string) *http.Request {
 	return httptest.NewRequest(http.MethodGet, target, nil)
 }
 
+// inbound wraps req as the bouncer does before it calls Inspect.
+func inbound(req *http.Request) clientrequest.Request {
+	return clientrequest.New(req, "192.0.2.1", nil)
+}
+
 // mustAllow fails unless Inspect answered allow (nil response, nil error).
 func mustAllow(t *testing.T, client *Client, req *http.Request) {
 	t.Helper()
-	resp, err := client.Inspect(req, nil)
+	resp, err := client.Inspect(inbound(req), nil)
 	if err != nil || resp != nil {
 		t.Fatalf("want allow, got resp=%v err=%v", resp, err)
 	}
@@ -47,7 +54,7 @@ func mustAllow(t *testing.T, client *Client, req *http.Request) {
 // mustBlock fails unless Inspect answered a block, and returns the client response WriteBlock wrote.
 func mustBlock(t *testing.T, client *Client, req *http.Request) *httptest.ResponseRecorder {
 	t.Helper()
-	resp, err := client.Inspect(req, nil)
+	resp, err := client.Inspect(inbound(req), nil)
 	if err != nil || resp == nil {
 		t.Fatalf("want block, got resp=%v err=%v", resp, err)
 	}
@@ -60,9 +67,80 @@ func mustBlock(t *testing.T, client *Client, req *http.Request) *httptest.Respon
 // mustFail fails unless Inspect answered nil with an error matching want.
 func mustFail(t *testing.T, client *Client, req *http.Request, want error) {
 	t.Helper()
-	resp, err := client.Inspect(req, nil)
+	resp, err := client.Inspect(inbound(req), nil)
 	if resp != nil || !errors.Is(err, want) {
 		t.Fatalf("want %v, got resp=%v err=%v", want, resp, err)
+	}
+}
+
+func TestInspect_sidecarGetsOriginFormURI(t *testing.T) {
+	var got string
+	sidecar := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		got = r.RequestURI
+	}))
+	defer sidecar.Close()
+	client := newTestClient(t, testModsecConfig(sidecar.URL))
+	for target, want := range map[string]string{
+		"/a%2Fb?q=%20x":          "/a%2Fb?q=%20x",
+		"http://h.example/a?q=1": "/a?q=1",
+		"http://h.example":       "/",
+		"x:y?q=1":                "/?q=1",
+	} {
+		requestURL, err := url.ParseRequestURI(target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := getRequest("http://example.com/")
+		req.URL = requestURL
+		got = ""
+		mustAllow(t, client, req)
+		if got != want {
+			t.Errorf("target %q reached the sidecar as %q, want %q", target, got, want)
+		}
+	}
+}
+
+// TestAppendRequestURI covers what the visitor can put in the URL: it changes the path and the query, never the
+// host, and the sidecar gets the same URI as AppSec (OriginFormURI).
+func TestAppendRequestURI(t *testing.T) {
+	visitorURLs := []struct {
+		name string
+		url  url.URL
+		want string
+	}{
+		{"path and query", url.URL{Path: "/a", RawQuery: "q=1"}, "/a?q=1"},
+		{"empty path", url.URL{}, "/"},
+		{"absolute form", url.URL{Scheme: "http", Host: "other", Path: "/a"}, "/a"},
+		{"opaque", url.URL{Scheme: "x", Opaque: "@other/x", RawQuery: "q=1"}, "/?q=1"},
+		{"encoded slash", url.URL{Path: "/a/b", RawPath: "/a%2Fb"}, "/a%2Fb"},
+		{"raw path that does not match the path", url.URL{Path: "/a b", RawPath: "/other"}, "/a%20b"},
+		{"dot segments", url.URL{Path: "/a/../../etc/./passwd"}, "/a/../../etc/./passwd"},
+		{"double slash", url.URL{Path: "//other/x"}, "//other/x"},
+		{"question marks", url.URL{Path: "/a?b", RawQuery: "c?d"}, "/a%3Fb?c?d"},
+		{"at sign without a leading slash", url.URL{Path: "@other/x"}, "/@other/x"},
+		{"port digits without a leading slash", url.URL{Path: "80/x"}, "/80/x"},
+		{"encoded slash without a leading slash", url.URL{Path: "/x", RawPath: "%2Fx"}, "/%2Fx"},
+		{"asterisk", url.URL{Path: "*"}, "/*"},
+	}
+	for _, prefix := range []string{"", "/inspect", "/in%2Fspect"} {
+		for _, tt := range visitorURLs {
+			t.Run(prefix+" "+tt.name, func(t *testing.T) {
+				sidecarURL, err := url.Parse("http://waf:8080" + prefix)
+				if err != nil {
+					t.Fatal(err)
+				}
+				appendRequestURI(sidecarURL, &tt.url)
+				if sidecarURL.Scheme != "http" || sidecarURL.Host != "waf:8080" || sidecarURL.User != nil {
+					t.Fatalf("the visitor changed the sidecar address: %q", sidecarURL)
+				}
+				if got := sidecarURL.RequestURI(); got != prefix+tt.want {
+					t.Fatalf("got %q, want %q", got, prefix+tt.want)
+				}
+				if appsecURI := inbound(&http.Request{URL: &tt.url}).OriginFormURI(); appsecURI != tt.want {
+					t.Fatalf("AppSec gets %q, the sidecar gets %q", appsecURI, tt.want)
+				}
+			})
+		}
 	}
 }
 
@@ -215,7 +293,7 @@ func TestInspect_inboundCancelIsClientDisconnected(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() {
-		_, err := client.Inspect(getRequest("http://example.com/").WithContext(ctx), nil)
+		_, err := client.Inspect(inbound(getRequest("http://example.com/").WithContext(ctx)), nil)
 		done <- err
 	}()
 	<-started
@@ -284,7 +362,7 @@ func TestInspect_inboundCancelDoesNotTripGate(t *testing.T) {
 		ctx, cancel := context.WithCancel(context.Background())
 		done := make(chan error, 1)
 		go func() {
-			_, err := client.Inspect(getRequest("http://example.com/").WithContext(ctx), nil)
+			_, err := client.Inspect(inbound(getRequest("http://example.com/").WithContext(ctx)), nil)
 			done <- err
 		}()
 		<-started
@@ -462,10 +540,8 @@ func TestInspect_sidecarCopyOmitsHopByHop(t *testing.T) {
 	req.Header.Set("Connection", "Upgrade")
 	req.Header.Set("Upgrade", "websocket")
 	req.Header.Set("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ==")
-	req.Header.Set("Expect", "100-continue")
-	req.Header.Set("Trailers", "a")
 	mustAllow(t, client, req)
-	if seen.Get("Upgrade") != "" || seen.Get("Expect") != "" || seen.Get("Sec-WebSocket-Key") == "" || seen.Get("Trailers") != "a" {
+	if seen.Get("Upgrade") != "" || seen.Get("Sec-WebSocket-Key") == "" {
 		t.Fatalf("sidecar headers=%v", seen)
 	}
 	if req.Header.Get("Upgrade") != "websocket" {
@@ -533,7 +609,7 @@ func TestInspect_probeOutlivesItsClient(t *testing.T) {
 	cfg.ModsecQueueEnabled = true
 	client := newTestClient(t, cfg)
 	inspect := func(ctx context.Context) error {
-		_, err := client.Inspect(getRequest("http://example.com/").WithContext(ctx), nil)
+		_, err := client.Inspect(inbound(getRequest("http://example.com/").WithContext(ctx)), nil)
 		return err
 	}
 	for range admission.TripFailures {

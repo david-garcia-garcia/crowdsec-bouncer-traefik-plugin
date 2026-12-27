@@ -3,8 +3,8 @@
 ## Language
 
 **Inspect copy**:
-The sidecar HTTP request this plugin builds from the inbound request: same method and `RequestURI`, `Host` set to inbound `req.Host`, headers as Traefik left them minus the shared hop-by-hop list, `Expect`, and `Content-Length` (`wafhop.CopyRequestHeaders`), and the buffered body (with or without a client `Content-Length`) with a `Content-Length` rebuilt from the forwarded bytes. Not an AppSec JSON forward.
-_Avoid_: `X-Crowdsec-Appsec-*`, setting `X-Real-IP`, appending `RemoteAddr` to `X-Forwarded-For`
+The sidecar HTTP request this plugin builds from the inbound request: same method, scheme, host and port of `modsecUrl`, the path and the query of `req.URL` after the path of `modsecUrl` (`appendRequestURI` sets the URL fields, adds a missing leading slash and does not clean the path; the result equals `clientrequest.Request.OriginFormURI`, which AppSec gets), `Host` set to inbound `req.Host`, headers as Traefik left them minus the shared hop-by-hop list and `Content-Length` (`wafhop.CopyEndToEndHeaders`), and the buffered body (with or without a client `Content-Length`) with a `Content-Length` rebuilt from the forwarded bytes. Not an AppSec JSON forward.
+_Avoid_: joining `modsecUrl` and the URI as text (the URI could change the host), `URL.JoinPath` (it removes `../`, which CRS has to see), `URL.RequestURI()`, `X-Crowdsec-Appsec-*`, setting `X-Real-IP`, appending `RemoteAddr` to `X-Forwarded-For`
 
 **Copied block**:
 Sidecar HTTP 3xx or 4xx copied to the client by `modsecurity.WriteBlock` (end-to-end headers except `Server`, status, body). `Cache-Control` defaults to `no-cache, no-store`; a sidecar `Cache-Control` replaces it. `next` is not called. Not a WAF failure.
@@ -36,12 +36,12 @@ _Avoid_: `bouncerModsecFailMode`, `open`/`close`, an empty 502
 - Unreachable sidecar and sidecar 5xx log ERROR `crowdsec modsec sidecar unavailable` (`modsecurity.MsgUnavailable`) through `logger.Debounced` for 5 seconds, with `host` and `reason` (`unreachable` plus the transport error in `error`, or `status` plus `statusCode`). Keep that debounce: with `modsecUnhealthyBackOffPeriodSecs` `0` there is no gate, and nothing else bounds the line. The logged `error` is `transportCause(err)`, the `*url.Error` cause without the URL, because the sidecar URL carries the visitor's path and query. A Gate `Admit` error logs ERROR `fail to admit ModSec request` with `error`, like AppSec.
 - When the Client holds a Gate, `Admit` after the body is read and before the sidecar hop. A denied admission returns `ErrGateSkip`: no Record, no sidecar call, no failure action. A usable inspect (2xx or copied 3xx/4xx) Records success. Transport error or sidecar 5xx Records failure.
 - A client that leaves ends the sidecar call only while it waits for a connection with `modsecQueueEnabled` (`core_plugin_wafhop_shared-request.md`). An inbound cancel (`wafhop.IsInboundCanceled`) before the hop or in that wait, or a hop that fails after the cancel, returns `wafhop.ErrClientDisconnected`: HTTP 499, no Record, no failure action, no `next`.
-- Set sidecar request `Host` to inbound `req.Host`. Copy Traefik headers with `wafhop.CopyRequestHeaders` (names the client lists in `Connection` are still copied). Do not set `X-Real-IP`. Do not append `RemoteAddr` to `X-Forwarded-For`. Plugin remediations and logs keep using `pkg/ip.GetRemoteIP` then `clientrequest.New`. Sidecar `REMOTE_ADDR` stays the Traefik-to-sidecar hop unless the CRS image sets `REMOTEIP_*` / `REAL_IP_*`.
+- Set sidecar request `Host` to inbound `req.Host`. Copy Traefik headers with `wafhop.CopyEndToEndHeaders` (names the client lists in `Connection` are still copied). Do not set `X-Real-IP`. Do not append `RemoteAddr` to `X-Forwarded-For`. Plugin remediations and logs keep using `pkg/ip.GetRemoteIP` then `clientrequest.New`. Sidecar `REMOTE_ADDR` stays the Traefik-to-sidecar hop unless the CRS image sets `REMOTEIP_*` / `REAL_IP_*`.
 
 ## Pattern snippet
 
 ```go
-blocked, err := client.Inspect(req.Request, http.NewResponseController(rw))
+blocked, err := client.Inspect(req, http.NewResponseController(rw))
 switch {
 case err == nil && blocked == nil:
 	return false

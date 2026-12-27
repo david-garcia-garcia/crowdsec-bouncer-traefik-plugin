@@ -10,6 +10,7 @@ BeforeAll {
     $script:TraefikUrl = "http://localhost:8000"
     $script:ClientIP = "172.19.0.50"
     $script:Sidecar = "waf-modsec-test"
+    $script:Bystander = "bystander-test"
     $script:Header = "X-Crowdsec-Remediation"
 
     $result = Wait-ForCondition -Description "ModSec allow route" -TimeoutSeconds 90 -RetryIntervalSeconds 3 -Condition {
@@ -92,11 +93,12 @@ Describe "CrowdSec Bouncer ModSec CRS sidecar" {
             $wait.Success | Should -Be $true -Because "the body must reach CRS; rule ids logged: $($script:Rules -join ',')"
         }
 
-        It "Should let a clean upload with Expect: 100-continue through" {
+        It "Should leave the decision on Expect: 100-continue to CRS" {
             $response = Test-HttpRequest -Endpoint "/modsec-allow/expect" -IP $script:ClientIP -TraefikUrl $script:TraefikUrl `
                 -Method POST -Body "a=1" `
                 -ExtraHeaders @{ "Content-Type" = "application/x-www-form-urlencoded"; "Expect" = "100-continue" }
-            $response.StatusCode | Should -Be 200 -Because "Expect must not reach CRS, which blocks it with rule 920450"
+            $response.StatusCode | Should -Be 403 -Because "the origin receives Expect, so CRS must see it and apply rule 920450"
+            Get-ResponseHeader $response $script:Header | Should -Be "a=ban,r=modsec"
         }
 
         It "Should block a CRS payload in the <Name> header" -ForEach @(
@@ -184,6 +186,52 @@ Describe "CrowdSec Bouncer ModSec CRS sidecar" {
             $response = Test-HttpRequest -Endpoint "/modsec-crs/?test=../etc" -IP $script:ClientIP -TraefikUrl $script:TraefikUrl `
                 -MaximumRedirection 0 -ExtraHeaders @{ "Upgrade" = "websocket" }
             $response.StatusCode | Should -Be 403 -Because "a lone Upgrade header must still be CRS-inspected"
+        }
+    }
+
+    # The sidecar URL is modsecUrl followed by the request URI. A URI that does not start with a slash can
+    # turn modsecUrl into credentials and name another host: http://waf:8080@bystander/x. No route names the
+    # bystander service, so one line in its access log means the plugin called a host the client chose.
+    Context "Only modsecUrl is called" -Tag "modsec" {
+        It "Should see a request to the bystander in its log" {
+            # Without this, the checks below would also pass with a bystander that is down or does not log.
+            $since = Get-LogSince
+            $marker = "control-$(Get-Random)"
+            docker exec traefik-test wget -q -O /dev/null "http://bystander/$marker" 2>&1 | Out-Null
+            $wait = Wait-ForCondition -Description "control request in the bystander log" -TimeoutSeconds 10 -Silent -Condition {
+                return (@(Get-ContainerLogLines -Container $script:Bystander -Since $since -Contains @($marker)).Count -gt 0)
+            }
+            $wait.Success | Should -Be $true -Because "Traefik reaches the bystander by name, and nginx logs every request"
+        }
+
+        It "Should inspect a path that a rewrite left without a leading slash, on its own sidecar" {
+            $ordinary = Test-HttpRequest -Endpoint "/modsec-rewrite/ok" -IP $script:ClientIP -TraefikUrl $script:TraefikUrl
+            $ordinary.StatusCode | Should -Be 200 -Because "the rewrite serves ordinary paths"
+
+            $since = Get-LogSince
+            $marker = "rewritten-$(Get-Random)"
+            $response = Invoke-RawHttpGet -RequestTarget "/modsec-rewrite@bystander/$($marker)?test=../etc" -IP $script:ClientIP
+            Start-Sleep -Seconds 1
+            @(Get-ContainerLogLines -Container $script:Bystander -Since $since -Contains @($marker)) | Should -BeNullOrEmpty -Because "the client must not choose the host the plugin calls"
+            $response.StatusCode | Should -Be 403
+            $response.Headers[$script:Header] | Should -Be "a=ban,r=modsec"
+            $wait = Wait-ForCondition -Description "CRS rule 930110 in the sidecar log" -TimeoutSeconds 10 -Silent -Condition {
+                $script:Rules = Get-CrsRuleIds -Since $since -Uri "/@bystander/$marker"
+                return ($script:Rules -contains "930110")
+            }
+            $wait.Success | Should -Be $true -Because "the configured sidecar inspects the request; rule ids logged: $($script:Rules -join ',')"
+        }
+
+        It "Should not call the bystander for an opaque request target" {
+            # Traefik answers these 400 at the entry point. The plugin relies on that check and has none of its own.
+            $since = Get-LogSince
+            $marker = "opaque-$(Get-Random)"
+            foreach ($target in @("x:@bystander/$marker", "http:@bystander/$marker", "x:@bystander:80/$marker")) {
+                $response = Invoke-RawHttpGet -RequestTarget $target -IP $script:ClientIP
+                $response.StatusCode | Should -Be 400 -Because "target $target is not a valid request target"
+            }
+            Start-Sleep -Seconds 1
+            @(Get-ContainerLogLines -Container $script:Bystander -Since $since -Contains @($marker)) | Should -BeNullOrEmpty
         }
     }
 
