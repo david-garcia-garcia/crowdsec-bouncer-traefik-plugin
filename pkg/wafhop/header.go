@@ -7,15 +7,23 @@ import (
 
 // IsHopByHopHeader reports a connection-scoped header (RFC 9110 section 7.6.1) that no WAF hop
 // forwards or relays. The list is static on purpose: a pattern such as every Proxy-* name would let a
-// client hide a header of its own choosing from the WAF.
+// client hide a header of its own choosing from the WAF. "Trailers" is not on it: it is an ordinary header
+// that Traefik forwards to the application, so the WAF must see it too.
 func IsHopByHopHeader(name string) bool {
 	switch http.CanonicalHeaderKey(name) {
 	case "Connection", "Keep-Alive", "Proxy-Authenticate", "Proxy-Authorization", "Proxy-Connection",
-		"Te", "Trailer", "Trailers", "Transfer-Encoding", "Upgrade":
+		"Te", "Trailer", "Transfer-Encoding", "Upgrade":
 		return true
 	default:
 		return false
 	}
+}
+
+// CopyRequestHeaders fills a WAF copy with the client headers: CopyEndToEndHeaders minus Content-Length, which
+// the leg rebuilds from the bytes it forwards, and Expect. The body is already read when the copy is built, so
+// the 100-continue exchange is over, and CRS blocks a request that carries Expect (rule 920450).
+func CopyRequestHeaders(dst, src http.Header) {
+	CopyEndToEndHeaders(dst, src, "Content-Length", "Expect")
 }
 
 // CopyEndToEndHeaders appends the headers of src onto dst, except hop-by-hop names and omit (case-insensitive).

@@ -329,7 +329,7 @@ The three flavours load the same file. With Coraza the folder is `/opt/coraza/ow
 
 **Requests with many fields.** The images reject a request with 1000 arguments or more with a 400, which reaches the visitor as a block (rule 200007). Each value of a JSON body counts as one, so a list of a few hundred objects goes over the limit whatever its size in bytes. Raise `MODSEC_ARGUMENTS_LIMIT` (Apache and nginx) or `CORAZA_ARGUMENTS_LIMIT` (Coraza) if your API takes such bodies; CRS checks every argument, so they also take longer.
 
-The CRS version matters more than the flavour. CRS 4.25, which the three examples pin, blocks a request that carries an `Expect` header (rule 920450), which `curl` and some HTTP clients send with larger bodies; CRS 4.3.0 does not. Read the CRS release notes, and watch the log, when you change the image tag.
+The CRS version matters more than the flavour. Read the CRS release notes, and watch the log, when you change the image tag.
 
 The 400 of the first rule reaches the visitor as a block (`a=ban,r=modsec`), like any 4xx from the sidecar. Raise the paranoia level or lower the anomaly threshold only after watching the log for false positives.
 

@@ -18,7 +18,7 @@ func TestIsHopByHopHeader(t *testing.T) {
 		{name: "Proxy-Connection", want: true},
 		{name: "TE", want: true},
 		{name: "Trailer", want: true},
-		{name: "Trailers", want: true},
+		{name: "Trailers", want: false},
 		{name: "Transfer-Encoding", want: true},
 		{name: "Upgrade", want: true},
 		{name: "Content-Type", want: false},
@@ -32,6 +32,23 @@ func TestIsHopByHopHeader(t *testing.T) {
 				t.Errorf("IsHopByHopHeader(%q) = %v, want %v", tt.name, got, tt.want)
 			}
 		})
+	}
+}
+
+// TestCopyRequestHeaders keeps every header the application gets, except the ones the WAF hop replaces.
+func TestCopyRequestHeaders(t *testing.T) {
+	src := http.Header{}
+	src.Set("Content-Length", "10")
+	src.Set("Expect", "100-continue")
+	src.Set("Trailers", "a")
+	src.Set("Upgrade", "websocket")
+	dst := http.Header{}
+	CopyRequestHeaders(dst, src)
+	if len(dst) != 1 || dst.Get("Trailers") != "a" {
+		t.Fatalf("copied headers=%v, want only Trailers", dst)
+	}
+	if src.Get("Expect") != "100-continue" {
+		t.Fatal("the inbound request keeps its Expect header for next")
 	}
 }
 

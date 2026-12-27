@@ -462,8 +462,10 @@ func TestInspect_sidecarCopyOmitsHopByHop(t *testing.T) {
 	req.Header.Set("Connection", "Upgrade")
 	req.Header.Set("Upgrade", "websocket")
 	req.Header.Set("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ==")
+	req.Header.Set("Expect", "100-continue")
+	req.Header.Set("Trailers", "a")
 	mustAllow(t, client, req)
-	if seen.Get("Upgrade") != "" || seen.Get("Sec-WebSocket-Key") == "" {
+	if seen.Get("Upgrade") != "" || seen.Get("Expect") != "" || seen.Get("Sec-WebSocket-Key") == "" || seen.Get("Trailers") != "a" {
 		t.Fatalf("sidecar headers=%v", seen)
 	}
 	if req.Header.Get("Upgrade") != "websocket" {

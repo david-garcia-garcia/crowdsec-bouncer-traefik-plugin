@@ -72,7 +72,7 @@ func (c *Client) Inspect(req *http.Request, ctrl *http.ResponseController) (*htt
 	}
 	// The sidecar sees the end-to-end request. Hop-by-hop headers belong to the client connection,
 	// and Content-Length is rebuilt from the bytes forwarded.
-	wafhop.CopyEndToEndHeaders(proxyReq.Header, req.Header, "Content-Length")
+	wafhop.CopyRequestHeaders(proxyReq.Header, req.Header)
 	proxyReq.Host = req.Host
 
 	resp, err := c.queue.Do(ticket.QueueContext(req.Context()), c.httpClient, proxyReq)

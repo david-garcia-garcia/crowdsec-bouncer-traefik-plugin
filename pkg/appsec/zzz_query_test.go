@@ -311,7 +311,7 @@ func Test_appsecQuery_forwardsBodyOnlyForBodyMethods(t *testing.T) {
 // Test_appsecQuery_stripsHopByHopHeaders proves connection-scoped headers never reach the listener.
 func Test_appsecQuery_stripsHopByHopHeaders(t *testing.T) {
 	hopByHop := []string{
-		"Connection", "Keep-Alive", "Proxy-Authenticate", "Proxy-Authorization",
+		"Connection", "Expect", "Keep-Alive", "Proxy-Authenticate", "Proxy-Authorization",
 		"Te", "Trailer", "Transfer-Encoding", "Upgrade",
 	}
 	capture := &forwardCaptureRoundTripper{}
