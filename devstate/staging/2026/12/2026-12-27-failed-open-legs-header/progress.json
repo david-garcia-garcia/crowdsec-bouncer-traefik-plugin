@@ -40,8 +40,8 @@
     },
     "pullrequest": {
       "work": true,
-      "card": false,
-      "at": null
+      "card": true,
+      "at": "2026-12-27T14:02:42.665Z"
     }
   }
 }
