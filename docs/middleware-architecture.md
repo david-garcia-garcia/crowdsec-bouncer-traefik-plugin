@@ -194,7 +194,7 @@ Settings of a connection live on the middleware that connects. Settings that dec
 | ModSec | `modsecUrl`, timeout, `modsecMaxConnections`, `modsecBodyLimit`, `modsecBodyReadTimeout`, `modsecUnhealthyBackOffPeriodSecs` (and the backoff state), `modsecQueueEnabled` | `bouncerModsecFailureAction`, `bouncerModsecBackOffAction` |
 | Captcha | Provider, keys, template, `captchaGracePeriodSeconds`, `captchaGateSecret`, `captchaGateBindIp`, the siteverify timeout | Whether this router has a captcha at all |
 
-On every router, whatever it connects: `bouncerEnabled`, `bouncerActionRules`, `bouncerClientTrustedIps`, the forwarded-header settings, `bouncerBanFilePath`, `bouncerRemediationStatusCode`, `bouncerRemediationHeadersCustomName`, `bouncerTraceHeadersCustomName`.
+On every router, whatever it connects: `bouncerEnabled`, `bouncerActionRules`, `bouncerClientTrustedIps`, the forwarded-header settings, `bouncerBanFilePath`, `bouncerRemediationStatusCode`, `bouncerRemediationHeadersCustomName`, `bouncerRemediationHeadersLegStates`, `bouncerTraceHeadersCustomName`.
 
 The rate limit is the exception to the rule: its failure action, status code and buckets are the policy, so they live on the middleware that connects. A router that uses the policy does not read its own `rateLimit*` settings.
 

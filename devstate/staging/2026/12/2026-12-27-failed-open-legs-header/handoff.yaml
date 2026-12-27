@@ -8,7 +8,7 @@ repoSlug: crowdsec-bouncer-traefik-plugin
 destBranch: master
 qualify: qualified-with-gaps
 src: c0d02f06588a5372
-localTests: none
+localTests: passed
 requirement: requirement.md
 comments: none
 explore: explore.md

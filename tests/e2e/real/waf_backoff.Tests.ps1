@@ -10,8 +10,9 @@
 # Each transition is logged once per outage: "crowdsec <leg> backoff started" (WARN) and
 # "crowdsec <leg> backoff ended" (INFO).
 #
-# The cycle tests stop and start a container (appsec-flaky-test, waf-flaky-test) that only
-# their own route uses, and AfterAll always starts it again.
+# The cycle tests stop and start a container (appsec-flaky-test, waf-flaky-test) that no other
+# test file uses, and AfterAll always starts it again. The leg-states context stops each of them
+# in turn and reads the state of every leg in the verdict header (bouncerRemediationHeadersLegStates).
 
 BeforeAll {
     . "$PSScriptRoot/TestUtils.ps1"
@@ -197,6 +198,85 @@ Describe "WAF admission gates" {
             $wait.Success | Should -Be $true
             @(Get-GateLines -Since $since -Message "crowdsec modsec backoff started" -Middleware "bouncer-modsec-cycle").Count | Should -Be 1
             @(Get-GateLines -Since $since -Message "crowdsec modsec backoff ended" -Middleware "bouncer-modsec-cycle").Count | Should -Be 1
+        }
+    }
+
+    Context "Leg states in the verdict header" -Tag "modsec" {
+        BeforeAll {
+            $script:AppsecContainer = "appsec-flaky-test"
+            $script:ModsecContainer = "waf-flaky-test"
+            $script:IP = "10.82.0.40"
+            $script:Healthy = "a=pass,lapi=ok,ratelimit=ok,appsec=ok,modsec=ok"
+
+            function script:Wait-HealthyLegs {
+                Start-Container $script:AppsecContainer
+                Start-Container $script:ModsecContainer
+                $ready = Wait-ForCondition -Description "leg-states route with every leg ok" -TimeoutSeconds 90 -RetryIntervalSeconds 2 -Condition {
+                    $clean = Invoke-Cycle -Endpoint "/leg-states/ready" -IP $script:IP
+                    return ((Get-ResponseHeader $clean $script:Header) -eq $script:Healthy)
+                }
+                if (-not $ready.Success) {
+                    throw "leg-states route never reported every leg ok"
+                }
+            }
+
+            # Sends clean requests until the leg's gate skips it. Each one before that reports $Failure.
+            # Used is the failures this outage has already spent.
+            function script:Assert-FailureThenBackoff {
+                param([string]$Failure, [string]$Backoff, [int]$Used)
+                foreach ($i in ($Used + 1)..$script:TripFailures) {
+                    $response = Invoke-Cycle -Endpoint "/leg-states/clean" -IP $script:IP
+                    $response.StatusCode | Should -Be 200 -Because "the default failure action is passthrough"
+                    Get-ResponseHeader $response $script:Header | Should -Be $Failure -Because "failure $i of $($script:TripFailures) is an admitted call"
+                }
+                $skipped = Invoke-Cycle -Endpoint "/leg-states/clean" -IP $script:IP
+                $skipped.StatusCode | Should -Be 200 -Because "the default backoff action is passthrough"
+                Get-ResponseHeader $skipped $script:Header | Should -Be $Backoff -Because "the gate tripped"
+            }
+        }
+
+        BeforeEach {
+            Wait-HealthyLegs
+        }
+
+        AfterAll {
+            Start-Container $script:AppsecContainer
+            Start-Container $script:ModsecContainer
+        }
+
+        It "Should report every leg ok on a request that passes, in the response and in the access log" {
+            $path = "/leg-states/healthy-$([guid]::NewGuid().ToString('N'))"
+            $response = Invoke-Cycle -Endpoint $path -IP $script:IP
+            $response.StatusCode | Should -Be 200
+            Get-ResponseHeader $response $script:Header | Should -Be $script:Healthy
+
+            $logged = Wait-ForCondition -Description "leg-states access log line" -TimeoutSeconds 10 -Silent -Condition {
+                $script:LogLine = @(docker exec traefik-test grep -F $path /var/log/traefik/access.log)
+                return ($script:LogLine.Count -ge 1)
+            }
+            $logged.Success | Should -Be $true
+            ($script:LogLine[0] | ConvertFrom-Json)."downstream_X-Crowdsec-Remediation" | Should -Be $script:Healthy
+        }
+
+        It "Should report an AppSec outage as failure and then backoff, on passed and on blocked requests" {
+            Stop-Container $script:AppsecContainer
+
+            # Before the trip: a block by ModSec still says that AppSec gave no verdict.
+            $crs = Invoke-Cycle -Endpoint "/leg-states/crs$($script:SqlInjection)" -IP $script:IP
+            $crs.StatusCode | Should -Be 403
+            Get-ResponseHeader $crs $script:Header | Should -Be "a=ban,r=modsec,lapi=ok,ratelimit=ok,appsec=failure,modsec=blocked"
+
+            Assert-FailureThenBackoff -Used 1 `
+                -Failure "a=pass,lapi=ok,ratelimit=ok,appsec=failure,modsec=ok" `
+                -Backoff "a=pass,lapi=ok,ratelimit=ok,appsec=backoff,modsec=ok"
+        }
+
+        It "Should report a ModSec outage as failure and then backoff" {
+            Stop-Container $script:ModsecContainer
+
+            Assert-FailureThenBackoff -Used 0 `
+                -Failure "a=pass,lapi=ok,ratelimit=ok,appsec=ok,modsec=failure" `
+                -Backoff "a=pass,lapi=ok,ratelimit=ok,appsec=ok,modsec=backoff"
         }
     }
 }

@@ -65,7 +65,7 @@ func Test_ServeHTTP_siteverifyPostsRemoteIP(t *testing.T) {
 
 	client := newTestSiteverifyClient(t, siteverify.URL, siteverify.Client())
 	solveRW := httptest.NewRecorder()
-	client.ServeHTTP(solveRW, testCaptchaRequest(solverPOST(), passedRemoteIP), "", "")
+	client.ServeHTTP(solveRW, testCaptchaRequest(solverPOST(), passedRemoteIP), "", "", "")
 	if solveRW.Code != http.StatusFound {
 		body, _ := io.ReadAll(solveRW.Result().Body)
 		t.Fatalf("solve want 302, got %d %s", solveRW.Code, body)
@@ -96,7 +96,7 @@ func Test_ServeHTTP_transportErrorRendersChallenge(t *testing.T) {
 
 	client := newTestSiteverifyClient(t, siteverify.URL, httpClient)
 	solveRW := httptest.NewRecorder()
-	client.ServeHTTP(solveRW, testCaptchaRequest(solverPOST(), "1.2.3.4"), "", "")
+	client.ServeHTTP(solveRW, testCaptchaRequest(solverPOST(), "1.2.3.4"), "", "", "")
 	if solveRW.Code != http.StatusOK {
 		t.Fatalf("transport error want 200 challenge, got %d (must not be 400)", solveRW.Code)
 	}
@@ -120,7 +120,7 @@ func Test_ServeHTTP_jsonDecodeErrorRendersChallenge(t *testing.T) {
 
 	client := newTestSiteverifyClient(t, siteverify.URL, siteverify.Client())
 	solveRW := httptest.NewRecorder()
-	client.ServeHTTP(solveRW, testCaptchaRequest(solverPOST(), "1.2.3.4"), "", "")
+	client.ServeHTTP(solveRW, testCaptchaRequest(solverPOST(), "1.2.3.4"), "", "", "")
 	if solveRW.Code != http.StatusOK {
 		t.Fatalf("decode error want 200 challenge, got %d (must not be 400)", solveRW.Code)
 	}
@@ -168,7 +168,7 @@ func Test_ServeHTTP_unusableSiteverifyAnswerLogsWarn(t *testing.T) {
 			}
 
 			solveRW := httptest.NewRecorder()
-			client.ServeHTTP(solveRW, testCaptchaRequest(solverPOST(), "1.2.3.4"), "", "")
+			client.ServeHTTP(solveRW, testCaptchaRequest(solverPOST(), "1.2.3.4"), "", "", "")
 			if solveRW.Code != http.StatusOK {
 				t.Fatalf("want 200 challenge, got %d", solveRW.Code)
 			}
@@ -207,7 +207,7 @@ func Test_ServeHTTP_siteverifyWarnIsDebounced(t *testing.T) {
 	log, sink := newTestLogSink(slog.LevelInfo)
 	client.log = log
 	for range 3 {
-		client.ServeHTTP(httptest.NewRecorder(), testCaptchaRequest(solverPOST(), "1.2.3.4"), "", "")
+		client.ServeHTTP(httptest.NewRecorder(), testCaptchaRequest(solverPOST(), "1.2.3.4"), "", "", "")
 	}
 	if n := strings.Count(sink.String(), `"msg":"captcha:ServeHTTP:validate"`); n != 1 {
 		t.Fatalf("want 1 WARN line for 3 failed submits, got %d: %s", n, sink.String())
@@ -244,7 +244,7 @@ func Test_ServeHTTP_clientErrorJSONIsReject(t *testing.T) {
 				t.Fatalf("Validate = (%v, %v), want (Reject, nil)", outcome, err)
 			}
 			solveRW := httptest.NewRecorder()
-			client.ServeHTTP(solveRW, testCaptchaRequest(solverPOST(), "1.2.3.4"), "", "")
+			client.ServeHTTP(solveRW, testCaptchaRequest(solverPOST(), "1.2.3.4"), "", "", "")
 			if solveRW.Code != http.StatusOK {
 				t.Fatalf("want 200 challenge, got %d", solveRW.Code)
 			}

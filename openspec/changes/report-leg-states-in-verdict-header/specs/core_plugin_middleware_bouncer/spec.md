@@ -136,12 +136,12 @@ In `stream` and `alone` mode, a request with no matching decision SHALL be `ok` 
 - **THEN** the header is `a=ban,r=rules`, or has no other leg than `lapi`, or is `a=error,r=client-disconnected,lapi=ok,ratelimit=ok`, in that order
 
 ### Requirement: No response leaves with an unfinished verdict value
-With `bouncerRemediationHeadersLegStates` on and a header name set, every response the router writes, and every request it hands to `next`, SHALL carry one header of that name from the router. The value SHALL start with `a=` (`r=` in the one case below), SHALL hold each key at most once, and SHALL NOT be a list of leg members alone. This SHALL hold for every status and method, HEAD included.
+With `bouncerRemediationHeadersLegStates` on and a header name set, every response the router writes, and every request it hands to `next`, SHALL carry one header of that name from the router. The value SHALL start with `a=`, SHALL hold each key at most once, and SHALL NOT be a list of leg members alone. This SHALL hold for every status and method, HEAD included.
 
 - The plugin's own answers that carry no header with the setting off SHALL carry `a=error` and a reason: `body-too-large` (HTTP 413 over `modsecBodyLimit`), `challenge-unanswered` (HTTP 404 under `/crowdsec-internal/challenge/`), and `client-address` (HTTP 502 for a client address that cannot be read). The members of the legs that ran SHALL follow.
 - A header of that name already on the response when the request arrives SHALL be removed first, so the inner of two chained routers decides the value.
 - A relayed AppSec answer whose `user_headers` carry the same name SHALL have the router's value, complete with the leg members, not the AppSec one.
-- When the `a` of a relayed AppSec action is empty after serialization, `a` SHALL be omitted and the value SHALL start with `r=appsec`.
+- When a relayed AppSec action is empty after serialization, the value SHALL be `a=unknown,r=appsec` followed by the leg members.
 - A ModSec block whose sidecar response carries the same name SHALL keep the sidecar's value, as `core_plugin_modsecurity_inspect` "Copied block omits hop-by-hop response headers" says.
 - What the backend, another middleware, or Traefik does with the header after the router handed the request to `next` is outside this requirement.
 
@@ -191,7 +191,8 @@ With `bouncerRemediationHeadersLegStates` on and a header name set, every respon
 
 #### Scenario: AppSec action with no usable character
 - **WHEN** the setting is on, the router uses only AppSec, and AppSec returns a page with an action made only of non-ASCII characters
-- **THEN** the header is `r=appsec,appsec=blocked`
+- **THEN** the header is `a=unknown,r=appsec,appsec=blocked`
+- **AND** with the setting off the router sets no header for that answer
 
 #### Scenario: Sidecar sends the same header name
 - **WHEN** the setting is on and the sidecar's HTTP 403 carries the configured header name
@@ -246,7 +247,7 @@ The remediation header name SHALL stay on the Bouncer (`bouncerRemediationHeader
 
 ### Requirement: Structured remediation header values
 
-When `bouncerRemediationHeadersCustomName` is non-empty, each remediating response this bouncer writes SHALL set that header to a Structured Fields Dictionary (RFC 9651) with one-letter keys (a leg member has the name of its leg), members joined by `,` with no space: `a=<kind>,r=<reason>`, then `o=<origin>` or `b=<bucket>` when the reason carries one. Each value SHALL be a token when it is one (a letter or `*` first, then tchar, `:` or `/`), otherwise a quoted string with `\` and `"` escaped. Bytes a string cannot hold (controls, DEL, non-ASCII) SHALL be dropped and surrounding spaces trimmed; a member left empty SHALL be omitted, and while `bouncerRemediationHeadersLegStates` is off an empty kind or reason SHALL omit the header. An AppSec action outside the closed table SHALL be the `a` value, serialized the same way. Consumers SHALL read members by key, not by position. Empty header name SHALL still omit the header. While `bouncerRemediationHeadersLegStates` is off, pass, skip-to-next from action rules, trusted IP, failure-action passthrough, backoff-action passthrough, remap-to-pass, widget-asset passthrough, valid gate-cookie origin GET, disabled bouncer, and startup 503 MUST NOT set this header. With it on, "The verdict header can report the state of every leg" and "No response leaves with an unfinished verdict value" say what they carry; a disabled bouncer still sets none. The plugin MUST NOT emit `allow: pass`.
+When `bouncerRemediationHeadersCustomName` is non-empty, each remediating response this bouncer writes SHALL set that header to a Structured Fields Dictionary (RFC 9651) with one-letter keys (a leg member has the name of its leg), members joined by `,` with no space: `a=<kind>,r=<reason>`, then `o=<origin>` or `b=<bucket>` when the reason carries one. Each value SHALL be a token when it is one (a letter or `*` first, then tchar, `:` or `/`), otherwise a quoted string with `\` and `"` escaped. Bytes a string cannot hold (controls, DEL, non-ASCII) SHALL be dropped and surrounding spaces trimmed; a member left empty SHALL be omitted, and while `bouncerRemediationHeadersLegStates` is off an empty kind or reason SHALL omit the header. With it on, a relayed AppSec action left empty SHALL be `a=unknown`. An AppSec action outside the closed table SHALL be the `a` value, serialized the same way. Consumers SHALL read members by key, not by position. Empty header name SHALL still omit the header. While `bouncerRemediationHeadersLegStates` is off, pass, skip-to-next from action rules, trusted IP, failure-action passthrough, backoff-action passthrough, remap-to-pass, widget-asset passthrough, valid gate-cookie origin GET, disabled bouncer, and startup 503 MUST NOT set this header. With it on, "The verdict header can report the state of every leg" and "No response leaves with an unfinished verdict value" say what they carry; a disabled bouncer still sets none. The plugin MUST NOT emit `allow: pass`.
 
 Only two reasons carry an extra member: `lapi` takes `o` (the metrics origin) and `ratelimit` takes `b` (the bucket name). The closed vocabulary is:
 
@@ -295,6 +296,7 @@ Only two reasons carry an extra member: `lapi` takes `o` (the metrics origin) an
 | `a=error,r=body-too-large` | Body over `modsecBodyLimit` (HTTP 413). Only with `bouncerRemediationHeadersLegStates` on |
 | `a=error,r=challenge-unanswered` | AppSec did not answer a request under `/crowdsec-internal/challenge/` (HTTP 404). Only with `bouncerRemediationHeadersLegStates` on |
 | `a=error,r=client-address` | The client address could not be read (HTTP 502). Only with `bouncerRemediationHeadersLegStates` on |
+| `a=unknown,r=appsec` | Relayed AppSec answer whose action has no character the header can hold. Only with `bouncerRemediationHeadersLegStates` on |
 | `a=pass` | No check answered and the request went to `next`; no `r`. Only with `bouncerRemediationHeadersLegStates` on |
 
 The LAPI `o` member SHALL be the usage-metrics origin already returned by `LookupRemediation` / `LiveLookup` (`MetricsOrigin`), serialized as above; `lists:<name>` stays a token. Empty origin omits `o`. The plugin MUST NOT change `MetricsOrigin` or DecisionStore packing. Plugin origins, including `plugin:rules:<name>`, and AppSec specials are reason tokens, never an `o` member. A metrics origin that starts with `plugin:rules:` SHALL map to closed reason `rules`. A metrics origin that starts with `plugin:ratelimit:` SHALL map to reason `ratelimit` with the rest of the origin (the bucket name) as `b`, serialized as above. Origin `plugin:ratelimit_failure` SHALL map to closed reason `ratelimit-failure`. Origin `plugin:ratelimit` (no bucket) SHALL map to reason `ratelimit` with no `b`. A `*-backoff` reason SHALL be passed to the writer by the leg that answered the gate skip, never derived from the metrics origin: a backoff answer shares its leg's failure origin (`plugin:lapi_failure`, `plugin:appsec_failure`, `plugin:modsec_failure`), and that origin SHALL keep mapping to `<leg>-failure`. Client address stays `pkg/ip.GetRemoteIP` on `clientRequest`; this header MUST NOT reconstruct identity.

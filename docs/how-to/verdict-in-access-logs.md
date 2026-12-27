@@ -2,7 +2,7 @@
 
 # See the verdict in access logs
 
-Set `bouncerRemediationHeadersCustomName` to a header name, and the plugin adds that header to every response it blocks or challenges. Add the same name to Traefik's `accessLog.fields.headers` to see it in your logs.
+Set `bouncerRemediationHeadersCustomName` to a header name, and the plugin adds that header to every response it blocks or challenges. Add the same name to Traefik's `accessLog.fields.headers` to see it in your logs. To have the header on requests that pass too, with the state of each check, see [Report the state of every check](#report-the-state-of-every-check).
 
 ```yaml
 bouncerRemediationHeadersCustomName: cs-remediation
@@ -24,10 +24,11 @@ The value is a list of `key=value` pairs separated by commas with no spaces, in 
 
 | Key | Meaning | Present |
 | --- | ------- | ------- |
-| `a` | What was done: `ban`, `captcha`, `error`, or another action returned by AppSec. | Always |
-| `r` | Why: one of the reasons in the table below. | Always |
+| `a` | What was done: `ban`, `captcha`, `error`, or another action returned by AppSec. With the leg states on, also `pass` and `unknown`. | Always |
+| `r` | Why: one of the reasons in the table below. | Always, except with `a=pass`: no check decided |
 | `o` | The CrowdSec decision origin: `crowdsec`, `cscli`, `CAPI`, or `lists:<name>` for a blocklist. | With `r=lapi`, when the decision has an origin |
 | `b` | The rate-limit bucket name. | With `r=ratelimit`, when a bucket answered |
+| `lapi`, `ratelimit`, `appsec`, `modsec` | The state of that check. | With [the leg states](#report-the-state-of-every-check) on, when the check ran or was skipped |
 
 A value that is not a plain word (for example a bucket name that starts with a digit) is written in double quotes: `b="10rps"`. Keys may be added later, so read them by name, not by position.
 
@@ -82,4 +83,67 @@ a=ban,r=appsec-failure
 | `a=error,r=body-read-timeout` | A request body without `Content-Length` did not arrive within `appsecBodyReadTimeout` or `modsecBodyReadTimeout`. Answered HTTP 400 `Bad Request` whatever the failure action. Not a ban. A gRPC stream or another body that never ends gets this: see [Run streaming request bodies through the WAF legs](streaming-request-bodies.md). |
 | `a=<action>,r=appsec` | Any other action returned by AppSec. |
 
-Requests that are let through get no header. A client address that cannot be read (`RemoteAddr` is not `host:port`, or the chosen text is not an IP) is HTTP 502 `Bad Gateway`, also with no header. So are HTTP 413 for a body over [`modsecBodyLimit`](../configuration.md#modsecbodylimit), and HTTP 404 under `/crowdsec-internal/challenge/` when AppSec does not answer the request itself.
+With the leg states off, which is the default, requests that are let through get no header. A client address that cannot be read (`RemoteAddr` is not `host:port`, or the chosen text is not an IP) is HTTP 502 `Bad Gateway`, also with no header. So are HTTP 413 for a body over [`modsecBodyLimit`](../configuration.md#modsecbodylimit), and HTTP 404 under `/crowdsec-internal/challenge/` when AppSec does not answer the request itself.
+
+## Report the state of every check
+
+When a check gives no verdict and its failure or backoff action is `passthrough`, the request continues without a header, so in the log it looks like a request every check allowed. A block says which check decided, not which other checks were down. `bouncerRemediationHeadersLegStates` adds both:
+
+```yaml
+bouncerRemediationHeadersCustomName: cs-remediation
+bouncerRemediationHeadersLegStates: true
+```
+
+Every response of the router then carries the header, and the value ends with one key per check the router uses, in the order they run: `lapi`, `ratelimit`, `appsec`, `modsec`.
+
+| State | The check |
+| ----- | --------- |
+| `ok` | Gave a verdict: allow. |
+| `blocked` | Gave a verdict: block or challenge. |
+| `failure` | Was needed and gave no verdict: its backend is down or answers with an error, or the connection is not there. |
+| `backoff` | Was skipped by its backoff gate after repeated failures. |
+| `bypass` | Was skipped on purpose: an action rule, an address in `bouncerClientTrustedIps`, or, for the rate limit, a request of the captcha page itself. |
+
+A key is missing when the router does not use the check, when an earlier check answered first, and when the visitor's body or connection failed before the check had a verdict.
+
+The state is what happened to the check, not what the plugin did about it. A failure answered with a ban is `failure`. Read `a` to know whether the request was stopped.
+
+| Situation | Header |
+| --------- | ------ |
+| Every check allows the request | `a=pass,lapi=ok,ratelimit=ok,appsec=ok,modsec=ok` |
+| AppSec is backing off and ModSec is down, both with `passthrough` | `a=pass,lapi=ok,ratelimit=ok,appsec=backoff,modsec=failure` |
+| AppSec is down with `passthrough`, and ModSec blocks | `a=ban,r=modsec,lapi=ok,ratelimit=ok,appsec=failure,modsec=blocked` |
+| ModSec is down, and its failure action is `ban` | `a=ban,r=modsec-failure,lapi=ok,ratelimit=ok,appsec=ok,modsec=failure` |
+| A `bypassAppsec` rule matches | `a=pass,lapi=ok,ratelimit=ok,appsec=bypass,modsec=ok` |
+| CrowdSec bans the address | `a=ban,r=lapi,o=CAPI,lapi=blocked` |
+
+These values exist only with the leg states on:
+
+| Value | Meaning |
+| ----- | ------- |
+| `a=pass` | No check answered, and the request went on to your application. |
+| `a=error,r=body-too-large` | The body is over [`modsecBodyLimit`](../configuration.md#modsecbodylimit). Answered HTTP 413. |
+| `a=error,r=challenge-unanswered` | AppSec did not answer a request under `/crowdsec-internal/challenge/`. Answered HTTP 404. |
+| `a=error,r=client-address` | The client address could not be read. Answered HTTP 502. |
+| `a=unknown,r=appsec` | AppSec returned a page with an action that has no character the header can hold. |
+
+To find the requests that passed while a check was down, look for `a=pass` together with `=failure` or `=backoff`.
+
+Some states need a second look:
+
+- `lapi=failure` covers an unreachable LAPI, an unhealthy stream, a failed Redis cache read, and a request that arrives before the first list of decisions is loaded. On a blocked request `r` tells which one; on a passed request, the Traefik log does ([How you notice an outage](../failure-modes.md#how-you-notice-an-outage)).
+- `lapi=ok` in `stream` and `alone` means that the list in memory has no decision for the address. With `lapiUpdateMaxFailure: -1` the stream never counts as unhealthy, so that list can be old.
+- `ratelimit=ok` with the default buffered sliding window also covers a Redis outage, because each replica then counts on its own. ERROR `crowdsec ratelimit redis unavailable` in the Traefik log reports it.
+- `blocked` with `a=pass` is a captcha that was let through: the visitor already solved it, or a `bypassCaptcha` rule matched.
+- `appsec=failure` with `a=ban` and AppSec running is a 403 without an action the plugin can read.
+
+### Limits
+
+- **The visitor receives the header.** It shows which protections the router has and which are down.
+- **A `headers` middleware cannot hide it from visitors and keep it in the log.** A `headers` middleware that removes the header removes it from the access log too. It does not remove it from a 101 (WebSocket) or 103 answer.
+- **103 Early Hints.** When the application sends a 103, the header goes out with the 103 and is missing from the final response and from the log.
+- **Another sender of the same name.** An application that sends the same header name adds a second value next to the plugin's, and a block from the ModSecurity sidecar that carries the name replaces it. Choose a name nothing else sends.
+- **Two plugin middlewares in a chain.** With the same header name, the value of the inner one stays.
+- **Caches.** A cache or CDN in front of Traefik may store the header with a page. The cached page then shows the states of the request that filled the cache. This case is not tested.
+
+A router with `bouncerEnabled: false` sends no header.

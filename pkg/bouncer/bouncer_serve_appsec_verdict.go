@@ -17,8 +17,14 @@ import (
 // a bypassCaptcha rule matched, and the caller may continue.
 func (b *Bouncer) answerAppsecVerdict(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch, decision *appsec.Response) bool {
 	if decision == nil || decision.Action == "" || decision.Action == appsec.ActionAllow {
+		state := legStateOK
+		if decision != nil && decision.FailurePassthrough {
+			state = legStateFailure
+		}
+		b.noteLegState(rw, &b.appsecLeg, state)
 		return false
 	}
+	b.noteLegState(rw, &b.appsecLeg, legStateBlocked)
 	switch decision.Action {
 	case appsec.ActionBan:
 		b.warnCaptchaSuperseded(req, match)
@@ -74,6 +80,12 @@ func (b *Bouncer) handleAppsecResponseServeHTTP(rw http.ResponseWriter, req clie
 		b.recordDropped(req, originAppsec, "")
 	}
 
+	// Format before the copy below: user_headers may carry the header name and overwrite the noted leg states.
+	remediationValue := ""
+	if b.remediationCustomHeader != "" {
+		remediationValue = b.appsecRelayHeaderValue(rw, decision.Action)
+	}
+
 	// A relayed page is not cacheable by default; a Cache-Control in user_headers replaces this
 	// (CrowdSec marks the static challenge scripts public, max-age=3600).
 	rw.Header().Set("Cache-Control", "no-cache, no-store")
@@ -89,10 +101,8 @@ func (b *Bouncer) handleAppsecResponseServeHTTP(rw http.ResponseWriter, req clie
 	for _, cookie := range decision.UserCookies {
 		rw.Header().Add("Set-Cookie", relayedAppsecCookie(cookie, secure))
 	}
-	if b.remediationCustomHeader != "" {
-		if value := formatAppsecRelayHeader(decision.Action); value != "" {
-			rw.Header().Set(b.remediationCustomHeader, value)
-		}
+	if remediationValue != "" {
+		rw.Header().Set(b.remediationCustomHeader, remediationValue)
 	}
 	if rw.Header().Get("Content-Type") == "" && b.banTemplateContentType != "" {
 		rw.Header().Set("Content-Type", b.banTemplateContentType)

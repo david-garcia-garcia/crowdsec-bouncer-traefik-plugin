@@ -62,8 +62,9 @@ b.next.ServeHTTP(rw, req.Request)
 - Header match is unanchored RE2 against each value. Write `^b$` and `^c$`. Bare `b` matches `abc`.
 - `[captcha]` still lets LAPI or AppSec ban. `[captcha, bypass]` skips LAPI, AppSec, and ModSec then captchas. `[bypassModsec]` still runs LAPI and AppSec.
 - Captcha without a usable client still passes `ValidateParams` and bans at request time with origin `plugin:rules:<name>`.
+- With `bouncerRemediationHeadersLegStates` on, a leg skipped by a rule is `<leg>=bypass` in the remediation header (`core_plugin_middleware.md`). A `[ban]` rule answers before any leg, so its value has no leg member.
 - Trusted `bouncerClientTrustedIPs` never hit these rules.
 - A bypass rule never skips AppSec on `/crowdsec-internal/challenge/*`, even when written for that prefix.
 - `[bypassCaptcha]` comes before the captcha downgrade: a router with no usable captcha client lets the request through instead of banning it, and does not log `crowdsec bouncer captcha unsubscribed`.
-- `[bypassCaptcha]` logs TRACE `bypassCaptcha` with `ip` and `name` only. A bypassed captcha sets no remediation header and is not counted as dropped.
+- `[bypassCaptcha]` logs TRACE `bypassCaptcha` with `ip` and `name` only. A bypassed captcha sets no remediation header (with leg states on, `a=pass` with `<leg>=blocked` for the leg that asked for it) and is not counted as dropped.
 - A bypass path rule does not skip on `..;`, `\`, `%xx`, `;`, `*`, empty or dot segments. A `bypassCaptcha` path rule still applies there (`core_plugin_httprule.md`). Ban and captcha path rules still only see the decoded path: `/x/..;/admin` does not match `^/admin` (follow-up).

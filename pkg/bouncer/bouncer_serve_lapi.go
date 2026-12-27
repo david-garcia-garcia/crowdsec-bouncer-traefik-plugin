@@ -17,10 +17,12 @@ import (
 // on a request a bypassCaptcha rule matched do not write.
 func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch) bool {
 	if match.SkipLapi || !b.lapiLeg.subscribed {
+		b.noteLegState(rw, &b.lapiLeg, legStateBypass)
 		return false
 	}
 	lapiClient := b.loadedLAPI()
 	if lapiClient == nil {
+		b.noteLegState(rw, &b.lapiLeg, legStateFailure)
 		return b.applyLapiFailureAction(rw, req, match, configuration.ReasonLAPI, headerReasonLAPIFailure, lapi.OriginPluginLapiFailure)
 	}
 	crowdsecMode := lapiClient.Mode()
@@ -35,14 +37,17 @@ func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, m
 			// Only the Redis engine fails a lookup. Any failure (down, timeout, auth, TLS) gets this router's
 			// Redis failure action; passthrough skips the LAPI leg and does not fall through to LiveLookup.
 			b.log.Error("serveLAPI:Get", "ip", req.IPAddrString(), "failureAction", b.lapiRedisFailureAction, "error", lookupErr)
+			b.noteLegState(rw, &b.lapiLeg, legStateFailure)
 			return b.applyFailureAction(rw, req, match, b.lapiRedisFailureAction, configuration.ReasonTECH, headerReasonCacheFail, lapi.OriginPluginTechCacheFail)
 		}
 		kind, origin = b.appliedLAPIRemediation(match, kind, origin, originID)
 		switch {
 		case decisionscope.IsActiveRemediation(kind):
 			logger.Trace(b.log, "serveLAPI", appendScopesGroup([]any{"ip", req.IPAddrString(), "remediation", kind}, scopes)...)
+			b.noteLegState(rw, &b.lapiLeg, legStateBlocked)
 			return b.remediateUnderActionRules(rw, req, match, kind, b.resolveDroppedOrigin(origin, originID))
 		case kind == decisionscope.NoBannedValue:
+			b.noteLegState(rw, &b.lapiLeg, legStateOK)
 			return false
 		}
 	}
@@ -50,9 +55,11 @@ func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, m
 	if crowdsecMode == configuration.StreamMode || crowdsecMode == configuration.AloneMode {
 		if lapiClient.StreamHealthy() {
 			// No decision affecting this IP.
+			b.noteStreamMiss(rw, lapiClient)
 			return false
 		}
 		logger.Trace(b.log, "serveLAPI", "isCrowdsecStreamHealthy", false, "ip", req.IPAddrString())
+		b.noteLegState(rw, &b.lapiLeg, legStateFailure)
 		// Stream/alone never query LAPI per request. Miss is allow or failure action.
 		return b.applyLapiFailureAction(rw, req, match, configuration.ReasonTECH, headerReasonStreamUnhealthy, lapi.OriginPluginTechStreamFail)
 	}
@@ -68,12 +75,27 @@ func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, m
 		}
 		kind, origin = b.appliedLAPIRemediation(match, kind, origin, 0)
 		if kind == decisionscope.NoBannedValue {
+			b.noteLegState(rw, &b.lapiLeg, legStateOK)
 			return false
 		}
+		b.noteLegState(rw, &b.lapiLeg, legStateBlocked)
 		logger.Trace(b.log, "serveLAPI:LiveLookup", appendScopesGroup([]any{"ip", req.IPAddrString(), "isBanned", kind}, scopes)...)
 		return b.remediateUnderActionRules(rw, req, match, kind, origin)
 	}
 	return true
+}
+
+// noteStreamMiss notes the LAPI state of a stream or alone miss while the stream counts as healthy: ok once
+// a stream load has finished, failure before that, when an empty store says nothing about the client.
+func (b *Bouncer) noteStreamMiss(rw http.ResponseWriter, lapiClient *lapi.Client) {
+	if !b.legStatesInHeader {
+		return
+	}
+	state := legStateFailure
+	if lapiClient.StreamLoaded() {
+		state = legStateOK
+	}
+	b.noteLegState(rw, &b.lapiLeg, state)
 }
 
 // answerLiveLookupError answers a live/none lookup that returned no active remediation and an error.
@@ -82,8 +104,10 @@ func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, m
 func (b *Bouncer) answerLiveLookupError(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch, lookupErr error) bool {
 	if errors.Is(lookupErr, lapi.ErrGateSkip) {
 		// The live gate is backing off: LAPI was not called and the failure action does not apply.
+		b.noteLegState(rw, &b.lapiLeg, legStateBackoff)
 		return b.applyBackOffAction(rw, req, match, b.lapiBackOffAction, configuration.ReasonLAPI, headerReasonLAPIBackoff, lapi.OriginPluginLapiFailure)
 	}
+	b.noteLegState(rw, &b.lapiLeg, legStateFailure)
 	return b.applyLapiFailureAction(rw, req, match, configuration.ReasonLAPI, headerReasonLAPIFailure, lapi.OriginPluginLapiFailure)
 }
 

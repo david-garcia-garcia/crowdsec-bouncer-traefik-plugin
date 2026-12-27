@@ -38,8 +38,14 @@ const (
 // bypassRateLimit rule, a widget asset of this router's captcha page, no bucket that answers, a failure or
 // backoff action passthrough, or a captcha answer that a cleared gate or a bypassCaptcha rule let through.
 func (b *Bouncer) serveRateLimit(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch) bool {
+	if match.SkipRateLimit {
+		b.noteLegState(rw, &b.rateLimitLeg, legStateBypass)
+		return false
+	}
 	rateLimitClient := b.loadedRateLimit()
-	if rateLimitClient == nil || match.SkipRateLimit {
+	if rateLimitClient == nil {
+		// No subscription, or no owner behind it: only the second is a state of this leg.
+		b.noteLegState(rw, &b.rateLimitLeg, legStateFailure)
 		return false
 	}
 	// The captcha page's own requests are not charged: widget assets continue, and a challenge-form POST
@@ -48,10 +54,12 @@ func (b *Bouncer) serveRateLimit(rw http.ResponseWriter, req clientrequest.Reque
 	captchaClient := b.usableCaptcha()
 	if captchaClient != nil && captchaClient.IsCustomResourceRequest(req.Request) {
 		logger.Trace(b.log, "serveRateLimit", "ip", req.IPAddrString(), "captchaPage", true)
+		b.noteLegState(rw, &b.rateLimitLeg, legStateBypass)
 		return false
 	}
 	if b.isRateLimitChallengeFormAnswer(req, match, captchaClient, rateLimitClient) {
 		logger.Trace(b.log, "serveRateLimit", "ip", req.IPAddrString(), "captchaForm", true)
+		b.noteLegState(rw, &b.rateLimitLeg, legStateBypass)
 		return b.handleCaptchaKindServeHTTP(rw, req, configuration.ReasonRateLimit, headerReasonRateLimit, lapi.OriginPluginRateLimitChallengeForm)
 	}
 	buckets := rateLimitClient.Buckets()
@@ -73,21 +81,26 @@ func (b *Bouncer) serveRateLimit(rw http.ResponseWriter, req clientrequest.Reque
 	// Answer by precedence: the counter error (a gate skip first), then a ratelimit bucket, then a captcha bucket.
 	if errors.Is(verdict.Err, ratelimit.ErrGateSkip) {
 		logger.Trace(b.log, "serveRateLimit", "ip", req.IPAddrString(), "gateSkip", true)
+		b.noteLegState(rw, &b.rateLimitLeg, legStateBackoff)
 		return b.applyRateLimitAction(rw, req, match, policy.BackOffAction, headerReasonRateLimitBackoff, captchaClient)
 	}
 	if verdict.Err != nil {
 		b.log.Debug("serveRateLimit", "ip", req.IPAddrString(), "error", verdict.Err)
+		b.noteLegState(rw, &b.rateLimitLeg, legStateFailure)
 		return b.applyRateLimitAction(rw, req, match, policy.FailureAction, headerReasonRateLimitFailure, captchaClient)
 	}
 	if verdict.RateLimit.Name != "" {
 		logger.Trace(b.log, "serveRateLimit", "ip", req.IPAddrString(), "bucket", verdict.RateLimit.Name)
+		b.noteLegState(rw, &b.rateLimitLeg, legStateBlocked)
 		b.answerRateLimit(rw, req, match, verdict.RateLimit, policy)
 		return true
 	}
 	if verdict.Captcha.Name != "" {
 		logger.Trace(b.log, "serveRateLimit", "ip", req.IPAddrString(), "captchaBucket", verdict.Captcha.Name)
+		b.noteLegState(rw, &b.rateLimitLeg, legStateBlocked)
 		return b.answerCaptchaBucket(rw, req, match, verdict.Captcha, policy, captchaClient)
 	}
+	b.noteLegState(rw, &b.rateLimitLeg, legStateOK)
 	return false
 }
 

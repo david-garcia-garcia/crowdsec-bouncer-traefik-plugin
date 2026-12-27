@@ -95,15 +95,15 @@ func (b *Bouncer) handleCaptchaKindServeHTTP(rw http.ResponseWriter, req clientr
 	// A valid gate cookie plus the challenge marker is a second-tab submit, not origin traffic.
 	if captchaClient.Check(req) {
 		if captchaClient.HasChallengeMarker(req.Request) {
-			captchaClient.WriteSolvedRedirect(rw, req, b.remediationCustomHeader)
+			captchaClient.WriteSolvedRedirect(rw, req, b.remediationCustomHeader, b.captchaSolvedHeaderValue(rw))
 			return true
 		}
 		return false
 	}
 
 	b.recordDropped(req, origin, "captcha")
-	challengeValue := formatRemediationHeader(headerKindCaptcha, headerReason, origin)
-	captchaClient.ServeHTTP(rw, req, b.remediationCustomHeader, challengeValue)
+	challengeValue := b.withLegStates(rw, formatRemediationHeader(headerKindCaptcha, headerReason, origin))
+	captchaClient.ServeHTTP(rw, req, b.remediationCustomHeader, challengeValue, b.captchaSolvedHeaderValue(rw))
 	return true
 }
 

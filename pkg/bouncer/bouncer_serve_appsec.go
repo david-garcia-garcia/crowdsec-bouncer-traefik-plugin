@@ -33,6 +33,7 @@ func (b *Bouncer) serveAppSec(rw http.ResponseWriter, req clientrequest.Request,
 	// Nothing answered (allow, failure- or backoff-action passthrough, or a cleared captcha gate):
 	// the challenge prefix still must not reach origin.
 	if !match.SkipAppsec && b.appsecLeg.subscribed && isCrowdsecChallengeCallbackPath(req.URL.Path) {
+		b.setLegStatesErrorHeader(rw, headerReasonChallengeUnanswered)
 		writeNoStoreError(rw, "404 page not found", http.StatusNotFound)
 		return true
 	}
@@ -41,6 +42,9 @@ func (b *Bouncer) serveAppSec(rw http.ResponseWriter, req clientrequest.Request,
 
 // answerAppSec runs the captcha rule or AppSec for this request. True means the response was written.
 func (b *Bouncer) answerAppSec(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch) bool {
+	if match.SkipAppsec {
+		b.noteLegState(rw, &b.appsecLeg, legStateBypass)
+	}
 	if match.CaptchaName != "" {
 		return b.applyCaptchaRuleServeHTTP(rw, req, match)
 	}
@@ -61,6 +65,7 @@ func (b *Bouncer) answerAppSec(rw http.ResponseWriter, req clientrequest.Request
 func (b *Bouncer) applyAppsecServeHTTP(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch) bool {
 	appsecClient := b.loadedAppSec()
 	if appsecClient == nil {
+		b.noteLegState(rw, &b.appsecLeg, legStateFailure)
 		return b.applyAppsecFailureAction(rw, req, match)
 	}
 	decision, err := appsecClient.Query(req, appsec.Policy{FailureAction: b.appsecFailureAction, TransactionID: b.traceID(req)}, http.NewResponseController(rw))
@@ -94,6 +99,7 @@ func (b *Bouncer) answerAppsecQueryError(rw http.ResponseWriter, req clientreque
 	switch {
 	case errors.Is(err, appsec.ErrGateSkip):
 		// The admission gate is backing off: AppSec was not called and FailureAction does not apply.
+		b.noteLegState(rw, &b.appsecLeg, legStateBackoff)
 		return b.applyBackOffAction(rw, req, match, b.appsecBackOffAction, configuration.ReasonAPPSEC, headerReasonAppsecBackoff, lapi.OriginPluginAppsecFailure)
 	case errors.Is(err, appsec.ErrBodyReadTimeout):
 		b.handleBodyReadTimeoutServeHTTP(rw, req, legAppsec, msgAppsecBodyReadTimeout, bodyReadTimeout)
@@ -108,9 +114,11 @@ func (b *Bouncer) answerAppsecQueryError(rw http.ResponseWriter, req clientreque
 		b.handleClientBodyReadServeHTTP(rw, req, legAppsec, err)
 		return true
 	case errors.Is(err, appsec.ErrFailureCaptcha):
+		b.noteLegState(rw, &b.appsecLeg, legStateFailure)
 		return b.captchaAppsecFailure(rw, req, match)
 	default:
 		b.log.Debug("applyAppsecServeHTTP", "ip", req.IPAddrString(), "isWaf", true, "error", err)
+		b.noteLegState(rw, &b.appsecLeg, legStateFailure)
 		b.banAppsecFailure(rw, req, match)
 		return true
 	}

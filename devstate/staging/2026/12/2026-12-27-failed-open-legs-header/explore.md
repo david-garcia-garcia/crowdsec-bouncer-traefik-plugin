@@ -208,8 +208,8 @@ Rejected:
   By: explore
 - Q: What does a relayed AppSec answer carry when its action has no character the header can hold?
   Rank: additive asked — "EVERY response of the router carries the header"; without a rule the value would be the leg states alone
-  Decision: assumed — `a` is omitted and the value starts with `r=appsec`. With the feature off that answer carries no header, as today.
-  By: propose
+  Decision: resolved — `a=unknown,r=appsec`, then the leg states, so every value starts with `a=`. With the feature off that answer carries no header, as today.
+  By: implement
 - Q: Does Traefik's own 500 after a panic inside a leg have to carry a finished value?
   Rank: additive asked — "no response ever leaves with an unfinished value"
   Decision: assumed — no. The plugin does not write that response, and a recover on every request is not worth it. By reading, not reproduced. Every response the plugin writes and every request it hands to `next` is covered.

@@ -33,7 +33,7 @@ Alternatives, measured or ruled out in `explore.md`: a struct pointer through th
 | join a formatted value with the noted states | `setRemediationHeader`, the relay, the two captcha values |
 | set `a=pass` with the noted states | both `next` calls of `ServeHTTP` |
 
-`formatRemediationHeader` and `formatAppsecRelayHeader` keep their results. An empty formatted value with the feature off writes nothing, as today. With the feature on, the join must not leave the states alone: the only production case is a relayed AppSec action with no usable character, which gives `r=appsec` plus the states.
+`formatRemediationHeader` and `formatAppsecRelayHeader` keep their results. An empty formatted value with the feature off writes nothing, as today. With the feature on, no value is the states alone: the only production case with an empty formatted value is a relayed AppSec action with no usable character, and the relay gives it `a=unknown,r=appsec` before the join. Every value therefore starts with `a=`.
 
 A router answers a request once, so the join runs once. It is not written to be repeated.
 

@@ -500,7 +500,15 @@ Turn bans or captchas from specific origins into a captcha or a pass on this rou
 
 `string` · default `""`
 
-Response header that tells why a request was blocked or challenged. Empty disables it. See [See the verdict in access logs](how-to/verdict-in-access-logs.md).
+Response header that tells why a request was blocked or challenged and, with [`bouncerRemediationHeadersLegStates`](#bouncerremediationheaderslegstates), the state of every check on every response. Empty disables it. Use a name that neither your application nor the ModSecurity sidecar sends. See [See the verdict in access logs](how-to/verdict-in-access-logs.md).
+
+#### `bouncerRemediationHeadersLegStates`
+
+`bool` · default `false`
+
+Add the state of each check of the router (`lapi`, `ratelimit`, `appsec`, `modsec`) to the verdict header, and send the header on every response, requests that pass included: `a=pass,lapi=ok,ratelimit=ok,appsec=failure,modsec=ok`. It shows a request that a check let through because its backend was down. It needs [`bouncerRemediationHeadersCustomName`](#bouncerremediationheaderscustomname); without that name it does nothing.
+
+The header reaches the visitor, so it shows which protections exist and which are down. See [Report the state of every check](how-to/verdict-in-access-logs.md#report-the-state-of-every-check).
 
 #### `bouncerRemediationStatusCode`
 

@@ -16,6 +16,11 @@
 # modsec-cycle: ModSec through waf-flaky (second CRS sidecar) plus the healthy AppSec
 #   listener 7424 (no CRS, drops "appsec-drop" paths). The test stops and starts waf-flaky-test.
 #
+# leg-states: the four legs on one router with bouncerRemediationHeadersLegStates, each on a
+#   connection of its own: LAPI in none mode (own bouncer key, metrics off), a rate limit the test
+#   never reaches (exact sync), AppSec through appsec-flaky and ModSec through waf-flaky with the
+#   default passthrough actions. The test stops and starts both flaky containers.
+#
 # Both cycle routes use a 10 s cooldown and the ban failure action, so each admitted failure
 # shows as a=ban,r=<leg>-failure until the gate trips.
 http:
@@ -39,6 +44,11 @@ http:
       rule: PathPrefix(`/modsec-cycle`)
       entryPoints: [web]
       middlewares: [bouncer-modsec-cycle]
+      service: whoami@docker
+    leg-states:
+      rule: PathPrefix(`/leg-states`)
+      entryPoints: [web]
+      middlewares: [bouncer-leg-states]
       service: whoami@docker
   middlewares:
     bouncer-waf-backoff-default:
@@ -115,4 +125,39 @@ http:
           modsecHttpTimeout: "2s"
           modsecUnhealthyBackOffPeriodSecs: "10"
           modsecUrl: http://waf-flaky:8080
+          reclaimGraceSeconds: "2"
+    bouncer-leg-states:
+      plugin:
+        bouncer:
+          appsecEnabled: "true"
+          appsecHost: appsec-flaky:80
+          appsecHttpTimeout: "2s"
+          appsecKey: c51a1c70000000000000000000000005
+          appsecUnhealthyBackOffPeriodSecs: "10"
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          bouncerRemediationHeadersLegStates: "true"
+          lapiEnabled: "true"
+          lapiHost: crowdsec:8080
+          lapiKey: c51a1c70000000000000000000000022
+          lapiMetricsUpdateIntervalSeconds: "0"
+          lapiMode: none
+          logFormat: json
+          logLevel: DEBUG
+          modsecEnabled: "true"
+          modsecHttpTimeout: "2s"
+          modsecUnhealthyBackOffPeriodSecs: "10"
+          modsecUrl: http://waf-flaky:8080
+          rateLimitBuckets:
+            - name: leg-states
+              requests: "100000"
+              window: 1m
+              key:
+                - from: ip
+          rateLimitEnabled: "true"
+          rateLimitRedisHost: dragonfly:6379
+          rateLimitSyncRate: "0"
           reclaimGraceSeconds: "2"

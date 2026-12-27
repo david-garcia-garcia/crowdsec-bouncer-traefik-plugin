@@ -8,11 +8,15 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
 )
 
-// Closed header kind and reason tokens for bouncerRemediationHeadersCustomName.
+// Closed header kind, reason, and leg-state tokens for bouncerRemediationHeadersCustomName.
 const (
 	headerKindBan     = "ban"
 	headerKindCaptcha = "captcha"
 	headerKindError   = "error"
+	// headerKindPass is the action of a request no check answered. It has no reason. Leg states only.
+	headerKindPass = "pass"
+	// headerKindUnknown replaces an AppSec action with no character the header can hold. Leg states only.
+	headerKindUnknown = "unknown"
 
 	headerReasonLAPI                 = "lapi"
 	headerReasonRules                = "rules"
@@ -37,12 +41,28 @@ const (
 	headerReasonClientBodyRead       = "client-body-read"
 	headerReasonBodyReadTimeout      = "body-read-timeout"
 	headerReasonServerReadTimeout    = "server-read-timeout"
+	headerReasonCaptchaSolved        = "solved"
+	// Reasons of the plugin's own answers that carry the header only with leg states on.
+	headerReasonBodyTooLarge        = "body-too-large"
+	headerReasonChallengeUnanswered = "challenge-unanswered"
+	headerReasonClientAddress       = "client-address"
 
 	headerKeyAction = "a"
 	headerKeyReason = "r"
 	headerKeyOrigin = "o"
 	headerKeyBucket = "b"
+
+	// State of one leg for a request (bouncerRemediationHeadersLegStates). The member key is legBinding.leg.
+	legStateOK      = "ok"      // gave a verdict: allow
+	legStateBlocked = "blocked" // gave a verdict: block or challenge, whatever the router then did
+	legStateFailure = "failure" // was needed and gave no verdict, whatever the failure action
+	legStateBackoff = "backoff" // skipped by its backoff gate
+	legStateBypass  = "bypass"  // skipped on purpose: action rule, trusted client, or the captcha page's own request
 )
+
+// headerValueCaptchaSolved is the formatted value of the redirect after a solve. A constant, so the captcha
+// gate does not build it on every challenge page.
+const headerValueCaptchaSolved = headerKeyAction + "=" + headerKindCaptcha + "," + headerKeyReason + "=" + headerReasonCaptchaSolved
 
 // formatRemediationHeader builds the value as a Structured Fields Dictionary (RFC 9651) with short keys
 // and no spaces: a=kind,r=reason, then o=<origin> for lapi or b=<bucket> for ratelimit when that field is
@@ -83,8 +103,62 @@ func (b *Bouncer) setRemediationHeader(rw http.ResponseWriter, kind, reason, ori
 		return
 	}
 	if value := formatRemediationHeader(kind, reason, origin); value != "" {
-		rw.Header().Set(b.remediationCustomHeader, value)
+		rw.Header().Set(b.remediationCustomHeader, b.withLegStates(rw, value))
 	}
+}
+
+// noteLegState appends the state of one leg to the verdict header of this response. The header holds
+// ",<leg>=<state>" members until the writer of the response puts its a= value in front (withLegStates).
+// It does nothing with leg states off or on a leg this router does not use. A leg notes its state once
+// per request, before it applies any action.
+func (b *Bouncer) noteLegState(rw http.ResponseWriter, leg *legBinding, state string) {
+	if !b.legStatesInHeader || !leg.subscribed {
+		return
+	}
+	header := rw.Header()
+	header.Set(b.remediationCustomHeader, header.Get(b.remediationCustomHeader)+","+leg.leg+"="+state)
+}
+
+// withLegStates returns the formatted value followed by the leg states noted so far, or value unchanged
+// with leg states off. The caller sets the result on the header, once per response.
+func (b *Bouncer) withLegStates(rw http.ResponseWriter, value string) string {
+	if !b.legStatesInHeader {
+		return value
+	}
+	return value + rw.Header().Get(b.remediationCustomHeader)
+}
+
+// setPassHeader completes the verdict header of a request that goes on to next: a=pass, no reason, and the
+// noted leg states. It does nothing with leg states off.
+func (b *Bouncer) setPassHeader(rw http.ResponseWriter) {
+	if !b.legStatesInHeader {
+		return
+	}
+	rw.Header().Set(b.remediationCustomHeader, b.withLegStates(rw, headerKeyAction+"="+headerKindPass))
+}
+
+// setLegStatesErrorHeader completes the verdict header of an answer of the plugin itself that carries no
+// header with leg states off: a=error, reason, and the noted leg states.
+func (b *Bouncer) setLegStatesErrorHeader(rw http.ResponseWriter, reason string) {
+	if !b.legStatesInHeader {
+		return
+	}
+	b.setRemediationHeader(rw, headerKindError, reason, "")
+}
+
+// appsecRelayHeaderValue is the verdict header value of a relayed AppSec answer, with the noted leg states.
+// An action with no character the header can hold gives an empty value, or a=unknown with leg states on.
+func (b *Bouncer) appsecRelayHeaderValue(rw http.ResponseWriter, action string) string {
+	value := formatAppsecRelayHeader(action)
+	if value == "" && b.legStatesInHeader {
+		value = formatRemediationHeader(headerKindUnknown, headerReasonAppsec, "")
+	}
+	return b.withLegStates(rw, value)
+}
+
+// captchaSolvedHeaderValue is the verdict header value of the redirect after a solve, with the noted leg states.
+func (b *Bouncer) captchaSolvedHeaderValue(rw http.ResponseWriter) string {
+	return b.withLegStates(rw, headerValueCaptchaSolved)
 }
 
 // sfBareItem serializes value as a Structured Fields bare item: a token when it is one (letter or *

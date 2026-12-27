@@ -13,7 +13,7 @@ bouncerActionRules:
     action: [bypassCaptcha]
 ```
 
-The rule skips no check. The plugin still looks up CrowdSec decisions and still queries AppSec for these requests. Only the captcha answer changes: the request continues to the next check and then to your application. It gets no remediation header and is not counted as dropped.
+The rule skips no check. The plugin still looks up CrowdSec decisions and still queries AppSec for these requests. Only the captcha answer changes: the request continues to the next check and then to your application. It gets no remediation header, unless [`bouncerRemediationHeadersLegStates`](../configuration.md#bouncerremediationheaderslegstates) is on, and is not counted as dropped.
 
 The rule goes on the middleware of the router that serves the API; it is not shared with other routers. To check it, add a `captcha` decision for your own address ([Test with a real decision](test-ban-or-captcha.md#test-with-a-real-decision)): a request under `/api/` gets your application's answer, any other path gets the captcha page.
 

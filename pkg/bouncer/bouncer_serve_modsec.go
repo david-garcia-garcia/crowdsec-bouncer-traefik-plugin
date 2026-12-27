@@ -22,29 +22,35 @@ const originModsec = "modsec"
 // False means allow, or a failure or backoff action that lets the request through: ServeHTTP calls next.
 func (b *Bouncer) serveModSec(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch) bool {
 	if match.SkipModsec || !b.modsecLeg.subscribed {
+		b.noteLegState(rw, &b.modsecLeg, legStateBypass)
 		return false
 	}
 	client := b.loadedModSec()
 	if client == nil {
+		b.noteLegState(rw, &b.modsecLeg, legStateFailure)
 		return b.applyModsecFailureAction(rw, req, match)
 	}
 	blocked, err := client.Inspect(req.Request, http.NewResponseController(rw))
 	switch {
 	case err == nil && blocked == nil:
+		b.noteLegState(rw, &b.modsecLeg, legStateOK)
 		return false
 	case err == nil:
+		b.noteLegState(rw, &b.modsecLeg, legStateBlocked)
 		b.recordDropped(req, originModsec, "ban")
 		b.setRemediationHeader(rw, headerKindBan, headerReasonModsec, "")
 		modsecurity.WriteBlock(rw, blocked)
 		return true
 	case errors.Is(err, modsecurity.ErrGateSkip):
 		// The admission gate is backing off: the sidecar was not called and the failure action does not apply.
+		b.noteLegState(rw, &b.modsecLeg, legStateBackoff)
 		return b.applyBackOffAction(rw, req, match, b.modsecBackOffAction, configuration.ReasonMODSEC, headerReasonModsecBackoff, lapi.OriginPluginModsecFailure)
 	case errors.Is(err, wafhop.ErrBodyReadTimeout):
 		b.handleBodyReadTimeoutServeHTTP(rw, req, legModsec, msgModsecBodyReadTimeout, client.BodyReadTimeout())
 		return true
 	case errors.Is(err, modsecurity.ErrBodyTooLarge):
 		b.log.Debug("serveModSec: request body over modsecBodyLimit", "ip", req.IPAddrString())
+		b.setLegStatesErrorHeader(rw, headerReasonBodyTooLarge)
 		writeNoStoreError(rw, "Request body too large", http.StatusRequestEntityTooLarge)
 		return true
 	case errors.Is(err, wafhop.ErrServerReadTimeout):
@@ -58,6 +64,7 @@ func (b *Bouncer) serveModSec(rw http.ResponseWriter, req clientrequest.Request,
 		return true
 	default:
 		b.log.Debug("serveModSec: no sidecar verdict", "ip", req.IPAddrString(), "error", err)
+		b.noteLegState(rw, &b.modsecLeg, legStateFailure)
 		return b.applyModsecFailureAction(rw, req, match)
 	}
 }

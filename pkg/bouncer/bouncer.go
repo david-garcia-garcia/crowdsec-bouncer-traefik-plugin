@@ -36,6 +36,7 @@ type Bouncer struct {
 	lapiFailureAction        string     // per-router LAPI fallback (not on Client identity)
 	lapiBackOffAction        string     // per-router answer while the shared live/none LAPI gate backs off
 	lapiRedisFailureAction   string     // per-router action when the LAPI Redis cache read fails
+	legStatesInHeader        bool       // bouncerRemediationHeadersLegStates with a header name: the verdict header reports every leg
 	modsecFailureAction      string
 	modsecBackOffAction      string // per-router answer while the shared ModSec gate backs off
 	defaultDecisionSeconds   int64  // per-router live-cache TTL passed into LiveLookup
@@ -115,6 +116,7 @@ func New(next http.Handler, name string, config *configuration.Config, trusted c
 		lapiBackOffAction:        configuration.EffectiveLapiBackOffAction(config.BouncerLapiBackOffAction),
 		modsecFailureAction:      configuration.EffectiveModsecFailureAction(config.BouncerModsecFailureAction),
 		lapiRedisFailureAction:   configuration.EffectiveLapiRedisFailureAction(config.BouncerLapiRedisFailureAction),
+		legStatesInHeader:        config.BouncerRemediationHeadersLegStates && config.BouncerRemediationHeadersCustomName != "",
 		modsecBackOffAction:      configuration.EffectiveModsecBackOffAction(config.BouncerModsecBackOffAction),
 		defaultDecisionSeconds:   config.LapiDefaultDecisionSeconds,
 		log:                      log,
@@ -159,6 +161,11 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 		return
 	}
 
+	// Leg states build up in the verdict header: start without the value of an earlier middleware.
+	if b.legStatesInHeader {
+		rw.Header().Del(b.remediationCustomHeader)
+	}
+
 	// On a router with AppSec, no client header in the AppSec namespace reaches any check, leg, or the backend.
 	if b.appsecLeg.subscribed {
 		appsec.DropClientAppsecHeaders(httpReq.Header)
@@ -168,6 +175,7 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 	remoteIP, ipAddr, err := ip.GetRemoteIP(httpReq, b.trustedHops, b.forwardedCustomHeader, b.forwardedHeadersInsecure)
 	if err != nil {
 		b.log.Error("ServeHTTP:getRemoteIp", "remoteAddr", httpReq.RemoteAddr, "ip", remoteIP, "error", err)
+		b.setLegStatesErrorHeader(rw, headerReasonClientAddress)
 		http.Error(rw, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
 		return
 	}
@@ -177,8 +185,13 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 	isTrusted := b.trustedClients.Checker.ContainsIP(req.IPAddr())
 	logger.Trace(b.log, "ServeHTTP", "ip", req.IPAddrString(), "isTrusted", isTrusted)
 	if isTrusted {
-		b.next.ServeHTTP(rw, req.Request)
 		// Trusted clients skip LAPI, the rate limit, AppSec, and ModSec.
+		b.noteLegState(rw, &b.lapiLeg, legStateBypass)
+		b.noteLegState(rw, &b.rateLimitLeg, legStateBypass)
+		b.noteLegState(rw, &b.appsecLeg, legStateBypass)
+		b.noteLegState(rw, &b.modsecLeg, legStateBypass)
+		b.setPassHeader(rw)
+		b.next.ServeHTTP(rw, req.Request)
 		return
 	}
 
@@ -208,6 +221,7 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 		return
 	}
 	b.enableFullDuplexForUnreadClientBody(rw, req)
+	b.setPassHeader(rw)
 	b.next.ServeHTTP(rw, req.Request)
 }
 

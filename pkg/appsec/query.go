@@ -84,7 +84,9 @@ var errAppsecReadBody = errors.New("appsecQuery:readBody")
 func resultForFailureAction(action, errMsg string) (*Response, error) {
 	switch configuration.EffectiveAppsecFailureAction(action) {
 	case configuration.FailureActionPassthrough:
-		return appsecAllow(), nil
+		decision := appsecAllow()
+		decision.FailurePassthrough = true
+		return decision, nil
 	case configuration.FailureActionCaptcha:
 		return nil, ErrFailureCaptcha
 	default:
@@ -102,6 +104,9 @@ type Response struct {
 	UserBodyContent string              `json:"user_body_content,omitempty"`
 	UserCookies     []string            `json:"user_cookies,omitempty"`
 	UserHeaders     map[string][]string `json:"user_headers,omitempty"`
+	// FailurePassthrough is true when no verdict came back and failure action passthrough made this allow.
+	// It is not part of the wire format: a listener body cannot set it.
+	FailurePassthrough bool `json:"-"`
 }
 
 // appsecAllow returns a pass-through decision so Query never uses (nil, nil).
