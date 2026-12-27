@@ -1,2 +1,15 @@
 # Knowledge
 - created knowledge/research/ext_traefik_plugins_response-header/
+- updated knowledge/research/ext_traefik_plugins_response-header/
+- updated knowledge/devdocs/build_e2e_real.md
+- updated knowledge/devdocs/core_plugin_appsec.md
+- updated knowledge/devdocs/core_plugin_lapi_connection.md
+- updated knowledge/devdocs/core_plugin_lapi_stream-single-flight.md
+- updated knowledge/devdocs/core_plugin_middleware.md
+- updated knowledge/devdocs/core_plugin_middleware_action-rules.md
+- updated knowledge/devdocs/core_plugin_middleware_ban-page.md
+- updated knowledge/devdocs/core_plugin_middleware_captcha-routing.md
+- updated knowledge/devdocs/core_plugin_middleware_captcha-widget.md
+- updated knowledge/devdocs/core_plugin_middleware_instance-slots.md
+- updated knowledge/devdocs/core_plugin_modsecurity_inspect.md
+- updated knowledge/devdocs/core_plugin_ratelimit.md

@@ -31,7 +31,7 @@ The optional outgoing response header named by `bouncerRemediationHeadersCustomN
 _Avoid_: solved-captcha, single-token `ban`/`captcha`, copying raw AppSec `action`, storing the name on captcha.Client
 
 **Leg state**:
-One member per leg the router subscribes to, keyed `lapi`, `ratelimit`, `appsec`, `modsec` (`legBinding.leg`), in the order the legs run. `ok` = verdict allow; `blocked` = verdict block or challenge; `failure` = needed and gave no verdict; `backoff` = skipped by its gate; `bypass` = skipped on purpose (action rule, trusted client, the captcha page's own request on the rate limit). It says what happened to the leg, never what the plugin did about it: `a` says that. No member when the leg is not subscribed, was not reached, or ended on a client body or connection error.
+One member per leg the router subscribes to, keyed `lapi`, `ratelimit`, `appsec`, `modsec` (`legBinding.leg`), in the order the legs run. `ok` = verdict allow; `blocked` = verdict block or challenge; `failure` = needed and gave no verdict; `backoff` = skipped by its gate; `bypass` = skipped on purpose (action rule, trusted client, the captcha page's own request on the rate limit). It says what happened to the leg, never what the plugin did about it: `a` says that. No member when the leg is not subscribed, was not reached, or, for `appsec` and `modsec`, ended on a client body or connection error.
 _Avoid_: `error` or `passthrough` as a state, a state derived from the failure action, a state for captcha
 
 **Failure action**:

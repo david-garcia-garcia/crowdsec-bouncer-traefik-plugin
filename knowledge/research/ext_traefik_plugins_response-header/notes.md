@@ -17,3 +17,12 @@ Measured: 2026-12-27, `traefik:v3.8.3`, `experimental.defaultRuntimeVersion: v2`
 - The proxy adds backend headers to the ones already set: `copyHeader` uses `Add`. (`.sources/reverseproxy.go.md`)
 - After a 1xx answer the proxy clears the whole response header map, so a header set before `next` does not reach the final response. (`.sources/reverseproxy.go.md`)
 - A `headers` middleware cannot hide a header from the visitor and keep it in the access log. (measured above)
+
+## Moved to the request while the response is written
+
+Measured: 2026-12-27, `traefik:v3.8.3`, Yaegi v1 and v2 with the same results, `traefik-swapheaders` v1.0.0-beta.1 on the entry point, this plugin behind it. Setup for operators: `docs/how-to/verdict-in-access-logs.md`.
+
+- The visitor does not get the header and the access log has it as `request_<Name>`: on 200, 403, 502, 103 then 200, and server-sent events, and with `retry`, `buffering` or `compress` behind it. A WebSocket 101 still sends it to the visitor.
+- Behind `retry` or `buffering`, which copy the request, the visitor does not get the header and the access log does not have it.
+- With a `mirroring` service in its default mode, the mirrors receive the header; the main service does not.
+- A request that matches no router runs no entry point middleware: its log line keeps a value the client sent and has no `RouterName`.
