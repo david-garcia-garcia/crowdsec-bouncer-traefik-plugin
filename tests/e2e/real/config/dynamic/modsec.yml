@@ -1,6 +1,6 @@
 # ModSec leg alone: inspect-only Apache CRS sidecar (waf), one failing address for each
-# bouncerModsecFailureAction, WebSocket, bypassModsec, and a 2 s body read deadline. Distinct
-# PathPrefix values.
+# bouncerModsecFailureAction, WebSocket, bypassModsec, a 2 s body read deadline, and a path rewrite
+# before the bouncer. Distinct PathPrefix values.
 http:
   routers:
     modsec-allow:
@@ -53,12 +53,22 @@ http:
       entryPoints: [web]
       middlewares: [bouncer-modsec-skip]
       service: whoami@docker
+    # /modsec-rewrite/x becomes /x, and /modsec-rewrite@host/x becomes @host/x, with no leading slash.
+    modsec-rewrite:
+      rule: PathPrefix(`/modsec-rewrite`)
+      entryPoints: [web]
+      middlewares: [modsec-rewrite-path, bouncer-modsec]
+      service: whoami@docker
     modsec-stall:
       rule: PathPrefix(`/modsec-stall`)
       entryPoints: [web]
       middlewares: [bouncer-modsec-stall]
       service: whoami@docker
   middlewares:
+    modsec-rewrite-path:
+      replacePathRegex:
+        regex: ^/modsec-rewrite(.*)
+        replacement: $1
     bouncer-modsec:
       plugin:
         bouncer:
