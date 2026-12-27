@@ -174,6 +174,7 @@ type Config struct {
 	CaptchaEnterpriseProjectID          string                       `json:"captchaEnterpriseProjectId,omitempty"`
 	CaptchaFilePath                     string                       `json:"captchaFilePath,omitempty"`
 	CaptchaGateBindIP                   bool                         `json:"captchaGateBindIp,omitempty"`
+	CaptchaGateCookieDomains            []string                     `json:"captchaGateCookieDomains,omitempty"`
 	CaptchaGateSecret                   string                       `json:"captchaGateSecret,omitempty"`
 	CaptchaGateSecretFile               string                       `json:"captchaGateSecretFile,omitempty"`
 	CaptchaGracePeriodSeconds           int64                        `json:"captchaGracePeriodSeconds,omitempty"`
@@ -461,6 +462,7 @@ func New() *Config {
 
 		CaptchaFilePath:                     "/captcha.html",
 		CaptchaGateBindIP:                   true,
+		CaptchaGateCookieDomains:            []string{},
 		CaptchaGracePeriodSeconds:           86400,
 		CaptchaInstanceName:                 "",
 		CaptchaProvider:                     "",
@@ -913,8 +915,8 @@ func validateCaptchaCredentialsAndTemplates(config *Config) error {
 	return nil
 }
 
-// validateEnabledCaptchaSettings checks provider credentials and the optional custom
-// challenge URL when captcha is enabled. validateCaptcha already rejected an empty provider.
+// validateEnabledCaptchaSettings checks provider credentials, the optional custom
+// challenge URL and the gate cookie domains when captcha is enabled. validateCaptcha already rejected an empty provider.
 func validateEnabledCaptchaSettings(config *Config) error {
 	if !config.CaptchaEnabled {
 		return nil
@@ -936,7 +938,8 @@ func validateEnabledCaptchaSettings(config *Config) error {
 	if gateSecret == "" {
 		return errors.New("CaptchaGateSecret: cannot be empty when CaptchaProvider is set")
 	}
-	return nil
+	_, err = CaptchaGateCookieDomainList(config)
+	return err
 }
 
 // validateCaptchaCredentials resolves site and secret keys and rejects an empty

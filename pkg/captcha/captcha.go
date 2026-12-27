@@ -28,6 +28,7 @@ type Client struct {
 	siteKey             string
 	gateSecret          []byte
 	gateBindIP          bool
+	gateCookieDomains   []string // normalized captchaGateCookieDomains; empty means a host-only gate cookie
 	gracePeriodSeconds  int64
 	templateContentType string
 	template            *template.Template
@@ -137,7 +138,7 @@ func (c *Client) ServeHTTP(rw http.ResponseWriter, req clientrequest.Request, re
 	if outcome == Pass {
 		logger.Trace(c.log, "captcha:ServeHTTP captcha:valid")
 		value := mintGateValue(c.gateSecret, c.gateBindIP, req.IPAddrString(), time.Now())
-		setGateCookie(rw, req, value, c.gracePeriodSeconds)
+		setGateCookie(rw, req, value, c.gracePeriodSeconds, gateCookieDomainFor(c.gateCookieDomains, req))
 		writeRemediationHeader(rw, remediationHeader, remediationHeaderCaptchaSolved)
 		rw.Header().Set("Cache-Control", "no-cache, no-store")
 		http.Redirect(rw, req.Request, sameOriginLocation(req), http.StatusFound)
@@ -186,9 +187,9 @@ func RequestDomain(req clientrequest.Request) string {
 	return name
 }
 
-// Check Verify if the captcha is already done via gate cookie.
+// Check reports whether one of the first maxCheckedGateCookies gate cookies of the request is valid.
 func (c *Client) Check(req clientrequest.Request) bool {
-	passed := validateGateValue(c.gateSecret, c.gateBindIP, req.IPAddrString(), gateCookieValue(req.Request), time.Now(), c.gracePeriodSeconds)
+	passed := c.hasValidGateCookie(req)
 	logger.Trace(c.log, "captcha:Check", "ip", req.IPAddrString(), "pass", passed)
 	return passed
 }

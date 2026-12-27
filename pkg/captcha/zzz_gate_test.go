@@ -20,7 +20,7 @@ func testCaptchaRequest(httpReq *http.Request, remoteIP string) clientrequest.Re
 func issuedGateCookie(t *testing.T, req *http.Request) *http.Cookie {
 	t.Helper()
 	rw := httptest.NewRecorder()
-	setGateCookie(rw, testCaptchaRequest(req, ""), "v", 60)
+	setGateCookie(rw, testCaptchaRequest(req, ""), "v", 60, "")
 	cookies := rw.Result().Cookies()
 	if len(cookies) != 1 {
 		t.Fatalf("got %d cookies, want 1", len(cookies))

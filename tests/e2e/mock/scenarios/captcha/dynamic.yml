@@ -23,6 +23,8 @@ http:
           captchaCustomValidateUrl: "http://@@LAPI_HOST@@/siteverify"
           captchaFilePath: "@@SCENARIO_DIR@@/captcha.html"
           captchaGateBindIp: true
+          captchaGateCookieDomains:
+            - example.com
           captchaGateSecret: "e2e-mock-captcha-gate-secret"
           captchaGracePeriodSeconds: "10"
           captchaProvider: custom
