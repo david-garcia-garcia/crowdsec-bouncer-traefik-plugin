@@ -68,7 +68,7 @@ A read failure that wraps `os.ErrDeadlineExceeded` (the server read timeout) SHA
 - **THEN** `ReadBody` returns `ErrBodyReadTimeout`, not `ErrClientDisconnected`
 
 ### Requirement: The WAF copy omits a static hop-by-hop list
-Both legs SHALL build the WAF copy with `wafhop.CopyEndToEndHeaders`, omitting `Connection`, `Keep-Alive`, `Proxy-Authenticate`, `Proxy-Authorization`, `Proxy-Connection`, `TE`, `Trailer`, `Trailers`, `Transfer-Encoding`, `Upgrade`, and the client `Content-Length`. Names the client lists in its own `Connection` header MUST still be copied, and the list MUST NOT be a pattern, so a client cannot hide a header from the WAF. The AppSec verdict relay and the ModSec copied block SHALL use `wafhop.IsHopByHopHeader` for the same list.
+Both legs SHALL build the WAF copy with `wafhop.CopyEndToEndHeaders`, omitting `Connection`, `Keep-Alive`, `Proxy-Authenticate`, `Proxy-Authorization`, `Proxy-Connection`, `TE`, `Trailer`, `Transfer-Encoding`, `Upgrade`, and the client `Content-Length`. `Trailers` MUST be copied: it is an ordinary header (the hop-by-hop one is `Trailer`), and Traefik forwards it to the application. Names the client lists in its own `Connection` header MUST still be copied, and the list MUST NOT be a pattern, so a client cannot hide a header from the WAF. The AppSec verdict relay and the ModSec copied block SHALL use `wafhop.IsHopByHopHeader` for the same list.
 
 #### Scenario: Connection cannot hide Cookie
 - **WHEN** the client sends `Connection: Cookie` and a `Cookie` header
@@ -78,6 +78,20 @@ Both legs SHALL build the WAF copy with `wafhop.CopyEndToEndHeaders`, omitting `
 - **WHEN** a WebSocket handshake is inspected by ModSec
 - **THEN** the sidecar copy has no `Upgrade` or `Connection` header
 - **AND** the request passed to `next` keeps both
+
+### Requirement: Blocking Expect is a WAF rule, not a plugin fault
+Both legs SHALL copy the client `Expect` header to the WAF unchanged, because Traefik forwards it to the application. The plugin MUST NOT remove or rewrite `Expect` to avoid a block, and MUST NOT add a setting for it. Decision (2026-12-27): a 403 on a request with `Expect: 100-continue` is the expected result of OWASP CRS rule 920450, which restricts that header since CRS 4.20.0 to prevent Expect-based desync attacks (coreruleset/coreruleset#4298). It is not a defect of the plugin. An operator whose clients need `Expect` tunes that rule in CRS, as `docs/modsecurity.md` shows.
+
+#### Scenario: CRS blocks an upload with Expect
+- **WHEN** a client sends a POST with `Expect: 100-continue`
+- **AND** the sidecar runs CRS with rule 920450 at its defaults
+- **THEN** the sidecar copy carries `Expect`
+- **AND** the client gets the ModSec block (`a=ban,r=modsec`)
+
+#### Scenario: The operator allows Expect in CRS
+- **WHEN** the operator tunes CRS to allow `Expect` on a path
+- **AND** a clean POST with `Expect: 100-continue` arrives on that path
+- **THEN** the request reaches `next`, with no plugin change
 
 ### Requirement: Every WAF leg reads a body of any length
 AppSec and ModSec SHALL read every body they forward through `wafhop.ReadBody`. Neither leg SHALL skip, drop, or inspect headers only because a body has no `Content-Length` or because of the HTTP version: HTTP/1.1 chunked, HTTP/2, and HTTP/3 bodies of unknown length SHALL be inspected like a body with a declared length. A body MUST NOT select a leg's failure action. Neither leg SHALL keep a private copy of these rules.
