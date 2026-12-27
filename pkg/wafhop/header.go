@@ -5,10 +5,24 @@ import (
 	"strings"
 )
 
-// IsHopByHopHeader reports a connection-scoped header (RFC 9110 section 7.6.1) that no WAF hop
-// forwards or relays. The list is static on purpose: a pattern such as every Proxy-* name would let a
-// client hide a header of its own choosing from the WAF. "Trailers" and Expect are not on it: Traefik
-// forwards both to the application, so the WAF must see them too.
+// IsHopByHopHeader reports a header that describes one connection, not the request (RFC 9110 section 7.6.1).
+// The plugin opens its own connection to the WAF, so no WAF hop forwards or relays these:
+//
+//   - Connection: options for this connection (RFC 9110 section 7.6.1).
+//   - Keep-Alive: parameters of a persistent connection (RFC 2068 section 19.7.1).
+//   - Proxy-Authenticate: a proxy asks its client for credentials (RFC 9110 section 11.7.1).
+//   - Proxy-Authorization: the client's credentials for that proxy (RFC 9110 section 11.7.2).
+//   - Proxy-Connection: non-standard form of Connection for proxies (RFC 9112 appendix C.2.2).
+//   - TE: transfer codings the client accepts, and whether it accepts trailers (RFC 9110 section 10.1.4).
+//   - Trailer: names of the fields sent after the body (RFC 9110 section 6.6.2).
+//   - Transfer-Encoding: how the body is framed, such as chunked (RFC 9112 section 6.1).
+//   - Upgrade: protocols to switch this connection to, such as websocket (RFC 9110 section 7.8).
+//
+// "Trailers" is not one of them. RFC 2616 section 13.5.1 listed it by mistake for Trailer, and it is an
+// ordinary header. Traefik forwards it, and Expect, to the application, so the WAF must see both.
+//
+// The list is static on purpose: a pattern such as every Proxy-* name would let a client hide a header of
+// its own choosing from the WAF.
 func IsHopByHopHeader(name string) bool {
 	switch http.CanonicalHeaderKey(name) {
 	case "Connection", "Keep-Alive", "Proxy-Authenticate", "Proxy-Authorization", "Proxy-Connection",
