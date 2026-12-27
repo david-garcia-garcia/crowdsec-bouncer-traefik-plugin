@@ -172,7 +172,7 @@ The failure action covers only a WAF that gave no verdict. The client's own body
 
 ## The rate-limit Redis
 
-The full behavior, per algorithm and sync mode, is in [Rate limit › When Redis is down](rate-limit.md). In short:
+The full behavior, per algorithm and sync mode, is in [Rate limit › When Redis is down](rate-limit.md#when-redis-is-down). In short:
 
 | Policy | Redis down |
 | ------ | ---------- |
@@ -187,7 +187,7 @@ The full behavior, per algorithm and sync mode, is in [Rate limit › When Redis
 - The backoff gate is the WAF gate described in [When a WAF is down](#when-a-waf-is-down-failure-action-and-backoff), with [`rateLimitUnhealthyBackOffPeriodSecs`](configuration.md#ratelimitunhealthybackoffperiodsecs) as cooldown: the same budget of 5, the same probe, the same lines (WARN `crowdsec ratelimit backoff started` with `retryIn`, INFO `crowdsec ratelimit backoff ended`). There is one gate per middleware with `rateLimitEnabled`, shared by every router that names it. A skipped request does not call Redis, so after the trip requests stop waiting up to 250 ms each. `0` turns it off. A Redis that rejects the password does not trip it: the failure action keeps answering.
 - With `rateLimitFailureAction: ban` or `captcha` and the default `rateLimitBackOffAction: passthrough`, an outage is closed for the first failures and open during each cooldown. The middleware with `rateLimitEnabled` logs WARN `crowdsec bouncer backoff action laxer than failure action` once at load; set `rateLimitBackOffAction` to the same value to keep the outage closed.
 - A Redis error that reaches the plugin logs ERROR `crowdsec ratelimit redis unavailable` (`traefikName` and `instanceName` of the middleware with `rateLimitEnabled`, `host`, `error`) at most every 5 seconds, as ModSec does, with or without the gate. Each failing request also logs DEBUG `serveRateLimit`.
-- With the buffered sliding window there is no gate: each replica answers from its own count, so the limit holds per replica instead of across replicas until Redis is back. Each replica logs the same ERROR, at most every 5 seconds, while its counter reports the outage, with `since` (when that replica first failed to reach Redis) and a `detail` saying the limit holds per replica. The line comes from counted requests: a replica that counts nothing logs nothing. The details (counts that start from zero, hits written back when Redis returns, why there is no gate) are in [Rate limit › When Redis is down](rate-limit.md).
+- With the buffered sliding window there is no gate: each replica answers from its own count, so the limit holds per replica instead of across replicas until Redis is back. Each replica logs the same ERROR, at most every 5 seconds, while its counter reports the outage, with `since` (when that replica first failed to reach Redis) and a `detail` saying the limit holds per replica. The line comes from counted requests: a replica that counts nothing logs nothing. The details (counts that start from zero, hits written back when Redis returns, why there is no gate) are in [Rate limit › When Redis is down](rate-limit.md#when-redis-is-down).
 
 ## The captcha provider
 

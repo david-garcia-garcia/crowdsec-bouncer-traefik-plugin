@@ -1,0 +1,84 @@
+<svg class="rlc" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 390" width="760" height="390" role="img" aria-labelledby="rlc-t rlc-d" data-scenes="[{&quot;label&quot;:&quot;Above the limit&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;The client sends twice the limit. The sliding window admits 10 and then nothing. The token bucket admits the burst, then 10 a minute.&quot;},{&quot;label&quot;:&quot;Below the limit&quot;,&quot;at&quot;:10.1,&quot;caption&quot;:&quot;The client slows down to 6 a minute. The token bucket lets it in at once. The sliding window waits until the old count has lost enough weight.&quot;}]">
+<title id="rlc-t">The same client with the sliding window and with the token bucket</title>
+<desc id="rlc-d">The client sends twice the limit. The sliding window admits 10 and then nothing. The token bucket admits the burst, then 10 a minute. The client slows down to 6 a minute. The token bucket lets it in at once. The sliding window waits until the old count has lost enough weight.</desc>
+<style>
+.rlc{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+@media (prefers-color-scheme:dark){.rlc{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}}
+[data-md-color-scheme=default] .rlc{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5}
+[data-md-color-scheme=slate] .rlc{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}
+.rlc-bg{fill:var(--a-bg);stroke:var(--a-border)}
+.rlc-frame{fill:var(--a-frame);stroke:var(--a-border);stroke-width:1.5}
+.rlc-frame.rlc-plugin{fill:var(--a-plugin);stroke:var(--a-main);stroke-width:2}
+.rlc-title{fill:var(--a-muted);font-size:13px;font-weight:600}.rlc-title.rlc-plugin{fill:var(--a-main)}
+.rlc-node{fill:var(--a-node);stroke:var(--a-edge);stroke-width:1.5}
+.rlc-node.rlc-log{fill:var(--a-log-bg);stroke:var(--a-log);stroke-width:2}
+.rlc-name{fill:var(--a-text);font-size:14.5px;font-weight:600;text-anchor:middle}
+.rlc-sub{fill:var(--a-muted);font-size:12px;text-anchor:middle}
+.rlc-edge{fill:none;stroke:var(--a-edge);stroke-width:1.8}
+.rlc-edge.rlc-call{stroke-dasharray:5 4}
+.rlc-edge.rlc-log{stroke:var(--a-log);stroke-width:2.4;stroke-dasharray:1 6;stroke-linecap:round}
+.rlc-edge.rlc-decision{stroke:var(--a-bad);stroke-width:2}
+.rlc-label{fill:var(--a-muted);font-size:12.5px}
+.rlc-label.rlc-log{fill:var(--a-log);font-weight:600}.rlc-label.rlc-decision{fill:var(--a-bad);font-weight:600}
+.rlc-head-edge{fill:var(--a-edge)}.rlc-head-log{fill:var(--a-log)}.rlc-head-decision{fill:var(--a-bad)}
+.rlc-slot{fill:var(--a-node);stroke:var(--a-bad);stroke-width:1.2}
+.rlc-badge{fill:var(--a-on);font-size:13px;font-weight:700;text-anchor:middle}
+.rlc-caption{fill:var(--a-text);font-size:17px;font-weight:600;text-anchor:middle}
+.rlc-glow{fill-opacity:.13;stroke-width:3}.rlc-trail{fill:none;stroke-width:6;stroke-linecap:round}
+.rlc-glow.rlc-ok,.rlc-dot.rlc-ok{fill:var(--a-ok)}.rlc-glow.rlc-ok,.rlc-trail.rlc-ok{stroke:var(--a-ok)}
+.rlc-glow.rlc-bad,.rlc-dot.rlc-bad{fill:var(--a-bad)}.rlc-glow.rlc-bad,.rlc-trail.rlc-bad{stroke:var(--a-bad)}
+.rlc-glow.rlc-log,.rlc-dot.rlc-log{fill:var(--a-log)}.rlc-glow.rlc-log,.rlc-trail.rlc-log{stroke:var(--a-log)}
+.rlc-glow.rlc-info,.rlc-dot.rlc-info{fill:var(--a-info)}.rlc-glow.rlc-info,.rlc-trail.rlc-info{stroke:var(--a-info)}
+.rlc-anim{opacity:0;animation:19.20s linear infinite}.rlc-still{opacity:0}
+@media (prefers-reduced-motion:reduce){.rlc .rlc-anim{animation:none}.rlc-still{opacity:1}}
+.rlc-rail{stroke:var(--a-border);stroke-width:1.5}.rlc-tick{stroke:var(--a-edge);stroke-width:1.5;stroke-dasharray:4 4}
+.rlc-row{font-size:13px;font-weight:600;text-anchor:end}.rlc-read{font-size:15.5px;font-weight:600}
+.rlc-ink-ok{fill:var(--a-ok)}.rlc-ink-bad{fill:var(--a-bad)}.rlc-ink-info{fill:var(--a-info)}.rlc-ink-log{fill:var(--a-log)}
+.rlc-hit-ok{fill:var(--a-ok)}.rlc-hit-bad{fill:var(--a-node);stroke:var(--a-bad);stroke-width:2}
+.rlc-bar-info{fill:var(--a-info)}.rlc-bar-log{fill:var(--a-log)}.rlc-vessel{fill:none;stroke:var(--a-text);stroke-width:2.5}
+.rlc-limit{stroke:var(--a-bad);stroke-width:2.5}.rlc-head{stroke:var(--a-text);stroke-width:2}
+.rlc .rlc-0{animation-name:rlc-0}@keyframes rlc-0{0%{opacity:0;transform:translate(116.0px,0px)}2.604%{opacity:1;transform:translate(116.0px,0px)}44.271%{opacity:1;transform:translate(418.0px,0px)}52.604%{opacity:0;transform:translate(418.0px,0px)}100%{opacity:0}}
+.rlc .rlc-1{animation-name:rlc-1}@keyframes rlc-1{0%{opacity:0}44.271%{opacity:0}45.312%{opacity:1}51.562%{opacity:1}52.604%{opacity:0}100%{opacity:0}}
+.rlc .rlc-2{animation-name:rlc-2}@keyframes rlc-2{0%{opacity:0}44.271%{opacity:0}45.312%{opacity:1}51.562%{opacity:1}52.604%{opacity:0}100%{opacity:0}}
+.rlc .rlc-3{animation-name:rlc-3}@keyframes rlc-3{0%{opacity:0}1.042%{opacity:1}51.562%{opacity:1}52.604%{opacity:0}100%{opacity:0}}
+.rlc .rlc-4{animation-name:rlc-4}@keyframes rlc-4{0%{opacity:0}52.604%{opacity:0;transform:translate(418.0px,0px)}55.208%{opacity:1;transform:translate(418.0px,0px)}91.667%{opacity:1;transform:translate(720.0px,0px)}100%{opacity:0;transform:translate(720.0px,0px)}100%{opacity:0}}
+.rlc .rlc-5{animation-name:rlc-5}@keyframes rlc-5{0%{opacity:0}91.667%{opacity:0}92.708%{opacity:1}98.958%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.rlc .rlc-6{animation-name:rlc-6}@keyframes rlc-6{0%{opacity:0}91.667%{opacity:0}92.708%{opacity:1}98.958%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.rlc .rlc-7{animation-name:rlc-7}@keyframes rlc-7{0%{opacity:0}52.604%{opacity:0}53.646%{opacity:1}98.958%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.rlc .rlc-8{animation-name:rlc-8}@keyframes rlc-8{0%{opacity:0;transform:scale(0.0160,1)}2.604%{transform:scale(0.0160,1)}44.271%{transform:scale(0.5000,1)}52.552%{transform:scale(0.5000,1)}52.604%{transform:scale(0.5000,1)}55.208%{transform:scale(0.5000,1)}91.667%{transform:scale(0.9840,1)}99.948%{transform:scale(0.9840,1)}100%{opacity:0}}
+</style>
+<defs><marker id="rlc-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="rlc-head-edge" d="M0 0L10 5L0 10z"/></marker><marker id="rlc-log" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="rlc-head-log" d="M0 0L10 5L0 10z"/></marker><marker id="rlc-decision" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="rlc-head-decision" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="rlc-bg" x="0.5" y="0.5" width="759" height="389" rx="14"/>
+<rect class="rlc-frame" x="20" y="20" width="720" height="136" rx="14"/>
+<text class="rlc-title" x="36" y="42">slidingWindow</text>
+<rect class="rlc-frame" x="20" y="170" width="720" height="122" rx="14"/>
+<text class="rlc-title" x="36" y="192">tokenBucket, burst: 10</text>
+<path class="rlc-rail" d="M116 88h604"/>
+<text class="rlc-row rlc-ink-ok" x="102" y="93">admitted</text>
+<path class="rlc-rail" d="M116 116h604"/>
+<text class="rlc-row rlc-ink-bad" x="102" y="121">429</text>
+<g clip-path="url(#rlc-clip)"><circle class="rlc-hit-ok" cx="118.5" cy="88" r="3.4"/><circle class="rlc-hit-ok" cx="126.1" cy="88" r="3.4"/><circle class="rlc-hit-ok" cx="133.6" cy="88" r="3.4"/><circle class="rlc-hit-ok" cx="141.2" cy="88" r="3.4"/><circle class="rlc-hit-ok" cx="148.7" cy="88" r="3.4"/><circle class="rlc-hit-ok" cx="156.3" cy="88" r="3.4"/><circle class="rlc-hit-ok" cx="163.8" cy="88" r="3.4"/><circle class="rlc-hit-ok" cx="171.4" cy="88" r="3.4"/><circle class="rlc-hit-ok" cx="178.9" cy="88" r="3.4"/><circle class="rlc-hit-ok" cx="186.5" cy="88" r="3.4"/><circle class="rlc-hit-bad" cx="194.0" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="201.6" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="209.1" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="216.7" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="224.2" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="231.8" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="239.3" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="246.9" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="254.4" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="262.0" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="269.5" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="277.1" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="284.6" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="292.2" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="299.7" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="307.3" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="314.8" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="322.4" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="329.9" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="337.5" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="345.0" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="352.6" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="360.1" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="367.7" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="375.2" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="382.8" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="390.3" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="397.9" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="405.4" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="413.0" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="430.6" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="455.8" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="480.9" cy="116" r="3.4"/><circle class="rlc-hit-bad" cx="506.1" cy="116" r="3.4"/><circle class="rlc-hit-ok" cx="531.2" cy="88" r="3.4"/><circle class="rlc-hit-ok" cx="556.4" cy="88" r="3.4"/><circle class="rlc-hit-ok" cx="581.6" cy="88" r="3.4"/><circle class="rlc-hit-ok" cx="606.8" cy="88" r="3.4"/><circle class="rlc-hit-ok" cx="631.9" cy="88" r="3.4"/><circle class="rlc-hit-ok" cx="657.1" cy="88" r="3.4"/><circle class="rlc-hit-ok" cx="682.2" cy="88" r="3.4"/><circle class="rlc-hit-ok" cx="707.4" cy="88" r="3.4"/></g>
+<path class="rlc-rail" d="M116 224h604"/>
+<text class="rlc-row rlc-ink-ok" x="102" y="229">admitted</text>
+<path class="rlc-rail" d="M116 252h604"/>
+<text class="rlc-row rlc-ink-bad" x="102" y="257">429</text>
+<g clip-path="url(#rlc-clip)"><circle class="rlc-hit-ok" cx="118.5" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="126.1" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="133.6" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="141.2" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="148.7" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="156.3" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="163.8" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="171.4" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="178.9" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="186.5" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="194.0" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="201.6" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="209.1" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="216.7" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="224.2" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="231.8" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="239.3" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="246.9" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="254.4" cy="224" r="3.4"/><circle class="rlc-hit-bad" cx="262.0" cy="252" r="3.4"/><circle class="rlc-hit-ok" cx="269.5" cy="224" r="3.4"/><circle class="rlc-hit-bad" cx="277.1" cy="252" r="3.4"/><circle class="rlc-hit-ok" cx="284.6" cy="224" r="3.4"/><circle class="rlc-hit-bad" cx="292.2" cy="252" r="3.4"/><circle class="rlc-hit-ok" cx="299.7" cy="224" r="3.4"/><circle class="rlc-hit-bad" cx="307.3" cy="252" r="3.4"/><circle class="rlc-hit-ok" cx="314.8" cy="224" r="3.4"/><circle class="rlc-hit-bad" cx="322.4" cy="252" r="3.4"/><circle class="rlc-hit-ok" cx="329.9" cy="224" r="3.4"/><circle class="rlc-hit-bad" cx="337.5" cy="252" r="3.4"/><circle class="rlc-hit-ok" cx="345.0" cy="224" r="3.4"/><circle class="rlc-hit-bad" cx="352.6" cy="252" r="3.4"/><circle class="rlc-hit-ok" cx="360.1" cy="224" r="3.4"/><circle class="rlc-hit-bad" cx="367.7" cy="252" r="3.4"/><circle class="rlc-hit-ok" cx="375.2" cy="224" r="3.4"/><circle class="rlc-hit-bad" cx="382.8" cy="252" r="3.4"/><circle class="rlc-hit-ok" cx="390.3" cy="224" r="3.4"/><circle class="rlc-hit-bad" cx="397.9" cy="252" r="3.4"/><circle class="rlc-hit-ok" cx="405.4" cy="224" r="3.4"/><circle class="rlc-hit-bad" cx="413.0" cy="252" r="3.4"/><circle class="rlc-hit-ok" cx="430.6" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="455.8" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="480.9" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="506.1" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="531.2" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="556.4" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="581.6" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="606.8" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="631.9" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="657.1" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="682.2" cy="224" r="3.4"/><circle class="rlc-hit-ok" cx="707.4" cy="224" r="3.4"/></g>
+<path class="rlc-tick" d="M418.0 52v98"/>
+<path class="rlc-tick" d="M418.0 202v84"/>
+<text class="rlc-label" x="267" y="62" text-anchor="middle">sends 20 a minute</text>
+<text class="rlc-label" x="569" y="62" text-anchor="middle">sends 6 a minute</text>
+<clipPath id="rlc-clip" transform="translate(106,0)"><rect class="rlc-anim rlc-8" width="624" height="390"/></clipPath>
+<path class="rlc-head rlc-anim rlc-0" d="M0 72V268"/>
+<text class="rlc-read rlc-ink-info rlc-anim rlc-1" x="267" y="146" text-anchor="middle">10 of 40 admitted</text>
+<text class="rlc-read rlc-ink-info rlc-anim rlc-2" x="267" y="282" text-anchor="middle">29 of 40 admitted</text>
+<text class="rlc-caption rlc-anim rlc-3"><tspan x="380" y="345">The client sends twice the limit. The sliding window admits 10 and then</tspan><tspan x="380" y="367">nothing. The token bucket admits the burst, then 10 a minute.</tspan></text>
+<path class="rlc-head rlc-anim rlc-4" d="M0 72V268"/>
+<text class="rlc-read rlc-ink-info rlc-anim rlc-5" x="569" y="146" text-anchor="middle">8 of 12 admitted</text>
+<text class="rlc-read rlc-ink-info rlc-anim rlc-6" x="569" y="282" text-anchor="middle">12 of 12 admitted</text>
+<text class="rlc-caption rlc-anim rlc-7"><tspan x="380" y="345">The client slows down to 6 a minute. The token bucket lets it in at once. The</tspan><tspan x="380" y="367">sliding window waits until the old count has lost enough weight.</tspan></text>
+<text class="rlc-read rlc-ink-info rlc-still" x="267" y="146" text-anchor="middle">10 of 40 admitted</text>
+<text class="rlc-read rlc-ink-info rlc-still" x="569" y="146" text-anchor="middle">8 of 12 admitted</text>
+<text class="rlc-read rlc-ink-info rlc-still" x="267" y="282" text-anchor="middle">29 of 40 admitted</text>
+<text class="rlc-read rlc-ink-info rlc-still" x="569" y="282" text-anchor="middle">12 of 12 admitted</text>
+<text class="rlc-caption rlc-still"><tspan x="380" y="345">The same requests and the same limit, 10 a minute. The sliding window blocks a</tspan><tspan x="380" y="367">client that insists, the token bucket slows it down.</tspan></text>
+</svg>

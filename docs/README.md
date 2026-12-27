@@ -31,7 +31,7 @@ Everything about one check, on one page. They are in the order they run; the cap
 | ---- | -------------- |
 | [Your own rules](rules.md) | Ban, ask for a captcha or skip a check by country, path, host, method, header or cookie, without CrowdSec |
 | [CrowdSec decisions](decisions.md) | Decisions and their scopes, how they reach the plugin (`stream`, `live`, `none` and `alone`), and the cache |
-| [Rate limit](rate-limit.md) | Buckets, keys, algorithms, captcha before a hard limit, one policy for several routers, Redis outages |
+| [Rate limit](rate-limit.md) | Sliding window and token bucket with animated diagrams, how to choose, buckets, several replicas, Redis outages, recommendations |
 | [AppSec](appsec.md) | The WAF of CrowdSec: what happens to a request, bot detection, captcha from a rule |
 | [ModSecurity (OWASP CRS)](modsecurity.md) | The CRS sidecar, with ModSecurity or Coraza: how the leg works, speed, setup, tuning, reading why a request was blocked |
 | [Captcha](captcha.md) | What can ask for one, how it works, providers, the captcha page |
