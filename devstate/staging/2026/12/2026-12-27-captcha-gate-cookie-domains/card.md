@@ -30,7 +30,7 @@ Priority: P2 — visitors solve one captcha per subdomain and calls between subd
 In progress. 0 items remain.
 
 Priority: P2 — visitors solve one captcha per subdomain and calls between subdomains fail; `bypassCaptcha` rules are a partial workaround
-Reviewed head: edd7a915
+Reviewed head: dc12645a
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -98,7 +98,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 3 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | edd7a915506baaf7dff2856a2611490fd84b2511 | Card must match the branch you measured |
+| Reviewed head | dc12645afd1b6550c862b6508443ee54d8fcc4d8 | Card must match the branch you measured |
 
 ### Stored data model
 None.
