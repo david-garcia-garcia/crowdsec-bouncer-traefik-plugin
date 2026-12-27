@@ -27,7 +27,7 @@ It needs two pieces:
 - **The country, in a header.** Cloudflare sends `CF-IPCountry`. Without a CDN, put [traefik-geoblock](https://github.com/david-garcia-garcia/traefik-geoblock) before the plugin, as in the [geoenrich example](../examples/geoenrich-decisions/README.md), and match `X-IPCountry`. Visitors must not be able to set the header themselves: anyone who reaches Traefik without passing through the CDN could choose their country.
 - **A captcha on the same middleware** ([step 6 of the setup](setup.md#the-steps)). Without one, the visitor gets a ban instead.
 
-The other checks still run. A CrowdSec ban wins over the captcha, and AppSec inspects the request first, so an attack is blocked and not challenged. After solving the captcha, the visitor is not asked again for [`captchaGracePeriodSeconds`](configuration.md#captchagraceperiodseconds). With `action: [ban]`, the rule answers at once and no other check runs.
+The other checks still run. The CrowdSec decision, the rate limit and AppSec come first, so an attack is blocked and not challenged. ModSecurity comes after, once the captcha is solved. The rule's captcha replaces the captcha or the [bot-detection challenge](appsec.md#bot-detection) AppSec would ask for on those requests; an AppSec ban still applies. After solving the captcha, the visitor is not asked again for [`captchaGracePeriodSeconds`](configuration.md#captchagraceperiodseconds). With `action: [ban]`, the rule answers at once and no other check runs.
 
 *Check:* open the site from one of those countries, or [force a captcha with a test header](how-to/test-ban-or-captcha.md). The verdict header says `a=captcha,r=rules`.
 

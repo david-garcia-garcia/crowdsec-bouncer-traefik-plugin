@@ -36,7 +36,17 @@ http:
         contentSecurityPolicy: "default-src 'self'"
 ```
 
-The ban and captcha pages then have no CSP. To give them one, put a `<meta http-equiv="Content-Security-Policy">` tag in your own template (`bouncerBanFilePath`, `captchaFilePath`). On the captcha page it must allow the provider's script, the frames and connections that script opens, and the page's own inline scripts and inline styles.
+The ban and captcha pages then have no CSP. To give them one, put a `<meta http-equiv="Content-Security-Policy">` tag in your own template (`bouncerBanFilePath`, `captchaFilePath`). On the captcha page it must allow the provider's script, the frames and connections that script opens, and the page's own inline scripts and inline styles. The provider's script comes from:
+
+| Provider | Script host |
+| --- | --- |
+| `hcaptcha` | `hcaptcha.com` |
+| `recaptcha`, `recaptcha-enterprise` | `www.google.com` |
+| `turnstile` | `challenges.cloudflare.com` |
+| `eucaptcha` | `cdn.eu-captcha.eu` |
+| `custom` | The host of `captchaCustomJsUrl` |
+
+The provider's own documentation lists the hosts of its frames, connections and further scripts.
 
 To check the order, compare the headers of a normal page with those of a blocked one (see [Test a ban or a captcha](test-ban-or-captcha.md)). Your `Content-Security-Policy` must be on the first and not on the second:
 

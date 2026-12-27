@@ -32,7 +32,7 @@ docker exec crowdsec cscli decisions add --scope Country --value FR -d 10m --typ
 docker exec crowdsec cscli decisions add --scope AS --value 13335 -d 10m --type ban
 ```
 
-In `stream`, wait for the next refresh (`lapiUpdateIntervalSeconds`, 60 seconds by default). A request from that country or network then gets the ban page. Remove the decisions when done:
+In `stream`, wait for the next refresh (`lapiUpdateIntervalSeconds`, 60 seconds by default). A WARN `crowdsec bouncer stream scopes missing` at startup names each mapped scope that `lapiStreamScopes` does not include. A request from that country or network then gets the ban page. Remove the decisions when done:
 
 ```bash
 docker exec crowdsec cscli decisions delete --scope Country --value FR

@@ -30,7 +30,7 @@ A group of clients sends requests to a small web server through Traefik, and the
 The same test is done for each way of running the plugin, and nothing else changes:
 
 - **Yaegi v1**, the interpreter Traefik uses by default.
-- **Yaegi v2**, a newer and faster interpreter, experimental in Traefik 3.8.
+- **Yaegi v2**, a newer and faster interpreter, experimental in Traefik 3.8. The plugin's logs appear there only when Traefik runs with `log.level: DEBUG` (see [`logLevel`](configuration.md#loglevel)).
 - **Compiled** into the Traefik binary.
 
 ### What the plugin checks in this test

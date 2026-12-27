@@ -96,8 +96,8 @@ Like stream, but the list comes from the CrowdSec Central API (CAPI), every two 
 
 The cache keeps CrowdSec decisions so the plugin does not ask LAPI on every request.
 
-- **`stream` / `alone`**: the full decision list is kept in memory. Redis is supported but not recommended here: it adds a network hop for data already refreshed on an interval.
-- **`live`**: each client's answer (banned, captcha, or clean) is kept for `lapiDefaultDecisionSeconds` (default 60), or until the decision ends if that is sooner. A new ban on a client cached as clean applies when that answer expires. With several Traefik replicas, a shared Redis lets them reuse each other's answers. See [Configuration › Redis cache](configuration.md#redis-cache) and [examples/redis-cache](../examples/redis-cache/README.md).
+- **`stream` / `alone`**: the full decision list is kept in memory. Redis is supported but not recommended here: it adds a network hop for data already refreshed on an interval, and decisions that arrive while Redis is down [are lost](failure-modes.md#the-lapi-redis-cache).
+- **`live`**: each client's answer (banned, captcha, or clean) is kept for `lapiDefaultDecisionSeconds` (default 60), or until the decision ends if that is sooner. A new ban on a client cached as clean applies when that answer expires. With several Traefik replicas, a shared Redis lets them reuse each other's answers, as long as the middleware that connects to LAPI has the same LAPI address, `lapiKey`, `lapiMode`, `lapiDefaultDecisionSeconds`, `lapiRemediationFallback`, decision filters and `lapiRedis...` settings on all of them. See [Configuration › Redis cache](configuration.md#redis-cache) and [examples/redis-cache](../examples/redis-cache/README.md).
 - **`none`**: no cache.
 
 When the Redis cache cannot be read, see [The LAPI Redis cache](failure-modes.md#the-lapi-redis-cache).

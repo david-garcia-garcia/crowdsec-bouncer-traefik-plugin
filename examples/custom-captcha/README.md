@@ -11,7 +11,7 @@ Minimal API requirement:
 
 - the JS file URL to load the captcha on the served `captcha.html`
 - the HTML className to tell to the JS where to display the challenge
-- the verify URL endpoint to send the field `response` from the captcha with `content-type: application/x-www-form-urlencoded`
+- the verify URL endpoint that receives `secret`, `response` and `remoteip`, as a form or as JSON (`captchaCustomValidateBody: json`), and answers `Content-Type: application/json` with a `success` field
 - the name of the field when you POST the resolved captcha to Traefik
 - the challenge URL the widget fetches from the browser, when the provider has one
 

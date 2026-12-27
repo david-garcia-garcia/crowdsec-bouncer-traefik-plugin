@@ -287,7 +287,7 @@ Names are written as in YAML. In Docker labels, use the same names (`traefik.htt
 
 Timeouts (`appsecHttpTimeout`, `appsecBodyReadTimeout`, `captchaSiteverifyHttpTimeout`, `lapiHttpTimeout`, `lapiStreamTimeout`, `modsecHttpTimeout`, `modsecBodyReadTimeout`) are Go durations: a number with a unit, such as `500ms`, `2s`, `1.5s`, or `1m`. A number without a unit, `0`, or a negative value stops the middleware at startup with an error that names the setting.
 
-The plugin checks the settings when Traefik loads the middleware. On an invalid value the middleware does not start, and the plugin logs `New:validateParams` at ERROR with the name of the setting (written `LapiKey` for `lapiKey`).
+The plugin checks the settings when Traefik loads the middleware. On an invalid value the middleware does not start, and the plugin logs `New:validateParams` at ERROR with the name of the setting (written `LapiKey` for `lapiKey`). A CA that is not valid PEM is the exception: the error is `failed parsing pem file`.
 
 Secrets and certificates can also be read from a file: add `File` to the name (`lapiKey` → `lapiKeyFile`). If both are set, the file wins. See [Read a value from a file](#read-a-value-from-a-file).
 
@@ -383,7 +383,7 @@ Rules that, for matching requests, skip checks or force a ban or captcha. Each r
 
 - Conditions (all optional, all must match): `method`, `path`, `host`, `headers`, `cookies`. Values are regular expressions matched anywhere in the value, so anchor them (`^/health$`). Matching is case-sensitive: to ignore case, start the pattern with `(?i)` (`(?i)^/admin`, `(?i)bot`). `method` accepts a leading `!` to negate (`!POST`). `host` is matched against the host name in lower case, without the port and without a trailing dot, so `RULES.TEST.:443` reads `rules.test`; write the pattern in lower case or start it with `(?i)`. An empty header or cookie pattern means "is present". A rule must have at least one condition.
 - Actions: `bypass` (skip LAPI, AppSec, and ModSec), `bypassLapi`, `bypassAppsec`, `bypassModsec`, `bypassCaptcha`, `bypassRateLimit` (skip only the [rate limit](rate-limit.md); `bypass` does not skip it), `captcha`, `ban`. `ban` must be the only action of its rule. `captcha` and `bypassCaptcha` cannot share a rule.
-- Every matching rule applies. A `ban` applies immediately. A `captcha` is shown unless CrowdSec bans the client anyway.
+- Every matching rule applies. A `ban` applies immediately. A `captcha` is shown unless an earlier check answers first: a CrowdSec decision, the rate limit, or an AppSec ban. When a ban or a rate-limit answer wins, the plugin logs WARN `warnCaptchaSuperseded` with the `ip` and the rule `name`, once per request. A visitor who already solved a captcha is not asked again.
 - A `bypass`, `bypassLapi`, `bypassAppsec`, `bypassModsec` or `bypassRateLimit` rule with a `path` only skips checks when the path can be read one way. If the request path has percent-encoding (`%2F`, `%20`...), `;`, `\`, `*`, or `.`, `..` or empty segments, the rule still applies its `captcha` but skips nothing. Some backends read such paths differently: Java servers read `/health/..;/admin` as `/admin`. Anchoring the pattern does not prevent this; this check does.
 - `bypass*` rules never skip AppSec under `/crowdsec-internal/challenge/` (see [bot detection](appsec.md)).
 - `bypassCaptcha` skips no check. Where a captcha would be served, the request goes through; bans still apply. It wins over a `captcha` action of another matching rule. Its `path` is matched as written, without the check of the previous point. See [Keep captchas off API routes](how-to/captcha-off-api-routes.md) for where it applies and where it does not.
@@ -422,7 +422,7 @@ What to do while the AppSec backoff gate skips AppSec (`appsecUnhealthyBackOffPe
 
 `string` · default `passthrough`
 
-What to do when AppSec cannot give an answer (unreachable, HTTP 500, an unexpected status, a response that cannot be read, or no connection published yet): `passthrough`, `ban`, or `captcha`. It also applies when AppSec rejects the API key (HTTP 401): with the default `passthrough`, a wrong key lets every request through uninspected, and the only sign is the WARN `Remediation component is not authenticated.` It does not cover the client's own body: a body that cannot be read, or that does not arrive within [`appsecBodyReadTimeout`](#appsecbodyreadtimeout), gets HTTP 400 whatever this action says. While the backoff gate skips AppSec, [`bouncerAppsecBackOffAction`](#bouncerappsecbackoffaction) applies instead. See [Choose what happens when CrowdSec is down](how-to/crowdsec-down.md).
+What to do when AppSec cannot give an answer (unreachable, HTTP 500, an unexpected status, a response that cannot be read, or no connection published yet): `passthrough`, `ban`, or `captcha`. It also applies when AppSec rejects the API key (HTTP 401): with the default `passthrough`, a wrong key lets every request through uninspected, and the only sign is the WARN `Remediation component is not authenticated.` It does not cover the client's own body: a body that does not arrive within [`appsecBodyReadTimeout`](#appsecbodyreadtimeout) gets HTTP 400, and one that is cut or cannot be read gets HTTP 499 or 400, whatever this action says (see [The request body](how-it-works.md#the-request-body)). While the backoff gate skips AppSec, [`bouncerAppsecBackOffAction`](#bouncerappsecbackoffaction) applies instead. See [Choose what happens when CrowdSec is down](how-to/crowdsec-down.md).
 
 #### `bouncerBanFilePath`
 
@@ -506,7 +506,7 @@ Response header that tells why a request was blocked or challenged. Empty disabl
 
 `int` · default `403`
 
-HTTP status for a ban from the LAPI, a failure or backoff action, or an action rule. From `100` to `599`. It does not set the status of an AppSec ban. An AppSec ban is answered with the `http_status` of the AppSec response when it is between 200 and 599. CrowdSec sets that value to 403 unless `user_blocked_http_code` or [SetReturnCode()](https://docs.crowdsec.net/docs/appsec/hooks/#on_match) changes it, and to 429 for a `RateLimit()` block (CrowdSec 1.8.2+). To change the status of AppSec bans, set `user_blocked_http_code` in the CrowdSec appsec-config. This value applies only when the AppSec response has no valid `http_status`. A 204 or 304 status is sent without the ban page.
+HTTP status for a ban from the LAPI, a failure or backoff action, or an action rule. From `100` to `599`; use `200` or more, because a 1xx status is not a final answer. It does not set the status of an AppSec ban. An AppSec ban is answered with the `http_status` of the AppSec response when it is between 200 and 599. CrowdSec sets that value to 403 unless `user_blocked_http_code` or [SetReturnCode()](https://docs.crowdsec.net/docs/appsec/hooks/#on_match) changes it, and to 429 for a `RateLimit()` block (CrowdSec 1.8.2+). To change the status of AppSec bans, set `user_blocked_http_code` in the CrowdSec appsec-config. This value applies only when the AppSec response has no valid `http_status`. A 204 or 304 status is sent without the ban page.
 
 A ban never carries `Retry-After`, not even with 429: the time left on a CrowdSec decision is not a retry time (another decision can outlast it, and an operator can delete it early). Only a rate-limit bucket answer sends `Retry-After` (`rateLimitResponseHeaders`).
 
@@ -530,7 +530,7 @@ LAPI host and port, without scheme or path. Ignored in `alone`.
 
 `string` · default `""`
 
-Bouncer API key for LAPI. Required with `lapiEnabled`, except in `alone` or when `lapiTlsClientCertificate` and `lapiTlsClientKey` authenticate the bouncer over HTTPS. See [Generate a LAPI key](connect-to-crowdsec.md#generate-a-lapi-key).
+Bouncer API key for LAPI. Required with `lapiEnabled`, except in `alone` or when `lapiTlsClientCertificate` and `lapiTlsClientKey` authenticate the bouncer over HTTPS. Letters, digits, spaces and ``!#$%&'*+,-.^_`|~=/`` are accepted; any other character stops the middleware at startup. See [Generate a LAPI key](connect-to-crowdsec.md#generate-a-lapi-key).
 
 #### `lapiMode`
 
@@ -791,7 +791,7 @@ Send at most this many bytes of the request body to AppSec. `0` or a negative va
 
 `string` (Go duration) · default `30s`
 
-Total time AppSec waits to receive a request body that has no `Content-Length` (HTTP/1.1 chunked, or HTTP/2 and HTTP/3 without the header), up to [`appsecBodyLimit`](#appsecbodylimit). Must be more than `0`. A body that has not ended, or reached the limit, by then is blocked with HTTP 400 and the verdict header `a=error,r=body-read-timeout`, whatever [`bouncerAppsecFailureAction`](#bouncerappsecfailureaction) says, and AppSec is not called. Bodies with a `Content-Length` are not affected. With the defaults, a client must send 10 MB in 30 s, about 2.8 Mbit/s. A body that never ends (gRPC client or bidirectional streaming, Connect streaming, an endless upload) is always blocked: exclude those routes with a `bypassAppsec` rule, see [Run streaming request bodies through the WAF legs](how-to/streaming-request-bodies.md).
+Total time AppSec waits to receive a request body that has no `Content-Length` (HTTP/1.1 chunked, or HTTP/2 and HTTP/3 without the header), up to [`appsecBodyLimit`](#appsecbodylimit). Must be more than `0`. A body that has not ended, or reached the limit, by then is blocked with HTTP 400 and the verdict header `a=error,r=body-read-timeout`, whatever [`bouncerAppsecFailureAction`](#bouncerappsecfailureaction) says, and AppSec is not called. Bodies with a `Content-Length` are not affected. With the defaults, a client must send 10 MB in 30 s, about 2.8 Mbit/s. A body that never ends and stays under the limit (gRPC client or bidirectional streaming, Connect streaming) is blocked when the timeout fires: exclude those routes with a `bypassAppsec` rule, see [Run streaming request bodies through the WAF legs](how-to/streaming-request-bodies.md). An endless upload that sends more than `appsecBodyLimit` in time is not blocked: AppSec inspects the first bytes and the rest reaches your application.
 
 With ModSec on the same router, a body AppSec read whole is not read again. When [`modsecBodyLimit`](#modsecbodylimit) is larger than `appsecBodyLimit`, ModSec reads the rest under its own [`modsecBodyReadTimeout`](#modsecbodyreadtimeout), so the longest wait is the sum of both timeouts.
 
@@ -836,6 +836,8 @@ How the middleware that connects to the sidecar (`modsecEnabled: true`) reaches 
 `string` · no default
 
 Absolute `http` or `https` URL of the inspect-only sidecar, for example `http://waf:8080`. Required when `modsecEnabled` is true. The request path and query are appended to it, so it must not have a query or fragment of its own.
+
+With `https`, the certificate of the sidecar is checked against the system trust store of the Traefik container. There is no setting for a private CA, a client certificate, or skipping the check. A certificate that is not trusted counts as a failure, so the default `bouncerModsecFailureAction: passthrough` lets requests through without CRS.
 
 #### `modsecHttpTimeout`
 
@@ -916,7 +918,7 @@ Cooldown in seconds of the rate-limit Redis backoff gate, same rule as [`appsecU
 
 `int` · default `429`
 
-HTTP status of a `ratelimit` answer, from `100` to `599`. Separate from `bouncerRemediationStatusCode`. Read only on the middleware with `rateLimitEnabled`.
+HTTP status of a `ratelimit` answer, from `100` to `599`; use `200` or more, because a 1xx status is not a final answer. Separate from `bouncerRemediationStatusCode`. Read only on the middleware with `rateLimitEnabled`.
 
 #### `rateLimitResponseHeaders`
 
@@ -946,7 +948,7 @@ Redis (or Dragonfly) `host:port` that holds the rate-limit counters. It does not
 
 `int64` · default `64`
 
-Most connections open to the rate limit Redis at once, all of them kept for reuse. When they are all busy, the next request waits up to 200 ms for one, then gets `rateLimitFailureAction`. Must be at least `1`. See [Connections and load](connections.md).
+Most connections open to the rate limit Redis at once, all of them kept for reuse. When they are all busy, the next request waits up to 200 ms for one. Without a free connection, `tokenBucket` and `rateLimitSyncRate: 0` apply `rateLimitFailureAction`, and the default sliding window goes on with the count of that replica. Must be at least `1`. See [Connections and load](connections.md).
 
 #### `rateLimitRedisPassword`
 
@@ -998,7 +1000,7 @@ Tie a solved captcha to the visitor's IP. When `false`, the cookie alone is enou
 
 `int64` · default `86400` (24 hours)
 
-How long a solved captcha is valid, at least `1`. After that, the visitor is challenged again if CrowdSec still has a decision for them.
+How long a solved captcha is valid, at least `1`. After that, the visitor is challenged again if something still asks for a captcha: a CrowdSec decision, a rule, AppSec, or the rate limit.
 
 #### `captchaFilePath`
 
@@ -1042,15 +1044,30 @@ The stock page also shows codes found in the browser, with no request to the plu
 | `SCRIPT_LOAD_FAILED` | The provider's script did not load: blocked by the network or an extension, or refused by the provider. Google refuses it for a `score` page whose site key is a `checkbox` key, so on a `score` page the stock message also suggests a key made for another type of check. |
 | `EXECUTE_FAILED` | `score` only. Google would not run the check: the site key does not exist, or it does not allow this domain. |
 | `EXECUTE_TIMEOUT` | `score` only. The check did not finish within 15 seconds. |
+| `EXPIRED` | The solved checkbox expired before the form was sent. |
 | `WIDGET_ERROR` | The checkbox widget reported an error, for example a `score` key used as `checkbox`, or a domain the key does not allow. The provider's own error code, when it gives one, is shown next to it. |
 
-A custom template can show these too: print `{{ .Status }}`, and define `window.crowdsecCaptchaStatus(state, code, detail)` before the provider's script to receive the browser codes (`state` is `busy` or `error`). The stock page's messages are in one `messages` object at the top of `captcha.html`; copy it to translate them.
+A custom template can show these too: print `{{ .Status }}`, and define `window.crowdsecCaptchaStatus(state, code, detail)` before the provider's script to receive the browser codes (`state` is `busy` or `error`). The plugin's own script calls that function only on a `score` page. On any other page the template calls it, from the `onerror` of the provider's script and from the widget's `data-error-callback` and `data-expired-callback`, as `captcha.html` does. The stock page's messages are in one `messages` object at the top of `captcha.html`; copy it to translate them.
+
+The template variables are:
+
+| Variable | Value |
+| --- | --- |
+| `{{ .SiteKey }}` | `captchaSiteKey` |
+| `{{ .FrontendJS }}` | URL of the provider's script |
+| `{{ .FrontendKey }}` | CSS class of the widget; empty for a `score` key |
+| `{{ .DrawCheckbox }}` | Not empty when the page must draw a widget |
+| `{{ .BootScript }}` | The script that runs a `score` check; empty otherwise, and after a refusal or an error |
+| `{{ .Action }}` | `captchaEnterpriseAction`; reCAPTCHA Enterprise only |
+| `{{ .Status }}` | The code from the first table; empty on a first visit |
+| `{{ .ChallengeURL }}` | `captchaCustomChallengeUrl`; the stock page does not print it |
+| `{{ .Domain }}` | The requested host |
 
 #### `captchaSiteverifyHttpTimeout`
 
 `string` (Go duration) · default `10s`
 
-Timeout of one captcha validation call to the provider. Must be more than `0`.
+Timeout of one captcha validation call to the provider. Must be more than `0`. These calls go straight to the provider: `HTTP_PROXY` and `HTTPS_PROXY` are ignored, so Traefik needs direct outbound access to it.
 
 #### `captchaCustomJsUrl`
 
@@ -1080,7 +1097,7 @@ Timeout of one captcha validation call to the provider. Must be more than `0`.
 
 `string` · default `""`
 
-`custom` only. How the answer is sent to the validation URL: `form` (or empty) for a form POST of `secret` and `response`, or `json` for a JSON body. Any other value fails startup.
+`custom` only. How the answer is sent to the validation URL: `form` (or empty) for a form POST, or `json` for a JSON body. Both carry `secret`, `response`, and `remoteip` (the visitor's IP). Any other value fails startup. The answer must be `Content-Type: application/json` with a boolean `success` field.
 
 Example: [Cap Standalone](https://capjs.js.org/) as a `custom` provider:
 
@@ -1101,7 +1118,7 @@ captchaEnabled: true
 
 `string` · default `""`
 
-`custom` only. Challenge URL of the widget (Wicketkeeper: `http://captcha.localhost:8000/v0/challenge`), available in the template as `{{ .ChallengeURL }}`. Visitors who must solve a captcha are allowed to request this exact path. See [examples/custom-captcha](../examples/custom-captcha/README.md).
+`custom` only. Challenge URL of the widget (Wicketkeeper: `http://captcha.localhost:8000/v0/challenge`), available in the template as `{{ .ChallengeURL }}`. It must have a path, or the middleware does not start. The stock page does not print it, so a widget that needs it needs its own template. Visitors who must solve a captcha are allowed to request this exact path. See [examples/custom-captcha](../examples/custom-captcha/README.md).
 
 #### `captchaEnterpriseProjectId`
 
@@ -1147,13 +1164,15 @@ The plugin writes its logs to stdout, next to Traefik's own. Send them to a file
 
 `string` · default `INFO`
 
-`TRACE`, `DEBUG`, `INFO`, `WARN`, or `ERROR`, in any case. Set per middleware; Traefik's own log level does not change it. `TRACE` logs every request; `DEBUG` logs startup, refreshes, and errors.
+`TRACE`, `DEBUG`, `INFO`, `WARN`, or `ERROR`, in any case. Set per middleware. `TRACE` logs every request; `DEBUG` logs startup, refreshes, and errors.
+
+Compiled or on Yaegi v1, Traefik's own log level does not change what the plugin writes. **On Yaegi v2** (`experimental.defaultRuntimeVersion: v2`) the plugin's lines, errors included, appear only when Traefik itself runs with `log.level: DEBUG` (measured with Traefik v3.8.3). At Traefik's `INFO`, an alert on a plugin log line never fires there.
 
 #### `logFormat`
 
 `string` · default `common`
 
-`common` (text) or `json`.
+`common` (text) or `json`. Any other value is treated as `common`.
 
 ## Read a value from a file
 
