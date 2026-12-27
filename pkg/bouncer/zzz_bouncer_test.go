@@ -746,7 +746,7 @@ func TestHandleNextServeHTTP_clientDisconnected(t *testing.T) {
 		t.Fatalf("dropped ban count=%d want 0", got)
 	}
 	logged := logBuf.String()
-	if !strings.Contains(logged, "client disconnected while buffering the request body") {
+	if !strings.Contains(logged, "client disconnected before the leg answered") {
 		t.Fatalf("TRACE log missing disconnect line: %s", logged)
 	}
 
