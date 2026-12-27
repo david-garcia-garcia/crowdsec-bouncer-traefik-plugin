@@ -182,9 +182,10 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 		return
 	}
 
-	// Every check reads the path, so a target without one is a bad request, as Traefik 3.8 answers it.
-	if !req.HasPathTarget() {
-		logger.Trace(b.log, "request target is not a path", "ip", req.IPAddrString())
+	// An opaque target ("scheme:rest") is not a valid HTTP request target, and the checks would not see what
+	// next receives. Current Traefik versions answer it 400 at the entry point; older ones let it through.
+	if req.HasOpaqueTarget() {
+		logger.Trace(b.log, "opaque request target", "ip", req.IPAddrString())
 		writeNoStoreError(rw, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
 		return
 	}

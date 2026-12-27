@@ -683,10 +683,10 @@ A matching action row that has a `path` predicate SHALL contribute its `bypass`,
 - **AND** the bouncer subscribed to LAPI, AppSec, and ModSec
 - **THEN** ServeHTTP skips LAPI, AppSec, and ModSec
 
-### Requirement: A request target without a path is a 400
-For a client that is not trusted, `ServeHTTP` SHALL answer HTTP 400 with `Cache-Control: no-cache, no-store` when the request target is not a path (`Request.HasPathTarget` is false), before any check runs. It MUST NOT call `next` or any backend. This is not a ban.
+### Requirement: An opaque request target is a 400
+For a client that is not trusted, `ServeHTTP` SHALL answer HTTP 400 with `Cache-Control: no-cache, no-store` when the request target is opaque (`Request.HasOpaqueTarget`: `scheme:rest` with no slash after the colon), before any check runs. The four target forms of RFC 9112 section 3.2 MUST NOT be rejected, also when the path is empty. It MUST NOT call `next` or any backend. This is not a ban.
 
-#### Scenario: Target without a path
+#### Scenario: Opaque target
 - **WHEN** an untrusted client sends a request whose URL has an opaque part
 - **THEN** the response is 400
 - **AND** neither `next` nor a WAF is called

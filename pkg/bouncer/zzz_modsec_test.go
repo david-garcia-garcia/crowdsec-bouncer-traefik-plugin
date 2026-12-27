@@ -113,7 +113,7 @@ func TestServeHTTP_modsecBlockRelaysSidecarPage(t *testing.T) {
 	}
 }
 
-func TestServeHTTP_targetWithoutPathIs400(t *testing.T) {
+func TestServeHTTP_opaqueTargetIs400(t *testing.T) {
 	hits := 0
 	b, passed := testModsecBouncer(t, configuration.FailureActionPassthrough, nil)
 	bindTestModSec(b, modsecWithSidecar(t, func(http.ResponseWriter, *http.Request) { hits++ }, 0))
