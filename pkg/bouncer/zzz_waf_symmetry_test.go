@@ -369,6 +369,7 @@ func TestServeHTTP_clientLeavingTheQueue(t *testing.T) {
 			}))
 			defer waf.Close()
 			b, _ := testModsecBouncer(t, configuration.FailureActionBan, nil)
+			b.next = http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}) // two calls can pass at once
 			bindWafLeg(t, b, tc.leg, waf.URL, 1, tc.queue)
 			serve := func(ctx context.Context) <-chan struct{} {
 				done := make(chan struct{})
