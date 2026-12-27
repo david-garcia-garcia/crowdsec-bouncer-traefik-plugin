@@ -86,7 +86,6 @@ func New(next http.Handler, name string, config *configuration.Config, trusted c
 	if config.BouncerBanFilePath == "" {
 		log.Warn(msgBanTemplateUnavailable, "reason", "empty")
 	} else {
-		var err error
 		banTemplate, banTemplateContentType, err = configuration.GetTemplate(config.BouncerBanFilePath)
 		if err != nil {
 			log.Error(msgBanTemplateUnavailable, "reason", configuration.TemplateUnavailableReason(config.BouncerBanFilePath, err))
