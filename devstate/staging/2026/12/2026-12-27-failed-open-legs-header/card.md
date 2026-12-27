@@ -17,8 +17,8 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: 7e44c215
-Owner decision: None.
+Reviewed head: cfbb0aa3
+Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
@@ -51,7 +51,10 @@ None.
 Ticket 2026-12-27-failed-open-legs-header on branch 2026-12-27-failed-open-legs-header targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/307; CI not seen.
 
 ## Explore Decisions
-None.
+| Question | Rank | Decision | By |
+| --- | --- | --- | --- |
+| Which value does `lapi` take for each LAPI failure, given that `failure` hides which one happened on a passed request? | additive asked — new key values; requirement "Requested behavior" fixes the five values | assumed — `failure` for an unreachable LAPI, an unhealthy stream and a failed cache read. The Traefik log tells them apart: `stream became unhealthy`, `serveLAPI:Get`, and DEBUG `serveLAPI:LiveLookup`. When an action answers, `r` still names the failure. | explore |
+
 
 ## Findings
 None.
@@ -66,7 +69,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | none | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 7e44c215f0c4fd8dde52d2461a76a553e81d01a5 | Card must match the branch you measured |
+| Reviewed head | cfbb0aa3fd2fed07ec3c14b643b37741aa74535b | Card must match the branch you measured |
 
 ### Stored data model
 None.
