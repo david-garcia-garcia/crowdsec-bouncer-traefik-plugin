@@ -9,3 +9,8 @@ head: 26f41654fb6c21a02444bd1b15b0d9b160b5866d
 phase: explore
 verdict: in progress
 head: a784ea8645cd3a754ff901652d2a7e02c387ca74
+
+## propose (2026-12-27)
+phase: propose
+verdict: in progress
+head: c22efd0feb3eec812212170a7c173fcb11a986e9

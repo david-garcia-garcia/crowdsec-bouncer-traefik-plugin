@@ -17,7 +17,7 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: a784ea86
+Reviewed head: c22efd0f
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -32,14 +32,18 @@ Owner decision: Required. See Explore Decisions.
 | Check | Result | Evidence |
 | --- | --- | --- |
 | Branch | 2026-12-27-captcha-gate-cookie-domains pushed | `git` |
-| OpenSpec | none | `openspec/` |
+| OpenSpec | share-captcha-across-subdomains | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/306 | pr-host |
 | CI | not seen | caller omitted CI snapshot |
 | Local tests | none | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
 ## Specs
-None.
+Worktree:
+- [core_plugin_middleware_captcha-gate](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/openspec/changes/share-captcha-across-subdomains/proposal.md) — modified
+- [core_plugin_middleware_config-validation](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/openspec/changes/share-captcha-across-subdomains/proposal.md) — modified
+- [core_plugin_middleware_instance-slots](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/openspec/changes/share-captcha-across-subdomains/proposal.md) — modified
+
 
 ## Deviations from the ask
 None.
@@ -71,9 +75,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | none | Same list as ## Specs |
+| Specs in this PR | 0 added / 3 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | a784ea8645cd3a754ff901652d2a7e02c387ca74 | Card must match the branch you measured |
+| Reviewed head | c22efd0feb3eec812212170a7c173fcb11a986e9 | Card must match the branch you measured |
 
 ### Stored data model
 None.
