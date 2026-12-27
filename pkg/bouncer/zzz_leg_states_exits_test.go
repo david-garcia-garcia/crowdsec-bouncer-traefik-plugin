@@ -42,8 +42,8 @@ func TestLegStates_everyExit(t *testing.T) {
 			req.RemoteAddr = "not-a-socket"
 			return req
 		}, wantStatus: http.StatusBadGateway, wantOn: "a=error,r=client-address"},
-		{name: "trusted client, four legs", change: trusted, prepare: lapiBan, wantOn: "a=pass,lapi=bypass,ratelimit=bypass,appsec=bypass,modsec=bypass"},
-		{name: "trusted client, one leg", change: trusted, legs: onlyLapi, wantOn: "a=pass,lapi=bypass"},
+		{name: "trusted client, banned and with a ban rule", change: trusted, rules: matchAllRule("deny", httprule.ActionBan), prepare: lapiBan, wantOn: "a=pass,r=trusted"},
+		{name: "trusted client, one leg", change: trusted, legs: onlyLapi, wantOn: "a=pass,r=trusted"},
 		{name: "allowed", wantOn: "a=pass" + allLegsOK},
 		{name: "ban rule", rules: matchAllRule("deny", httprule.ActionBan), wantStatus: forbidden, wantOn: "a=ban,r=rules,rules=deny", wantOff: "a=ban,r=rules"},
 		{name: "ban by GET", prepare: lapiBan, wantStatus: forbidden, wantOn: "a=ban,r=lapi,o=crowdsec,lapi=blocked", wantOff: "a=ban,r=lapi,o=crowdsec"},

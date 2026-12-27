@@ -393,6 +393,7 @@ The real-stack Pester suite SHALL run a subscriber that also subscribes to the s
 - **WHEN** a clean request matches the `bypassModsec` rule `e2e-no-modsec` of the route
 - **THEN** the origin answers with header `a=pass,rules=e2e-no-modsec,lapi=ok,ratelimit=ok,appsec=ok,modsec=bypass`, and the access log carries that value
 - **AND** a request that matches the `ban` rule `e2e-deny` gets `a=ban,r=rules,rules=e2e-deny`
+- **AND** a client in `bouncerClientTrustedIps` that requests the path of that `ban` rule reaches the origin with `a=pass,r=trusted`
 
 #### Scenario: AppSec outage
 - **WHEN** `appsec-flaky-test` is stopped

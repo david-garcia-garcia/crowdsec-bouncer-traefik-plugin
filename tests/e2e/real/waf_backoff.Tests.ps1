@@ -276,6 +276,12 @@ Describe "WAF admission gates" {
             Get-ResponseHeader $banned $script:Header | Should -Be "a=ban,r=rules,rules=e2e-deny"
         }
 
+        It "Should report a trusted client as such, not as a bypass of each leg" {
+            $trusted = Invoke-Cycle -Endpoint "/leg-states/deny" -IP "10.82.0.41"
+            $trusted.StatusCode | Should -Be 200 -Because "a trusted client skips the ban rule too"
+            Get-ResponseHeader $trusted $script:Header | Should -Be "a=pass,r=trusted"
+        }
+
         It "Should report an AppSec outage as failure and then backoff, on passed and on blocked requests" {
             Stop-Container $script:AppsecContainer
 

@@ -182,12 +182,8 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 	isTrusted := b.trustedClients.Checker.ContainsIP(req.IPAddr())
 	logger.Trace(b.log, "ServeHTTP", "ip", req.IPAddrString(), "isTrusted", isTrusted)
 	if isTrusted {
-		// Trusted clients skip LAPI, the rate limit, AppSec, and ModSec.
-		states.set(&b.lapiLeg, legStateBypass)
-		states.set(&b.rateLimitLeg, legStateBypass)
-		states.set(&b.appsecLeg, legStateBypass)
-		states.set(&b.modsecLeg, legStateBypass)
-		b.setLegStatesPassHeader(rw, states)
+		// A trusted client never reaches a leg or an action rule, so its header has no leg state: a=pass,r=trusted.
+		b.setLegStatesHeader(rw, states, headerKindPass, headerReasonTrusted)
 		b.next.ServeHTTP(rw, req.Request)
 		return
 	}

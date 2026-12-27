@@ -144,6 +144,8 @@ http:
               path: ^/leg-states/deny
               action:
                 - ban
+          bouncerClientTrustedIps:
+            - "10.82.0.41/32"
           bouncerEnabled: "true"
           bouncerForwardedHeadersCustomName: X-Forwarded-For
           bouncerForwardedHeadersTrustedIps:

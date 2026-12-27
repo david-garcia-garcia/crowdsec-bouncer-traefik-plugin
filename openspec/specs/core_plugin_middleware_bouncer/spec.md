@@ -347,6 +347,7 @@ Only two reasons carry an extra member: `lapi` takes `o` (the metrics origin) an
 | `a=error,r=client-address` | The client address could not be read (HTTP 502). Only with `bouncerRemediationHeadersLegStates` on |
 | `a=unknown,r=appsec` | Relayed AppSec answer whose action has no character the header can hold. Only with `bouncerRemediationHeadersLegStates` on |
 | `a=pass` | No check answered and the request went to `next`; no `r`. Only with `bouncerRemediationHeadersLegStates` on |
+| `a=pass,r=trusted` | The client is in `bouncerClientTrustedIPs`; no leg member and no `rules`. Only with `bouncerRemediationHeadersLegStates` on |
 
 The LAPI `o` member SHALL be the usage-metrics origin already returned by `LookupRemediation` / `LiveLookup` (`MetricsOrigin`), serialized as above; `lists:<name>` stays a token. Empty origin omits `o`. The plugin MUST NOT change `MetricsOrigin` or DecisionStore packing. Plugin origins, including `plugin:rules:<name>`, and AppSec specials are reason tokens, never an `o` member. A metrics origin that starts with `plugin:rules:` SHALL map to closed reason `rules`. A metrics origin that starts with `plugin:ratelimit:` SHALL map to reason `ratelimit` with the rest of the origin (the bucket name) as `b`, serialized as above. Origin `plugin:ratelimit_failure` SHALL map to closed reason `ratelimit-failure`. Origin `plugin:ratelimit` (no bucket) SHALL map to reason `ratelimit` with no `b`. A `*-backoff` reason SHALL be passed to the writer by the leg that answered the gate skip, never derived from the metrics origin: a backoff answer shares its leg's failure origin (`plugin:lapi_failure`, `plugin:appsec_failure`, `plugin:modsec_failure`), and that origin SHALL keep mapping to `<leg>-failure`. Client address stays `pkg/ip.GetRemoteIP` on `clientRequest`; this header MUST NOT reconstruct identity.
 
@@ -980,7 +981,7 @@ When `bouncerTraceHeadersCustomName` is set, the bouncer SHALL derive one trace 
 ### Requirement: The verdict header can report the state of every leg
 `bouncerRemediationHeadersLegStates` (boolean, default `false`) SHALL make every response of the router carry the `bouncerRemediationHeadersCustomName` header with one member per leg the router uses. The member keys SHALL be `lapi`, `ratelimit`, `appsec` and `modsec`, in that order, which is the order the legs run in. They SHALL follow `a`, `r`, the `o` or `b` member and the `rules` member, joined by `,` with no space. The value of a leg SHALL be one of the tokens in "Leg values in the verdict header".
 
-- `a` and `r` SHALL keep their meaning: what was done, and which check decided. A request the router hands to `next` SHALL carry `a=pass` and no `r`, because no check decided.
+- `a` and `r` SHALL keep their meaning: what was done, and which check decided. A request the router hands to `next` SHALL carry `a=pass` and no `r`, because no check decided. The one exception is a trusted client: it skips the router as a whole, so its value SHALL be `a=pass,r=trusted`, with no leg member and no `rules`.
 - The members SHALL be added to every value of "Structured remediation header values", to the solved redirect, and to relayed AppSec answers. A spec that quotes a header value quotes it without the leg members.
 - The leg value SHALL be the state of the leg, never the action taken for it.
 - When action rules match, the value SHALL carry `rules=<names>` before the leg members, whatever the tokens of the rules, on a request that goes to `next` too. The names SHALL be in list order, joined by `:`, which no rule name contains. When a `ban` rule matches, `rules` SHALL be the first ban rule alone. A matching rule whose skip was dropped (a path with more than one reading, the AppSec challenge prefix) SHALL still be named. Names left empty by the serialization SHALL give `rules=unknown`. Without a matching rule, and for a trusted client, the member SHALL be omitted.
@@ -1055,7 +1056,7 @@ With `bouncerRemediationHeadersLegStates` on, each leg the router uses SHALL rep
 | `blocked` | gave a verdict, and it was to block or challenge |
 | `failure` | was needed and gave no verdict |
 | `backoff` | was skipped by its backoff gate |
-| `bypass` | was skipped on purpose: an action rule, a trusted client, or, for the rate limit, a request of the captcha page itself |
+| `bypass` | was skipped on purpose: an action rule or, for the rate limit, a request of the captcha page itself |
 
 The member SHALL be missing when the router does not use the leg, when an earlier check answered first, and when the client's connection failed before the rate limit, AppSec, or ModSec had a verdict, or its body failed before AppSec or ModSec had one (the answer is then `a=error`). A client that left SHALL NOT make the rate limit `failure` or `backoff`. A skip by an action rule SHALL win over a missing connection. A captcha that a cleared gate or a `bypassCaptcha` rule lets through SHALL NOT change the value: whether the request was stopped is read from `a`.
 
@@ -1116,13 +1117,17 @@ In `stream` and `alone` mode, a request with no matching decision SHALL be `ok` 
 - **THEN** the header has `modsec=ok`, `modsec=blocked`, or `modsec=failure`, in that order
 
 #### Scenario: Legs skipped on purpose
-- **WHEN** a trusted client requests a page of a router that uses the four legs
-- **THEN** the header is `a=pass,lapi=bypass,ratelimit=bypass,appsec=bypass,modsec=bypass`
-- **AND** for another client, a leg an action rule skips is `bypass` while the other legs report their own value
+- **WHEN** an action rule skips a leg of a router that uses the four legs
+- **THEN** that leg is `bypass` while the other legs report their own value
+
+#### Scenario: Trusted client
+- **GIVEN** a `ban` action rule and a CrowdSec ban that both match the client
+- **WHEN** the client address is in `bouncerClientTrustedIPs`
+- **THEN** the request reaches `next` with `a=pass,r=trusted`, and no leg member or `rules`
 
 #### Scenario: Legs with no value
 - **WHEN** a `ban` action rule matches, or the router uses only LAPI, or the client disconnects while its body is read for AppSec on a router that uses the four legs
-- **THEN** the header is `a=ban,r=rules`, or has no other leg than `lapi`, or is `a=error,r=client-disconnected,lapi=ok,ratelimit=ok`, in that order
+- **THEN** the header is `a=ban,r=rules,rules=<name>`, or has no other leg than `lapi`, or is `a=error,r=client-disconnected,lapi=ok,ratelimit=ok`, in that order
 
 ### Requirement: No response leaves with an unfinished verdict value
 With `bouncerRemediationHeadersLegStates` on and a header name set, every response the router writes, and every request it hands to `next`, SHALL carry one header of that name from the router. The value SHALL start with `a=`, SHALL hold each key at most once, and SHALL NOT be a list of leg members alone. This SHALL hold for every status and method, HEAD included.

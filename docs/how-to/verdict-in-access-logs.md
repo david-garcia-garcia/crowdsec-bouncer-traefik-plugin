@@ -25,7 +25,7 @@ The value is a list of `key=value` pairs separated by commas with no spaces, in 
 | Key | Meaning | Present |
 | --- | ------- | ------- |
 | `a` | What was done: `ban`, `captcha`, `error`, or another action returned by AppSec. With the leg states on, also `pass` and `unknown`. | Always |
-| `r` | Why: one of the reasons in the table below. | Always, except with `a=pass`: no check decided |
+| `r` | Why: one of the reasons in the table below. | Always, except with `a=pass`, where no check decided. A trusted client is `a=pass,r=trusted` |
 | `o` | The CrowdSec decision origin: `crowdsec`, `cscli`, `CAPI`, or `lists:<name>` for a blocklist. | With `r=lapi`, when the decision has an origin |
 | `b` | The rate-limit bucket name. | With `r=ratelimit`, when a bucket answered |
 | `lapi`, `ratelimit`, `appsec`, `modsec` | The state of that check. | With [the leg states](#report-the-state-of-every-check) on, when the check ran or was skipped |
@@ -102,9 +102,11 @@ Every response of the router then carries the header, and the value ends with on
 | `blocked` | Gave a verdict: block or challenge. |
 | `failure` | Was needed and gave no verdict: its backend is down or answers with an error, or the connection is not there. |
 | `backoff` | Was skipped by its backoff gate after repeated failures. |
-| `bypass` | Was skipped on purpose: an action rule, an address in `bouncerClientTrustedIps`, or, for the rate limit, a request of the captcha page itself. |
+| `bypass` | Was skipped on purpose: an action rule or, for the rate limit, a request of the captcha page itself. |
 
 When a [`bouncerActionRules`](../configuration.md#bounceractionrules) rule matches, `rules` comes before those keys with its name, whatever the rule does, a bypass included. Several matching rules are joined by `:` in the order of the configuration: `rules=no-appsec:health`. When a `ban` rule matches, `rules` has only that rule, because the others no longer apply. Characters outside printable ASCII are left out of the name, and a name with no other character gives `rules=unknown`.
+
+A client in `bouncerClientTrustedIps` skips the plugin as a whole, action rules included, so its value has no check and no `rules`: `a=pass,r=trusted`.
 
 A key is missing when the router does not use the check, when an earlier check answered first, and when the visitor disconnected, or the request body could not be read, before the check had a verdict (`a=error`).
 
@@ -117,6 +119,7 @@ The state is what happened to the check, not what the plugin did about it. A fai
 | AppSec is down with `passthrough`, and ModSec blocks | `a=ban,r=modsec,lapi=ok,ratelimit=ok,appsec=failure,modsec=blocked` |
 | ModSec is down, and its failure action is `ban` | `a=ban,r=modsec-failure,lapi=ok,ratelimit=ok,appsec=ok,modsec=failure` |
 | The `bypassAppsec` rule `no-appsec` matches | `a=pass,rules=no-appsec,lapi=ok,ratelimit=ok,appsec=bypass,modsec=ok` |
+| The client is in `bouncerClientTrustedIps` | `a=pass,r=trusted` |
 | The `ban` rule `deny-admin` matches | `a=ban,r=rules,rules=deny-admin` |
 | The rate-limit bucket `login` is over its limit | `a=ban,r=ratelimit,b=login,lapi=ok,ratelimit=blocked` |
 | CrowdSec bans the address | `a=ban,r=lapi,o=CAPI,lapi=blocked` |
@@ -126,6 +129,7 @@ These values exist only with the leg states on:
 | Value | Meaning |
 | ----- | ------- |
 | `a=pass` | No check answered, and the request went on to your application. |
+| `a=pass,r=trusted` | The client is in [`bouncerClientTrustedIps`](trusted-ips.md): no check and no action rule ran. |
 | `a=error,r=body-too-large` | The body is over [`modsecBodyLimit`](../configuration.md#modsecbodylimit). Answered HTTP 413. |
 | `a=error,r=challenge-unanswered` | AppSec did not answer a request under `/crowdsec-internal/challenge/`. Answered HTTP 404. |
 | `a=error,r=client-address` | The client address could not be read. Answered HTTP 502. |
@@ -142,9 +146,9 @@ Some states need a second look:
 - `appsec=ok` also covers an HTTP 200 without an action the plugin can read. An `appsecHost` that points to another web server can therefore look healthy.
 - `appsec=failure` does not always mean that AppSec is down. AppSec also gives it when it answers 401 (wrong key), 500 or another unexpected status, or a 403 without an action the plugin can read. That 403 is always a ban, whatever the failure action.
 - `blocked` with `a=pass` is a captcha that was let through: the visitor already solved it, or a `bypassCaptcha` rule matched. With the rule, its name is in `rules`.
-- `bypass` without `rules` is not a rule: it is an address in `bouncerClientTrustedIps`, or a request of the captcha page itself.
+- `ratelimit=bypass` without `rules` is a request of the captcha page itself.
 - `rules` with `ok` on the check the rule skips means that the plugin did not apply the skip: the request path can be read in more than one way, or the request belongs to the AppSec challenge.
-- `a=pass` with an `r` is not a passed request. It is a page AppSec served with a custom action named `pass`: `a=pass,r=appsec`.
+- `a=pass,r=appsec` is not a passed request. It is a page AppSec served with a custom action named `pass`.
 
 ### Limits
 

@@ -13,7 +13,7 @@ const (
 	headerKindBan     = "ban"
 	headerKindCaptcha = "captcha"
 	headerKindError   = "error"
-	// headerKindPass is the action of a request no check answered. It has no reason. Leg states only.
+	// headerKindPass is the action of a request no check answered. Its only reason is headerReasonTrusted. Leg states only.
 	headerKindPass = "pass"
 	// headerKindUnknown replaces an AppSec action, or rule names, with no character the header can hold. Leg states only.
 	headerKindUnknown = "unknown"
@@ -46,6 +46,8 @@ const (
 	headerReasonBodyTooLarge        = "body-too-large"
 	headerReasonChallengeUnanswered = "challenge-unanswered"
 	headerReasonClientAddress       = "client-address"
+	// headerReasonTrusted is the reason of a=pass for a client in bouncerClientTrustedIps.
+	headerReasonTrusted = "trusted"
 	// headerReasonUnfinished stays only when no exit of ServeHTTP set the verdict.
 	headerReasonUnfinished = "unfinished"
 
@@ -60,7 +62,7 @@ const (
 	legStateBlocked = "blocked" // gave a verdict: block or challenge, whatever the router then did
 	legStateFailure = "failure" // was needed and gave no verdict, whatever the failure action
 	legStateBackoff = "backoff" // skipped by its backoff gate
-	legStateBypass  = "bypass"  // skipped on purpose: action rule, trusted client, or the captcha page's own request
+	legStateBypass  = "bypass"  // skipped on purpose: action rule, or the captcha page's own request
 )
 
 // headerValueCaptchaSolved is the formatted value of the redirect after a solve. A constant, so the captcha
@@ -174,13 +176,18 @@ func (b *Bouncer) setLegStatesPassHeader(rw http.ResponseWriter, states *legStat
 	rw.Header().Set(b.remediationCustomHeader, states.appendTo(headerKeyAction+"="+headerKindPass))
 }
 
-// setLegStatesErrorHeader sets the verdict header of an answer of the plugin itself that carries no
-// header with leg states off: a=error, reason, and the leg states.
-func (b *Bouncer) setLegStatesErrorHeader(rw http.ResponseWriter, states *legStates, reason string) {
+// setLegStatesHeader sets the verdict header of an outcome that carries no header with leg states off:
+// kind, reason, and the leg states. It does nothing with leg states off.
+func (b *Bouncer) setLegStatesHeader(rw http.ResponseWriter, states *legStates, kind, reason string) {
 	if states == nil {
 		return
 	}
-	b.setRemediationHeader(rw, states, headerKindError, reason, "")
+	b.setRemediationHeader(rw, states, kind, reason, "")
+}
+
+// setLegStatesErrorHeader is setLegStatesHeader for an answer of the plugin itself: a=error.
+func (b *Bouncer) setLegStatesErrorHeader(rw http.ResponseWriter, states *legStates, reason string) {
+	b.setLegStatesHeader(rw, states, headerKindError, reason)
 }
 
 // appsecRelayHeaderValue is the verdict header value of a relayed AppSec answer, with the leg states.
