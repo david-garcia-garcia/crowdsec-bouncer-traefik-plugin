@@ -343,6 +343,7 @@ Only two reasons carry an extra member: `lapi` takes `o` (the metrics origin) an
 | `a=error,r=body-read-timeout` | A body of unknown length did not arrive within the leg's `appsecBodyReadTimeout` or `modsecBodyReadTimeout` (HTTP 400), whatever the leg's failure action |
 | `a=error,r=body-too-large` | Body over `modsecBodyLimit` (HTTP 413). Only with `bouncerRemediationHeadersLegStates` on |
 | `a=error,r=challenge-unanswered` | AppSec did not answer a request under `/crowdsec-internal/challenge/` (HTTP 404). Only with `bouncerRemediationHeadersLegStates` on |
+| `a=error,r=unfinished` | The router panicked, or ended without a verdict. Only with `bouncerRemediationHeadersLegStates` on |
 | `a=error,r=client-address` | The client address could not be read (HTTP 502). Only with `bouncerRemediationHeadersLegStates` on |
 | `a=unknown,r=appsec` | Relayed AppSec answer whose action has no character the header can hold. Only with `bouncerRemediationHeadersLegStates` on |
 | `a=pass` | No check answered and the request went to `next`; no `r`. Only with `bouncerRemediationHeadersLegStates` on |
@@ -1109,7 +1110,7 @@ In `stream` and `alone` mode, a request with no matching decision SHALL be `ok` 
 With `bouncerRemediationHeadersLegStates` on and a header name set, every response the router writes, and every request it hands to `next`, SHALL carry one header of that name from the router. The value SHALL start with `a=`, SHALL hold each key at most once, and SHALL NOT be a list of leg members alone. This SHALL hold for every status and method, HEAD included.
 
 - The plugin's own answers that carry no header with the setting off SHALL carry `a=error` and a reason: `body-too-large` (HTTP 413 over `modsecBodyLimit`), `challenge-unanswered` (HTTP 404 under `/crowdsec-internal/challenge/`), and `client-address` (HTTP 502 for a client address that cannot be read). The members of the legs that ran SHALL follow.
-- A header of that name already on the response when the request arrives SHALL be removed first, so the inner of two chained routers decides the value.
+- When the request arrives, the router SHALL set the header to `a=error,r=unfinished`, in place of any value already there, so the inner of two chained routers decides the value. The verdict SHALL replace it in one write, complete. `a=error,r=unfinished` SHALL stay only when the router panics before it has a verdict.
 - A relayed AppSec answer whose `user_headers` carry the same name SHALL have the router's value, complete with the leg members, not the AppSec one.
 - When a relayed AppSec action is empty after serialization, the value SHALL be `a=unknown,r=appsec` followed by the leg members.
 - A ModSec block whose sidecar response carries the same name SHALL keep the sidecar's value, as `core_plugin_modsecurity_inspect` "Copied block omits hop-by-hop response headers" says.
@@ -1118,6 +1119,11 @@ With `bouncerRemediationHeadersLegStates` on and a header name set, every respon
 #### Scenario: Client address cannot be read
 - **WHEN** the setting is on and `GetRemoteIP` returns an error
 - **THEN** the response is HTTP 502 with `a=error,r=client-address` and no leg member
+
+#### Scenario: Panic in a leg
+- **WHEN** the setting is on and a leg panics before the router has a verdict
+- **THEN** the response header is `a=error,r=unfinished`
+- **AND** with the setting off the router sets no header
 
 #### Scenario: Unanswered challenge path
 - **WHEN** the setting is on, the router uses the four legs, and AppSec allows a request under `/crowdsec-internal/challenge/`

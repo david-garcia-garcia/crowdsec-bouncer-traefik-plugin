@@ -15,15 +15,15 @@ import (
 // serveLAPI reports whether LAPI wrote the response.
 // False means ServeHTTP continues with AppSec. A cleared captcha gate, a widget asset, and a captcha
 // on a request a bypassCaptcha rule matched do not write.
-func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch) bool {
+func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
 	if match.SkipLapi || !b.lapiLeg.subscribed {
-		b.noteLegState(rw, &b.lapiLeg, legStateBypass)
+		states.set(&b.lapiLeg, legStateBypass)
 		return false
 	}
 	lapiClient := b.loadedLAPI()
 	if lapiClient == nil {
-		b.noteLegState(rw, &b.lapiLeg, legStateFailure)
-		return b.applyLapiFailureAction(rw, req, match, configuration.ReasonLAPI, headerReasonLAPIFailure, lapi.OriginPluginLapiFailure)
+		states.set(&b.lapiLeg, legStateFailure)
+		return b.applyLapiFailureAction(rw, req, states, match, configuration.ReasonLAPI, headerReasonLAPIFailure, lapi.OriginPluginLapiFailure)
 	}
 	crowdsecMode := lapiClient.Mode()
 
@@ -37,17 +37,17 @@ func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, m
 			// Only the Redis engine fails a lookup. Any failure (down, timeout, auth, TLS) gets this router's
 			// Redis failure action; passthrough skips the LAPI leg and does not fall through to LiveLookup.
 			b.log.Error("serveLAPI:Get", "ip", req.IPAddrString(), "failureAction", b.lapiRedisFailureAction, "error", lookupErr)
-			b.noteLegState(rw, &b.lapiLeg, legStateFailure)
-			return b.applyFailureAction(rw, req, match, b.lapiRedisFailureAction, configuration.ReasonTECH, headerReasonCacheFail, lapi.OriginPluginTechCacheFail)
+			states.set(&b.lapiLeg, legStateFailure)
+			return b.applyFailureAction(rw, req, states, match, b.lapiRedisFailureAction, configuration.ReasonTECH, headerReasonCacheFail, lapi.OriginPluginTechCacheFail)
 		}
 		kind, origin = b.appliedLAPIRemediation(match, kind, origin, originID)
 		switch {
 		case decisionscope.IsActiveRemediation(kind):
 			logger.Trace(b.log, "serveLAPI", appendScopesGroup([]any{"ip", req.IPAddrString(), "remediation", kind}, scopes)...)
-			b.noteLegState(rw, &b.lapiLeg, legStateBlocked)
-			return b.remediateUnderActionRules(rw, req, match, kind, b.resolveDroppedOrigin(origin, originID))
+			states.set(&b.lapiLeg, legStateBlocked)
+			return b.remediateUnderActionRules(rw, req, states, match, kind, b.resolveDroppedOrigin(origin, originID))
 		case kind == decisionscope.NoBannedValue:
-			b.noteLegState(rw, &b.lapiLeg, legStateOK)
+			states.set(&b.lapiLeg, legStateOK)
 			return false
 		}
 	}
@@ -55,13 +55,13 @@ func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, m
 	if crowdsecMode == configuration.StreamMode || crowdsecMode == configuration.AloneMode {
 		if lapiClient.StreamHealthy() {
 			// No decision affecting this IP.
-			b.noteStreamMiss(rw, lapiClient)
+			b.noteStreamMiss(states, lapiClient)
 			return false
 		}
 		logger.Trace(b.log, "serveLAPI", "isCrowdsecStreamHealthy", false, "ip", req.IPAddrString())
-		b.noteLegState(rw, &b.lapiLeg, legStateFailure)
+		states.set(&b.lapiLeg, legStateFailure)
 		// Stream/alone never query LAPI per request. Miss is allow or failure action.
-		return b.applyLapiFailureAction(rw, req, match, configuration.ReasonTECH, headerReasonStreamUnhealthy, lapi.OriginPluginTechStreamFail)
+		return b.applyLapiFailureAction(rw, req, states, match, configuration.ReasonTECH, headerReasonStreamUnhealthy, lapi.OriginPluginTechStreamFail)
 	}
 
 	if crowdsecMode == configuration.LiveMode || crowdsecMode == configuration.NoneMode {
@@ -70,45 +70,45 @@ func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, m
 			b.log.Debug("serveLAPI:LiveLookup", "error", lookupErr.Error())
 			// A real decision outranks a failed or skipped query of the same lookup.
 			if !decisionscope.IsActiveRemediation(kind) {
-				return b.answerLiveLookupError(rw, req, match, lookupErr)
+				return b.answerLiveLookupError(rw, req, states, match, lookupErr)
 			}
 		}
 		kind, origin = b.appliedLAPIRemediation(match, kind, origin, 0)
 		if kind == decisionscope.NoBannedValue {
-			b.noteLegState(rw, &b.lapiLeg, legStateOK)
+			states.set(&b.lapiLeg, legStateOK)
 			return false
 		}
 		logger.Trace(b.log, "serveLAPI:LiveLookup", appendScopesGroup([]any{"ip", req.IPAddrString(), "isBanned", kind}, scopes)...)
-		b.noteLegState(rw, &b.lapiLeg, legStateBlocked)
-		return b.remediateUnderActionRules(rw, req, match, kind, origin)
+		states.set(&b.lapiLeg, legStateBlocked)
+		return b.remediateUnderActionRules(rw, req, states, match, kind, origin)
 	}
 	return true
 }
 
 // noteStreamMiss notes the LAPI state of a stream or alone miss while the stream counts as healthy: ok once
 // a stream load has finished, failure before that, when an empty store says nothing about the client.
-func (b *Bouncer) noteStreamMiss(rw http.ResponseWriter, lapiClient *lapi.Client) {
-	if !b.legStatesInHeader {
+func (b *Bouncer) noteStreamMiss(states *legStates, lapiClient *lapi.Client) {
+	if states == nil {
 		return
 	}
 	state := legStateFailure
 	if lapiClient.StreamLoaded() {
 		state = legStateOK
 	}
-	b.noteLegState(rw, &b.lapiLeg, state)
+	states.set(&b.lapiLeg, state)
 }
 
 // answerLiveLookupError answers a live/none lookup that returned no active remediation and an error.
 // A gate skip uses this router's LAPI backoff action; any other error is a failure and uses the failure
 // action. False means the response was not written, and ServeHTTP continues with AppSec.
-func (b *Bouncer) answerLiveLookupError(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch, lookupErr error) bool {
+func (b *Bouncer) answerLiveLookupError(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, lookupErr error) bool {
 	if errors.Is(lookupErr, lapi.ErrGateSkip) {
 		// The live gate is backing off: LAPI was not called and the failure action does not apply.
-		b.noteLegState(rw, &b.lapiLeg, legStateBackoff)
-		return b.applyBackOffAction(rw, req, match, b.lapiBackOffAction, configuration.ReasonLAPI, headerReasonLAPIBackoff, lapi.OriginPluginLapiFailure)
+		states.set(&b.lapiLeg, legStateBackoff)
+		return b.applyBackOffAction(rw, req, states, match, b.lapiBackOffAction, configuration.ReasonLAPI, headerReasonLAPIBackoff, lapi.OriginPluginLapiFailure)
 	}
-	b.noteLegState(rw, &b.lapiLeg, legStateFailure)
-	return b.applyLapiFailureAction(rw, req, match, configuration.ReasonLAPI, headerReasonLAPIFailure, lapi.OriginPluginLapiFailure)
+	states.set(&b.lapiLeg, legStateFailure)
+	return b.applyLapiFailureAction(rw, req, states, match, configuration.ReasonLAPI, headerReasonLAPIFailure, lapi.OriginPluginLapiFailure)
 }
 
 // applyLapiFailureAction applies this router's LAPI failure action.
@@ -116,21 +116,21 @@ func (b *Bouncer) answerLiveLookupError(rw http.ResponseWriter, req clientreques
 // passes its own header reason (lapi-failure or stream-unhealthy). A live gate skip is not a
 // failure: it uses applyBackOffAction. False means the response was not written, and ServeHTTP
 // continues with AppSec.
-func (b *Bouncer) applyLapiFailureAction(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch, banReason, headerReason, origin string) bool {
-	return b.applyFailureAction(rw, req, match, b.lapiFailureAction, banReason, headerReason, origin)
+func (b *Bouncer) applyLapiFailureAction(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, banReason, headerReason, origin string) bool {
+	return b.applyFailureAction(rw, req, states, match, b.lapiFailureAction, banReason, headerReason, origin)
 }
 
 // applyFailureAction applies passthrough, captcha, or ban (any other value) for a LAPI-leg failure:
 // bouncerLapiFailureAction, or bouncerLapiRedisFailureAction for a failed Redis cache read.
-func (b *Bouncer) applyFailureAction(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch, action, banReason, headerReason, origin string) bool {
+func (b *Bouncer) applyFailureAction(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, action, banReason, headerReason, origin string) bool {
 	switch action {
 	case configuration.FailureActionPassthrough:
 		return false
 	case configuration.FailureActionCaptcha:
 		// A LAPI failure captcha downgrade keeps RemediationReason LAPI, stream-unhealthy included.
-		return b.captchaUnlessBypassed(rw, req, match, configuration.ReasonLAPI, headerReason, origin)
+		return b.captchaUnlessBypassed(rw, req, states, match, configuration.ReasonLAPI, headerReason, origin)
 	default:
-		b.banWarnCaptchaRule(rw, req, match, banReason, headerReason, origin)
+		b.banWarnCaptchaRule(rw, req, states, match, banReason, headerReason, origin)
 		return true
 	}
 }

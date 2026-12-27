@@ -125,6 +125,7 @@ These values exist only with the leg states on:
 | `a=error,r=body-too-large` | The body is over [`modsecBodyLimit`](../configuration.md#modsecbodylimit). Answered HTTP 413. |
 | `a=error,r=challenge-unanswered` | AppSec did not answer a request under `/crowdsec-internal/challenge/`. Answered HTTP 404. |
 | `a=error,r=client-address` | The client address could not be read. Answered HTTP 502. |
+| `a=error,r=unfinished` | The plugin stopped before it had an answer, which is a defect in the plugin. The Traefik log has the panic. |
 | `a=unknown,r=appsec` | AppSec returned a page with an action that has no character the header can hold. |
 
 To find the requests that passed while a check was down, look for `a=pass` together with `=failure` or `=backoff`.

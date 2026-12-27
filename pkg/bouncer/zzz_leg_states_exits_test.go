@@ -1,8 +1,10 @@
 package bouncer
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -173,44 +175,81 @@ func TestLegStates_requestsDoNotShareStates(t *testing.T) {
 	}
 }
 
+// panickingTestCounter is a ratelimit.Counter that panics on every take.
+type panickingTestCounter struct{}
+
+// Take panics.
+func (panickingTestCounter) Take(context.Context, string, ratelimit.Limit) (ratelimit.Status, error) {
+	panic("counter")
+}
+
+// TestLegStates_panicLeavesUnfinished proves a panic in a leg leaves the start value on the response, a value
+// of its own that is no pass, and no header with the setting off.
+func TestLegStates_panicLeavesUnfinished(t *testing.T) {
+	for _, testCase := range []struct {
+		mode legStatesMode
+		want []string
+	}{
+		{legStatesOn(), []string{"a=error,r=unfinished"}},
+		{legStatesOff(), nil},
+	} {
+		fixture := newLegStatesFixture(t, legStatesCase{}, testCase.mode)
+		cfg := configuration.New()
+		cfg.RateLimitBuckets = []ratelimit.BucketRule{perIPTestBucket("per-ip", 100)}
+		client, err := ratelimit.NewTestClient(testRateLimitOwnerSettings(cfg), panickingTestCounter{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		bindTestRateLimit(fixture.b, client)
+		rw := httptest.NewRecorder()
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Fatal("the counter must panic through ServeHTTP")
+				}
+			}()
+			fixture.b.ServeHTTP(rw, legStatesRequest(http.MethodGet, "/"))
+		}()
+		if got := rw.Header().Values(legStatesHeader); !slices.Equal(got, testCase.want) {
+			t.Fatalf("header=%q want %q", got, testCase.want)
+		}
+	}
+}
+
 // TestLegStates_writerFunctions checks the join itself: member order, o and b before the leg members, and
 // a=unknown for a relayed action with no usable character, only with the setting on.
 func TestLegStates_writerFunctions(t *testing.T) {
 	b := newLegStatesFixture(t, legStatesCase{}, legStatesOn()).b
-	noted := func() http.ResponseWriter {
-		rw := httptest.NewRecorder()
-		b.noteLegState(rw, &b.lapiLeg, legStateOK)
-		b.noteLegState(rw, &b.rateLimitLeg, legStateBlocked)
-		b.noteLegState(rw, &b.captchaLeg, legStateOK) // not subscribed: no member
-		return rw
+	rw := httptest.NewRecorder()
+	states := b.newLegStates(rw)
+	if got := rw.Header().Get(legStatesHeader); got != "a=error,r=unfinished" {
+		t.Fatalf("start value: %q", got)
 	}
+	states.set(&b.lapiLeg, legStateOK)
+	states.set(&b.rateLimitLeg, legStateBlocked)
+	states.set(&b.captchaLeg, legStateOK) // not subscribed: no member
 	const members = ",lapi=ok,ratelimit=blocked"
 	for _, testCase := range []struct {
 		name  string
-		write func(rw http.ResponseWriter)
+		write func()
 		want  string
 	}{
-		{"pass", b.setLegStatesPassHeader, "a=pass" + members},
-		{"origin", func(rw http.ResponseWriter) { b.setRemediationHeader(rw, headerKindBan, headerReasonLAPI, "CAPI") }, "a=ban,r=lapi,o=CAPI" + members},
-		{"bucket", func(rw http.ResponseWriter) {
-			b.setRemediationHeader(rw, headerKindBan, headerReasonRateLimit, "plugin:ratelimit:login")
+		{"pass", func() { b.setLegStatesPassHeader(rw, states) }, "a=pass" + members},
+		{"origin", func() { b.setRemediationHeader(rw, states, headerKindBan, headerReasonLAPI, "CAPI") }, "a=ban,r=lapi,o=CAPI" + members},
+		{"bucket", func() {
+			b.setRemediationHeader(rw, states, headerKindBan, headerReasonRateLimit, "plugin:ratelimit:login")
 		}, "a=ban,r=ratelimit,b=login" + members},
-		{"error", func(rw http.ResponseWriter) { b.setLegStatesErrorHeader(rw, headerReasonBodyTooLarge) }, "a=error,r=body-too-large" + members},
+		{"error", func() { b.setLegStatesErrorHeader(rw, states, headerReasonBodyTooLarge) }, "a=error,r=body-too-large" + members},
 	} {
-		rw := noted()
-		testCase.write(rw)
+		testCase.write()
 		if got := rw.Header().Get(legStatesHeader); got != testCase.want {
 			t.Fatalf("%s: %q want %q", testCase.name, got, testCase.want)
 		}
 	}
-	if got := b.appsecRelayHeaderValue(noted(), "é"); got != "a=unknown,r=appsec"+members {
+	if got := appsecRelayHeaderValue(states, "é"); got != "a=unknown,r=appsec"+members {
 		t.Fatalf("relay of an action with no usable character: %q", got)
 	}
-	if got := b.captchaSolvedHeaderValue(noted()); got != "a=captcha,r=solved"+members {
-		t.Fatalf("solved value: %q", got)
-	}
-	b.legStatesInHeader = false
-	if got := b.appsecRelayHeaderValue(httptest.NewRecorder(), "é"); got != "" {
+	if got := appsecRelayHeaderValue(nil, "é"); got != "" {
 		t.Fatalf("setting off: %q want no value", got)
 	}
 }
@@ -221,12 +260,12 @@ func TestLegStates_offAllocatesNothing(t *testing.T) {
 	b, lapiClient := fixture.b, fixture.lapiClient
 	rw := httptest.NewRecorder()
 	allocations := testing.AllocsPerRun(100, func() {
-		b.noteLegState(rw, &b.lapiLeg, legStateOK)
-		b.noteStreamMiss(rw, lapiClient)
-		b.setLegStatesPassHeader(rw)
-		b.setLegStatesErrorHeader(rw, headerReasonBodyTooLarge)
-		_ = b.withLegStates(rw, headerValueCaptchaSolved)
-		_ = b.captchaSolvedHeaderValue(rw)
+		states := b.newLegStates(rw)
+		states.set(&b.lapiLeg, legStateOK)
+		b.noteStreamMiss(states, lapiClient)
+		b.setLegStatesPassHeader(rw, states)
+		b.setLegStatesErrorHeader(rw, states, headerReasonBodyTooLarge)
+		_ = states.appendTo(headerValueCaptchaSolved)
 	})
 	if allocations != 0 || len(rw.Header()) != 0 {
 		t.Fatalf("allocations=%v headers=%v want none", allocations, rw.Header())

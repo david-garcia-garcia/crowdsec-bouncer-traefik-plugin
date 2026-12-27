@@ -26,14 +26,14 @@ const crowdsecChallengeCallbackPrefix = "/crowdsec-internal/challenge/"
 // serveAppSec reports whether AppSec or a captcha rule wrote the response.
 // A cleared captcha gate or a widget asset did not write. False means ServeHTTP calls next.
 // When AppSec is in use and nothing wrote, the challenge prefix gets 404 so origin is not called.
-func (b *Bouncer) serveAppSec(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch) bool {
-	if b.answerAppSec(rw, req, match) {
+func (b *Bouncer) serveAppSec(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
+	if b.answerAppSec(rw, req, states, match) {
 		return true
 	}
 	// Nothing answered (allow, failure- or backoff-action passthrough, or a cleared captcha gate):
 	// the challenge prefix still must not reach origin.
 	if !match.SkipAppsec && b.appsecLeg.subscribed && isCrowdsecChallengeCallbackPath(req.URL.Path) {
-		b.setLegStatesErrorHeader(rw, headerReasonChallengeUnanswered)
+		b.setLegStatesErrorHeader(rw, states, headerReasonChallengeUnanswered)
 		writeNoStoreError(rw, "404 page not found", http.StatusNotFound)
 		return true
 	}
@@ -41,51 +41,51 @@ func (b *Bouncer) serveAppSec(rw http.ResponseWriter, req clientrequest.Request,
 }
 
 // answerAppSec runs the captcha rule or AppSec for this request. True means the response was written.
-func (b *Bouncer) answerAppSec(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch) bool {
+func (b *Bouncer) answerAppSec(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
 	if match.SkipAppsec {
-		b.noteLegState(rw, &b.appsecLeg, legStateBypass)
+		states.set(&b.appsecLeg, legStateBypass)
 	}
 	if match.CaptchaName != "" {
-		return b.applyCaptchaRuleServeHTTP(rw, req, match)
+		return b.applyCaptchaRuleServeHTTP(rw, req, states, match)
 	}
 	if match.SkipAppsec || !b.appsecLeg.subscribed {
 		return false
 	}
-	if b.applyAppsecServeHTTP(rw, req, match) {
+	if b.applyAppsecServeHTTP(rw, req, states, match) {
 		return true
 	}
 	// AppSec judged this request alone. A captcha form POST it let through is
 	// still the answer to an earlier captcha, so the gate validates it.
-	return b.isCaptchaFormAnswer(req) && b.serveAppsecCaptchaGate(rw, req, match)
+	return b.isCaptchaFormAnswer(req) && b.serveAppsecCaptchaGate(rw, req, states, match)
 }
 
 // applyAppsecServeHTTP runs this router's AppSec check.
 // True means the response was written. A missing client uses the AppSec failure action.
 // A query that must not continue writes that remediation. False means the caller may continue.
-func (b *Bouncer) applyAppsecServeHTTP(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch) bool {
+func (b *Bouncer) applyAppsecServeHTTP(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
 	appsecClient := b.loadedAppSec()
 	if appsecClient == nil {
-		b.noteLegState(rw, &b.appsecLeg, legStateFailure)
-		return b.applyAppsecFailureAction(rw, req, match)
+		states.set(&b.appsecLeg, legStateFailure)
+		return b.applyAppsecFailureAction(rw, req, states, match)
 	}
 	decision, err := appsecClient.Query(req, appsec.Policy{FailureAction: b.appsecFailureAction, TransactionID: b.traceID(req)}, http.NewResponseController(rw))
 	if err != nil {
-		return b.answerAppsecQueryError(rw, req, match, err, appsecClient.BodyReadTimeout())
+		return b.answerAppsecQueryError(rw, req, states, match, err, appsecClient.BodyReadTimeout())
 	}
-	return b.answerAppsecVerdict(rw, req, match, decision)
+	return b.answerAppsecVerdict(rw, req, states, match, decision)
 }
 
 // applyAppsecFailureAction applies this router's AppSec failure action when no AppSec client is published.
 // A listener failure does not come here: Query applies the action and answerAppsecQueryError writes its result.
 // False means the response was not written, and the caller may continue.
-func (b *Bouncer) applyAppsecFailureAction(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch) bool {
+func (b *Bouncer) applyAppsecFailureAction(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
 	switch b.appsecFailureAction {
 	case configuration.FailureActionPassthrough:
 		return false
 	case configuration.FailureActionCaptcha:
-		return b.captchaAppsecFailure(rw, req, match)
+		return b.captchaAppsecFailure(rw, req, states, match)
 	default:
-		b.banAppsecFailure(rw, req, match)
+		b.banAppsecFailure(rw, req, states, match)
 		return true
 	}
 }
@@ -95,47 +95,47 @@ func (b *Bouncer) applyAppsecFailureAction(rw http.ResponseWriter, req clientreq
 // and every other error is a ban. A gate skip uses this router's backoff action instead.
 // A client that left, sent a broken body, or did not send its body within
 // appsecBodyReadTimeout is not a ban. False means nothing was written.
-func (b *Bouncer) answerAppsecQueryError(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch, err error, bodyReadTimeout time.Duration) bool {
+func (b *Bouncer) answerAppsecQueryError(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, err error, bodyReadTimeout time.Duration) bool {
 	switch {
 	case errors.Is(err, appsec.ErrGateSkip):
 		// The admission gate is backing off: AppSec was not called and FailureAction does not apply.
-		b.noteLegState(rw, &b.appsecLeg, legStateBackoff)
-		return b.applyBackOffAction(rw, req, match, b.appsecBackOffAction, configuration.ReasonAPPSEC, headerReasonAppsecBackoff, lapi.OriginPluginAppsecFailure)
+		states.set(&b.appsecLeg, legStateBackoff)
+		return b.applyBackOffAction(rw, req, states, match, b.appsecBackOffAction, configuration.ReasonAPPSEC, headerReasonAppsecBackoff, lapi.OriginPluginAppsecFailure)
 	case errors.Is(err, appsec.ErrBodyReadTimeout):
-		b.handleBodyReadTimeoutServeHTTP(rw, req, legAppsec, msgAppsecBodyReadTimeout, bodyReadTimeout)
+		b.handleBodyReadTimeoutServeHTTP(rw, req, states, legAppsec, msgAppsecBodyReadTimeout, bodyReadTimeout)
 		return true
 	case errors.Is(err, appsec.ErrServerReadTimeout):
-		b.handleServerReadTimeoutServeHTTP(rw, req, legAppsec)
+		b.handleServerReadTimeoutServeHTTP(rw, req, states, legAppsec)
 		return true
 	case errors.Is(err, appsec.ErrClientDisconnected):
-		b.handleClientDisconnectedServeHTTP(rw, req, legAppsec)
+		b.handleClientDisconnectedServeHTTP(rw, req, states, legAppsec)
 		return true
 	case errors.Is(err, appsec.ErrClientBodyRead):
-		b.handleClientBodyReadServeHTTP(rw, req, legAppsec, err)
+		b.handleClientBodyReadServeHTTP(rw, req, states, legAppsec, err)
 		return true
 	case errors.Is(err, appsec.ErrFailureCaptcha):
-		b.noteLegState(rw, &b.appsecLeg, legStateFailure)
-		return b.captchaAppsecFailure(rw, req, match)
+		states.set(&b.appsecLeg, legStateFailure)
+		return b.captchaAppsecFailure(rw, req, states, match)
 	default:
 		b.log.Debug("applyAppsecServeHTTP", "ip", req.IPAddrString(), "isWaf", true, "error", err)
-		b.noteLegState(rw, &b.appsecLeg, legStateFailure)
-		b.banAppsecFailure(rw, req, match)
+		states.set(&b.appsecLeg, legStateFailure)
+		b.banAppsecFailure(rw, req, states, match)
 		return true
 	}
 }
 
 // captchaAppsecFailure serves the captcha gate for the AppSec failure action.
 // False means a widget asset, a cleared gate, or a bypassCaptcha rule, and the caller continues.
-func (b *Bouncer) captchaAppsecFailure(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch) bool {
+func (b *Bouncer) captchaAppsecFailure(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
 	if b.bypassesCaptcha(req, match) {
 		return false
 	}
-	return b.handleCaptchaKindServeHTTP(rw, req, configuration.ReasonAPPSEC, headerReasonAppsecFailure, lapi.OriginPluginAppsecFailure)
+	return b.handleCaptchaKindServeHTTP(rw, req, states, configuration.ReasonAPPSEC, headerReasonAppsecFailure, lapi.OriginPluginAppsecFailure)
 }
 
 // banAppsecFailure writes the ban for an AppSec failure. When a captcha action rule also matched, it warns that the rule lost.
-func (b *Bouncer) banAppsecFailure(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch) {
-	b.banWarnCaptchaRule(rw, req, match, configuration.ReasonAPPSEC, headerReasonAppsecFailure, lapi.OriginPluginAppsecFailure)
+func (b *Bouncer) banAppsecFailure(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) {
+	b.banWarnCaptchaRule(rw, req, states, match, configuration.ReasonAPPSEC, headerReasonAppsecFailure, lapi.OriginPluginAppsecFailure)
 }
 
 // isCrowdsecChallengeCallbackPath reports script and submit paths under /crowdsec-internal/challenge/.

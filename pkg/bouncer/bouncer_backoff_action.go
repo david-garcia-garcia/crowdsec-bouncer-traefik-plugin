@@ -16,14 +16,14 @@ const msgBackOffStricterThanFailure = "crowdsec bouncer backoff action stricter 
 // (a=ban,r=captcha-downgrade without a usable client); ban writes the ban page and warns when a captcha
 // action rule lost. banReason, headerReason (<leg>-backoff), and origin (the leg's failure origin)
 // label the answer. False means nothing was written, and the caller continues.
-func (b *Bouncer) applyBackOffAction(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch, action, banReason, headerReason, origin string) bool {
+func (b *Bouncer) applyBackOffAction(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, action, banReason, headerReason, origin string) bool {
 	switch action {
 	case configuration.FailureActionPassthrough:
 		return false
 	case configuration.FailureActionCaptcha:
-		return b.captchaUnlessBypassed(rw, req, match, banReason, headerReason, origin)
+		return b.captchaUnlessBypassed(rw, req, states, match, banReason, headerReason, origin)
 	default:
-		b.banWarnCaptchaRule(rw, req, match, banReason, headerReason, origin)
+		b.banWarnCaptchaRule(rw, req, states, match, banReason, headerReason, origin)
 		return true
 	}
 }

@@ -46,6 +46,8 @@ const (
 	headerReasonBodyTooLarge        = "body-too-large"
 	headerReasonChallengeUnanswered = "challenge-unanswered"
 	headerReasonClientAddress       = "client-address"
+	// headerReasonUnfinished stays only when no exit of ServeHTTP set the verdict.
+	headerReasonUnfinished = "unfinished"
 
 	headerKeyAction = "a"
 	headerKeyReason = "r"
@@ -63,6 +65,9 @@ const (
 // headerValueCaptchaSolved is the formatted value of the redirect after a solve. A constant, so the captcha
 // gate does not build it on every challenge page.
 const headerValueCaptchaSolved = headerKeyAction + "=" + headerKindCaptcha + "," + headerKeyReason + "=" + headerReasonCaptchaSolved
+
+// headerValueUnfinished is the verdict header of a request until its answer is known. Leg states only.
+const headerValueUnfinished = headerKeyAction + "=" + headerKindError + "," + headerKeyReason + "=" + headerReasonUnfinished
 
 // formatRemediationHeader builds the value as a Structured Fields Dictionary (RFC 9651) with short keys
 // and no spaces: a=kind,r=reason, then o=<origin> for lapi or b=<bucket> for ratelimit when that field is
@@ -96,69 +101,81 @@ func headerThirdField(reason, origin string) (key, value string) {
 	}
 }
 
-// setRemediationHeader sets bouncerRemediationHeadersCustomName to the formatted value for this response.
-// It does nothing when the operator did not name the header or the value is empty.
-func (b *Bouncer) setRemediationHeader(rw http.ResponseWriter, kind, reason, origin string) {
+// legStates collects the state of each leg of one request (bouncerRemediationHeadersLegStates).
+// It is nil with leg states off; every method accepts nil.
+type legStates struct {
+	// parts are the pieces of ",<leg>=<state>" members, joined once: under Yaegi each + costs an allocation.
+	parts []string
+}
+
+// legStatesParts is the room for four legs of four pieces each.
+const legStatesParts = 16
+
+// newLegStates starts the leg states of one request, or returns nil with leg states off. The header says
+// a=error,r=unfinished until the writer of the response replaces it, so a panic or an exit that sets no
+// verdict stays visible. That also replaces the value of an earlier middleware.
+func (b *Bouncer) newLegStates(rw http.ResponseWriter) *legStates {
+	if !b.legStatesInHeader {
+		return nil
+	}
+	rw.Header().Set(b.remediationCustomHeader, headerValueUnfinished)
+	return &legStates{parts: make([]string, 0, legStatesParts)}
+}
+
+// set records the state of one leg. It ignores a leg this router does not use. A leg sets its state once
+// per request, before it applies any action.
+func (s *legStates) set(leg *legBinding, state string) {
+	if s == nil || !leg.subscribed {
+		return
+	}
+	s.parts = append(s.parts, ",", leg.leg, "=", state)
+}
+
+// appendTo returns value followed by the states recorded so far.
+func (s *legStates) appendTo(value string) string {
+	if s == nil {
+		return value
+	}
+	return value + strings.Join(s.parts, "")
+}
+
+// setRemediationHeader sets bouncerRemediationHeadersCustomName to the formatted value and the leg states for
+// this response. It does nothing when the operator did not name the header or the value is empty.
+func (b *Bouncer) setRemediationHeader(rw http.ResponseWriter, states *legStates, kind, reason, origin string) {
 	if b.remediationCustomHeader == "" {
 		return
 	}
 	if value := formatRemediationHeader(kind, reason, origin); value != "" {
-		rw.Header().Set(b.remediationCustomHeader, b.withLegStates(rw, value))
+		rw.Header().Set(b.remediationCustomHeader, states.appendTo(value))
 	}
 }
 
-// noteLegState appends the state of one leg to the verdict header of this response. The header holds
-// ",<leg>=<state>" members until the writer of the response puts its a= value in front (withLegStates).
-// It does nothing with leg states off or on a leg this router does not use. A leg notes its state once
-// per request, before it applies any action.
-func (b *Bouncer) noteLegState(rw http.ResponseWriter, leg *legBinding, state string) {
-	if !b.legStatesInHeader || !leg.subscribed {
+// setLegStatesPassHeader sets the verdict header of a request that goes on to next: a=pass, no reason, and the
+// leg states. It does nothing with leg states off.
+func (b *Bouncer) setLegStatesPassHeader(rw http.ResponseWriter, states *legStates) {
+	if states == nil {
 		return
 	}
-	header := rw.Header()
-	header.Set(b.remediationCustomHeader, header.Get(b.remediationCustomHeader)+","+leg.leg+"="+state)
+	rw.Header().Set(b.remediationCustomHeader, states.appendTo(headerKeyAction+"="+headerKindPass))
 }
 
-// withLegStates returns the formatted value followed by the leg states noted so far, or value unchanged
-// with leg states off. The caller sets the result on the header, once per response.
-func (b *Bouncer) withLegStates(rw http.ResponseWriter, value string) string {
-	if !b.legStatesInHeader {
-		return value
-	}
-	return value + rw.Header().Get(b.remediationCustomHeader)
-}
-
-// setLegStatesPassHeader completes the verdict header of a request that goes on to next: a=pass, no reason, and the
-// noted leg states. It does nothing with leg states off.
-func (b *Bouncer) setLegStatesPassHeader(rw http.ResponseWriter) {
-	if !b.legStatesInHeader {
+// setLegStatesErrorHeader sets the verdict header of an answer of the plugin itself that carries no
+// header with leg states off: a=error, reason, and the leg states.
+func (b *Bouncer) setLegStatesErrorHeader(rw http.ResponseWriter, states *legStates, reason string) {
+	if states == nil {
 		return
 	}
-	rw.Header().Set(b.remediationCustomHeader, b.withLegStates(rw, headerKeyAction+"="+headerKindPass))
+	b.setRemediationHeader(rw, states, headerKindError, reason, "")
 }
 
-// setLegStatesErrorHeader completes the verdict header of an answer of the plugin itself that carries no
-// header with leg states off: a=error, reason, and the noted leg states.
-func (b *Bouncer) setLegStatesErrorHeader(rw http.ResponseWriter, reason string) {
-	if !b.legStatesInHeader {
-		return
-	}
-	b.setRemediationHeader(rw, headerKindError, reason, "")
-}
-
-// appsecRelayHeaderValue is the verdict header value of a relayed AppSec answer, with the noted leg states.
+// appsecRelayHeaderValue is the verdict header value of a relayed AppSec answer, with the leg states.
 // An action with no character the header can hold gives an empty value, or a=unknown with leg states on.
-func (b *Bouncer) appsecRelayHeaderValue(rw http.ResponseWriter, action string) string {
+func appsecRelayHeaderValue(states *legStates, action string) string {
 	value := formatAppsecRelayHeader(action)
-	if value == "" && b.legStatesInHeader {
+	if value == "" && states != nil {
 		value = formatRemediationHeader(headerKindUnknown, headerReasonAppsec, "")
 	}
-	return b.withLegStates(rw, value)
-}
-
-// captchaSolvedHeaderValue is the verdict header value of the redirect after a solve, with the noted leg states.
-func (b *Bouncer) captchaSolvedHeaderValue(rw http.ResponseWriter) string {
-	return b.withLegStates(rw, headerValueCaptchaSolved)
+	return states.appendTo(value)
 }
 
 // sfBareItem serializes value as a Structured Fields bare item: a token when it is one (letter or *

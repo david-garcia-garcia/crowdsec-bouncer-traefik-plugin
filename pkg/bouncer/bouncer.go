@@ -161,10 +161,7 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 		return
 	}
 
-	// Leg states build up in the verdict header: start without the value of an earlier middleware.
-	if b.legStatesInHeader {
-		rw.Header().Del(b.remediationCustomHeader)
-	}
+	states := b.newLegStates(rw)
 
 	// On a router with AppSec, no client header in the AppSec namespace reaches any check, leg, or the backend.
 	if b.appsecLeg.subscribed {
@@ -175,7 +172,7 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 	remoteIP, ipAddr, err := ip.GetRemoteIP(httpReq, b.trustedHops, b.forwardedCustomHeader, b.forwardedHeadersInsecure)
 	if err != nil {
 		b.log.Error("ServeHTTP:getRemoteIp", "remoteAddr", httpReq.RemoteAddr, "ip", remoteIP, "error", err)
-		b.setLegStatesErrorHeader(rw, headerReasonClientAddress)
+		b.setLegStatesErrorHeader(rw, states, headerReasonClientAddress)
 		http.Error(rw, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
 		return
 	}
@@ -186,11 +183,11 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 	logger.Trace(b.log, "ServeHTTP", "ip", req.IPAddrString(), "isTrusted", isTrusted)
 	if isTrusted {
 		// Trusted clients skip LAPI, the rate limit, AppSec, and ModSec.
-		b.noteLegState(rw, &b.lapiLeg, legStateBypass)
-		b.noteLegState(rw, &b.rateLimitLeg, legStateBypass)
-		b.noteLegState(rw, &b.appsecLeg, legStateBypass)
-		b.noteLegState(rw, &b.modsecLeg, legStateBypass)
-		b.setLegStatesPassHeader(rw)
+		states.set(&b.lapiLeg, legStateBypass)
+		states.set(&b.rateLimitLeg, legStateBypass)
+		states.set(&b.appsecLeg, legStateBypass)
+		states.set(&b.modsecLeg, legStateBypass)
+		b.setLegStatesPassHeader(rw, states)
 		b.next.ServeHTTP(rw, req.Request)
 		return
 	}
@@ -204,24 +201,24 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 	match := b.foldActionRules(req)
 	if match.BanName != "" {
 		logger.Trace(b.log, "ServeHTTP", "ip", req.IPAddrString(), "actionRule", match.BanName)
-		b.handleRemediationServeHTTP(rw, req, decisionscope.BannedValue, lapi.OriginPluginRules(match.BanName))
+		b.handleRemediationServeHTTP(rw, req, states, decisionscope.BannedValue, lapi.OriginPluginRules(match.BanName))
 		return
 	}
 
-	if b.serveLAPI(rw, req, match) {
+	if b.serveLAPI(rw, req, states, match) {
 		return
 	}
-	if b.serveRateLimit(rw, req, match) {
+	if b.serveRateLimit(rw, req, states, match) {
 		return
 	}
-	if b.serveAppSec(rw, req, match) {
+	if b.serveAppSec(rw, req, states, match) {
 		return
 	}
-	if b.serveModSec(rw, req, match) {
+	if b.serveModSec(rw, req, states, match) {
 		return
 	}
 	b.enableFullDuplexForUnreadClientBody(rw, req)
-	b.setLegStatesPassHeader(rw)
+	b.setLegStatesPassHeader(rw, states)
 	b.next.ServeHTTP(rw, req.Request)
 }
 
