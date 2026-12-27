@@ -337,7 +337,7 @@ Only two reasons carry an extra member: `lapi` takes `o` (the metrics origin) an
 | `a=captcha,r=appsec` | Router captcha page for an AppSec JSON `action: captcha`, or for a challenge-marker POST that AppSec let through |
 | `a=captcha,r=challenge` | AppSec bot-detection `action: challenge` with non-empty body |
 | `a=captcha,r=solved` | 302 after a successful solve (token pass or second-tab captcha-form POST) |
-| `a=error,r=client-disconnected` | Client gone during an AppSec or ModSec body copy |
+| `a=error,r=client-disconnected` | Client gone during an AppSec or ModSec body copy, or before the rate-limit counter answered |
 | `a=error,r=server-read-timeout` | Entry point `readTimeout` cut an AppSec or ModSec body copy (HTTP 499 on HTTP/1.1, HTTP 400 on HTTP/2) |
 | `a=error,r=client-body-read` | Client body could not be read whole during an AppSec or ModSec body copy (HTTP 400) |
 | `a=error,r=body-read-timeout` | A body of unknown length did not arrive within the leg's `appsecBodyReadTimeout` or `modsecBodyReadTimeout` (HTTP 400), whatever the leg's failure action |

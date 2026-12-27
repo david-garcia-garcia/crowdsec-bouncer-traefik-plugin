@@ -15,6 +15,7 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/ratelimit"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/wafhop"
 )
 
 const (
@@ -32,8 +33,9 @@ const (
 // serveRateLimit charges req to the buckets of the rate-limit client this route subscribes to, under this
 // route's own name, and answers with that client's policy. True means the response was written: a
 // ratelimit bucket over its limit, a captcha bucket over its limit, the failure action when the counter
-// could not answer, or the backoff action while the owner's Redis gate backs off; or this router's captcha
-// gate answering a challenge-form POST (isRateLimitChallengeFormAnswer).
+// could not answer, or the backoff action while the owner's Redis gate backs off; HTTP 499 when the client
+// left before the counter answered; or this router's captcha gate answering a challenge-form POST
+// (isRateLimitChallengeFormAnswer).
 // False means the request continues to the AppSec step: no subscription or an unpublished owner, a
 // bypassRateLimit rule, a widget asset of this router's captcha page, no bucket that answers, a failure or
 // backoff action passthrough, or a captcha answer that a cleared gate or a bypassCaptcha rule let through.
@@ -76,6 +78,12 @@ func (b *Bouncer) serveRateLimit(rw http.ResponseWriter, req clientrequest.Reque
 	for _, exceeded := range verdict.Exceeded {
 		b.log.Info(msgRateLimitExceeded, "ip", req.IPAddrString(), "bucket", exceeded.Name,
 			"requests", exceeded.Requests, "window", exceeded.Window.String())
+	}
+
+	// A client that left is not a counter failure: no failure action, no drop, and nobody reads an answer from next.
+	if verdict.Err != nil && wafhop.IsInboundCanceled(req.Request, verdict.Err) {
+		b.handleClientDisconnectedServeHTTP(rw, req, "ratelimit")
+		return true
 	}
 
 	// Answer by precedence: the counter error (a gate skip first), then a ratelimit bucket, then a captcha bucket.

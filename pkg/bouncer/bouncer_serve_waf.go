@@ -33,7 +33,7 @@ const (
 // only closed its sending side still reads it, and with no status net/http would send an empty 200.
 // It does not ban and does not call next. The caller returns so ServeHTTP stops.
 func (b *Bouncer) handleClientDisconnectedServeHTTP(rw http.ResponseWriter, req clientrequest.Request, leg string) {
-	logger.Trace(b.log, "client disconnected while buffering the request body", "ip", req.IPAddrString(), "leg", leg)
+	logger.Trace(b.log, "client disconnected before the leg answered", "ip", req.IPAddrString(), "leg", leg)
 	b.setRemediationHeader(rw, headerKindError, headerReasonClientDisconnected, "")
 	writeNoStoreError(rw, textClientClosedRequest, statusClientClosedRequest)
 }

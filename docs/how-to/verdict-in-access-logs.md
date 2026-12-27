@@ -77,7 +77,7 @@ a=ban,r=appsec-failure
 | `a=captcha,r=appsec` | AppSec asked for a captcha, and this router served its own captcha page. |
 | `a=captcha,r=challenge` | AppSec served a bot-detection challenge. |
 | `a=captcha,r=solved` | The visitor just solved the captcha and is being redirected back. |
-| `a=error,r=client-disconnected` | The client disconnected while the plugin read the request body for AppSec or ModSec, or before the WAF answered, waiting for a connection included. Answered HTTP 499 `Client Closed Request`. Not a ban. |
+| `a=error,r=client-disconnected` | The client disconnected while the plugin read the request body for AppSec or ModSec, or before the WAF or the rate-limit Redis answered, waiting for a connection included. Answered HTTP 499 `Client Closed Request`. Not a ban. |
 | `a=error,r=server-read-timeout` | The entry point [`readTimeout`](https://doc.traefik.io/traefik/reference/install-configuration/entrypoints/) cut the upload while AppSec or ModSec was reading the request body. Answered HTTP 499 `Client Closed Request` on HTTP/1.1 and HTTP 400 `Bad Request` on HTTP/2. Not a ban. |
 | `a=error,r=client-body-read` | The request body could not be read whole for AppSec or ModSec while the client was still connected (for example malformed chunked encoding). Answered HTTP 400 `Bad Request`. Not a ban. |
 | `a=error,r=body-read-timeout` | A request body without `Content-Length` did not arrive within `appsecBodyReadTimeout` or `modsecBodyReadTimeout`. Answered HTTP 400 `Bad Request` whatever the failure action. Not a ban. A gRPC stream or another body that never ends gets this: see [Run streaming request bodies through the WAF legs](streaming-request-bodies.md). |
