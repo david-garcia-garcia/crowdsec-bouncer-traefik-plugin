@@ -145,6 +145,7 @@ http:
           captchaEnterpriseScoreDelayMilliseconds: 1000
           captchaFilePath: /captcha.html
           captchaGateBindIp: true
+          captchaGateCookieDomains: []
           captchaGateSecret: FIXME
           captchaGracePeriodSeconds: 86400
           captchaInstanceName: ""
@@ -995,6 +996,16 @@ Secret used to sign the cookie that remembers a solved captcha. Required when ca
 `bool` · default `true`
 
 Tie a solved captcha to the visitor's IP. When `false`, the cookie alone is enough, even if the visitor's IP changes.
+
+#### `captchaGateCookieDomains`
+
+`[]string` · default `[]`
+
+Domains whose subdomains share a solved captcha, for example `[example.com, example.org]`. When a captcha is solved, the cookie gets the shortest entry that equals the request host or that the host ends with after a dot: with `example.com`, a captcha solved on `app.example.com` also counts on `api.example.com`, but not on `apiexample.com`. Case and port are ignored. With an empty list, or when no entry matches, the cookie is valid only on the host where the captcha was solved.
+
+An entry is a bare domain with at least one dot; write a non-ASCII name in punycode (`xn--...`). An empty entry, an IP address, a leading or trailing dot, an underscore, or an entry with a scheme, port, path or wildcard stops the middleware at startup with an error that names `CaptchaGateCookieDomains`.
+
+Read [Share a solved captcha across subdomains](captcha.md#share-a-solved-captcha-across-subdomains) before setting it: every host needs the same `captchaGateSecret`, and the browser sends the cookie to every subdomain.
 
 #### `captchaGracePeriodSeconds`
 

@@ -55,6 +55,7 @@ _Avoid_: `GetVariable` as a feature-flag check
 - After a successful lookup, reject `""` for the site key. Reject an empty secret only when the provider is not `recaptcha-enterprise`. `eucaptcha` stays on the secret-required list. Site first.
 - Use the same trigger as `CaptchaGateSecret`: `captchaEnabled`, not "failure action is captcha" and not a leftover provider.
 - Error text: `CaptchaSiteKey: cannot be empty when CaptchaProvider is set` and the secret twin.
+- When `captchaEnabled` is true, `validateEnabledCaptchaSettings` runs `CaptchaGateCookieDomainList` after the gate secret. It trims, lower-cases, de-duplicates and sorts `captchaGateCookieDomains`; nil when empty. It rejects a blank entry, no dot, a leading or trailing dot, an IP address, and whatever `http.Cookie.Valid` rejects as `Domain` (scheme, port, path, wildcard, comma, underscore, non-ASCII). Errors start with `CaptchaGateCookieDomains:`. The ownership key and the captcha Client read the same function. A subscriber ignores the list.
 - When `captchaEnabled` is true, keep site, secret, and gate secret required. Do not fail `ValidateParams` because `CaptchaFilePath` is empty or `GetTemplate` fails, or because `BouncerBanFilePath` is unloadable. Empty ban path stays accepted at validation.
 - The captcha owner (`captcha.Client.New` when `captchaEnabled`) logs `crowdsec captcha template unavailable` once at startup with `reason` from `configuration.TemplateUnavailableReason`: WARN for `empty` (an empty path is a choice), ERROR for `unloadable` (a set path that cannot be read or parsed is a fault). Either way it returns nil and leaves `Valid` false so captcha remediations use the existing ban path (`a=ban,r=captcha-downgrade`). Do not fail `New` on an unloadable template. Bounce-only never Opens captcha, so unused default `/captcha.html` is never read and must not emit this line.
 - `bouncer.New` logs `crowdsec bouncer ban template unavailable` once with the same `reason` values and levels: WARN for an empty ban path, ERROR when the set path is not loadable. It keeps `banTemplate` nil and succeeds. Ban GET stays status with an empty body. Do not log from `bouncer.New` about `CaptchaFilePath`. Do not invent bundled default templates.
@@ -117,6 +118,7 @@ if siteKey == "" {
 ## Key files
 
 - `pkg/configuration/appsec_header_namespace.go` (`AppsecHeaderPrefix`, `IsAppsecHeaderName`, `validateAppsecHeaderNames`)
+- `pkg/configuration/captcha_gate_cookie_domains.go` (`CaptchaGateCookieDomainList`)
 - `pkg/configuration/configuration.go` (`ValidateParams`, `validateEnabledCaptchaSettings`, `validateCaptchaCredentialsAndTemplates`, `GetTemplate`, `TemplateUnavailableReason`, `GetVariable`, `validateLogging`, `validateModsecURL`, `validateFailureAction`, `validateRateLimit`, `RateLimitSyncRateDuration`)
 - `pkg/ratelimit` (`NewBucketSet`)
 - `pkg/httprule` (`New`, `NewActionSet`)

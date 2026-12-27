@@ -8,6 +8,7 @@ A captcha lets a doubtful visitor prove they are a person, instead of being bann
 - [How a captcha works](#how-a-captcha-works)
 - [Providers](#providers)
 - [Set it up](#set-it-up)
+- [Share a solved captcha across subdomains](#share-a-solved-captcha-across-subdomains)
 - [Related pages](#related-pages)
 
 ## What can ask for a captcha
@@ -22,7 +23,7 @@ A captcha lets a doubtful visitor prove they are a person, instead of being bann
 
 The visitor gets a challenge page. After the provider accepts the answer, the plugin sets a signed cookie, `crowdsec_captcha_gate`, and redirects the visitor to the same URL. That browser is not challenged again for `captchaGracePeriodSeconds` (default 24 hours). By default the cookie only works from the IP that solved the captcha (`captchaGateBindIp`). Nothing is stored in the decision cache.
 
-- The cookie is valid for one host name: a visitor who solved the captcha on `www.example.com` is asked again on `shop.example.com`. It is marked `Secure` only over HTTPS.
+- By default the cookie is valid for one host name: a visitor who solved the captcha on `www.example.com` is asked again on `shop.example.com`. To avoid that, [share it across subdomains](#share-a-solved-captcha-across-subdomains). It is marked `Secure` only over HTTPS.
 - A form or API call that a captcha interrupts is not sent again: after the captcha, the visitor lands on the same URL with a GET and has to repeat the action.
 - The plugin sends the visitor's IP to the provider with the answer, and the `User-Agent` too with EU CAPTCHA.
 - Traefik needs direct outbound access to the provider: `HTTP_PROXY` and `HTTPS_PROXY` are ignored.
@@ -43,6 +44,44 @@ The visitor gets a challenge page. After the provider accepts the answer, the pl
 To serve captchas, set `captchaEnabled: true` together with the `captcha*` settings. Setting only `captchaProvider` is not enough. All captcha settings are in [Configuration › Captcha](configuration.md#captcha).
 
 The repository ships a ready-to-use page, [`captcha.html`](../captcha.html) ([screenshot](introduction.md#what-it-looks-like)). Traefik does not expose the plugin's own files, so download it and mount it in the Traefik container at `/captcha.html`, or at the path you set in [`captchaFilePath`](configuration.md#captchafilepath). Without a readable file, every captcha is served as a ban, and the plugin logs `crowdsec captcha template unavailable` at startup. A complete setup is in [examples/captcha](../examples/captcha/README.md).
+
+## Share a solved captcha across subdomains
+
+List the parent domain in [`captchaGateCookieDomains`](configuration.md#captchagatecookiedomains), next to the other captcha settings:
+
+```yaml
+captchaGateCookieDomains:
+  - example.com
+```
+
+A captcha solved on `app.example.com` then also counts on `api.example.com` and on `example.com` itself, until `captchaGracePeriodSeconds` ends.
+
+Before you set it:
+
+- **Use the same `captchaGateSecret` on every host.** If two middlewares list the same domain with different secrets, each one overwrites the cookie of the other, and the visitor is asked again on every change of host.
+- **Unrelated domains cannot share.** A captcha solved on `example.com` never counts on `example.org`, even with both in the list.
+- **The browser sends the cookie to every subdomain**, also to those that are not behind the plugin. With `captchaGateBindIp: true` the cookie contains the visitor's IP. List a domain only if you trust all its subdomains.
+- **Do not list a public suffix such as `co.uk`.** The plugin does not detect it, and browsers drop the cookie, so the visitor is asked again and again.
+- **Serve all the hosts over HTTPS.** Once the browser holds the `Secure` cookie of an HTTPS host, it ignores the one that a plain HTTP host of the same domain sets.
+
+### Calls from one subdomain to another
+
+A page on `app.example.com` that calls `api.example.com` with `fetch` has to ask for cookies to be sent:
+
+```js
+fetch('https://api.example.com/items', { credentials: 'include' })
+```
+
+The browser sends some calls, for example those with a JSON body, only after a CORS preflight: an `OPTIONS` request without cookies. While the visitor is subject to a captcha, the plugin answers the preflight with the captcha page, and the call fails even after the captcha is solved. If your application answers preflights itself, let them through on the router of the API:
+
+```yaml
+bouncerActionRules:
+  - name: cors-preflight
+    method: "^OPTIONS$"
+    action: [bypassCaptcha]
+```
+
+The call itself is still checked: without a valid cookie it gets the captcha. See [Keep captchas off API routes](how-to/captcha-off-api-routes.md) for what `bypassCaptcha` does not cover.
 
 ## Related pages
 

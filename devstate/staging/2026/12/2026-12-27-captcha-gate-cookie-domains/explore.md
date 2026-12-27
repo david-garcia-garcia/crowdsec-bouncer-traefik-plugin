@@ -58,8 +58,8 @@ Outside facts: `knowledge/research/ext_http_cookies_domain-scope`, `knowledge/re
   By: explore
 - Q: Does a cross-origin `fetch` that needs a CORS preflight work?
   Rank: additive incidental — documentation only; the requirement puts preflights out of scope
-  Decision: resolved — not by this change alone. In Edge the preflight carries no cookie, the plugin answers it with the 200 challenge page and the `fetch` fails. Without a preflight, `credentials: 'include'` sends the cookie. The docs state that limit. Two candidate workarounds were read in code and not run: a Traefik `headers` middleware with CORS settings listed before this plugin (`header.go` `ServeHTTP`, v3.7.19), and a `bouncerActionRules` rule with `method: "^OPTIONS$"` and `bypassCaptcha`. Implement runs both (task 5.3); the docs name only one that was seen to work.
-  By: propose
+  Decision: resolved — not by this change alone. In Edge the preflight carries no cookie, the plugin answers it with the 200 challenge page and the `fetch` fails. Without a preflight, `credentials: 'include'` sends the cookie. The docs state that limit. Two workarounds were run on Traefik v3.8.3 with Yaegi v2, with curl and with a page in headless Edge: a Traefik `headers` middleware with CORS settings listed before this plugin, and a `bouncerActionRules` rule with `method: "^OPTIONS$"` and `bypassCaptcha`. With both, the preflight passes, the call without a cookie is still challenged, and the call after a solve on the sibling host reaches the backend. The docs name the rule only: it needs no second copy of the CORS settings when the application already answers preflights.
+  By: implement
 - Q: Who owns the request host, and what about a host written with a trailing dot?
   Rank: additive incidental — reads an existing output; no criterion names the trailing dot
   Decision: assumed — reuse `req.Hostname()`. When the `Host` header has a trailing dot, set a host-only cookie: Edge drops `Domain=example.com` on `app.example.com.`, which would loop the visitor, and keeps a host-only cookie.
@@ -74,5 +74,5 @@ Outside facts: `knowledge/research/ext_http_cookies_domain-scope`, `knowledge/re
   By: explore
 - Q: Is an end-to-end check over two hosts feasible, and what does it prove?
   Rank: additive asked — new test steps; caller spec item 7
-  Decision: assumed — yes, in `tests/e2e/mock/scenarios/captcha`, with a curl cookie jar and `--resolve` for two hosts. The router matches on path, so any host reaches it. It proves that the plugin under Yaegi emits a `Domain` that a cookie engine returns to a sibling host and not to `apiexample.com`, and that the sibling accepts it. A local curl probe showed that scoping. It does not prove browser behaviour (order, preflight, SameSite). The Pester suite has no cookie jar per host, so it stays unchanged. The real captcha harness runs in CI on Linux; it was not run in this phase.
-  By: explore
+  Decision: assumed — yes, in `tests/e2e/mock/scenarios/captcha`, with a curl cookie jar and `--resolve` for two hosts. The router matches on path, so any host reaches it. It proves that the plugin under Yaegi emits a `Domain` that a cookie engine returns to a sibling host and not to `apiexample.com`, and that the sibling accepts it. A local curl probe showed that scoping. It does not prove browser behaviour (order, preflight, SameSite). The Pester suite has no cookie jar per host, so it stays unchanged. The scenario passed in a Linux container under Yaegi v1 and v2.
+  By: implement
