@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
@@ -402,7 +403,7 @@ func TestLegStates_appsec(t *testing.T) {
 			name: "no key: " + bodyError.name,
 			prepare: func(t *testing.T, fixture *legStatesFixture) {
 				t.Helper()
-				bindTestAppSec(fixture.b, oneSecondReadTimeoutAppsec(t, &discardedHits))
+				bindTestAppSec(fixture.b, oneSecondReadTimeoutAppsec(t, new(atomic.Int32)))
 			},
 			request: bodyError.request, wantStatus: bodyError.wantStatus, wantOn: bodyError.wantValue, wantOff: bodyError.wantValue,
 		})
@@ -451,7 +452,7 @@ func TestLegStates_modsec(t *testing.T) {
 			name: "no key: " + bodyError.name,
 			prepare: func(t *testing.T, fixture *legStatesFixture) {
 				t.Helper()
-				bindTestModSec(fixture.b, oneSecondReadTimeoutModsec(t, &discardedHits))
+				bindTestModSec(fixture.b, oneSecondReadTimeoutModsec(t, new(atomic.Int32)))
 			},
 			request: bodyError.request, wantStatus: bodyError.wantStatus, wantOn: bodyError.wantValue, wantOff: bodyError.wantValue,
 		})

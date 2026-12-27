@@ -76,7 +76,7 @@ Traefik v3.8.3 on Yaegi v1 and on v2 (same results on both), this branch and `tr
 | `swapheaders` behind `retry` or `buffering` | no | **nothing** |
 | `mirroring` service | no | `request_` carries it; **the mirrors receive the header**, the main service does not |
 
-Load, 24 clients for 20 s on each of `mirroring`, `retry` plus `buffering`, and a plain route: 382 307 requests on v1 and 487 670 on v2, no error, no panic, no value reached the client, and every log line has the value of its own request.
+Load, 24 clients for 20 s on each of `mirroring`, `retry` plus `buffering`, and a plain route: 244 381 requests on v1 and 316 163 on v2, no error, no panic, no value reached the client, and every log line has the value of its own request.
 
 ### Lab: cost (same Traefik, Yaegi v2, 50 000 iterations, 3 rounds, four legs)
 

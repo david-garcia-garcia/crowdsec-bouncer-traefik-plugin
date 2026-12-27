@@ -33,12 +33,20 @@ type legStatesMode struct {
 	legStates  bool
 }
 
-// The three modes every case runs in: the setting on, off, and on without a header name.
-var (
-	legStatesOn     = legStatesMode{name: "on", headerName: legStatesHeader, legStates: true}
-	legStatesOff    = legStatesMode{name: "off", headerName: legStatesHeader}
-	legStatesNoName = legStatesMode{name: "on without a header name", legStates: true}
-)
+// legStatesOn is the setting on, with a header name.
+func legStatesOn() legStatesMode {
+	return legStatesMode{name: "on", headerName: legStatesHeader, legStates: true}
+}
+
+// legStatesOff is the setting off, with a header name.
+func legStatesOff() legStatesMode {
+	return legStatesMode{name: "off", headerName: legStatesHeader}
+}
+
+// legStatesNoName is the setting on without a header name.
+func legStatesNoName() legStatesMode {
+	return legStatesMode{name: "on without a header name", legStates: true}
+}
 
 // legStatesCase is one request to one router. The zero value is a clean GET / to a router that uses the four
 // legs, all healthy, with no captcha.
@@ -220,11 +228,11 @@ func legStatesBodyRequest(body io.Reader) *http.Request {
 func runLegStatesCase(t *testing.T, testCase legStatesCase) {
 	t.Helper()
 	t.Run(testCase.name, func(t *testing.T) {
-		on := newLegStatesFixture(t, testCase, legStatesOn).serve(t, testCase)
+		on := newLegStatesFixture(t, testCase, legStatesOn()).serve(t, testCase)
 		assertFinishedVerdict(t, on.header, testCase.wantOn)
-		off := newLegStatesFixture(t, testCase, legStatesOff).serve(t, testCase)
+		off := newLegStatesFixture(t, testCase, legStatesOff()).serve(t, testCase)
 		assertVerdictWithoutLegStates(t, off.header, testCase.wantOff)
-		noName := newLegStatesFixture(t, testCase, legStatesNoName).serve(t, testCase)
+		noName := newLegStatesFixture(t, testCase, legStatesNoName()).serve(t, testCase)
 		for mode, answer := range map[string]legStatesAnswer{"on": on, "off": off, "no name": noName} {
 			if answer.status != testCase.wantStatus {
 				t.Fatalf("%s: status=%d want %d (0 is next)", mode, answer.status, testCase.wantStatus)
@@ -279,7 +287,7 @@ func assertVerdictWithoutLegStates(t *testing.T, header http.Header, want string
 // Date carry the time, so only their presence counts.
 func assertSameOtherHeaders(t *testing.T, mode string, got, want http.Header) {
 	t.Helper()
-	comparable := func(header http.Header) string {
+	rendered := func(header http.Header) string {
 		clone := header.Clone()
 		clone.Del(legStatesHeader)
 		for _, timed := range []string{"Date", "Set-Cookie"} {
@@ -291,8 +299,8 @@ func assertSameOtherHeaders(t *testing.T, mode string, got, want http.Header) {
 		_ = clone.Write(&text)
 		return text.String()
 	}
-	if comparable(got) != comparable(want) {
-		t.Fatalf("%s: headers\n%s\nwith the setting on\n%s", mode, comparable(got), comparable(want))
+	if rendered(got) != rendered(want) {
+		t.Fatalf("%s: headers\n%s\nwith the setting on\n%s", mode, rendered(got), rendered(want))
 	}
 }
 

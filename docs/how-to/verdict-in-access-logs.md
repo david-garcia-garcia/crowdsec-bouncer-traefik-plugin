@@ -195,6 +195,6 @@ In the JSON log, the value is in the field `request_Cs-Remediation` instead of `
 - **Put `hide-verdict` outside every other middleware**, above all outside `retry` and `buffering`. These two copy the request, so behind them the visitor does not get the header, but the log does not have it either. The entry point is the simplest place.
 - **Keep `drop-client-verdict`.** Without it, a value that the client sends stays in the log in front of the real one: `a=pass,forged=ok,a=ban,r=appsec`. It must run before the bouncer; directly after or directly before `hide-verdict` both work.
 - **WebSocket.** The 101 answer of an upgrade still carries the header to the visitor, and its value is logged as `downstream_Cs-Remediation`.
-- **Mirroring.** On a service with `mirroring`, the mirrors receive the header with the copied request. The main service does not.
+- **Mirroring.** On a service with `mirroring` in its default mode, the mirrors receive the header with the copied request. The main service does not.
 
 This setup is tested with Traefik v3.8.3 on Yaegi v1 and v2: requests that pass, blocks, `retry`, `buffering`, `compress` and `mirroring` in the chain, a 502, a 103, a WebSocket upgrade and server-sent events, which still arrive as they are sent.

@@ -84,7 +84,7 @@ The three new reasons are written only with the feature on. They need their own 
 
 Traefik's access log keeps a reference to the request headers and reads them when the request ends. The bouncer could therefore write the value to the request after `next.ServeHTTP` returns: logged, not sent to the visitor, not sent to the backend. Rejected, on measurements: with a `mirroring` service Traefik still copies the request headers for the mirrors at that moment, and the process ends with `concurrent map iteration and map write`. Behind `retry` or `buffering`, which copy the request, the value is not logged.
 
-Hiding the header is left to an outermost middleware that moves it from the response to the request while the response is written, which is before the mirrors are served. Measured with `traefik-swapheaders` v1.0.0-beta.1 and this plugin on Traefik v3.8.3, Yaegi v1 and v2: see `explore.md` of the run.
+Hiding the header is left to an outermost middleware that moves it from the response to the request while the response is written, which is before a default `mirroring` service copies the request for its mirrors (with `streamBody` the copies exist before the main request starts; read in the source, not measured). Measured with `traefik-swapheaders` v1.0.0-beta.1 and this plugin on Traefik v3.8.3, Yaegi v1 and v2: see `explore.md` of the run.
 
 ## Risks / Trade-offs
 

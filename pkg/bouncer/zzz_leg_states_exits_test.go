@@ -13,9 +13,6 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/ratelimit"
 )
 
-// discardedHits counts WAF calls no assertion reads.
-var discardedHits atomic.Int32
-
 // overLimitBodyRequest is a POST over the 8-byte ModSec body limit of these tests.
 func overLimitBodyRequest(*testing.T, *legStatesFixture) *http.Request {
 	req := httptest.NewRequest(http.MethodPost, "http://example.com/upload", strings.NewReader("123456789"))
@@ -80,7 +77,7 @@ func TestLegStates_everyExit(t *testing.T) {
 		{name: "AppSec relay by GET", prepare: appsecVerdict(forbidden, challengePage+`}`), wantStatus: http.StatusOK, wantOn: "a=captcha,r=challenge,lapi=ok,ratelimit=ok,appsec=blocked", wantOff: "a=captcha,r=challenge"},
 		{name: "AppSec relay by HEAD", prepare: appsecVerdict(forbidden, challengePage+`}`), request: targetRequest(http.MethodHead, "/"), wantStatus: http.StatusOK, wantOn: "a=captcha,r=challenge,lapi=ok,ratelimit=ok,appsec=blocked", wantOff: "a=captcha,r=challenge"},
 		{name: "AppSec relay of an unknown action", prepare: appsecVerdict(forbidden, `{"action":"tar pit","http_status":403,"user_body_content":"page"}`), wantStatus: forbidden, wantOn: `a="tar pit",r=appsec,lapi=ok,ratelimit=ok,appsec=blocked`, wantOff: `a="tar pit",r=appsec`},
-		{name: "AppSec relay of an action with no usable character", legs: Subscriptions{AppSec: true}, prepare: appsecVerdict(forbidden, `{"action":"挑战","http_status":403,"user_body_content":"page"}`), wantStatus: forbidden, wantOn: "a=unknown,r=appsec,appsec=blocked"},
+		{name: "AppSec relay of an action with no usable character", legs: Subscriptions{AppSec: true}, prepare: appsecVerdict(forbidden, `{"action":"\u00e9","http_status":403,"user_body_content":"page"}`), wantStatus: forbidden, wantOn: "a=unknown,r=appsec,appsec=blocked"},
 		{name: "AppSec relay with the same header, canonical", legs: Subscriptions{LAPI: true, AppSec: true}, prepare: appsecVerdict(forbidden, challengePage+`,"user_headers":{"X-Remediation":["theirs","twice"]}}`), wantStatus: http.StatusOK, wantOn: "a=captcha,r=challenge,lapi=ok,appsec=blocked", wantOff: "a=captcha,r=challenge"},
 		{name: "AppSec relay with the same header, lower case", legs: Subscriptions{LAPI: true, AppSec: true}, prepare: appsecVerdict(forbidden, challengePage+`,"user_headers":{"x-remediation":["theirs"]}}`), wantStatus: http.StatusOK, wantOn: "a=captcha,r=challenge,lapi=ok,appsec=blocked", wantOff: "a=captcha,r=challenge"},
 		{name: "404 unanswered challenge path", request: targetRequest(http.MethodGet, crowdsecChallengeCallbackPrefix+"script.js"), wantStatus: http.StatusNotFound, wantOn: "a=error,r=challenge-unanswered" + threeLegsOK},
@@ -101,11 +98,11 @@ func TestLegStates_everyExit(t *testing.T) {
 		cases = append(cases,
 			legStatesCase{name: "AppSec: " + bodyError.name, prepare: func(t *testing.T, fixture *legStatesFixture) {
 				t.Helper()
-				bindTestAppSec(fixture.b, oneSecondReadTimeoutAppsec(t, &discardedHits))
+				bindTestAppSec(fixture.b, oneSecondReadTimeoutAppsec(t, new(atomic.Int32)))
 			}, request: bodyError.request, wantStatus: bodyError.wantStatus, wantOn: bodyError.wantValue + twoLegsOK, wantOff: bodyError.wantValue},
 			legStatesCase{name: "ModSec: " + bodyError.name, legs: Subscriptions{LAPI: true, RateLimit: true, ModSec: true}, prepare: func(t *testing.T, fixture *legStatesFixture) {
 				t.Helper()
-				bindTestModSec(fixture.b, oneSecondReadTimeoutModsec(t, &discardedHits))
+				bindTestModSec(fixture.b, oneSecondReadTimeoutModsec(t, new(atomic.Int32)))
 			}, request: bodyError.request, wantStatus: bodyError.wantStatus, wantOn: bodyError.wantValue + twoLegsOK, wantOff: bodyError.wantValue})
 	}
 	for _, testCase := range cases {
@@ -132,10 +129,10 @@ func TestLegStates_earlierHeader(t *testing.T) {
 		disabled bool
 		want     string
 	}{
-		{name: "on", mode: legStatesOn, want: "a=pass" + allLegsOK},
-		{name: "off", mode: legStatesOff, want: earlier},
-		{name: "on without a header name", mode: legStatesNoName, want: earlier},
-		{name: "disabled bouncer", mode: legStatesOn, disabled: true, want: earlier},
+		{name: "on", mode: legStatesOn(), want: "a=pass" + allLegsOK},
+		{name: "off", mode: legStatesOff(), want: earlier},
+		{name: "on without a header name", mode: legStatesNoName(), want: earlier},
+		{name: "disabled bouncer", mode: legStatesOn(), disabled: true, want: earlier},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			fixture := newLegStatesFixture(t, legStatesCase{}, testCase.mode)
@@ -149,7 +146,7 @@ func TestLegStates_earlierHeader(t *testing.T) {
 
 // TestLegStates_disabledBouncerReportsNothing proves bouncerEnabled false sets no header whatever the setting.
 func TestLegStates_disabledBouncerReportsNothing(t *testing.T) {
-	fixture := newLegStatesFixture(t, legStatesCase{change: func(cfg *configuration.Config) { cfg.BouncerEnabled = false }}, legStatesOn)
+	fixture := newLegStatesFixture(t, legStatesCase{change: func(cfg *configuration.Config) { cfg.BouncerEnabled = false }}, legStatesOn())
 	fixture.b.ServeHTTP(httptest.NewRecorder(), legStatesRequest(http.MethodGet, "/"))
 	if got := fixture.passedHeader.Values(legStatesHeader); !fixture.passed || len(got) != 0 {
 		t.Fatalf("passed=%v header=%q want next with no header", fixture.passed, got)
@@ -158,8 +155,8 @@ func TestLegStates_disabledBouncerReportsNothing(t *testing.T) {
 
 // TestLegStates_twoChainedBouncers proves the inner router's value stays when a request passes both.
 func TestLegStates_twoChainedBouncers(t *testing.T) {
-	inner := newLegStatesFixture(t, legStatesCase{legs: Subscriptions{ModSec: true}}, legStatesOn)
-	outer := newLegStatesFixture(t, legStatesCase{legs: Subscriptions{LAPI: true}}, legStatesOn)
+	inner := newLegStatesFixture(t, legStatesCase{legs: Subscriptions{ModSec: true}}, legStatesOn())
+	outer := newLegStatesFixture(t, legStatesCase{legs: Subscriptions{LAPI: true}}, legStatesOn())
 	outer.b.next = inner.b
 	rw := httptest.NewRecorder()
 	outer.b.ServeHTTP(rw, legStatesRequest(http.MethodGet, "/"))
@@ -168,7 +165,7 @@ func TestLegStates_twoChainedBouncers(t *testing.T) {
 
 // TestLegStates_requestsDoNotShareStates proves the states of one request never reach the next one.
 func TestLegStates_requestsDoNotShareStates(t *testing.T) {
-	fixture := newLegStatesFixture(t, legStatesCase{}, legStatesOn)
+	fixture := newLegStatesFixture(t, legStatesCase{}, legStatesOn())
 	for range 3 {
 		rw := httptest.NewRecorder()
 		fixture.b.ServeHTTP(rw, legStatesRequest(http.MethodGet, "/"))
@@ -179,7 +176,7 @@ func TestLegStates_requestsDoNotShareStates(t *testing.T) {
 // TestLegStates_writerFunctions checks the join itself: member order, o and b before the leg members, and
 // a=unknown for a relayed action with no usable character, only with the setting on.
 func TestLegStates_writerFunctions(t *testing.T) {
-	b := newLegStatesFixture(t, legStatesCase{}, legStatesOn).b
+	b := newLegStatesFixture(t, legStatesCase{}, legStatesOn()).b
 	noted := func() http.ResponseWriter {
 		rw := httptest.NewRecorder()
 		b.noteLegState(rw, &b.lapiLeg, legStateOK)
@@ -220,7 +217,7 @@ func TestLegStates_writerFunctions(t *testing.T) {
 
 // TestLegStates_offAllocatesNothing proves the leg-state functions cost no allocation with the setting off.
 func TestLegStates_offAllocatesNothing(t *testing.T) {
-	fixture := newLegStatesFixture(t, legStatesCase{}, legStatesOff)
+	fixture := newLegStatesFixture(t, legStatesCase{}, legStatesOff())
 	b, lapiClient := fixture.b, fixture.lapiClient
 	rw := httptest.NewRecorder()
 	allocations := testing.AllocsPerRun(100, func() {
