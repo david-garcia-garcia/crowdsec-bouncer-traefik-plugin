@@ -5,7 +5,7 @@ A captcha decision, for example one on the visitor's IP, applies to every host b
 
 It is worse for calls between subdomains. A page on `app.example.com` that calls `api.example.com` with `fetch` receives the challenge page instead of its data, and a script cannot solve a captcha.
 
-A second gap sits in the check: only the first cookie of that name is read. A browser can hold two of them, one for the host and one for the domain, and usually sends the older one first. An old cookie that is no longer valid, because the IP or the secret changed, then hides the valid one and the visitor is challenged in a loop.
+The check also reads only the first cookie of that name. That is enough while each cookie belongs to one host. Once a browser can hold one for the host and one for the domain, it sends both, usually the older one first. An old cookie that is no longer valid, because the IP or the secret changed, would then hide the valid one, and the visitor would be challenged in a loop.
 
 AWS WAF solves the same problem with [token domain lists](https://docs.aws.amazon.com/waf/latest/developerguide/waf-tokens-domains.html). No upstream issue or PR asks for this.
 
