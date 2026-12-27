@@ -835,7 +835,7 @@ How the middleware that connects to the sidecar (`modsecEnabled: true`) reaches 
 
 `string` · no default
 
-Absolute `http` or `https` URL of the inspect-only sidecar, for example `http://waf:8080`. Required when `modsecEnabled` is true. The request path and query are appended to it, so it must not have a query or fragment of its own.
+Absolute `http` or `https` URL of the inspect-only sidecar, for example `http://waf:8080`. Required when `modsecEnabled` is true. The request path and query are appended to it, so it must not have a query or fragment of its own. It must not have a user or password either (`http://user:pass@waf`).
 
 With `https`, the certificate of the sidecar is checked against the system trust store of the Traefik container. There is no setting for a private CA, a client certificate, or skipping the check. A certificate that is not trusted counts as a failure, so the default `bouncerModsecFailureAction: passthrough` lets requests through without CRS.
 

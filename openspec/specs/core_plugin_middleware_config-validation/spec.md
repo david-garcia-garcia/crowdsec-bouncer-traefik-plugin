@@ -395,7 +395,7 @@ A `ValidateParams` failure from this rule SHALL cause `plugin.New` to return a n
 - **THEN** `ValidateParams` returns no error from that field
 
 ### Requirement: Enabled ModSec requires an absolute URL and a positive body limit
-When `modsecEnabled` is true, `ValidateParams` SHALL reject an empty `modsecUrl` and any value that is not an absolute `http` or `https` URL, and SHALL reject `modsecBodyLimit` below 1 (`ModsecBodyLimit: cannot be less than 1`): the body is held in memory, so there is no unlimited value. Omitted `modsecBodyLimit` SHALL be 8388608. When `modsecEnabled` is false, `ValidateParams` MUST NOT fail solely because `modsecUrl` is empty or `modsecBodyLimit` is below 1.
+When `modsecEnabled` is true, `ValidateParams` SHALL reject an empty `modsecUrl`, any value that is not an absolute `http` or `https` URL, and one with a query, a fragment, or a user or password, and SHALL reject `modsecBodyLimit` below 1 (`ModsecBodyLimit: cannot be less than 1`): the body is held in memory, so there is no unlimited value. Omitted `modsecBodyLimit` SHALL be 8388608. When `modsecEnabled` is false, `ValidateParams` MUST NOT fail solely because `modsecUrl` is empty or `modsecBodyLimit` is below 1.
 
 #### Scenario: Enabled ModSec with empty URL is rejected
 - **WHEN** `modsecEnabled` is true and `modsecUrl` is empty

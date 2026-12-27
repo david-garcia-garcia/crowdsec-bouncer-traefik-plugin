@@ -427,6 +427,7 @@ func Test_ValidateParams(t *testing.T) { //nolint:maintidx
 		{name: "Enabled ModSec with an ftp URL fails", args: args{config: modsecURLCase("ftp://waf:8080")}, wantErr: true, wantErrContains: "ModsecURL"},
 		{name: "Enabled ModSec with a URL query fails", args: args{config: modsecURLCase("http://waf:8080?x=1")}, wantErr: true, wantErrContains: "ModsecURL"},
 		{name: "Enabled ModSec with a URL fragment fails", args: args{config: modsecURLCase("http://waf:8080#x")}, wantErr: true, wantErrContains: "ModsecURL"},
+		{name: "Enabled ModSec with URL credentials fails", args: args{config: modsecURLCase("http://user:pass@waf:8080")}, wantErr: true, wantErrContains: "ModsecURL: must not have a user"},
 		{name: "Enabled ModSec with a path prefix passes", args: args{config: modsecURLCase("https://waf:8443/inspect")}, wantErr: false},
 		{name: "ModSec HTTP timeout 0 fails", args: args{config: cfgModsecTimeoutZero}, wantErr: true, wantErrContains: "ModsecHTTPTimeout: "},
 		{name: "ModSec failure action captcha with a captcha owner passes", args: args{config: cfgModsecCaptchaOwner}, wantErr: false},
