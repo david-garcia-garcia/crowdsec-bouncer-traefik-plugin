@@ -122,6 +122,8 @@ func (r Request) EstimatedSize() int64 {
 
 // originFormURIOf builds the origin-form URI from the path, encoded path, and query of requestURL.
 // A fresh url.URL without scheme, host, or opaque part keeps "//x/y" a path. Nil gives "/".
+// Origin-form always starts with "/" (RFC 9112 section 3.2.1), but a middleware before the bouncer can leave
+// a path without it: "@host/x" gives "/@host/x".
 func originFormURIOf(requestURL *url.URL) string {
 	if requestURL == nil {
 		return "/"
