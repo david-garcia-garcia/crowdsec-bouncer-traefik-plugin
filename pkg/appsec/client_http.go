@@ -49,7 +49,7 @@ func newTransport(config *configuration.Config, log *slog.Logger) (*transport, e
 			Timeout: httpTimeout,
 		},
 		key:                           config.AppsecKey,
-		queue:                         wafhop.NewQueue(maxConnections),
+		queue:                         wafhop.NewQueue(config.AppsecQueueEnabled, maxConnections),
 		httpTimeout:                   httpTimeout,
 		maxConnections:                maxConnections,
 		appsecTLSInsecureVerify:       config.AppsecTLSInsecureVerify,

@@ -651,6 +651,17 @@ When `bouncerEnabled` is true and either `appsecEnabled` is true or `appsecInsta
 - **WHEN** `modsecEnabled` is false and `modsecMaxConnections` is 0
 - **THEN** `ValidateParams` returns no error from that setting
 
+### Requirement: Each WAF queue is opt-in
+`Config` SHALL expose `AppsecQueueEnabled` (`appsecQueueEnabled`) and `ModsecQueueEnabled` (`modsecQueueEnabled`), and `CreateConfig` SHALL default both to `false`. Each one SHALL apply only to its own leg.
+
+#### Scenario: Omitted means no queue
+- **WHEN** both settings are omitted
+- **THEN** neither WAF leg builds a queue
+
+#### Scenario: One leg does not turn on the other
+- **WHEN** only `modsecQueueEnabled` is true
+- **THEN** the ModSec leg builds a queue and the AppSec leg does not
+
 ### Requirement: Enabled captcha requires a provider
 When `captchaEnabled` is true, `ValidateParams` SHALL reject an empty `captchaProvider` in every `lapiMode` with `CaptchaProvider: cannot be empty when CaptchaEnabled is true`, before it checks the captcha keys. `New` SHALL then return a nil handler and that error. When `captchaEnabled` is false, an empty `captchaProvider` SHALL pass.
 

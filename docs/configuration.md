@@ -119,6 +119,7 @@ http:
           appsecKey: ""
           appsecMaxConnections: 128
           appsecPath: "/"
+          appsecQueueEnabled: false
           appsecScheme: ""
           appsecTlsCertificateAuthority: ""
           appsecTlsClientCertificate: ""
@@ -247,6 +248,7 @@ http:
           modsecHttpTimeout: 10s
           modsecInstanceName: ""
           modsecMaxConnections: 128
+          modsecQueueEnabled: false
           modsecUnhealthyBackOffPeriodSecs: 10
           modsecUrl: http://waf:8080
           rateLimitAlgorithm: slidingWindow
@@ -768,6 +770,17 @@ Timeout of one AppSec call. Must be more than `0`. For example, `500ms` with `bo
 
 Most connections open to AppSec at once, all of them kept for reuse. When they are all busy, the next request waits, within `appsecHttpTimeout`. Must be at least `1`. See [Connections and load](connections.md).
 
+#### `appsecQueueEnabled`
+
+`bool` · default `false`
+
+When every connection to AppSec is busy, keep the waiting requests in a queue the plugin manages. A client that disconnects while it waits leaves the queue, so AppSec does not inspect a request nobody waits for. When it is `false`, requests wait for a free connection all the same, but those of clients that left are still inspected. It only helps when AppSec is saturated. See [Connections and load](connections.md).
+
+**Recommended: `true`, but only when the plugin runs on Yaegi v2 (`experimental.defaultRuntimeVersion: v2`) or compiled into Traefik.**
+
+> [!WARNING]
+> Leave it `false` on Yaegi v1, the default runtime of Traefik v3.8. With more than one queue in the same Traefik, requests can hang forever.
+
 #### `appsecBodyLimit`
 
 `int64` · default `10485760` (10 MB)
@@ -834,7 +847,18 @@ Timeout of one sidecar call. Must be more than `0`. CRS can take seconds on a la
 
 `int64` · default `128`
 
-Most connections open to the sidecar at once, all of them kept for reuse, and most requests it inspects at once, also over HTTP/2, where requests share connections. At the limit, the next request waits, within `modsecHttpTimeout`. Must be at least `1`. See [Connections and load](connections.md).
+Most connections open to the sidecar at once, all of them kept for reuse, so also the most requests it inspects at once. Over HTTP/2 requests share connections, and only [`modsecQueueEnabled`](#modsecqueueenabled) limits the inspections. At the limit, the next request waits, within `modsecHttpTimeout`. Must be at least `1`. See [Connections and load](connections.md).
+
+#### `modsecQueueEnabled`
+
+`bool` · default `false`
+
+When every connection to ModSecurity is busy, keep the waiting requests in a queue the plugin manages. A client that disconnects while it waits leaves the queue, so ModSecurity does not inspect a request nobody waits for. It also makes `modsecMaxConnections` limit the inspections at once over HTTP/2. When it is `false`, requests wait for a free connection all the same, but those of clients that left are still inspected. It only helps when ModSecurity is saturated. See [Connections and load](connections.md).
+
+**Recommended: `true`, but only when the plugin runs on Yaegi v2 (`experimental.defaultRuntimeVersion: v2`) or compiled into Traefik.**
+
+> [!WARNING]
+> Leave it `false` on Yaegi v1, the default runtime of Traefik v3.8. With more than one queue in the same Traefik, requests can hang forever.
 
 #### `modsecBodyLimit`
 

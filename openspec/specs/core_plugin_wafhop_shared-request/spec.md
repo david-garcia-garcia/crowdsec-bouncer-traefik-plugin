@@ -161,7 +161,7 @@ Before the plugin calls `next` or answers a request, it SHALL have read at most 
 - **THEN** the whole body has been read when `next` is called
 
 ### Requirement: A client that leaves gives up its place in the queue, not its connection
-Each leg SHALL admit at most its connection limit (`appsecMaxConnections`, `modsecMaxConnections`) of calls at once and SHALL keep the others waiting in the plugin; the wait counts towards the leg's HTTP timeout. An AppSec or ModSec call that waits SHALL end when the inbound context is canceled, and the WAF MUST NOT receive it. A gate probe SHALL keep waiting, so that it reports an outcome. Once a call is sent, the inbound context MUST NOT cut it: the call SHALL end when the WAF answers or at the leg's HTTP timeout (`appsecHttpTimeout`, `modsecHttpTimeout`), whether or not the client is still connected, so an answered call returns its connection for reuse. When a call fails after the inbound context was canceled, the leg SHALL return `ErrClientDisconnected` and MUST NOT Report to its gate.
+When its queue setting (`appsecQueueEnabled`, `modsecQueueEnabled`) is true, a leg SHALL admit at most its connection limit (`appsecMaxConnections`, `modsecMaxConnections`) of calls at once and SHALL keep the others waiting in the plugin; the wait counts towards the leg's HTTP timeout. An AppSec or ModSec call that waits there SHALL end when the inbound context is canceled, and the WAF MUST NOT receive it. When it is false (default), the plugin SHALL NOT keep a queue for that leg: calls wait for a connection in the leg's `http.Transport`, and the inbound context MUST NOT end that wait. A gate probe SHALL keep waiting, so that it reports an outcome. Once a call is sent, the inbound context MUST NOT cut it: the call SHALL end when the WAF answers or at the leg's HTTP timeout (`appsecHttpTimeout`, `modsecHttpTimeout`), whether or not the client is still connected, so an answered call returns its connection for reuse. When a call fails after the inbound context was canceled, the leg SHALL return `ErrClientDisconnected` and MUST NOT Report to its gate.
 
 #### Scenario: Clients that leave share one connection
 - **WHEN** three clients, one after another, leave while the WAF holds their request
@@ -170,11 +170,17 @@ Each leg SHALL admit at most its connection limit (`appsecMaxConnections`, `mods
 - **AND** the leg opened one connection
 
 #### Scenario: A client that leaves the queue never reaches the WAF
-- **WHEN** every connection of the leg is busy
+- **WHEN** the leg's queue setting is true and every connection of the leg is busy
 - **AND** a client leaves while its call waits for one
 - **THEN** the call ends at once with client disconnected
 - **AND** the WAF never receives it
 - **AND** the gate is not Recorded
+
+#### Scenario: Without the queue the WAF still gets the call
+- **WHEN** the leg's queue setting is false and every connection of the leg is busy
+- **AND** a client leaves while its call waits for one
+- **THEN** the WAF receives the call once a connection is free
+- **AND** the leg opens no connection over its limit
 
 #### Scenario: A probe outlives its client
 - **WHEN** the leg is backing off and the client of the probe leaves while the probe waits for a connection

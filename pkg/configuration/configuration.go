@@ -130,6 +130,7 @@ type Config struct {
 	AppsecKeyFile                       string                       `json:"appsecKeyFile,omitempty"`
 	AppsecMaxConnections                int64                        `json:"appsecMaxConnections,omitempty"`
 	AppsecPath                          string                       `json:"appsecPath,omitempty"`
+	AppsecQueueEnabled                  bool                         `json:"appsecQueueEnabled,omitempty"`
 	AppsecScheme                        string                       `json:"appsecScheme,omitempty"`
 	AppsecTLSCertificateAuthority       string                       `json:"appsecTlsCertificateAuthority,omitempty"`
 	AppsecTLSCertificateAuthorityFile   string                       `json:"appsecTlsCertificateAuthorityFile,omitempty"`
@@ -230,6 +231,7 @@ type Config struct {
 	ModsecHTTPTimeout                   string                       `json:"modsecHttpTimeout,omitempty"`
 	ModsecInstanceName                  string                       `json:"modsecInstanceName,omitempty"`
 	ModsecMaxConnections                int64                        `json:"modsecMaxConnections,omitempty"`
+	ModsecQueueEnabled                  bool                         `json:"modsecQueueEnabled,omitempty"`
 	ModsecUnhealthyBackOffPeriodSecs    int64                        `json:"modsecUnhealthyBackOffPeriodSecs,omitempty"`
 	ModsecURL                           string                       `json:"modsecUrl,omitempty"`
 	RateLimitAlgorithm                  string                       `json:"rateLimitAlgorithm,omitempty"`
@@ -418,6 +420,7 @@ func New() *Config {
 		AppsecHTTPTimeout:                   DefaultAppsecHTTPTimeout,
 		AppsecKey:                           "",
 		AppsecMaxConnections:                DefaultAppsecMaxConnections,
+		AppsecQueueEnabled:                  false,
 		AppsecPath:                          "/",
 		AppsecScheme:                        "",
 		AppsecTLSInsecureVerify:             false,
@@ -495,6 +498,7 @@ func New() *Config {
 		ModsecEnabled:                       false,
 		ModsecHTTPTimeout:                   DefaultModsecHTTPTimeout,
 		ModsecMaxConnections:                DefaultModsecMaxConnections,
+		ModsecQueueEnabled:                  false,
 		ModsecUnhealthyBackOffPeriodSecs:    DefaultModsecUnhealthyBackOffPeriodSecs,
 		RateLimitAlgorithm:                  ratelimit.AlgorithmSlidingWindow,
 		RateLimitBackOffAction:              FailureActionPassthrough,

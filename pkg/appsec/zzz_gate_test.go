@@ -23,6 +23,7 @@ func gatedAppsecClient(t *testing.T, host string, period int64) *Client {
 	t.Helper()
 	cfg := testAppsecConfig(host)
 	cfg.AppsecUnhealthyBackOffPeriodSecs = period
+	cfg.AppsecQueueEnabled = true
 	client, err := New(cfg, logger.New("ERROR"), "test", "n", "k")
 	if err != nil {
 		t.Fatal(err)
