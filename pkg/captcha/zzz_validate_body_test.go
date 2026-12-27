@@ -198,7 +198,7 @@ func Test_ServeHTTP_customJSONSuccessIssuesCookieAnd302(t *testing.T) {
 
 	client := newTestCaptchaClient(t, configuration.CustomProvider, configuration.CaptchaCustomValidateBodyJSON, siteverify.URL+"/siteverify", siteverify.Client())
 	rw := httptest.NewRecorder()
-	client.ServeHTTP(rw, testCaptchaRequest(solverPOST(), "192.0.2.10"), "", "")
+	client.ServeHTTP(rw, testCaptchaRequest(solverPOST(), "192.0.2.10"), "", "", nil)
 	if rw.Code != http.StatusFound {
 		t.Fatalf("json success want 302, got %d", rw.Code)
 	}

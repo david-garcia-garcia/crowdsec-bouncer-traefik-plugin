@@ -144,6 +144,7 @@ type Config struct {
 	BouncerAppsecBackOffAction          string                       `json:"bouncerAppsecBackOffAction,omitempty"`
 	BouncerAppsecFailureAction          string                       `json:"bouncerAppsecFailureAction,omitempty"`
 	BouncerBanFilePath                  string                       `json:"bouncerBanFilePath,omitempty"`
+	BouncerCaptchaGateCookieDomains     []string                     `json:"bouncerCaptchaGateCookieDomains,omitempty"`
 	BouncerClientTrustedIPs             []string                     `json:"bouncerClientTrustedIps,omitempty"`
 	BouncerDecisionScopeHeaders         map[string]string            `json:"bouncerDecisionScopeHeaders,omitempty"`
 	BouncerEnabled                      bool                         `json:"bouncerEnabled,omitempty"`
@@ -174,7 +175,6 @@ type Config struct {
 	CaptchaEnterpriseProjectID          string                       `json:"captchaEnterpriseProjectId,omitempty"`
 	CaptchaFilePath                     string                       `json:"captchaFilePath,omitempty"`
 	CaptchaGateBindIP                   bool                         `json:"captchaGateBindIp,omitempty"`
-	CaptchaGateCookieDomains            []string                     `json:"captchaGateCookieDomains,omitempty"`
 	CaptchaGateSecret                   string                       `json:"captchaGateSecret,omitempty"`
 	CaptchaGateSecretFile               string                       `json:"captchaGateSecretFile,omitempty"`
 	CaptchaGracePeriodSeconds           int64                        `json:"captchaGracePeriodSeconds,omitempty"`
@@ -430,6 +430,7 @@ func New() *Config {
 		BouncerAppsecBackOffAction:          FailureActionPassthrough,
 		BouncerAppsecFailureAction:          FailureActionPassthrough,
 		BouncerBanFilePath:                  "",
+		BouncerCaptchaGateCookieDomains:     []string{},
 		BouncerClientTrustedIPs:             []string{},
 		BouncerDecisionScopeHeaders:         map[string]string{},
 		BouncerEnabled:                      false,
@@ -462,7 +463,6 @@ func New() *Config {
 
 		CaptchaFilePath:                     "/captcha.html",
 		CaptchaGateBindIP:                   true,
-		CaptchaGateCookieDomains:            []string{},
 		CaptchaGracePeriodSeconds:           86400,
 		CaptchaInstanceName:                 "",
 		CaptchaProvider:                     "",
@@ -671,6 +671,10 @@ func validateParamsBeforeTrustedIPs(config *Config) error {
 	}
 
 	if err := validateOriginBasedDecisionRemap(config); err != nil {
+		return err
+	}
+
+	if _, err := BouncerCaptchaGateCookieDomainList(config); err != nil {
 		return err
 	}
 
@@ -915,8 +919,8 @@ func validateCaptchaCredentialsAndTemplates(config *Config) error {
 	return nil
 }
 
-// validateEnabledCaptchaSettings checks provider credentials, the optional custom
-// challenge URL and the gate cookie domains when captcha is enabled. validateCaptcha already rejected an empty provider.
+// validateEnabledCaptchaSettings checks provider credentials and the optional custom
+// challenge URL when captcha is enabled. validateCaptcha already rejected an empty provider.
 func validateEnabledCaptchaSettings(config *Config) error {
 	if !config.CaptchaEnabled {
 		return nil
@@ -938,8 +942,7 @@ func validateEnabledCaptchaSettings(config *Config) error {
 	if gateSecret == "" {
 		return errors.New("CaptchaGateSecret: cannot be empty when CaptchaProvider is set")
 	}
-	_, err = CaptchaGateCookieDomainList(config)
-	return err
+	return nil
 }
 
 // validateCaptchaCredentials resolves site and secret keys and rejects an empty

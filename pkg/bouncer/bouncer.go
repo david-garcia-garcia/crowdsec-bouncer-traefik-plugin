@@ -45,6 +45,7 @@ type Bouncer struct {
 	next                     http.Handler
 	rateLimitLeg             legBinding // *ratelimit.Client: the owner's counter, buckets, and policy
 	remediationCustomHeader  string
+	captchaGateCookieDomains []string
 	remediationStatusCode    int
 	trustedHops              *ip.PoolStrategy // hops allowed to set the forwarded client header
 	traceCustomHeader        string
@@ -94,6 +95,11 @@ func New(next http.Handler, name string, config *configuration.Config, trusted c
 		}
 	}
 
+	captchaGateCookieDomains, err := configuration.BouncerCaptchaGateCookieDomainList(config)
+	if err != nil {
+		return nil, err
+	}
+
 	routeHandler := &Bouncer{
 		// One binding per published leg; leg is the plugin's reclaim group name.
 		lapiLeg:                  legBinding{leg: "lapi", instanceName: config.LapiInstanceName, subscribed: subscriptions.LAPI},
@@ -106,6 +112,7 @@ func New(next http.Handler, name string, config *configuration.Config, trusted c
 		actionRules:              actionRules,
 		banTemplate:              banTemplate,
 		banTemplateContentType:   banTemplateContentType,
+		captchaGateCookieDomains: captchaGateCookieDomains,
 		trustedClients:           &ip.PoolStrategy{Checker: trusted.Client},
 		decisionScopeHeaders:     decisionscope.NormalizeDecisionScopeHeaders(config.BouncerDecisionScopeHeaders),
 		enabled:                  config.BouncerEnabled,

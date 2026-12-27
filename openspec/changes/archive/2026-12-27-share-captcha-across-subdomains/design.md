@@ -1,5 +1,11 @@
 # Design
 
+## Amendment: the setting belongs to the router
+
+Decided by the owner on 2026-12-27, after review. The setting is `bouncerCaptchaGateCookieDomains`, read by the router that serves the solve. A captcha (provider, keys, secret, page) is usually shared by several sites, while the domains belong to each site; on the captcha owner, adding a site would mean editing the shared list and rebuilding the shared captcha.
+
+This replaces what the sections below say about `captchaGateCookieDomains`: `bouncer.New` reads the normalized list and passes it to `Client.ServeHTTP`, `Client` holds no list, the list is not on the ownership key (so the instance-slots delta is dropped), and validation runs on every middleware. The matching helper, the limit of 10 and the entry rules are unchanged.
+
 ## Context
 
 See `proposal.md` for the motivation and the specs for the behaviour. The constraints that shape the approach:

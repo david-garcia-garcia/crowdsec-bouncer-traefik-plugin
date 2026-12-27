@@ -129,6 +129,7 @@ http:
           bouncerAppsecBackOffAction: passthrough
           bouncerAppsecFailureAction: passthrough
           bouncerBanFilePath: /ban.html
+          bouncerCaptchaGateCookieDomains: []
           # captchaCustom*: only read with captchaProvider: custom
           captchaCustomChallengeUrl: ""
           captchaCustomJsUrl: ""
@@ -145,7 +146,6 @@ http:
           captchaEnterpriseScoreDelayMilliseconds: 1000
           captchaFilePath: /captcha.html
           captchaGateBindIp: true
-          captchaGateCookieDomains: []
           captchaGateSecret: FIXME
           captchaGracePeriodSeconds: 86400
           captchaInstanceName: ""
@@ -430,6 +430,16 @@ What to do when AppSec cannot give an answer (unreachable, HTTP 500, an unexpect
 `string` · default `""`
 
 Path to the ban page. Empty means no page (status code only), and the plugin logs `crowdsec bouncer ban template unavailable` at WARN with `reason` `empty` at startup. Content-Type is inferred from the extension. When the path is set but the file cannot be read or is not a valid template, the plugin still starts, logs the same message at ERROR with `reason` `unloadable`, and serves each ban as the status code with an empty body. See [Put a request id on the ban page](how-to/request-id-on-ban-page.md) for the template fields.
+
+#### `bouncerCaptchaGateCookieDomains`
+
+`[]string` · default `[]`
+
+Domains whose subdomains share a solved captcha, for example `[example.com, example.org]`. When a captcha is solved, the cookie gets the shortest entry that equals the request host or that the host ends with after a dot: with `example.com`, a captcha solved on `app.example.com` also counts on `api.example.com`, but not on `apiexample.com`. Case and port are ignored. With an empty list, or when no entry matches, the cookie is valid only on the host where the captcha was solved.
+
+An entry is a bare domain with at least one dot; write a non-ASCII name in punycode (`xn--...`). An empty entry, an IP address, a leading or trailing dot, an underscore, or an entry with a scheme, port, path or wildcard stops the middleware at startup with an error that names `BouncerCaptchaGateCookieDomains`.
+
+Read [Share a solved captcha across subdomains](captcha.md#share-a-solved-captcha-across-subdomains) before setting it: every host needs the same `captchaGateSecret` and `captchaGateBindIp`, and the browser sends the cookie to every subdomain.
 
 #### `bouncerClientTrustedIps`
 
@@ -996,16 +1006,6 @@ Secret used to sign the cookie that remembers a solved captcha. Required when ca
 `bool` · default `true`
 
 Tie a solved captcha to the visitor's IP. When `false`, the cookie alone is enough, even if the visitor's IP changes.
-
-#### `captchaGateCookieDomains`
-
-`[]string` · default `[]`
-
-Domains whose subdomains share a solved captcha, for example `[example.com, example.org]`. When a captcha is solved, the cookie gets the shortest entry that equals the request host or that the host ends with after a dot: with `example.com`, a captcha solved on `app.example.com` also counts on `api.example.com`, but not on `apiexample.com`. Case and port are ignored. With an empty list, or when no entry matches, the cookie is valid only on the host where the captcha was solved.
-
-An entry is a bare domain with at least one dot; write a non-ASCII name in punycode (`xn--...`). An empty entry, an IP address, a leading or trailing dot, an underscore, or an entry with a scheme, port, path or wildcard stops the middleware at startup with an error that names `CaptchaGateCookieDomains`.
-
-Read [Share a solved captcha across subdomains](captcha.md#share-a-solved-captcha-across-subdomains) before setting it: every host needs the same `captchaGateSecret` and `captchaGateBindIp`, and the browser sends the cookie to every subdomain.
 
 #### `captchaGracePeriodSeconds`
 

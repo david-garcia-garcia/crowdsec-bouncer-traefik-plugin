@@ -9,15 +9,15 @@ import (
 	"strings"
 )
 
-// CaptchaGateCookieDomainList is captchaGateCookieDomains trimmed, in lower case, without duplicates and
+// BouncerCaptchaGateCookieDomainList is bouncerCaptchaGateCookieDomains trimmed, in lower case, without duplicates and
 // sorted. It is nil when the setting is empty, and an error names the first entry that is not a bare domain.
-func CaptchaGateCookieDomainList(config *Config) ([]string, error) {
+func BouncerCaptchaGateCookieDomainList(config *Config) ([]string, error) {
 	var domains []string
-	seen := make(map[string]struct{}, len(config.CaptchaGateCookieDomains))
-	for _, entry := range config.CaptchaGateCookieDomains {
+	seen := make(map[string]struct{}, len(config.BouncerCaptchaGateCookieDomains))
+	for _, entry := range config.BouncerCaptchaGateCookieDomains {
 		domain := strings.ToLower(strings.TrimSpace(entry))
 		if err := validateGateCookieDomain(domain); err != nil {
-			return nil, fmt.Errorf("CaptchaGateCookieDomains: %q %w", entry, err)
+			return nil, fmt.Errorf("BouncerCaptchaGateCookieDomains: %q %w", entry, err)
 		}
 		if _, exists := seen[domain]; exists {
 			continue

@@ -26,7 +26,6 @@ type ownership struct {
 	SecretKey             string        `json:"secretKey"`
 	GateSecret            string        `json:"gateSecret"`
 	GateBindIP            bool          `json:"gateBindIp"`
-	GateCookieDomains     []string      `json:"gateCookieDomains,omitempty"`
 	CaptchaFilePath       string        `json:"captchaFilePath"`
 	GracePeriodSeconds    int64         `json:"gracePeriodSeconds"`
 	SiteverifyHTTPTimeout time.Duration `json:"siteverifyHttpTimeout"`
@@ -55,8 +54,6 @@ func ownershipFrom(cfg *configuration.Config, middlewareName string) ownership {
 	enterpriseAPIKey, _ := configuration.GetVariable(cfg, "CaptchaEnterpriseAPIKey")
 	// Parsed duration, so 2s and 2000ms share an instance; ValidateParams already rejected bad values.
 	siteverifyTimeout, _ := configuration.CaptchaSiteverifyHTTPTimeoutDuration(cfg)
-	// Normalized list, so case, spaces, order and duplicates share an instance.
-	gateCookieDomains, _ := configuration.CaptchaGateCookieDomainList(cfg)
 	return ownership{
 		MiddlewareName:        middlewareName,
 		Provider:              cfg.CaptchaProvider,
@@ -64,7 +61,6 @@ func ownershipFrom(cfg *configuration.Config, middlewareName string) ownership {
 		SecretKey:             secretKey,
 		GateSecret:            gateSecret,
 		GateBindIP:            cfg.CaptchaGateBindIP,
-		GateCookieDomains:     gateCookieDomains,
 		CaptchaFilePath:       cfg.CaptchaFilePath,
 		GracePeriodSeconds:    cfg.CaptchaGracePeriodSeconds,
 		SiteverifyHTTPTimeout: siteverifyTimeout,
@@ -151,10 +147,6 @@ func newOwnerClient(cfg *configuration.Config, log *slog.Logger, middlewareName,
 	if err != nil {
 		return nil, err
 	}
-	gateCookieDomains, err := configuration.CaptchaGateCookieDomainList(cfg)
-	if err != nil {
-		return nil, err
-	}
 	client := &Client{}
 	err = client.New(
 		log,
@@ -188,7 +180,6 @@ func newOwnerClient(cfg *configuration.Config, log *slog.Logger, middlewareName,
 	if err != nil {
 		return nil, err
 	}
-	client.gateCookieDomains = gateCookieDomains
 	client.middlewareName = middlewareName
 	client.instanceName = cfg.CaptchaInstanceName
 	client.sessionKey = bindKey

@@ -95,7 +95,7 @@ func setGateCookie(rw http.ResponseWriter, req clientrequest.Request, value stri
 }
 
 // gateCookieDomainFor is the shortest of domains that equals the request host or is a suffix of it after a dot.
-// It is empty when none covers the host. domains is the normalized captchaGateCookieDomains list.
+// It is empty when none covers the host. domains is the normalized bouncerCaptchaGateCookieDomains list.
 func gateCookieDomainFor(domains []string, req clientrequest.Request) string {
 	hostname := req.Hostname()
 	// Hostname drops a trailing dot, but a browser on "app.example.com." drops a Domain=example.com cookie.

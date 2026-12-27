@@ -2,7 +2,6 @@ package captcha
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -73,9 +72,9 @@ func Test_setGateCookie_hostOnlyHeader(t *testing.T) {
 	}
 }
 
-// TestOpen_solveWritesConfiguredCookieDomain proves the configured list reaches the Set-Cookie of a solve
-// on a Client that Open built, and that another host behind the plugin accepts that cookie.
-func TestOpen_solveWritesConfiguredCookieDomain(t *testing.T) {
+// TestOpen_solveWritesCallerCookieDomain proves one shared Client writes the cookie domain of the router that
+// serves the solve, and that another host behind the plugin accepts that cookie.
+func TestOpen_solveWritesCallerCookieDomain(t *testing.T) {
 	reclaim.ResetForTestWith(0)
 	t.Cleanup(func() { reclaim.ResetForTest() })
 	siteverify := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -90,25 +89,26 @@ func TestOpen_solveWritesConfiguredCookieDomain(t *testing.T) {
 	cfg.CaptchaCustomKey = "dummy-captcha"
 	cfg.CaptchaCustomResponse = "dummy-captcha-response"
 	cfg.CaptchaCustomValidateURL = siteverify.URL + "/siteverify"
-	cfg.CaptchaGateCookieDomains = []string{" Example.COM "}
 	client, err := Open(context.Background(), cfg, logger.New("ERROR"), "cs-owner", "")
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	cases := []struct {
-		host string
-		want string
+		host    string
+		domains []string
+		want    string
 	}{
-		{host: "app.example.com", want: "example.com"},
-		{host: "www.example.net", want: ""},
+		{host: "app.example.com", domains: []string{"example.com"}, want: "example.com"},
+		{host: "app.example.org", domains: []string{"example.org"}, want: "example.org"},
+		{host: "www.example.net", domains: []string{"example.com"}, want: ""},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.host, func(t *testing.T) {
 			solve := solverPOST()
 			solve.Host = testCase.host
 			rw := httptest.NewRecorder()
-			client.ServeHTTP(rw, testCaptchaRequest(solve, "192.0.2.10"), "", "")
+			client.ServeHTTP(rw, testCaptchaRequest(solve, "192.0.2.10"), "", "", testCase.domains)
 			cookies := rw.Result().Cookies()
 			if rw.Code != http.StatusFound || len(cookies) != 1 {
 				t.Fatalf("solve: got %d with %d cookies, want 302 with 1", rw.Code, len(cookies))
@@ -125,62 +125,12 @@ func TestOpen_solveWritesConfiguredCookieDomain(t *testing.T) {
 	}
 }
 
-// TestOwnershipKey_GateCookieDomains proves the normalized list is on the ownership key.
-func TestOwnershipKey_GateCookieDomains(t *testing.T) {
-	left := testOwnerConfig(t, "10s")
-	left.CaptchaGateCookieDomains = []string{"example.com", "example.org"}
-	same := *left
-	same.CaptchaGateCookieDomains = []string{"Example.ORG", " example.com", "example.com"}
-	if OwnershipKey(left, "mw") != OwnershipKey(&same, "mw") {
-		t.Fatal("lists that differ in case, spaces, order or duplicates must give the same ownership key")
-	}
-	other := *left
-	other.CaptchaGateCookieDomains = []string{"example.com"}
-	if OwnershipKey(left, "mw") == OwnershipKey(&other, "mw") {
-		t.Fatal("a removed domain must change the ownership key")
-	}
-}
-
-// TestOwnershipKey_EmptyGateCookieDomainsKeepsKey proves an empty list leaves no trace in the ownership key:
-// it is the hash of the same payload without the field.
-func TestOwnershipKey_EmptyGateCookieDomainsKeepsKey(t *testing.T) {
-	cfg := testOwnerConfig(t, "10s")
-	cfg.CaptchaGateCookieDomains = []string{}
-	encoded, err := json.Marshal(ownershipFrom(cfg, "mw"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	// Same field order as ownership, without gateCookieDomains.
-	type ownershipWithoutDomains struct {
-		MiddlewareName                   string `json:"middlewareName"`
-		Provider                         string `json:"provider"`
-		SiteKey                          string `json:"siteKey"`
-		SecretKey                        string `json:"secretKey"`
-		GateSecret                       string `json:"gateSecret"`
-		GateBindIP                       bool   `json:"gateBindIp"`
-		CaptchaFilePath                  string `json:"captchaFilePath"`
-		GracePeriodSeconds               int64  `json:"gracePeriodSeconds"`
-		SiteverifyHTTPTimeout            int64  `json:"siteverifyHttpTimeout"`
-		CustomJsURL                      string `json:"customJsUrl"`
-		CustomChallengeURL               string `json:"customChallengeUrl"`
-		CustomKey                        string `json:"customKey"`
-		CustomResponse                   string `json:"customResponse"`
-		CustomValidateURL                string `json:"customValidateUrl"`
-		CustomValidateBody               string `json:"customValidateBody"`
-		EnterpriseAction                 string `json:"enterpriseAction"`
-		EnterpriseAPIKey                 string `json:"enterpriseApiKey"`
-		EnterpriseKeyType                string `json:"enterpriseKeyType"`
-		EnterpriseMinScore               string `json:"enterpriseMinScore"`
-		EnterpriseProjectID              string `json:"enterpriseProjectId"`
-		EnterpriseScoreDelayMilliseconds int64  `json:"enterpriseScoreDelayMilliseconds"`
-		LogFormat                        string `json:"logFormat"`
-		LogLevel                         string `json:"logLevel"`
-	}
-	var without ownershipWithoutDomains
-	if err := json.Unmarshal(encoded, &without); err != nil {
-		t.Fatal(err)
-	}
-	if want := ownerKeyPrefix + hashJSON(without); OwnershipKey(cfg, "mw") != want {
-		t.Fatalf("ownership key = %q, want %q", OwnershipKey(cfg, "mw"), want)
+// TestOwnershipKey_ignoresGateCookieDomains proves the router's domain list does not split a shared captcha.
+func TestOwnershipKey_ignoresGateCookieDomains(t *testing.T) {
+	without := testOwnerConfig(t, "10s")
+	with := *without
+	with.BouncerCaptchaGateCookieDomains = []string{"example.com"}
+	if OwnershipKey(without, "mw") != OwnershipKey(&with, "mw") {
+		t.Fatal("bouncerCaptchaGateCookieDomains must not change the ownership key")
 	}
 }

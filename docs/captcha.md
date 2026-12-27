@@ -47,10 +47,10 @@ The repository ships a ready-to-use page, [`captcha.html`](../captcha.html) ([sc
 
 ## Share a solved captcha across subdomains
 
-List the parent domain in [`captchaGateCookieDomains`](configuration.md#captchagatecookiedomains), next to the other captcha settings:
+List the parent domain in [`bouncerCaptchaGateCookieDomains`](configuration.md#bouncercaptchagatecookiedomains), on the middleware of each router that serves the site:
 
 ```yaml
-captchaGateCookieDomains:
+bouncerCaptchaGateCookieDomains:
   - example.com
 ```
 
@@ -70,9 +70,38 @@ An entry can be the host itself or any domain above it, not only the one directl
 
 When several entries cover the host, the shortest one is used: with both `example.com` and `b.example.com` in the list, the captcha counts on all of `example.com`. To share only below `b.example.com`, list only that domain.
 
+It is a setting of the router, not of the captcha: sites that share one captcha with [`captchaInstanceName`](configuration.md#captchainstancename) can each list their own domain.
+
+```yaml
+middlewares:
+  captcha: # provider, keys, secret and page, once
+    plugin:
+      bouncer:
+        captchaEnabled: true
+        captchaInstanceName: shared
+        # captchaProvider, captchaSiteKey, captchaSecretKey, captchaGateSecret...
+  site-a:
+    plugin:
+      bouncer:
+        bouncerEnabled: true
+        captchaInstanceName: shared
+        bouncerCaptchaGateCookieDomains: [site-a.example]
+        # LAPI, AppSec... as on any router
+  site-b:
+    plugin:
+      bouncer:
+        bouncerEnabled: true
+        captchaInstanceName: shared
+        bouncerCaptchaGateCookieDomains: [site-b.example]
+```
+
+The `captcha` middleware also has to be attached to a router: see [Connections on a router with no backend](middleware-architecture.md#connections-on-a-router-with-no-backend).
+
+A router without the list still accepts a cookie shared by another one. Only the captchas solved on that router count on one host.
+
 Before you set it:
 
-- **Use the same `captchaGateSecret` on every host.** If two middlewares list the same domain with different secrets, each one overwrites the cookie of the other, and the visitor is asked again on every change of host.
+- **Use the same `captchaGateSecret` on every host.** Routers that share one captcha already do. If two middlewares list the same domain with different secrets, each one overwrites the cookie of the other, and the visitor is asked again on every change of host.
 - **Use the same `captchaGateBindIp` too.** A captcha solved on a host with `false` does not count on a host with `true`. With `true`, the visitor also has to reach both hosts from the same IP: IPv6 on one and IPv4 on the other are two different IPs.
 - **Unrelated domains cannot share.** A captcha solved on `example.com` never counts on `example.org`, even with both in the list.
 - **The browser sends the cookie to every subdomain**, also to those that are not behind the plugin. With `captchaGateBindIp: true` the cookie contains the visitor's IP; with `false`, a server that receives the cookie can reuse it from any IP. List a domain only if you trust all its subdomains.

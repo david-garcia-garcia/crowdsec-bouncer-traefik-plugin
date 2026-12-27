@@ -23,13 +23,13 @@ http:
           captchaCustomValidateUrl: "http://@@LAPI_HOST@@/siteverify"
           captchaFilePath: "@@SCENARIO_DIR@@/captcha.html"
           captchaGateBindIp: true
-          captchaGateCookieDomains:
-            - example.com
           captchaGateSecret: "e2e-mock-captcha-gate-secret"
           captchaGracePeriodSeconds: "10"
           captchaProvider: custom
           captchaSecretKey: "e2e-dummy-secret"
           captchaSiteKey: "e2e-dummy-site"
+          bouncerCaptchaGateCookieDomains:
+            - example.com
           bouncerEnabled: "true"
           bouncerForwardedHeadersTrustedIps:
             - "127.0.0.1/32"

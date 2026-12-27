@@ -20,7 +20,7 @@ gate_set_cookie() {
     | sed 's/^[^:]*:[[:space:]]*//' || true
 }
 
-# 127.0.0.1 matches no captchaGateCookieDomains entry, so this covers the host-only cookie.
+# 127.0.0.1 matches no bouncerCaptchaGateCookieDomains entry, so this covers the host-only cookie.
 check_solve_on_unlisted_host() {
   local url="http://127.0.0.1:${WEB_PORT}/foo"
   local solve_headers="$WORKDIR/solve.headers"
@@ -79,7 +79,7 @@ check_solve_on_unlisted_host() {
   assert_body_contains "$url" "E2E_CAPTCHA_PAGE_MARKER" -H "Cookie: $cookie" -H "X-Forwarded-For: 9.8.7.6"
 }
 
-# captchaGateCookieDomains: [example.com]. curl's cookie jar plays the browser: it decides which host gets the cookie.
+# bouncerCaptchaGateCookieDomains: [example.com]. curl's cookie jar plays the browser: it decides which host gets the cookie.
 # The solve is new, so every GET below runs well inside the 10-second grace period.
 check_solve_shared_across_subdomains() {
   local solve_headers="$WORKDIR/solve.headers" solve_body="$WORKDIR/solve.body" jar="$WORKDIR/cookies.jar"

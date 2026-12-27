@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Gate cookie Domain comes from the configured list
-When a captcha is solved, the gate cookie `Domain` SHALL be the shortest entry of `captchaGateCookieDomains` that equals the request host or is a suffix of it after a dot. The comparison SHALL ignore case and the port. Without a match, or when the `Host` header writes the host with a trailing dot, the cookie MUST NOT have a `Domain` attribute.
+When a captcha is solved, the gate cookie `Domain` SHALL be the shortest entry of `bouncerCaptchaGateCookieDomains` that equals the request host or is a suffix of it after a dot. The comparison SHALL ignore case and the port. The list SHALL be the one of the router that serves the solve, also when the captcha is shared between routers, and MUST NOT be part of the captcha ownership key. Without a match, or when the `Host` header writes the host with a trailing dot, the cookie MUST NOT have a `Domain` attribute.
 
 #### Scenario: Subdomain matches
 - **WHEN** a captcha is solved on `App.Example.com:8443` and the list is `[example.com]`
@@ -29,8 +29,13 @@ When a captcha is solved, the gate cookie `Domain` SHALL be the shortest entry o
 - **WHEN** a captcha is solved on `app.example.com.` and the list is `[example.com]`
 - **THEN** the gate cookie has no `Domain` attribute
 
+#### Scenario: Routers with a shared captcha keep their own list
+- **WHEN** two routers use one captcha instance, one with the list `[example.com]` and the other with `[example.org]`
+- **THEN** a captcha solved on `app.example.com` through the first sets `Domain=example.com`
+- **AND** a captcha solved on `app.example.org` through the second sets `Domain=example.org`
+
 #### Scenario: Empty list
-- **WHEN** a captcha is solved and `captchaGateCookieDomains` is empty
+- **WHEN** a captcha is solved and `bouncerCaptchaGateCookieDomains` is empty
 - **THEN** the gate cookie has no `Domain` attribute
 
 ### Requirement: Any presented gate cookie can pass within a limit

@@ -28,7 +28,6 @@ type Client struct {
 	siteKey             string
 	gateSecret          []byte
 	gateBindIP          bool
-	gateCookieDomains   []string // normalized captchaGateCookieDomains; empty means a host-only gate cookie
 	gracePeriodSeconds  int64
 	templateContentType string
 	template            *template.Template
@@ -128,7 +127,8 @@ func (c *Client) HTTPClientForTest() *http.Client {
 
 // ServeHTTP handles captcha html page or validation.
 // remediationHeader is this router's name. challengeValue is the already-formatted challenge-page header.
-func (c *Client) ServeHTTP(rw http.ResponseWriter, req clientrequest.Request, remediationHeader, challengeValue string) {
+// gateCookieDomains is this router's normalized bouncerCaptchaGateCookieDomains; empty means a host-only gate cookie.
+func (c *Client) ServeHTTP(rw http.ResponseWriter, req clientrequest.Request, remediationHeader, challengeValue string, gateCookieDomains []string) {
 	outcome, verdict, err := c.validate(req)
 	// An error is the provider failing, never a wrong solve; the solver retries the challenge.
 	// WARN at most once per 5 seconds so an outage does not log every submit.
@@ -138,7 +138,7 @@ func (c *Client) ServeHTTP(rw http.ResponseWriter, req clientrequest.Request, re
 	if outcome == Pass {
 		logger.Trace(c.log, "captcha:ServeHTTP captcha:valid")
 		value := mintGateValue(c.gateSecret, c.gateBindIP, req.IPAddrString(), time.Now())
-		setGateCookie(rw, req, value, c.gracePeriodSeconds, gateCookieDomainFor(c.gateCookieDomains, req))
+		setGateCookie(rw, req, value, c.gracePeriodSeconds, gateCookieDomainFor(gateCookieDomains, req))
 		writeRemediationHeader(rw, remediationHeader, remediationHeaderCaptchaSolved)
 		rw.Header().Set("Cache-Control", "no-cache, no-store")
 		http.Redirect(rw, req.Request, sameOriginLocation(req), http.StatusFound)

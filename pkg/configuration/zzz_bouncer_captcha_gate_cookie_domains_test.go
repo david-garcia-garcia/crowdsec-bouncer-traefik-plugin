@@ -8,21 +8,21 @@ import (
 	logger "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 )
 
-// TestNew_CaptchaGateCookieDomainsDefaultEmpty proves the default list is empty and normalizes to nil.
-func TestNew_CaptchaGateCookieDomainsDefaultEmpty(t *testing.T) {
+// TestNew_BouncerCaptchaGateCookieDomainsDefaultEmpty proves the default list is empty and normalizes to nil.
+func TestNew_BouncerCaptchaGateCookieDomainsDefaultEmpty(t *testing.T) {
 	cfg := New()
-	if len(cfg.CaptchaGateCookieDomains) != 0 {
-		t.Fatalf("New must default CaptchaGateCookieDomains empty, got %v", cfg.CaptchaGateCookieDomains)
+	if len(cfg.BouncerCaptchaGateCookieDomains) != 0 {
+		t.Fatalf("New must default BouncerCaptchaGateCookieDomains empty, got %v", cfg.BouncerCaptchaGateCookieDomains)
 	}
-	domains, err := CaptchaGateCookieDomainList(cfg)
+	domains, err := BouncerCaptchaGateCookieDomainList(cfg)
 	if err != nil || domains != nil {
 		t.Fatalf("default list = %v, %v; want nil, nil", domains, err)
 	}
 }
 
-// TestCaptchaGateCookieDomainList_normalizes covers trim, case, duplicates and order, and that the
+// TestBouncerCaptchaGateCookieDomainList_normalizes covers trim, case, duplicates and order, and that the
 // configured slice stays as written.
-func TestCaptchaGateCookieDomainList_normalizes(t *testing.T) {
+func TestBouncerCaptchaGateCookieDomainList_normalizes(t *testing.T) {
 	cases := []struct {
 		name    string
 		entries []string
@@ -37,25 +37,25 @@ func TestCaptchaGateCookieDomainList_normalizes(t *testing.T) {
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			cfg := New()
-			cfg.CaptchaGateCookieDomains = testCase.entries
+			cfg.BouncerCaptchaGateCookieDomains = testCase.entries
 			written := append([]string(nil), testCase.entries...)
-			got, err := CaptchaGateCookieDomainList(cfg)
+			got, err := BouncerCaptchaGateCookieDomainList(cfg)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if !reflect.DeepEqual(got, testCase.want) {
 				t.Fatalf("got %#v, want %#v", got, testCase.want)
 			}
-			if strings.Join(cfg.CaptchaGateCookieDomains, "|") != strings.Join(written, "|") {
-				t.Fatalf("the configured list changed to %v, want %v", cfg.CaptchaGateCookieDomains, written)
+			if strings.Join(cfg.BouncerCaptchaGateCookieDomains, "|") != strings.Join(written, "|") {
+				t.Fatalf("the configured list changed to %v, want %v", cfg.BouncerCaptchaGateCookieDomains, written)
 			}
 		})
 	}
 }
 
-// TestValidateParams_CaptchaGateCookieDomains proves the owner rejects entries that are not bare domains
-// with an error naming the setting, and a middleware without captchaEnabled ignores the list.
-func TestValidateParams_CaptchaGateCookieDomains(t *testing.T) {
+// TestValidateParams_BouncerCaptchaGateCookieDomains proves entries that are not bare domains are rejected with an
+// error naming the setting, also on a router that uses the captcha of another middleware.
+func TestValidateParams_BouncerCaptchaGateCookieDomains(t *testing.T) {
 	cases := []struct {
 		name       string
 		entries    []string
@@ -80,13 +80,14 @@ func TestValidateParams_CaptchaGateCookieDomains(t *testing.T) {
 		{name: "underscore", entries: []string{"my_app.example.com"}, wantErr: true},
 		{name: "non-ASCII", entries: []string{"españa.example"}, wantErr: true},
 		{name: "bad entry after a good one", entries: []string{"example.com", "localhost"}, wantErr: true},
-		{name: "subscriber leftover", entries: []string{"localhost"}, subscriber: true},
+		{name: "subscriber, valid", entries: []string{"example.com"}, subscriber: true},
+		{name: "subscriber, no dot", entries: []string{"localhost"}, subscriber: true, wantErr: true},
 	}
 	for _, testCase := range cases {
 		t.Run(testCase.name, func(t *testing.T) {
 			cfg := newBuiltinValidateBodyConfig(t, HcaptchaProvider, "")
 			cfg.CaptchaEnabled = !testCase.subscriber
-			cfg.CaptchaGateCookieDomains = testCase.entries
+			cfg.BouncerCaptchaGateCookieDomains = testCase.entries
 			_, err := ValidateParams(cfg, logger.New("INFO"))
 			if !testCase.wantErr {
 				if err != nil {
@@ -94,8 +95,8 @@ func TestValidateParams_CaptchaGateCookieDomains(t *testing.T) {
 				}
 				return
 			}
-			if err == nil || !strings.Contains(err.Error(), "CaptchaGateCookieDomains") {
-				t.Fatalf("error = %v, want one that names CaptchaGateCookieDomains", err)
+			if err == nil || !strings.Contains(err.Error(), "BouncerCaptchaGateCookieDomains") {
+				t.Fatalf("error = %v, want one that names BouncerCaptchaGateCookieDomains", err)
 			}
 		})
 	}

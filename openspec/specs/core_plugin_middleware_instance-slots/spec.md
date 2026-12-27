@@ -107,7 +107,7 @@ The plugin SHALL publish captcha on the existing reclaim alias table as group `c
 - **AND** the captcha bound field holds a typed nil until a later Publish Stores a client
 
 ### Requirement: Empty captcha instance name fills only when owned
-When `captchaEnabled` is true and the trimmed `captchaInstanceName` is empty, `Prepare` SHALL set the instance name to this middleware's Traefik name. When `captchaEnabled` is false, an empty name SHALL stay empty. The ownership Open key SHALL be the middleware name plus instance-owned captcha knobs (provider, keys, files, timeouts, template, gate, normalized gate cookie domains, custom paths, and the recaptcha-enterprise knobs: key type, project id, API key, action, min score) plus `logLevel` and `logFormat`. Slot name, `bouncerEnabled`, failure actions, and the remediation header MUST NOT be in that key. `captchaGateCookieDomains` lists that differ only in case, surrounding spaces, order, or duplicates SHALL give the same key, and an empty list SHALL give the key of a configuration without the setting.
+When `captchaEnabled` is true and the trimmed `captchaInstanceName` is empty, `Prepare` SHALL set the instance name to this middleware's Traefik name. When `captchaEnabled` is false, an empty name SHALL stay empty. The ownership Open key SHALL be the middleware name plus instance-owned captcha knobs (provider, keys, files, timeouts, template, gate, custom paths, and the recaptcha-enterprise knobs: key type, project id, API key, action, min score) plus `logLevel` and `logFormat`. Slot name, `bouncerEnabled`, failure actions, and the remediation header MUST NOT be in that key.
 
 #### Scenario: Owner omit fills to Traefik name
 - **WHEN** `captchaEnabled` is true and `captchaInstanceName` is omitted
@@ -128,15 +128,6 @@ When `captchaEnabled` is true and the trimmed `captchaInstanceName` is empty, `P
 - **WHEN** an owner changes `logLevel` or `logFormat` and `New` runs again
 - **THEN** captcha Open uses a different ownership key
 - **AND** a new captcha client is created
-
-#### Scenario: Gate cookie domain change reclaims
-- **WHEN** an owner adds or removes a domain in `captchaGateCookieDomains` and `New` runs again
-- **THEN** captcha Open uses a different ownership key
-- **AND** a new captcha client is created
-
-#### Scenario: Equivalent gate cookie domain lists share a key
-- **WHEN** one configuration has `[example.com, example.org]` and another, otherwise equal, has `[Example.ORG, example.com, example.com]`
-- **THEN** both give the same ownership key
 
 ### Requirement: ModSec publishes on reclaim group modsec
 The plugin SHALL publish ModSec on the existing reclaim alias table as group `modsec` (`alias:modsec:<name>`). It MUST NOT add a second slot table or a parallel publish API. An owning middleware (`modsecEnabled`) SHALL Open a ModSec client and `SetAlias` that group. A bouncing middleware (`bouncerEnabled` and a non-empty ModSec instance name) SHALL `Watch` only. `New` MUST NOT wait for a ModSec publisher. The same instance name string MAY exist in the LAPI, AppSec, captcha, and ModSec groups at once. Exclusive publish, generation-aware Clear, and multi-leg rollback SHALL apply to ModSec the same way they apply to LAPI, AppSec, and captcha. Captcha-claim failure SHALL also `ClearPublisher` ModSec when this constructor already published it.

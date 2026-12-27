@@ -103,7 +103,7 @@ func (b *Bouncer) handleCaptchaKindServeHTTP(rw http.ResponseWriter, req clientr
 
 	b.recordDropped(req, origin, "captcha")
 	challengeValue := formatRemediationHeader(headerKindCaptcha, headerReason, origin)
-	captchaClient.ServeHTTP(rw, req, b.remediationCustomHeader, challengeValue)
+	captchaClient.ServeHTTP(rw, req, b.remediationCustomHeader, challengeValue, b.captchaGateCookieDomains)
 	return true
 }
 
