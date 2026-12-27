@@ -72,9 +72,7 @@ func (c *Client) Inspect(req clientrequest.Request, ctrl *http.ResponseControlle
 	if err != nil {
 		return nil, fmt.Errorf("%w: build request: %s", ErrUnavailable, err.Error())
 	}
-	if errURI := appendOriginForm(proxyReq.URL, req.OriginFormURI()); errURI != nil {
-		return nil, fmt.Errorf("%w: build request: %s", ErrUnavailable, errURI.Error())
-	}
+	appendRequestURI(proxyReq.URL, req.URL)
 	// The sidecar sees the end-to-end request. Hop-by-hop headers belong to the client connection,
 	// and Content-Length is rebuilt from the bytes forwarded.
 	wafhop.CopyEndToEndHeaders(proxyReq.Header, req.Header, "Content-Length")
@@ -106,19 +104,18 @@ func (c *Client) Inspect(req clientrequest.Request, ctrl *http.ResponseControlle
 	}
 }
 
-// appendOriginForm puts the visitor's origin-form URI, the same one AppSec gets, after the path of
-// sidecarURL. It sets only the path and the query, so the scheme, the host and the port always come from
-// modsecUrl. The path is not cleaned: CRS has to see "../" and "%2F" as the visitor sent them.
-func appendOriginForm(sidecarURL *url.URL, originForm string) error {
-	escapedPath, query, _ := strings.Cut(originForm, "?")
-	path, err := url.PathUnescape(escapedPath)
-	if err != nil {
-		return err
+// appendRequestURI puts the path and the query of visitorURL after the path of sidecarURL. It sets nothing
+// else, so the scheme, the host and the port always come from modsecUrl. The result is what
+// clientrequest.Request.OriginFormURI gives AppSec, leading slash included (RFC 9112 section 3.2.1). The path
+// is not cleaned: CRS has to see "../" and "%2F" as the visitor sent them.
+func appendRequestURI(sidecarURL, visitorURL *url.URL) {
+	path, escapedPath := visitorURL.Path, visitorURL.EscapedPath()
+	if !strings.HasPrefix(escapedPath, "/") {
+		path, escapedPath = "/"+path, "/"+escapedPath
 	}
 	sidecarURL.RawPath = sidecarURL.EscapedPath() + escapedPath
 	sidecarURL.Path += path
-	sidecarURL.RawQuery = query
-	return nil
+	sidecarURL.RawQuery = visitorURL.RawQuery
 }
 
 // WriteBlock copies a sidecar block to the visitor and closes it: end-to-end headers except Server,

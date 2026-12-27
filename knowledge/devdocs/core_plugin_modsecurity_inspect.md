@@ -3,7 +3,7 @@
 ## Language
 
 **Inspect copy**:
-The sidecar HTTP request this plugin builds from the inbound request: same method, scheme, host and port of `modsecUrl`, the origin-form URI (`clientrequest.Request.OriginFormURI`) after the path of `modsecUrl` (`appendOriginForm` sets the URL fields and does not clean the path), `Host` set to inbound `req.Host`, headers as Traefik left them minus the shared hop-by-hop list and `Content-Length` (`wafhop.CopyEndToEndHeaders`), and the buffered body (with or without a client `Content-Length`) with a `Content-Length` rebuilt from the forwarded bytes. Not an AppSec JSON forward.
+The sidecar HTTP request this plugin builds from the inbound request: same method, scheme, host and port of `modsecUrl`, the path and the query of `req.URL` after the path of `modsecUrl` (`appendRequestURI` sets the URL fields, adds a missing leading slash and does not clean the path; the result equals `clientrequest.Request.OriginFormURI`, which AppSec gets), `Host` set to inbound `req.Host`, headers as Traefik left them minus the shared hop-by-hop list and `Content-Length` (`wafhop.CopyEndToEndHeaders`), and the buffered body (with or without a client `Content-Length`) with a `Content-Length` rebuilt from the forwarded bytes. Not an AppSec JSON forward.
 _Avoid_: joining `modsecUrl` and the URI as text (the URI could change the host), `URL.JoinPath` (it removes `../`, which CRS has to see), `URL.RequestURI()`, `X-Crowdsec-Appsec-*`, setting `X-Real-IP`, appending `RemoteAddr` to `X-Forwarded-For`
 
 **Copied block**:
