@@ -1,0 +1,226 @@
+<svg class="rlb" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 372" width="760" height="372" role="img" aria-labelledby="rlb-t rlb-d" data-scenes="[{&quot;label&quot;:&quot;Answer&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;A replica that has not counted the client in the last 200 ms reads its count from Redis. Then it counts in its own memory and answers.&quot;},{&quot;label&quot;:&quot;Every 200 ms&quot;,&quot;at&quot;:7.88,&quot;caption&quot;:&quot;Every 200 ms each replica adds its new requests to Redis, and gets the total of all the replicas back.&quot;},{&quot;label&quot;:&quot;Between two syncs&quot;,&quot;at&quot;:14.24,&quot;caption&quot;:&quot;Between two syncs a replica does not see the new requests of the others. Both admit the tenth request, so the total ends slightly over the limit.&quot;},{&quot;label&quot;:&quot;Redis down&quot;,&quot;at&quot;:22.64,&quot;caption&quot;:&quot;Without Redis each replica goes on with its own count. With 2 replicas, a client can get up to twice the limit until Redis is back.&quot;}]">
+<title id="rlb-t">The sliding window with several Traefik replicas</title>
+<desc id="rlb-d">A replica that has not counted the client in the last 200 ms reads its count from Redis. Then it counts in its own memory and answers. Every 200 ms each replica adds its new requests to Redis, and gets the total of all the replicas back. Between two syncs a replica does not see the new requests of the others. Both admit the tenth request, so the total ends slightly over the limit. Without Redis each replica goes on with its own count. With 2 replicas, a client can get up to twice the limit until Redis is back.</desc>
+<style>
+.rlb{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+@media (prefers-color-scheme:dark){.rlb{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}}
+[data-md-color-scheme=default] .rlb{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5}
+[data-md-color-scheme=slate] .rlb{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}
+.rlb-bg{fill:var(--a-bg);stroke:var(--a-border)}
+.rlb-frame{fill:var(--a-frame);stroke:var(--a-border);stroke-width:1.5}
+.rlb-frame.rlb-plugin{fill:var(--a-plugin);stroke:var(--a-main);stroke-width:2}
+.rlb-title{fill:var(--a-muted);font-size:13px;font-weight:600}.rlb-title.rlb-plugin{fill:var(--a-main)}
+.rlb-node{fill:var(--a-node);stroke:var(--a-edge);stroke-width:1.5}
+.rlb-node.rlb-log{fill:var(--a-log-bg);stroke:var(--a-log);stroke-width:2}
+.rlb-name{fill:var(--a-text);font-size:14.5px;font-weight:600;text-anchor:middle}
+.rlb-sub{fill:var(--a-muted);font-size:12px;text-anchor:middle}
+.rlb-edge{fill:none;stroke:var(--a-edge);stroke-width:1.8}
+.rlb-edge.rlb-call{stroke-dasharray:5 4}
+.rlb-edge.rlb-log{stroke:var(--a-log);stroke-width:2.4;stroke-dasharray:1 6;stroke-linecap:round}
+.rlb-edge.rlb-decision{stroke:var(--a-bad);stroke-width:2}
+.rlb-label{fill:var(--a-muted);font-size:12.5px}
+.rlb-label.rlb-log{fill:var(--a-log);font-weight:600}.rlb-label.rlb-decision{fill:var(--a-bad);font-weight:600}
+.rlb-head-edge{fill:var(--a-edge)}.rlb-head-log{fill:var(--a-log)}.rlb-head-decision{fill:var(--a-bad)}
+.rlb-slot{fill:var(--a-node);stroke:var(--a-bad);stroke-width:1.2}
+.rlb-badge{fill:var(--a-on);font-size:13px;font-weight:700;text-anchor:middle}
+.rlb-caption{fill:var(--a-text);font-size:17px;font-weight:600;text-anchor:middle}
+.rlb-glow{fill-opacity:.13;stroke-width:3}.rlb-trail{fill:none;stroke-width:6;stroke-linecap:round}
+.rlb-glow.rlb-ok,.rlb-dot.rlb-ok{fill:var(--a-ok)}.rlb-glow.rlb-ok,.rlb-trail.rlb-ok{stroke:var(--a-ok)}
+.rlb-glow.rlb-bad,.rlb-dot.rlb-bad{fill:var(--a-bad)}.rlb-glow.rlb-bad,.rlb-trail.rlb-bad{stroke:var(--a-bad)}
+.rlb-glow.rlb-log,.rlb-dot.rlb-log{fill:var(--a-log)}.rlb-glow.rlb-log,.rlb-trail.rlb-log{stroke:var(--a-log)}
+.rlb-glow.rlb-info,.rlb-dot.rlb-info{fill:var(--a-info)}.rlb-glow.rlb-info,.rlb-trail.rlb-info{stroke:var(--a-info)}
+.rlb-anim{opacity:0;animation:30.38s linear infinite}.rlb-still{opacity:0}
+@media (prefers-reduced-motion:reduce){.rlb .rlb-anim{animation:none}.rlb-still{opacity:1}}
+.rlb .rlb-0{animation-name:rlb-0}@keyframes rlb-0{0%{opacity:0}1.613%{opacity:0}1.646%{opacity:1;transform:translate(144px,146px)}1.965%{transform:translate(180px,146px)}2.479%{transform:translate(180px,88px)}2.798%{opacity:1;transform:translate(216px,88px)}2.831%{opacity:0}100%{opacity:0}}
+.rlb .rlb-1{animation-name:rlb-1}@keyframes rlb-1{0%{opacity:0}1.613%{opacity:0}1.646%{opacity:0.5;stroke-dashoffset:60}3.33%{opacity:0.5;stroke-dashoffset:-130}3.362%{opacity:0}100%{opacity:0}}
+.rlb .rlb-2{animation-name:rlb-2}@keyframes rlb-2{0%{opacity:0}2.765%{opacity:0}2.798%{opacity:1;transform:translate(340px,88px)}3.95%{opacity:1;transform:translate(380px,88px)}3.983%{opacity:0}100%{opacity:0}}
+.rlb .rlb-3{animation-name:rlb-3}@keyframes rlb-3{0%{opacity:0}2.765%{opacity:0}2.798%{opacity:0.5;stroke-dashoffset:20}4.526%{opacity:0.5;stroke-dashoffset:-40}4.559%{opacity:0}100%{opacity:0}}
+.rlb .rlb-4{animation-name:rlb-4}@keyframes rlb-4{0%{opacity:0}3.917%{opacity:0}3.95%{opacity:1;transform:translate(504px,88px)}5.236%{transform:translate(672px,88px)}5.557%{opacity:1;transform:translate(672px,130px)}5.59%{opacity:0}100%{opacity:0}}
+.rlb .rlb-5{animation-name:rlb-5}@keyframes rlb-5{0%{opacity:0}3.917%{opacity:0}3.95%{opacity:0.5;stroke-dashoffset:60}6.017%{opacity:0.5;stroke-dashoffset:-210}6.05%{opacity:0}100%{opacity:0}}
+.rlb .rlb-6{animation-name:rlb-6}@keyframes rlb-6{0%{opacity:0}5.854%{opacity:0}5.886%{opacity:1;transform:translate(672px,130px)}6.208%{transform:translate(672px,88px)}7.494%{opacity:1;transform:translate(504px,88px)}7.527%{opacity:0}100%{opacity:0}}
+.rlb .rlb-7{animation-name:rlb-7}@keyframes rlb-7{0%{opacity:0}5.854%{opacity:0}5.886%{opacity:0.5;stroke-dashoffset:60}7.953%{opacity:0.5;stroke-dashoffset:-210}7.986%{opacity:0}100%{opacity:0}}
+.rlb .rlb-8{animation-name:rlb-8}@keyframes rlb-8{0%{opacity:0}7.461%{opacity:0}7.494%{opacity:1;transform:translate(380px,88px)}8.646%{opacity:1;transform:translate(340px,88px)}8.679%{opacity:0}100%{opacity:0}}
+.rlb .rlb-9{animation-name:rlb-9}@keyframes rlb-9{0%{opacity:0}7.461%{opacity:0}7.494%{opacity:0.5;stroke-dashoffset:20}9.222%{opacity:0.5;stroke-dashoffset:-40}9.255%{opacity:0}100%{opacity:0}}
+.rlb .rlb-10{animation-name:rlb-10}@keyframes rlb-10{0%{opacity:0}8.613%{opacity:0}8.646%{opacity:1;transform:translate(216px,88px)}8.965%{transform:translate(180px,88px)}9.479%{transform:translate(180px,146px)}9.798%{opacity:1;transform:translate(144px,146px)}9.831%{opacity:0}100%{opacity:0}}
+.rlb .rlb-11{animation-name:rlb-11}@keyframes rlb-11{0%{opacity:0}8.613%{opacity:0}8.646%{opacity:0.5;stroke-dashoffset:60}10.33%{opacity:0.5;stroke-dashoffset:-130}10.363%{opacity:0}100%{opacity:0}}
+.rlb .rlb-12{animation-name:rlb-12}@keyframes rlb-12{0%{opacity:0}2.633%{opacity:0}3.292%{opacity:1}25.282%{opacity:1}25.94%{opacity:0}100%{opacity:0}}
+.rlb .rlb-13{animation-name:rlb-13}@keyframes rlb-13{0%{opacity:0}5.393%{opacity:0}6.051%{opacity:1}25.282%{opacity:1}25.94%{opacity:0}100%{opacity:0}}
+.rlb .rlb-14{animation-name:rlb-14}@keyframes rlb-14{0%{opacity:0}7.329%{opacity:0}7.988%{opacity:1}25.282%{opacity:1}25.94%{opacity:0}100%{opacity:0}}
+.rlb .rlb-15{animation-name:rlb-15}@keyframes rlb-15{0%{opacity:0}9.633%{opacity:0}10.292%{opacity:1}25.282%{opacity:1}25.94%{opacity:0}100%{opacity:0}}
+.rlb .rlb-16{animation-name:rlb-16}@keyframes rlb-16{0%{opacity:0}0.658%{opacity:1}25.282%{opacity:1}25.94%{opacity:0}100%{opacity:0}}
+.rlb .rlb-17{animation-name:rlb-17}@keyframes rlb-17{0%{opacity:0}30.187%{opacity:0}30.219%{opacity:1;transform:translate(504px,88px)}31.505%{transform:translate(672px,88px)}31.827%{opacity:1;transform:translate(672px,130px)}31.86%{opacity:0}100%{opacity:0}}
+.rlb .rlb-18{animation-name:rlb-18}@keyframes rlb-18{0%{opacity:0}30.187%{opacity:0}30.219%{opacity:0.5;stroke-dashoffset:60}32.286%{opacity:0.5;stroke-dashoffset:-210}32.319%{opacity:0}100%{opacity:0}}
+.rlb .rlb-19{animation-name:rlb-19}@keyframes rlb-19{0%{opacity:0}30.187%{opacity:0}30.219%{opacity:1;transform:translate(504px,228px)}31.505%{transform:translate(672px,228px)}31.827%{opacity:1;transform:translate(672px,186px)}31.86%{opacity:0}100%{opacity:0}}
+.rlb .rlb-20{animation-name:rlb-20}@keyframes rlb-20{0%{opacity:0}30.187%{opacity:0}30.219%{opacity:0.5;stroke-dashoffset:60}32.286%{opacity:0.5;stroke-dashoffset:-210}32.319%{opacity:0}100%{opacity:0}}
+.rlb .rlb-21{animation-name:rlb-21}@keyframes rlb-21{0%{opacity:0}33.111%{opacity:0}33.144%{opacity:1;transform:translate(672px,130px)}33.465%{transform:translate(672px,88px)}34.751%{opacity:1;transform:translate(504px,88px)}34.784%{opacity:0}100%{opacity:0}}
+.rlb .rlb-22{animation-name:rlb-22}@keyframes rlb-22{0%{opacity:0}33.111%{opacity:0}33.144%{opacity:0.5;stroke-dashoffset:60}35.21%{opacity:0.5;stroke-dashoffset:-210}35.243%{opacity:0}100%{opacity:0}}
+.rlb .rlb-23{animation-name:rlb-23}@keyframes rlb-23{0%{opacity:0}33.111%{opacity:0}33.144%{opacity:1;transform:translate(672px,186px)}33.465%{transform:translate(672px,228px)}34.751%{opacity:1;transform:translate(504px,228px)}34.784%{opacity:0}100%{opacity:0}}
+.rlb .rlb-24{animation-name:rlb-24}@keyframes rlb-24{0%{opacity:0}33.111%{opacity:0}33.144%{opacity:0.5;stroke-dashoffset:60}35.21%{opacity:0.5;stroke-dashoffset:-210}35.243%{opacity:0}100%{opacity:0}}
+.rlb .rlb-25{animation-name:rlb-25}@keyframes rlb-25{0%{opacity:0}27.422%{opacity:0}28.08%{opacity:1}34.586%{opacity:1}35.245%{opacity:0}100%{opacity:0}}
+.rlb .rlb-26{animation-name:rlb-26}@keyframes rlb-26{0%{opacity:0}27.422%{opacity:0}28.08%{opacity:1}34.586%{opacity:1}35.245%{opacity:0}100%{opacity:0}}
+.rlb .rlb-27{animation-name:rlb-27}@keyframes rlb-27{0%{opacity:0}31.662%{opacity:0}32.321%{opacity:1}46.207%{opacity:1}46.865%{opacity:0}100%{opacity:0}}
+.rlb .rlb-28{animation-name:rlb-28}@keyframes rlb-28{0%{opacity:0}34.586%{opacity:0}35.245%{opacity:1}46.207%{opacity:1}46.865%{opacity:0}100%{opacity:0}}
+.rlb .rlb-29{animation-name:rlb-29}@keyframes rlb-29{0%{opacity:0}34.586%{opacity:0}35.245%{opacity:1}46.207%{opacity:1}46.865%{opacity:0}100%{opacity:0}}
+.rlb .rlb-30{animation-name:rlb-30}@keyframes rlb-30{0%{opacity:0}25.94%{opacity:0}26.599%{opacity:1}46.207%{opacity:1}46.865%{opacity:0}100%{opacity:0}}
+.rlb .rlb-31{animation-name:rlb-31}@keyframes rlb-31{0%{opacity:0}49.795%{opacity:0}49.828%{opacity:1;transform:translate(144px,146px)}50.147%{transform:translate(180px,146px)}50.661%{transform:translate(180px,88px)}50.98%{opacity:1;transform:translate(216px,88px)}51.013%{opacity:0}100%{opacity:0}}
+.rlb .rlb-32{animation-name:rlb-32}@keyframes rlb-32{0%{opacity:0}49.795%{opacity:0}49.828%{opacity:0.5;stroke-dashoffset:60}51.511%{opacity:0.5;stroke-dashoffset:-130}51.544%{opacity:0}100%{opacity:0}}
+.rlb .rlb-33{animation-name:rlb-33}@keyframes rlb-33{0%{opacity:0}49.795%{opacity:0}49.828%{opacity:1;transform:translate(144px,170px)}50.147%{transform:translate(180px,170px)}50.661%{transform:translate(180px,228px)}50.98%{opacity:1;transform:translate(216px,228px)}51.013%{opacity:0}100%{opacity:0}}
+.rlb .rlb-34{animation-name:rlb-34}@keyframes rlb-34{0%{opacity:0}49.795%{opacity:0}49.828%{opacity:0.5;stroke-dashoffset:60}51.511%{opacity:0.5;stroke-dashoffset:-130}51.544%{opacity:0}100%{opacity:0}}
+.rlb .rlb-35{animation-name:rlb-35}@keyframes rlb-35{0%{opacity:0}50.947%{opacity:0}50.98%{opacity:1;transform:translate(340px,88px)}52.132%{opacity:1;transform:translate(380px,88px)}52.165%{opacity:0}100%{opacity:0}}
+.rlb .rlb-36{animation-name:rlb-36}@keyframes rlb-36{0%{opacity:0}50.947%{opacity:0}50.98%{opacity:0.5;stroke-dashoffset:20}52.708%{opacity:0.5;stroke-dashoffset:-40}52.741%{opacity:0}100%{opacity:0}}
+.rlb .rlb-37{animation-name:rlb-37}@keyframes rlb-37{0%{opacity:0}50.947%{opacity:0}50.98%{opacity:1;transform:translate(340px,228px)}52.132%{opacity:1;transform:translate(380px,228px)}52.165%{opacity:0}100%{opacity:0}}
+.rlb .rlb-38{animation-name:rlb-38}@keyframes rlb-38{0%{opacity:0}50.947%{opacity:0}50.98%{opacity:0.5;stroke-dashoffset:20}52.708%{opacity:0.5;stroke-dashoffset:-40}52.741%{opacity:0}100%{opacity:0}}
+.rlb .rlb-39{animation-name:rlb-39}@keyframes rlb-39{0%{opacity:0}52.099%{opacity:0}52.132%{opacity:1;transform:translate(380px,88px)}53.284%{opacity:1;transform:translate(340px,88px)}53.317%{opacity:0}100%{opacity:0}}
+.rlb .rlb-40{animation-name:rlb-40}@keyframes rlb-40{0%{opacity:0}52.099%{opacity:0}52.132%{opacity:0.5;stroke-dashoffset:20}53.86%{opacity:0.5;stroke-dashoffset:-40}53.893%{opacity:0}100%{opacity:0}}
+.rlb .rlb-41{animation-name:rlb-41}@keyframes rlb-41{0%{opacity:0}52.099%{opacity:0}52.132%{opacity:1;transform:translate(380px,228px)}53.284%{opacity:1;transform:translate(340px,228px)}53.317%{opacity:0}100%{opacity:0}}
+.rlb .rlb-42{animation-name:rlb-42}@keyframes rlb-42{0%{opacity:0}52.099%{opacity:0}52.132%{opacity:0.5;stroke-dashoffset:20}53.86%{opacity:0.5;stroke-dashoffset:-40}53.893%{opacity:0}100%{opacity:0}}
+.rlb .rlb-43{animation-name:rlb-43}@keyframes rlb-43{0%{opacity:0}53.251%{opacity:0}53.284%{opacity:1;transform:translate(216px,88px)}53.603%{transform:translate(180px,88px)}54.117%{transform:translate(180px,146px)}54.436%{opacity:1;transform:translate(144px,146px)}54.469%{opacity:0}100%{opacity:0}}
+.rlb .rlb-44{animation-name:rlb-44}@keyframes rlb-44{0%{opacity:0}53.251%{opacity:0}53.284%{opacity:0.5;stroke-dashoffset:60}54.967%{opacity:0.5;stroke-dashoffset:-130}55%{opacity:0}100%{opacity:0}}
+.rlb .rlb-45{animation-name:rlb-45}@keyframes rlb-45{0%{opacity:0}53.251%{opacity:0}53.284%{opacity:1;transform:translate(216px,228px)}53.603%{transform:translate(180px,228px)}54.117%{transform:translate(180px,170px)}54.436%{opacity:1;transform:translate(144px,170px)}54.469%{opacity:0}100%{opacity:0}}
+.rlb .rlb-46{animation-name:rlb-46}@keyframes rlb-46{0%{opacity:0}53.251%{opacity:0}53.284%{opacity:0.5;stroke-dashoffset:60}54.967%{opacity:0.5;stroke-dashoffset:-130}55%{opacity:0}100%{opacity:0}}
+.rlb .rlb-47{animation-name:rlb-47}@keyframes rlb-47{0%{opacity:0}55.719%{opacity:0}55.752%{opacity:1;transform:translate(504px,88px)}57.038%{transform:translate(672px,88px)}57.36%{opacity:1;transform:translate(672px,130px)}57.393%{opacity:0}100%{opacity:0}}
+.rlb .rlb-48{animation-name:rlb-48}@keyframes rlb-48{0%{opacity:0}55.719%{opacity:0}55.752%{opacity:0.5;stroke-dashoffset:60}57.819%{opacity:0.5;stroke-dashoffset:-210}57.852%{opacity:0}100%{opacity:0}}
+.rlb .rlb-49{animation-name:rlb-49}@keyframes rlb-49{0%{opacity:0}55.719%{opacity:0}55.752%{opacity:1;transform:translate(504px,228px)}57.038%{transform:translate(672px,228px)}57.36%{opacity:1;transform:translate(672px,186px)}57.393%{opacity:0}100%{opacity:0}}
+.rlb .rlb-50{animation-name:rlb-50}@keyframes rlb-50{0%{opacity:0}55.719%{opacity:0}55.752%{opacity:0.5;stroke-dashoffset:60}57.819%{opacity:0.5;stroke-dashoffset:-210}57.852%{opacity:0}100%{opacity:0}}
+.rlb .rlb-51{animation-name:rlb-51}@keyframes rlb-51{0%{opacity:0}48.346%{opacity:0}49.005%{opacity:1}51.967%{opacity:1}52.625%{opacity:0}100%{opacity:0}}
+.rlb .rlb-52{animation-name:rlb-52}@keyframes rlb-52{0%{opacity:0}48.346%{opacity:0}49.005%{opacity:1}51.967%{opacity:1}52.625%{opacity:0}100%{opacity:0}}
+.rlb .rlb-53{animation-name:rlb-53}@keyframes rlb-53{0%{opacity:0}51.967%{opacity:0}52.625%{opacity:1}73.871%{opacity:1}74.53%{opacity:0}100%{opacity:0}}
+.rlb .rlb-54{animation-name:rlb-54}@keyframes rlb-54{0%{opacity:0}51.967%{opacity:0}52.625%{opacity:1}73.871%{opacity:1}74.53%{opacity:0}100%{opacity:0}}
+.rlb .rlb-55{animation-name:rlb-55}@keyframes rlb-55{0%{opacity:0}54.271%{opacity:0}54.929%{opacity:1}73.871%{opacity:1}74.53%{opacity:0}100%{opacity:0}}
+.rlb .rlb-56{animation-name:rlb-56}@keyframes rlb-56{0%{opacity:0}57.195%{opacity:0}57.854%{opacity:1}73.871%{opacity:1}74.53%{opacity:0}100%{opacity:0}}
+.rlb .rlb-57{animation-name:rlb-57}@keyframes rlb-57{0%{opacity:0}46.865%{opacity:0}47.524%{opacity:1}73.871%{opacity:1}74.53%{opacity:0}100%{opacity:0}}
+.rlb .rlb-58{animation-name:rlb-58}@keyframes rlb-58{0%{opacity:0}77.459%{opacity:0}77.492%{opacity:1;transform:translate(144px,146px)}77.811%{transform:translate(180px,146px)}78.325%{transform:translate(180px,88px)}78.644%{opacity:1;transform:translate(216px,88px)}78.677%{opacity:0}100%{opacity:0}}
+.rlb .rlb-59{animation-name:rlb-59}@keyframes rlb-59{0%{opacity:0}77.459%{opacity:0}77.492%{opacity:0.5;stroke-dashoffset:60}79.176%{opacity:0.5;stroke-dashoffset:-130}79.209%{opacity:0}100%{opacity:0}}
+.rlb .rlb-60{animation-name:rlb-60}@keyframes rlb-60{0%{opacity:0}77.459%{opacity:0}77.492%{opacity:1;transform:translate(144px,170px)}77.811%{transform:translate(180px,170px)}78.325%{transform:translate(180px,228px)}78.644%{opacity:1;transform:translate(216px,228px)}78.677%{opacity:0}100%{opacity:0}}
+.rlb .rlb-61{animation-name:rlb-61}@keyframes rlb-61{0%{opacity:0}77.459%{opacity:0}77.492%{opacity:0.5;stroke-dashoffset:60}79.176%{opacity:0.5;stroke-dashoffset:-130}79.209%{opacity:0}100%{opacity:0}}
+.rlb .rlb-62{animation-name:rlb-62}@keyframes rlb-62{0%{opacity:0}78.611%{opacity:0}78.644%{opacity:1;transform:translate(340px,88px)}79.796%{opacity:1;transform:translate(380px,88px)}79.829%{opacity:0}100%{opacity:0}}
+.rlb .rlb-63{animation-name:rlb-63}@keyframes rlb-63{0%{opacity:0}78.611%{opacity:0}78.644%{opacity:0.5;stroke-dashoffset:20}80.372%{opacity:0.5;stroke-dashoffset:-40}80.405%{opacity:0}100%{opacity:0}}
+.rlb .rlb-64{animation-name:rlb-64}@keyframes rlb-64{0%{opacity:0}78.611%{opacity:0}78.644%{opacity:1;transform:translate(340px,228px)}79.796%{opacity:1;transform:translate(380px,228px)}79.829%{opacity:0}100%{opacity:0}}
+.rlb .rlb-65{animation-name:rlb-65}@keyframes rlb-65{0%{opacity:0}78.611%{opacity:0}78.644%{opacity:0.5;stroke-dashoffset:20}80.372%{opacity:0.5;stroke-dashoffset:-40}80.405%{opacity:0}100%{opacity:0}}
+.rlb .rlb-66{animation-name:rlb-66}@keyframes rlb-66{0%{opacity:0}79.763%{opacity:0}79.796%{opacity:1;transform:translate(380px,88px)}80.948%{opacity:1;transform:translate(340px,88px)}80.981%{opacity:0}100%{opacity:0}}
+.rlb .rlb-67{animation-name:rlb-67}@keyframes rlb-67{0%{opacity:0}79.763%{opacity:0}79.796%{opacity:0.5;stroke-dashoffset:20}81.524%{opacity:0.5;stroke-dashoffset:-40}81.557%{opacity:0}100%{opacity:0}}
+.rlb .rlb-68{animation-name:rlb-68}@keyframes rlb-68{0%{opacity:0}79.763%{opacity:0}79.796%{opacity:1;transform:translate(380px,228px)}80.948%{opacity:1;transform:translate(340px,228px)}80.981%{opacity:0}100%{opacity:0}}
+.rlb .rlb-69{animation-name:rlb-69}@keyframes rlb-69{0%{opacity:0}79.763%{opacity:0}79.796%{opacity:0.5;stroke-dashoffset:20}81.524%{opacity:0.5;stroke-dashoffset:-40}81.557%{opacity:0}100%{opacity:0}}
+.rlb .rlb-70{animation-name:rlb-70}@keyframes rlb-70{0%{opacity:0}80.915%{opacity:0}80.948%{opacity:1;transform:translate(216px,88px)}81.267%{transform:translate(180px,88px)}81.781%{transform:translate(180px,146px)}82.1%{opacity:1;transform:translate(144px,146px)}82.133%{opacity:0}100%{opacity:0}}
+.rlb .rlb-71{animation-name:rlb-71}@keyframes rlb-71{0%{opacity:0}80.915%{opacity:0}80.948%{opacity:0.5;stroke-dashoffset:60}82.632%{opacity:0.5;stroke-dashoffset:-130}82.665%{opacity:0}100%{opacity:0}}
+.rlb .rlb-72{animation-name:rlb-72}@keyframes rlb-72{0%{opacity:0}80.915%{opacity:0}80.948%{opacity:1;transform:translate(216px,228px)}81.267%{transform:translate(180px,228px)}81.781%{transform:translate(180px,170px)}82.1%{opacity:1;transform:translate(144px,170px)}82.133%{opacity:0}100%{opacity:0}}
+.rlb .rlb-73{animation-name:rlb-73}@keyframes rlb-73{0%{opacity:0}80.915%{opacity:0}80.948%{opacity:0.5;stroke-dashoffset:60}82.632%{opacity:0.5;stroke-dashoffset:-130}82.665%{opacity:0}100%{opacity:0}}
+.rlb .rlb-74{animation-name:rlb-74}@keyframes rlb-74{0%{opacity:0}76.011%{opacity:0}76.669%{opacity:1}99.342%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.rlb .rlb-75{animation-name:rlb-75}@keyframes rlb-75{0%{opacity:0}76.011%{opacity:0}76.669%{opacity:1}99.342%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.rlb .rlb-76{animation-name:rlb-76}@keyframes rlb-76{0%{opacity:0}79.632%{opacity:0}80.29%{opacity:1}99.342%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.rlb .rlb-77{animation-name:rlb-77}@keyframes rlb-77{0%{opacity:0}79.632%{opacity:0}80.29%{opacity:1}99.342%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.rlb .rlb-78{animation-name:rlb-78}@keyframes rlb-78{0%{opacity:0}81.936%{opacity:0}82.594%{opacity:1}99.342%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.rlb .rlb-79{animation-name:rlb-79}@keyframes rlb-79{0%{opacity:0}74.53%{opacity:0}75.188%{opacity:1}99.342%{opacity:1}100%{opacity:0}100%{opacity:0}}
+</style>
+<defs><marker id="rlb-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="rlb-head-edge" d="M0 0L10 5L0 10z"/></marker><marker id="rlb-log" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="rlb-head-log" d="M0 0L10 5L0 10z"/></marker><marker id="rlb-decision" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="rlb-head-decision" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="rlb-bg" x="0.5" y="0.5" width="759" height="371" rx="14"/>
+<rect class="rlb-frame" x="196" y="20" width="332" height="112" rx="14"/>
+<text class="rlb-title" x="212" y="42">Traefik replica A</text>
+<rect class="rlb-frame" x="196" y="160" width="332" height="112" rx="14"/>
+<text class="rlb-title" x="212" y="182">Traefik replica B</text>
+<path class="rlb-edge rlb-request" d="M144 146L168 146Q180 146 180 134L180 100Q180 88 192 88L216 88" marker-start="url(#rlb-edge)" marker-end="url(#rlb-edge)"/>
+<path class="rlb-edge rlb-request" d="M144 170L168 170Q180 170 180 182L180 216Q180 228 192 228L216 228" marker-start="url(#rlb-edge)" marker-end="url(#rlb-edge)"/>
+<path class="rlb-edge rlb-call" d="M504 88L660 88Q672 88 672 100L672 130" marker-start="url(#rlb-edge)" marker-end="url(#rlb-edge)"/>
+<path class="rlb-edge rlb-call" d="M504 228L660 228Q672 228 672 216L672 186" marker-start="url(#rlb-edge)" marker-end="url(#rlb-edge)"/>
+<path class="rlb-edge rlb-call" d="M340 88L380 88" marker-start="url(#rlb-edge)" marker-end="url(#rlb-edge)"/>
+<path class="rlb-edge rlb-call" d="M340 228L380 228" marker-start="url(#rlb-edge)" marker-end="url(#rlb-edge)"/>
+<path class="rlb-trail rlb-info rlb-anim rlb-1" d="M144 146L168 146Q180 146 180 134L180 100Q180 88 192 88L216 88" pathLength="130" stroke-dasharray="60 260"/>
+<path class="rlb-trail rlb-info rlb-anim rlb-3" d="M340 88L380 88" pathLength="40" stroke-dasharray="20 80"/>
+<path class="rlb-trail rlb-info rlb-anim rlb-5" d="M504 88L660 88Q672 88 672 100L672 130" pathLength="210" stroke-dasharray="60 420"/>
+<path class="rlb-trail rlb-ok rlb-anim rlb-7" d="M672 130L672 100Q672 88 660 88L504 88" pathLength="210" stroke-dasharray="60 420"/>
+<path class="rlb-trail rlb-ok rlb-anim rlb-9" d="M380 88L340 88" pathLength="40" stroke-dasharray="20 80"/>
+<path class="rlb-trail rlb-ok rlb-anim rlb-11" d="M216 88L192 88Q180 88 180 100L180 134Q180 146 168 146L144 146" pathLength="130" stroke-dasharray="60 260"/>
+<path class="rlb-trail rlb-info rlb-anim rlb-18" d="M504 88L660 88Q672 88 672 100L672 130" pathLength="210" stroke-dasharray="60 420"/>
+<path class="rlb-trail rlb-info rlb-anim rlb-20" d="M504 228L660 228Q672 228 672 216L672 186" pathLength="210" stroke-dasharray="60 420"/>
+<path class="rlb-trail rlb-ok rlb-anim rlb-22" d="M672 130L672 100Q672 88 660 88L504 88" pathLength="210" stroke-dasharray="60 420"/>
+<path class="rlb-trail rlb-ok rlb-anim rlb-24" d="M672 186L672 216Q672 228 660 228L504 228" pathLength="210" stroke-dasharray="60 420"/>
+<path class="rlb-trail rlb-info rlb-anim rlb-32" d="M144 146L168 146Q180 146 180 134L180 100Q180 88 192 88L216 88" pathLength="130" stroke-dasharray="60 260"/>
+<path class="rlb-trail rlb-info rlb-anim rlb-34" d="M144 170L168 170Q180 170 180 182L180 216Q180 228 192 228L216 228" pathLength="130" stroke-dasharray="60 260"/>
+<path class="rlb-trail rlb-info rlb-anim rlb-36" d="M340 88L380 88" pathLength="40" stroke-dasharray="20 80"/>
+<path class="rlb-trail rlb-info rlb-anim rlb-38" d="M340 228L380 228" pathLength="40" stroke-dasharray="20 80"/>
+<path class="rlb-trail rlb-ok rlb-anim rlb-40" d="M380 88L340 88" pathLength="40" stroke-dasharray="20 80"/>
+<path class="rlb-trail rlb-ok rlb-anim rlb-42" d="M380 228L340 228" pathLength="40" stroke-dasharray="20 80"/>
+<path class="rlb-trail rlb-ok rlb-anim rlb-44" d="M216 88L192 88Q180 88 180 100L180 134Q180 146 168 146L144 146" pathLength="130" stroke-dasharray="60 260"/>
+<path class="rlb-trail rlb-ok rlb-anim rlb-46" d="M216 228L192 228Q180 228 180 216L180 182Q180 170 168 170L144 170" pathLength="130" stroke-dasharray="60 260"/>
+<path class="rlb-trail rlb-info rlb-anim rlb-48" d="M504 88L660 88Q672 88 672 100L672 130" pathLength="210" stroke-dasharray="60 420"/>
+<path class="rlb-trail rlb-info rlb-anim rlb-50" d="M504 228L660 228Q672 228 672 216L672 186" pathLength="210" stroke-dasharray="60 420"/>
+<path class="rlb-trail rlb-info rlb-anim rlb-59" d="M144 146L168 146Q180 146 180 134L180 100Q180 88 192 88L216 88" pathLength="130" stroke-dasharray="60 260"/>
+<path class="rlb-trail rlb-info rlb-anim rlb-61" d="M144 170L168 170Q180 170 180 182L180 216Q180 228 192 228L216 228" pathLength="130" stroke-dasharray="60 260"/>
+<path class="rlb-trail rlb-info rlb-anim rlb-63" d="M340 88L380 88" pathLength="40" stroke-dasharray="20 80"/>
+<path class="rlb-trail rlb-info rlb-anim rlb-65" d="M340 228L380 228" pathLength="40" stroke-dasharray="20 80"/>
+<path class="rlb-trail rlb-ok rlb-anim rlb-67" d="M380 88L340 88" pathLength="40" stroke-dasharray="20 80"/>
+<path class="rlb-trail rlb-ok rlb-anim rlb-69" d="M380 228L340 228" pathLength="40" stroke-dasharray="20 80"/>
+<path class="rlb-trail rlb-ok rlb-anim rlb-71" d="M216 88L192 88Q180 88 180 100L180 134Q180 146 168 146L144 146" pathLength="130" stroke-dasharray="60 260"/>
+<path class="rlb-trail rlb-ok rlb-anim rlb-73" d="M216 228L192 228Q180 228 180 216L180 182Q180 170 168 170L144 170" pathLength="130" stroke-dasharray="60 260"/>
+<rect class="rlb-node" x="20" y="130" width="124" height="56" rx="10"/>
+<text class="rlb-name" x="82" y="155">One client</text>
+<text class="rlb-sub" x="82" y="172">through a balancer</text>
+<rect class="rlb-node" x="610" y="130" width="124" height="56" rx="10"/>
+<text class="rlb-name" x="672" y="155">Redis</text>
+<text class="rlb-sub" x="672" y="172">shared count</text>
+<rect class="rlb-node" x="216" y="62" width="124" height="52" rx="10"/>
+<text class="rlb-name" x="278" y="85">Rate limit</text>
+<text class="rlb-sub" x="278" y="102">answers</text>
+<rect class="rlb-node" x="380" y="62" width="124" height="52" rx="10"/>
+<text class="rlb-name" x="442" y="85">Memory</text>
+<text class="rlb-sub" x="442" y="102">count of this replica</text>
+<rect class="rlb-node" x="216" y="202" width="124" height="52" rx="10"/>
+<text class="rlb-name" x="278" y="225">Rate limit</text>
+<text class="rlb-sub" x="278" y="242">answers</text>
+<rect class="rlb-node" x="380" y="202" width="124" height="52" rx="10"/>
+<text class="rlb-name" x="442" y="225">Memory</text>
+<text class="rlb-sub" x="442" y="242">count of this replica</text>
+<circle class="rlb-dot rlb-info rlb-anim rlb-0" r="6.5"/>
+<circle class="rlb-dot rlb-info rlb-anim rlb-2" r="6.5"/>
+<circle class="rlb-dot rlb-info rlb-anim rlb-4" r="6.5"/>
+<circle class="rlb-dot rlb-ok rlb-anim rlb-6" r="6.5"/>
+<circle class="rlb-dot rlb-ok rlb-anim rlb-8" r="6.5"/>
+<circle class="rlb-dot rlb-ok rlb-anim rlb-10" r="6.5"/>
+<rect class="rlb-glow rlb-info rlb-anim rlb-12" x="216" y="62" width="124" height="52" rx="10"/>
+<rect class="rlb-glow rlb-ok rlb-anim rlb-13" x="610" y="130" width="124" height="56" rx="10"/>
+<text class="rlb-caption rlb-anim rlb-16"><tspan x="380" y="327">A replica that has not counted the client in the last 200 ms reads its count</tspan><tspan x="380" y="349">from Redis. Then it counts in its own memory and answers.</tspan></text>
+<circle class="rlb-dot rlb-info rlb-anim rlb-17" r="6.5"/>
+<circle class="rlb-dot rlb-info rlb-anim rlb-19" r="6.5"/>
+<circle class="rlb-dot rlb-ok rlb-anim rlb-21" r="6.5"/>
+<circle class="rlb-dot rlb-ok rlb-anim rlb-23" r="6.5"/>
+<text class="rlb-caption rlb-anim rlb-30"><tspan x="380" y="327">Every 200 ms each replica adds its new requests to Redis, and gets the total</tspan><tspan x="380" y="349">of all the replicas back.</tspan></text>
+<circle class="rlb-dot rlb-info rlb-anim rlb-31" r="6.5"/>
+<circle class="rlb-dot rlb-info rlb-anim rlb-33" r="6.5"/>
+<circle class="rlb-dot rlb-info rlb-anim rlb-35" r="6.5"/>
+<circle class="rlb-dot rlb-info rlb-anim rlb-37" r="6.5"/>
+<circle class="rlb-dot rlb-ok rlb-anim rlb-39" r="6.5"/>
+<circle class="rlb-dot rlb-ok rlb-anim rlb-41" r="6.5"/>
+<circle class="rlb-dot rlb-ok rlb-anim rlb-43" r="6.5"/>
+<circle class="rlb-dot rlb-ok rlb-anim rlb-45" r="6.5"/>
+<circle class="rlb-dot rlb-info rlb-anim rlb-47" r="6.5"/>
+<circle class="rlb-dot rlb-info rlb-anim rlb-49" r="6.5"/>
+<text class="rlb-caption rlb-anim rlb-57"><tspan x="380" y="327">Between two syncs a replica does not see the new requests of the others. Both</tspan><tspan x="380" y="349">admit the tenth request, so the total ends slightly over the limit.</tspan></text>
+<circle class="rlb-dot rlb-info rlb-anim rlb-58" r="6.5"/>
+<circle class="rlb-dot rlb-info rlb-anim rlb-60" r="6.5"/>
+<circle class="rlb-dot rlb-info rlb-anim rlb-62" r="6.5"/>
+<circle class="rlb-dot rlb-info rlb-anim rlb-64" r="6.5"/>
+<circle class="rlb-dot rlb-ok rlb-anim rlb-66" r="6.5"/>
+<circle class="rlb-dot rlb-ok rlb-anim rlb-68" r="6.5"/>
+<circle class="rlb-dot rlb-ok rlb-anim rlb-70" r="6.5"/>
+<circle class="rlb-dot rlb-ok rlb-anim rlb-72" r="6.5"/>
+<rect class="rlb-glow rlb-bad rlb-anim rlb-74" x="610" y="130" width="124" height="56" rx="10"/>
+<text class="rlb-caption rlb-anim rlb-79"><tspan x="380" y="327">Without Redis each replica goes on with its own count. With 2 replicas, a</tspan><tspan x="380" y="349">client can get up to twice the limit until Redis is back.</tspan></text>
+<g class="rlb-anim rlb-14"><rect class="rlb-dot rlb-info" x="405" y="49" width="74" height="24" rx="12"/><text class="rlb-badge" x="442" y="66">1 of 10</text></g>
+<g class="rlb-anim rlb-15"><rect class="rlb-dot rlb-ok" x="61" y="117" width="42" height="24" rx="12"/><text class="rlb-badge" x="82" y="134">200</text></g>
+<g class="rlb-anim rlb-25"><rect class="rlb-dot rlb-info" x="425" y="49" width="34" height="24" rx="12"/><text class="rlb-badge" x="442" y="66">+5</text></g>
+<g class="rlb-anim rlb-26"><rect class="rlb-dot rlb-info" x="425" y="189" width="34" height="24" rx="12"/><text class="rlb-badge" x="442" y="206">+4</text></g>
+<g class="rlb-anim rlb-27"><rect class="rlb-dot rlb-info" x="659" y="117" width="26" height="24" rx="12"/><text class="rlb-badge" x="672" y="134">9</text></g>
+<g class="rlb-anim rlb-28"><rect class="rlb-dot rlb-ok" x="405" y="49" width="74" height="24" rx="12"/><text class="rlb-badge" x="442" y="66">9 of 10</text></g>
+<g class="rlb-anim rlb-29"><rect class="rlb-dot rlb-ok" x="405" y="189" width="74" height="24" rx="12"/><text class="rlb-badge" x="442" y="206">9 of 10</text></g>
+<g class="rlb-anim rlb-51"><rect class="rlb-dot rlb-info" x="405" y="49" width="74" height="24" rx="12"/><text class="rlb-badge" x="442" y="66">9 of 10</text></g>
+<g class="rlb-anim rlb-52"><rect class="rlb-dot rlb-info" x="405" y="189" width="74" height="24" rx="12"/><text class="rlb-badge" x="442" y="206">9 of 10</text></g>
+<g class="rlb-anim rlb-53"><rect class="rlb-dot rlb-ok" x="401" y="49" width="82" height="24" rx="12"/><text class="rlb-badge" x="442" y="66">10 of 10</text></g>
+<g class="rlb-anim rlb-54"><rect class="rlb-dot rlb-ok" x="401" y="189" width="82" height="24" rx="12"/><text class="rlb-badge" x="442" y="206">10 of 10</text></g>
+<g class="rlb-anim rlb-55"><rect class="rlb-dot rlb-ok" x="41" y="117" width="82" height="24" rx="12"/><text class="rlb-badge" x="82" y="134">200, 200</text></g>
+<g class="rlb-anim rlb-56"><rect class="rlb-dot rlb-log" x="655" y="117" width="34" height="24" rx="12"/><text class="rlb-badge" x="672" y="134">11</text></g>
+<g class="rlb-anim rlb-75"><rect class="rlb-dot rlb-bad" x="647" y="117" width="50" height="24" rx="12"/><text class="rlb-badge" x="672" y="134">down</text></g>
+<g class="rlb-anim rlb-76"><rect class="rlb-dot rlb-log" x="401" y="49" width="82" height="24" rx="12"/><text class="rlb-badge" x="442" y="66">10 of 10</text></g>
+<g class="rlb-anim rlb-77"><rect class="rlb-dot rlb-log" x="401" y="189" width="82" height="24" rx="12"/><text class="rlb-badge" x="442" y="206">10 of 10</text></g>
+<g class="rlb-anim rlb-78"><rect class="rlb-dot rlb-log" x="29" y="117" width="106" height="24" rx="12"/><text class="rlb-badge" x="82" y="134">20 admitted</text></g>
+<text class="rlb-caption rlb-still"><tspan x="380" y="327">Each replica counts in memory and adds its count to Redis every 200 ms.</tspan><tspan x="380" y="349">Without Redis it goes on with its own count.</tspan></text>
+</svg>

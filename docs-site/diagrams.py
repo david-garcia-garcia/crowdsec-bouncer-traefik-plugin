@@ -16,7 +16,7 @@ import json
 import re
 import textwrap
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from html import escape
 from math import dist
 from pathlib import Path
@@ -55,6 +55,9 @@ class Drawing:
     wrap: int = 100  # characters in a line of the caption
     legend: tuple[int, int] | None = None
     memory: tuple[int, int, int, int] | None = None  # the decisions the plugin holds
+    static: list[str] = field(default_factory=list)  # more elements, over the frames
+    css: list[str] = field(default_factory=list)  # the rules those elements need
+    readout: tuple[int, int] | None = None  # where a timeline says how it came to an answer
 
     @property
     def target(self) -> Path:
@@ -257,6 +260,7 @@ def style(film: Film) -> str:
         f".arch-anim{{opacity:0;animation:{film.now:.2f}s linear infinite}}.arch-still{{opacity:0}}",
         "@media (prefers-reduced-motion:reduce){.arch .arch-anim{animation:none}.arch-still{opacity:1}}",
     ]
+    rules += film.drawing.css
     for name, frames in film.keyframes:
         merged: dict[float, dict] = {0: {"opacity": 0}}
         for time, properties in frames:
@@ -313,7 +317,7 @@ def draw(drawing: Drawing) -> str:
         f"<defs>{markers}</defs>",
         f'<rect class="arch-bg" x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="14"/>',
         *frames, *edges, *(legend(*drawing.legend) if drawing.legend else []),
-        *film.under, *nodes, *film.over, *film.top, caption(drawing, drawing.still, "arch-still"),
+        *drawing.static, *film.under, *nodes, *film.over, *film.top, caption(drawing, drawing.still, "arch-still"),
         "</svg>",
     ]) + "\n"
     return re.sub(r"\barch\b", drawing.key, svg)
@@ -952,6 +956,516 @@ BACKOFF = Drawing(
     steps=["gate"], scenes=backoff_scenes, wrap=78,
 )
 
+# --- Rate limit ------------------------------------------------------------
+# The requests, verdicts and counts of these drawings come from the same rules as the plugin:
+# windowcounter (weightAt, newStatus) and tokenbucket (consumeOne), in vendor/.
+
+WINDOW = 60  # seconds of the windows drawn
+JUMP = 0.06  # seconds a count takes to change on screen
+
+
+def every(start: float, stop: float, step: float) -> list[float]:
+    return [start + step * n for n in range(int((stop - start) / step + 1e-9) + 1)]
+
+
+@dataclass
+class Hit:
+    at: float
+    ok: bool
+    text: str  # how the counter came to the answer
+    before: tuple  # state just before the hit and just after it
+    after: tuple
+
+
+class SlidingWindow:
+    """State: the weighted count of the previous window, and the count of the current one."""
+
+    def __init__(self, limit: int, hits: list[float]) -> None:
+        self.counts: dict[int, int] = {}
+        self.hits = []
+        for at in hits:
+            before = self.state(at)
+            window = int(at // WINDOW)
+            self.counts[window] = self.counts.get(window, 0) + 1
+            weighted, current = self.state(at)
+            total = weighted + current
+            weight = 1 - at % WINDOW / WINDOW
+            text = f"previous {self.counts.get(window - 1, 0)} × {weight:.2f} + current {current} = {total:.1f}"
+            self.hits.append(Hit(at, total <= limit, f"{text}: {'admitted' if total <= limit else 'over 10, answers 429'}", before, (weighted, current)))
+        self.jumps = [WINDOW * n for n in range(1, int(hits[-1] // WINDOW) + 1)]
+
+    def state(self, at: float, window: int | None = None) -> tuple:
+        window = int(at // WINDOW) if window is None else window
+        return self.counts.get(window - 1, 0) * max(1 - (at - WINDOW * window) / WINDOW, 0), self.counts.get(window, 0)
+
+    def around(self, jump: float) -> tuple:
+        """The state at the end of a window and at the start of the next: the current count becomes the previous one."""
+        window = int(jump // WINDOW)
+        return self.final(jump, window - 1), self.final(jump, window)
+
+    def final(self, at: float, window: int) -> tuple:
+        current = sum(1 for h in self.hits if h.at // WINDOW == window and h.at < at)
+        previous = sum(1 for h in self.hits if h.at // WINDOW == window - 1)
+        return previous * max(1 - (at - WINDOW * window) / WINDOW, 0), current
+
+    def between(self, at: float) -> tuple:
+        return self.final(at, int(at // WINDOW))
+
+
+class TokenBucket:
+    """State: the tokens in the bucket."""
+
+    def __init__(self, requests: int, burst: int, hits: list[float]) -> None:
+        self.rate, self.burst = requests / WINDOW, burst
+        self.hits = []
+        tokens, last = float(burst), 0.0
+        for at in hits:
+            tokens = min(tokens + (at - last) * self.rate, burst)
+            ok = tokens >= 1 - 1e-9
+            left = tokens - 1 if ok else tokens
+            text = f"{tokens:.1f} tokens: takes one, admitted" if ok else f"{tokens:.1f} tokens: less than one, answers 429"
+            self.hits.append(Hit(at, ok, text, (tokens,), (left,)))
+            tokens, last = left, at
+        # When a bucket that nobody uses is full, its level stops rising.
+        self.jumps = []
+        for hit, following in zip(self.hits, self.hits[1:]):
+            full = hit.at + (burst - hit.after[0]) / self.rate
+            if full < following.at:
+                self.jumps.append(full)
+
+    def around(self, jump: float) -> tuple:
+        return (float(self.burst),), (float(self.burst),)
+
+    def between(self, at: float) -> tuple:
+        past = [h for h in self.hits if h.at < at]
+        if not past:
+            return (float(self.burst),)
+        return (min(past[-1].after[0] + (at - past[-1].at) * self.rate, self.burst),)
+
+
+@dataclass
+class Timeline:
+    """The requests of one client from left to right: one row for the admitted ones, one for the refused."""
+
+    span: float  # seconds
+    top: int  # y of the row of admitted requests
+    counter: SlidingWindow | TokenBucket
+    radius: float = 5
+    left: int = 116
+    width: int = 604
+
+    def x(self, at: float) -> float:
+        return self.left + self.width * at / self.span
+
+    def static(self, clip: str = "arch-clip") -> list[str]:
+        out = []
+        for row, (text, color) in enumerate((("admitted", "ok"), ("429", "bad"))):
+            y = self.top + 28 * row
+            out.append(f'<path class="arch-rail" d="M{self.left} {y}h{self.width}"/>')
+            out.append(f'<text class="arch-row arch-ink-{color}" x="{self.left - 14}" y="{y + 5}">{text}</text>')
+        dots = "".join(
+            f'<circle class="arch-hit-{"ok" if h.ok else "bad"}" cx="{self.x(h.at):.1f}" cy="{self.top + 28 * (not h.ok)}" r="{self.radius:g}"/>'
+            for h in self.counter.hits
+        )
+        return [*out, f'<g clip-path="url(#{clip})">{dots}</g>']
+
+
+TIMELINE_CSS = [
+    ".arch-rail{stroke:var(--a-border);stroke-width:1.5}.arch-tick{stroke:var(--a-edge);stroke-width:1.5;stroke-dasharray:4 4}",
+    ".arch-row{font-size:13px;font-weight:600;text-anchor:end}.arch-read{font-size:15.5px;font-weight:600}",
+    ".arch-ink-ok{fill:var(--a-ok)}.arch-ink-bad{fill:var(--a-bad)}.arch-ink-info{fill:var(--a-info)}.arch-ink-log{fill:var(--a-log)}",
+    ".arch-hit-ok{fill:var(--a-ok)}.arch-hit-bad{fill:var(--a-node);stroke:var(--a-bad);stroke-width:2}",
+    ".arch-bar-info{fill:var(--a-info)}.arch-bar-log{fill:var(--a-log)}.arch-vessel{fill:none;stroke:var(--a-text);stroke-width:2.5}",
+    ".arch-limit{stroke:var(--a-bad);stroke-width:2.5}.arch-head{stroke:var(--a-text);stroke-width:2}",
+]
+
+
+class Player:
+    """Plays a stretch of the timelines of a drawing: reveals the requests and moves the counter with them."""
+
+    def __init__(self, film: Film, lines: list[Timeline], gauge: Callable[[tuple], list[tuple]] | None = None) -> None:
+        self.film, self.lines, self.gauge = film, lines, gauge
+        self.reveal: list[tuple] = []
+
+    def play(self, s: Scene, begin: float, end: float, seconds: float) -> None:
+        seconds = max(seconds, len(s.caption) / 21 - 0.6)
+        s.marks.append((self.run, (f"{begin}", begin, end, seconds, s.start), s.at))
+        s.at += seconds
+
+    def run(self, _: str, begin: float, end: float, seconds: float, shown: float, start: float, stop: float) -> None:
+        def clock(at: float) -> float:
+            return start + (at - begin) / (end - begin) * seconds
+
+        line = self.lines[0]
+        self.reveal += [(shown, begin), (start, begin), (start + seconds, end), (stop - 0.01, end)]
+        top, bottom = line.top - 16, self.lines[-1].top + 44
+        head = self.film.animate([
+            (shown, {"opacity": 0, "transform": f"translate({line.x(begin):.1f}px,0px)"}), (start, {"opacity": 1, "transform": f"translate({line.x(begin):.1f}px,0px)"}),
+            (start + seconds, {"opacity": 1, "transform": f"translate({line.x(end):.1f}px,0px)"}), (stop, {"opacity": 0, "transform": f"translate({line.x(end):.1f}px,0px)"}),
+        ])
+        self.film.over.append(f'<path class="arch-head {head}" d="M0 {top}V{bottom}"/>')
+        if self.gauge:
+            self.count(line.counter, begin, end, clock, shown, stop)
+
+    def count(self, counter: SlidingWindow | TokenBucket, begin: float, end: float, clock: Callable, shown: float, stop: float) -> None:
+        states = [(shown, counter.between(begin)), (clock(begin), counter.between(begin))]
+        changes = [(h.at, h.before, h.after) for h in counter.hits if begin <= h.at < end]
+        changes += [(at, *counter.around(at)) for at in counter.jumps if begin < at < end]
+        for at, before, after in sorted(changes):
+            states += [(clock(at), before), (clock(at) + JUMP, after)]
+        states += [(clock(end), counter.between(end)), (stop - 0.01, counter.between(end))]
+        for n, (element, _) in enumerate(self.gauge(states[0][1])):
+            frames = [(t, {"opacity": 1, "transform": self.gauge(state)[n][1]}) for t, state in states]
+            frames = [(shown - 0.01, {"opacity": 0}), *frames, (stop, {"opacity": 0})]
+            self.film.under.append(element.replace("CLASS", self.film.animate(frames)))
+        # How the answer came out, until the next request.
+        hits = [h for h in counter.hits if begin <= h.at < end]
+        for hit, following in zip(hits, [*hits[1:], None]):
+            until = clock(following.at) if following else stop
+            cls = self.film.animate([
+                (clock(hit.at) - 0.01, {"opacity": 0}), (clock(hit.at), {"opacity": 1}), (until - 0.02, {"opacity": 1}), (until - 0.01, {"opacity": 0}),
+            ])
+            self.film.over.append(self.readout(hit, cls))
+
+    def readout(self, hit: Hit, cls: str) -> str:
+        x, y = self.film.drawing.readout
+        return f'<text class="arch-read arch-ink-{"ok" if hit.ok else "bad"} {cls}" x="{x}" y="{y}">{escape(hit.text)}</text>'
+
+    def finish(self, still: Hit | None = None) -> None:
+        """The clip that reveals the requests, and the counter for the reader who asked for no motion."""
+        line = self.lines[0]
+        width = line.width + 20
+        frames = [(t, {"transform": f"scale({(line.x(at) - line.left + 10) / width:.4f},1)"}) for t, at in self.reveal]
+        self.film.under.append(
+            f'<clipPath id="arch-clip" transform="translate({line.left - 10},0)"><rect class="{self.film.animate(frames)}" width="{width}" height="{self.film.drawing.size[1]}"/></clipPath>'
+        )
+        if still:
+            for element, transform in self.gauge(still.after):
+                self.film.under.append(element.replace('class="', f'style="transform:{transform}" class="').replace("CLASS", "arch-still"))
+            self.film.over.append(self.readout(still, "arch-still"))
+
+
+def mark(x: float, y: float, text: str, cls: str = "arch-label", anchor: str = "middle") -> str:
+    return f'<text class="{cls}" x="{x:g}" y="{y:g}" text-anchor="{anchor}">{escape(text)}</text>'
+
+
+# 10 requests a minute. 8 in the first minute, then one every 4 seconds, then a pause of the Retry-After of the last one.
+SLIDING = Timeline(180, 92, SlidingWindow(10, every(20, 55, 5) + every(64, 132, 4) + [159, 168, 176]))
+REQUEST = 36  # pixels of one request in the bar
+
+
+def sliding_gauge(state: tuple) -> list[tuple]:
+    weighted, current = state
+    bar = '<g transform="translate(116,232)"><rect class="arch-bar-{} CLASS" width="1" height="34"/></g>'
+    return [
+        (bar.format("log"), f"scale({max(weighted * REQUEST, 0.01):.2f},1)"),
+        (bar.format("info"), f"translate({weighted * REQUEST:.2f}px,0px) scale({max(current * REQUEST, 0.01):.2f},1)"),
+    ]
+
+
+def sliding_scenes(film: Film) -> None:
+    player = Player(film, [SLIDING], sliding_gauge)
+    with Scene(film, "Under the limit", "The limit is 10 requests a minute. In the first minute the client sends 8, and all of them are admitted.") as s:
+        player.play(s, 0, 59.9, 5)
+    with Scene(film, "The previous minute", "In a new minute, the previous count still weighs: all of it at the start, less every second. The 8 old requests leave room for only 4 new ones.") as s:
+        player.play(s, 60, 82, 7)
+    with Scene(film, "It keeps sending", "Refused requests count too. A client that keeps sending above the limit stays blocked, also in the next minute.") as s:
+        player.play(s, 82, 133, 7)
+    with Scene(film, "It pauses", "The last answer said Retry-After: 27. The client waits 27 seconds, the old count loses weight, and it gets in again.") as s:
+        player.play(s, 133, 180, 7)
+    player.finish(next(h for h in SLIDING.counter.hits if h.at == 80))
+
+
+def windows(line: Timeline) -> list[str]:
+    out = []
+    for n in range(int(line.span // WINDOW)):
+        out.append(mark((line.x(WINDOW * n) + line.x(WINDOW * (n + 1))) / 2, line.top - 26, f"minute {n + 1}"))
+        if n:
+            out.append(f'<path class="arch-tick" d="M{line.x(WINDOW * n):.1f} {line.top - 38}v90"/>')
+    return out
+
+
+SLIDING_WINDOW = Drawing(
+    name="rate-limit-sliding-window", key="rls", size=(760, 440),
+    title="How the sliding window counts",
+    still="The count of the previous minute loses weight every second. Added to the current count, it must not pass the limit.",
+    frames={
+        "requests": (20, 20, 720, 144, "Requests of one client"),
+        "count": (20, 178, 720, 170, "What the counter compares with the limit"),
+    },
+    nodes={}, edges={}, labels=[], steps=[], scenes=sliding_scenes, wrap=78,
+    css=TIMELINE_CSS, readout=(116, 326),
+    static=[
+        *windows(SLIDING), *SLIDING.static(),
+        f'<path class="arch-rail" d="M116 266h{16 * REQUEST}"/>',
+        f'<path class="arch-limit" d="M{116 + 10 * REQUEST} 222v54"/>',
+        mark(116 + 10 * REQUEST + 8, 218, "limit: 10", "arch-label", "start"),
+        '<rect class="arch-bar-log" x="116" y="284" width="12" height="12" rx="3"/>', mark(134, 295, "previous minute × its weight", anchor="start"),
+        '<rect class="arch-bar-info" x="330" y="284" width="12" height="12" rx="3"/>', mark(348, 295, "current minute", anchor="start"),
+    ],
+)
+
+# 10 requests a minute, burst 5: a burst of 6, then one request every 3 seconds, a pause, and the burst again.
+TOKENS = Timeline(84, 92, TokenBucket(10, 5, every(3, 8, 1) + every(11, 38, 3) + every(74, 79, 1)), radius=3.6)
+TOKEN = 26  # pixels of one token in the bucket
+BUCKET = (116, 212, 120, 5 * TOKEN)
+
+
+def token_gauge(state: tuple) -> list[tuple]:
+    x, y, w, h = BUCKET
+    return [(f'<g transform="translate({x},{y + h}) scale(1,-1)"><rect class="arch-bar-info CLASS" width="{w}" height="1"/></g>', f"scale(1,{max(state[0] * TOKEN, 0.01):.2f})")]
+
+
+def token_scenes(film: Film) -> None:
+    player = Player(film, [TOKENS], token_gauge)
+    with Scene(film, "Burst", "The bucket holds 5 tokens and every request takes one. A burst of 5 passes at once. The sixth finds less than one token and gets a 429.") as s:
+        player.play(s, 0, 9.5, 6)
+    with Scene(film, "Over the rate", "One token comes back every 6 seconds. The client sends every 3 seconds, so about half of its requests get in. A refused one takes no token.") as s:
+        player.play(s, 9.5, 40, 7)
+    with Scene(film, "Quiet, then a burst", "While the client is quiet the bucket fills up, but never above 5. Then a new burst of 5 passes.") as s:
+        player.play(s, 40, 84, 7)
+    player.finish(TOKENS.counter.hits[2])
+
+
+TOKEN_BUCKET = Drawing(
+    name="rate-limit-token-bucket", key="rlt", size=(760, 460),
+    title="How the token bucket counts",
+    still="Every request takes one token. Tokens come back at a steady rate, up to the burst. Without a whole token, the answer is 429.",
+    frames={
+        "requests": (20, 20, 720, 134, "Requests of one client"),
+        "count": (20, 168, 720, 198, "Its bucket"),
+    },
+    nodes={}, edges={}, labels=[], steps=[], scenes=token_scenes, wrap=78,
+    css=TIMELINE_CSS, readout=(290, 292),
+    static=[
+        *TOKENS.static(),
+        *(f'<path class="arch-rail" d="M{BUCKET[0]} {BUCKET[1] + TOKEN * n}h{BUCKET[2]}"/>' for n in range(5)),
+        f'<path class="arch-limit" d="M{BUCKET[0] - 8} {BUCKET[1] + 4 * TOKEN}h{BUCKET[2] + 16}"/>',
+        f'<path class="arch-vessel" d="M{BUCKET[0]} {BUCKET[1] - 8}v{BUCKET[3] + 8}h{BUCKET[2]}v-{BUCKET[3] + 8}"/>',
+        mark(BUCKET[0] - 14, BUCKET[1] + 5, "5 tokens", anchor="end"), mark(BUCKET[0] - 14, BUCKET[1] + 4 * TOKEN + 4, "1 token", anchor="end"),
+        mark(290, 224, "requests: 10, window: 1m → one token back every 6 seconds", anchor="start"),
+        mark(290, 246, "burst: 5 → never more than 5 tokens", anchor="start"),
+    ],
+)
+
+# The same client against 10 requests a minute: 20 a minute for two minutes, then 6 a minute.
+CLIENT = every(1, 118, 3) + every(125, 235, 10)
+COMPARED = [
+    Timeline(240, 88, SlidingWindow(10, CLIENT), radius=3.4),
+    Timeline(240, 224, TokenBucket(10, 10, CLIENT), radius=3.4),
+]
+
+
+def admitted(line: Timeline, begin: float, end: float) -> str:
+    hits = [h for h in line.counter.hits if begin <= h.at < end]
+    return f"{sum(h.ok for h in hits)} of {len(hits)} admitted"
+
+
+def comparison_scenes(film: Film) -> None:
+    player = Player(film, COMPARED)
+
+    def result(s: Scene, begin: float, end: float) -> None:
+        for n, line in enumerate(COMPARED):
+            x = (line.x(begin) + line.x(end)) / 2
+            s.marks.append((
+                lambda _, x, y, text, start, stop: film.over.append(mark(x, y, text, f"arch-read arch-ink-info {film.show(start, stop)}")),
+                (f"{n}-{begin}", x, line.top + 58, admitted(line, begin, end)), s.at,
+            ))
+
+    with Scene(film, "Above the limit", "The client sends twice the limit. The sliding window admits 10 and then nothing. The token bucket admits the burst, then 10 a minute.") as s:
+        player.play(s, 0, 120, 8)
+        result(s, 0, 120)
+    with Scene(film, "Below the limit", "The client slows down to 6 a minute. The token bucket lets it in at once. The sliding window waits until the old count has lost enough weight.") as s:
+        player.play(s, 120, 240, 7)
+        result(s, 120, 240)
+    player.finish()
+    for line in COMPARED:
+        for begin in (0, 120):
+            film.over.append(mark(line.x(begin + 60), line.top + 58, admitted(line, begin, begin + 120), "arch-read arch-ink-info arch-still"))
+
+
+COMPARISON = Drawing(
+    name="rate-limit-comparison", key="rlc", size=(760, 390),
+    title="The same client with the sliding window and with the token bucket",
+    still="The same requests and the same limit, 10 a minute. The sliding window blocks a client that insists, the token bucket slows it down.",
+    frames={
+        "sliding": (20, 20, 720, 136, "slidingWindow"),
+        "token": (20, 170, 720, 122, "tokenBucket, burst: 10"),
+    },
+    nodes={}, edges={}, labels=[], steps=[], scenes=comparison_scenes, wrap=78, css=TIMELINE_CSS,
+    static=[
+        *COMPARED[0].static(), *COMPARED[1].static(),
+        *(f'<path class="arch-tick" d="M{COMPARED[0].x(120):.1f} {y}v{h}"/>' for y, h in ((52, 98), (202, 84))),
+        mark(COMPARED[0].x(60), 62, "sends 20 a minute"), mark(COMPARED[0].x(180), 62, "sends 6 a minute"),
+    ],
+)
+
+
+def replica_nodes(memory: bool) -> dict:
+    nodes = {
+        "client": (20, 130, 124, 56, "One client", "through a balancer", ""),
+        "redis": (610, 130, 124, 56, "Redis", "shared count", ""),
+    }
+    for name, y in (("a", 62), ("b", 202)):
+        nodes[name] = (216, y, 124, 52, "Rate limit", "answers", "")
+        if memory:
+            nodes[f"m{name}"] = (380, y, 124, 52, "Memory", "count of this replica", "")
+    return nodes
+
+
+def answer(s: Scene, replica: str, color: str, status: str) -> None:
+    s.go(replica, color, back=True)
+    s.badge("client", color, status)
+
+
+def buffered_scenes(film: Film) -> None:
+    def together(s: Scene, edges: list, color: str, back: bool = False) -> None:
+        start = s.at
+        for edge in edges:
+            s.at = start
+            s.go(edge, color, back)
+
+    with Scene(film, "Answer", "A replica that has not counted the client in the last 200 ms reads its count from Redis. Then it counts in its own memory and answers.") as s:
+        s.go("a", "info")
+        s.glow("a", "info")
+        s.go("ca", "info")
+        s.ask("ra", "redis", "info", "ok")
+        s.badge("ma", "info", "1 of 10")
+        s.go("ca", "ok", back=True)
+        answer(s, "a", "ok", "200")
+    with Scene(film, "Every 200 ms", "Every 200 ms each replica adds its new requests to Redis, and gets the total of all the replicas back.") as s:
+        s.badge("ma", "info", "+5")
+        s.badge("mb", "info", "+4")
+        s.at += 0.8
+        together(s, ["ra", "rb"], "info")
+        s.badge("redis", "info", "9")
+        s.at += 0.4
+        together(s, ["ra", "rb"], "ok", back=True)
+        s.badge("ma", "ok", "9 of 10")
+        s.badge("mb", "ok", "9 of 10")
+    with Scene(film, "Between two syncs", "Between two syncs a replica does not see the new requests of the others. Both admit the tenth request, so the total ends slightly over the limit.") as s:
+        s.badge("ma", "info", "9 of 10")
+        s.badge("mb", "info", "9 of 10")
+        s.at += 0.4
+        together(s, ["a", "b"], "info")
+        together(s, ["ca", "cb"], "info")
+        s.badge("ma", "ok", "10 of 10")
+        s.badge("mb", "ok", "10 of 10")
+        together(s, ["ca", "cb"], "ok", back=True)
+        together(s, ["a", "b"], "ok", back=True)
+        s.badge("client", "ok", "200, 200")
+        s.at += 0.4
+        together(s, ["ra", "rb"], "info")
+        s.badge("redis", "log", "11")
+    with Scene(film, "Redis down", "Without Redis each replica goes on with its own count. With 2 replicas, a client can get up to twice the limit until Redis is back.") as s:
+        s.glow("redis", "bad")
+        s.badge("redis", "bad", "down")
+        s.at += 0.4
+        together(s, ["a", "b"], "info")
+        together(s, ["ca", "cb"], "info")
+        s.badge("ma", "log", "10 of 10")
+        s.badge("mb", "log", "10 of 10")
+        together(s, ["ca", "cb"], "ok", back=True)
+        together(s, ["a", "b"], "ok", back=True)
+        s.badge("client", "log", "20 admitted")
+
+
+def exact_scenes(film: Film) -> None:
+    with Scene(film, "Ask, then answer", "Every request is counted in Redis before the answer. All the replicas use the same count, so the limit is the same through any of them.") as s:
+        s.go("a", "info")
+        s.ask("ra", "redis", "info", "ok")
+        s.glow("a", "ok")
+        answer(s, "a", "ok", "200")
+        s.at += 0.4
+        s.go("b", "info")
+        s.ask("rb", "redis", "info", "bad")
+        s.glow("b", "bad")
+        answer(s, "b", "bad", "429")
+    with Scene(film, "Redis down", "A request waits for Redis 250 ms at most. Then it gets rateLimitFailureAction, which by default lets it through without a limit.") as s:
+        s.go("a", "info")
+        s.go("ra", "info")
+        s.glow("redis", "bad")
+        s.badge("redis", "bad", "down")
+        s.at += 0.8
+        s.badge("a", "log", "failure action")
+        s.at += 0.4
+        answer(s, "a", "log", "passes")
+    with Scene(film, "Backoff", "After 5 failures in a row the replica skips Redis for 10 seconds. Requests get rateLimitBackOffAction at once: by default they pass.") as s:
+        s.badge("redis", "bad", "down")
+        s.go("a", "info")
+        s.badge("a", "log", "backoff action")
+        s.at += 0.4
+        answer(s, "a", "log", "passes")
+    with Scene(film, "Redis is back", "After those 10 seconds one request tries Redis. If it answers, every request is counted again.") as s:
+        s.go("a", "info")
+        s.ask("ra", "redis", "info", "ok")
+        s.glow("a", "ok")
+        answer(s, "a", "ok", "200")
+
+
+def replicas(name: str, key: str, title: str, still: str, scenes: Callable[[Film], None], memory: bool) -> Drawing:
+    """One client through two Traefik replicas that count in the same Redis."""
+    out = 504 if memory else 340
+    edges = {
+        "a": ([(144, 146), (180, 146), (180, 88), (216, 88)], "request", True),
+        "b": ([(144, 170), (180, 170), (180, 228), (216, 228)], "request", True),
+        "ra": ([(out, 88), (672, 88), (672, 130)], "call", True),
+        "rb": ([(out, 228), (672, 228), (672, 186)], "call", True),
+    }
+    if memory:
+        edges |= {"ca": ([(340, 88), (380, 88)], "call", True), "cb": ([(340, 228), (380, 228)], "call", True)}
+    return Drawing(
+        name=name, key=key, size=(760, 372), title=title, still=still,
+        frames={"fa": (196, 20, 332, 112, "Traefik replica A"), "fb": (196, 160, 332, 112, "Traefik replica B")},
+        nodes=replica_nodes(memory), edges=edges, labels=[], steps=[], scenes=scenes, wrap=78,
+    )
+
+
+def rate_captcha_scenes(film: Film) -> None:
+    with Scene(film, "Under both", "Both buckets count every request of the client. Under 60 a minute, it reaches the application.") as s:
+        s.enter("soft")
+        forward(s, "soft")
+    with Scene(film, "Over the soft limit", "Over 60 a minute the soft bucket asks for a captcha. The hard bucket is checked too, and it is under its limit.") as s:
+        s.enter("soft")
+        s.glow("soft", "log")
+        s.badge("soft", "log", "61 of 60")
+        s.walk("soft", "info")
+        s.glow("hard", "ok")
+        s.badge("hard", "ok", "61 of 300")
+        s.at += 0.3
+        s.at = film.travel([film.drawing.center("hard"), film.drawing.edges["enter"][0][0]], "log", s.at)
+        s.badge("client", "log", "captcha")
+    with Scene(film, "Captcha solved", "Once the client solves the captcha, the soft bucket skips it for the grace period, 24 hours by default. The hard bucket goes on counting.") as s:
+        s.enter("soft")
+        s.badge("soft", "info", "skipped")
+        s.walk("soft", "info")
+        s.badge("hard", "ok", "62 of 300")
+        forward(s, "hard")
+    with Scene(film, "Over the hard limit", "Over 300 a minute the answer is 429, with or without a solved captcha.") as s:
+        s.enter("soft")
+        s.badge("soft", "info", "skipped")
+        s.walk("soft", "info")
+        s.badge("hard", "bad", "301 of 300")
+        s.refuse("hard", "bad", "429")
+
+
+RATE_CAPTCHA = Drawing(
+    name="rate-limit-captcha", key="rlk", size=(760, 290),
+    title="A captcha before a hard limit",
+    still="The first bucket asks for a captcha over 60 requests a minute. The second answers 429 over 300, also after a solved captcha.",
+    frames={"traefik": (184, 24, 384, 166, "Traefik"), "plugin": (200, 56, 352, 118, "This plugin: the buckets, in order")},
+    nodes=client_and_app() | {
+        "soft": (216, 92, 142, 48, "per-ip-soft", "60 a minute: captcha", "step"),
+        "hard": (394, 92, 142, 48, "per-ip-hard", "300 a minute: 429", "step"),
+    },
+    edges={
+        "enter": ([(144, 116), (216, 116)], "request", False),
+        "s1": ([(358, 116), (394, 116)], "request", False),
+        "leave": ([(536, 116), (616, 116)], "request", False),
+    },
+    labels=[], steps=["soft", "hard"], scenes=rate_captcha_scenes, wrap=78,
+)
+
 DRAWINGS = [
     ARCHITECTURE,
     APPSEC,
@@ -963,6 +1477,18 @@ DRAWINGS = [
     MODSECURITY,
     SHARED,
     BACKOFF,
+    SLIDING_WINDOW,
+    TOKEN_BUCKET,
+    COMPARISON,
+    replicas(
+        "rate-limit-buffered", "rlb", "The sliding window with several Traefik replicas",
+        "Each replica counts in memory and adds its count to Redis every 200 ms. Without Redis it goes on with its own count.", buffered_scenes, memory=True,
+    ),
+    replicas(
+        "rate-limit-exact", "rle", "A count that asks Redis before every answer",
+        "Every request is counted in Redis before the answer, so all the replicas share one exact count.", exact_scenes, memory=False,
+    ),
+    RATE_CAPTCHA,
 ]
 
 

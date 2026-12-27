@@ -1,0 +1,149 @@
+<svg class="rlk" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 290" width="760" height="290" role="img" aria-labelledby="rlk-t rlk-d" data-scenes="[{&quot;label&quot;:&quot;Under both&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;Both buckets count every request of the client. Under 60 a minute, it reaches the application.&quot;},{&quot;label&quot;:&quot;Over the soft limit&quot;,&quot;at&quot;:5.98,&quot;caption&quot;:&quot;Over 60 a minute the soft bucket asks for a captcha. The hard bucket is checked too, and it is under its limit.&quot;},{&quot;label&quot;:&quot;Captcha solved&quot;,&quot;at&quot;:12.76,&quot;caption&quot;:&quot;Once the client solves the captcha, the soft bucket skips it for the grace period, 24 hours by default. The hard bucket goes on counting.&quot;},{&quot;label&quot;:&quot;Over the hard limit&quot;,&quot;at&quot;:20.79,&quot;caption&quot;:&quot;Over 300 a minute the answer is 429, with or without a solved captcha.&quot;}]">
+<title id="rlk-t">A captcha before a hard limit</title>
+<desc id="rlk-d">Both buckets count every request of the client. Under 60 a minute, it reaches the application. Over 60 a minute the soft bucket asks for a captcha. The hard bucket is checked too, and it is under its limit. Once the client solves the captcha, the soft bucket skips it for the grace period, 24 hours by default. The hard bucket goes on counting. Over 300 a minute the answer is 429, with or without a solved captcha.</desc>
+<style>
+.rlk{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+@media (prefers-color-scheme:dark){.rlk{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}}
+[data-md-color-scheme=default] .rlk{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5}
+[data-md-color-scheme=slate] .rlk{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}
+.rlk-bg{fill:var(--a-bg);stroke:var(--a-border)}
+.rlk-frame{fill:var(--a-frame);stroke:var(--a-border);stroke-width:1.5}
+.rlk-frame.rlk-plugin{fill:var(--a-plugin);stroke:var(--a-main);stroke-width:2}
+.rlk-title{fill:var(--a-muted);font-size:13px;font-weight:600}.rlk-title.rlk-plugin{fill:var(--a-main)}
+.rlk-node{fill:var(--a-node);stroke:var(--a-edge);stroke-width:1.5}
+.rlk-node.rlk-log{fill:var(--a-log-bg);stroke:var(--a-log);stroke-width:2}
+.rlk-name{fill:var(--a-text);font-size:14.5px;font-weight:600;text-anchor:middle}
+.rlk-sub{fill:var(--a-muted);font-size:12px;text-anchor:middle}
+.rlk-edge{fill:none;stroke:var(--a-edge);stroke-width:1.8}
+.rlk-edge.rlk-call{stroke-dasharray:5 4}
+.rlk-edge.rlk-log{stroke:var(--a-log);stroke-width:2.4;stroke-dasharray:1 6;stroke-linecap:round}
+.rlk-edge.rlk-decision{stroke:var(--a-bad);stroke-width:2}
+.rlk-label{fill:var(--a-muted);font-size:12.5px}
+.rlk-label.rlk-log{fill:var(--a-log);font-weight:600}.rlk-label.rlk-decision{fill:var(--a-bad);font-weight:600}
+.rlk-head-edge{fill:var(--a-edge)}.rlk-head-log{fill:var(--a-log)}.rlk-head-decision{fill:var(--a-bad)}
+.rlk-slot{fill:var(--a-node);stroke:var(--a-bad);stroke-width:1.2}
+.rlk-badge{fill:var(--a-on);font-size:13px;font-weight:700;text-anchor:middle}
+.rlk-caption{fill:var(--a-text);font-size:17px;font-weight:600;text-anchor:middle}
+.rlk-glow{fill-opacity:.13;stroke-width:3}.rlk-trail{fill:none;stroke-width:6;stroke-linecap:round}
+.rlk-glow.rlk-ok,.rlk-dot.rlk-ok{fill:var(--a-ok)}.rlk-glow.rlk-ok,.rlk-trail.rlk-ok{stroke:var(--a-ok)}
+.rlk-glow.rlk-bad,.rlk-dot.rlk-bad{fill:var(--a-bad)}.rlk-glow.rlk-bad,.rlk-trail.rlk-bad{stroke:var(--a-bad)}
+.rlk-glow.rlk-log,.rlk-dot.rlk-log{fill:var(--a-log)}.rlk-glow.rlk-log,.rlk-trail.rlk-log{stroke:var(--a-log)}
+.rlk-glow.rlk-info,.rlk-dot.rlk-info{fill:var(--a-info)}.rlk-glow.rlk-info,.rlk-trail.rlk-info{stroke:var(--a-info)}
+.rlk-anim{opacity:0;animation:25.62s linear infinite}.rlk-still{opacity:0}
+@media (prefers-reduced-motion:reduce){.rlk .rlk-anim{animation:none}.rlk-still{opacity:1}}
+.rlk .rlk-0{animation-name:rlk-0}@keyframes rlk-0{0%{opacity:0}1.913%{opacity:0}1.952%{opacity:1;transform:translate(144px,116px)}3.318%{opacity:1;transform:translate(287px,116px)}3.357%{opacity:0}100%{opacity:0}}
+.rlk .rlk-1{animation-name:rlk-1}@keyframes rlk-1{0%{opacity:0}1.913%{opacity:0}1.952%{opacity:0.5;stroke-dashoffset:60}3.891%{opacity:0.5;stroke-dashoffset:-143}3.93%{opacity:0}100%{opacity:0}}
+.rlk .rlk-2{animation-name:rlk-2}@keyframes rlk-2{0%{opacity:0}3.279%{opacity:0}3.318%{opacity:1;transform:translate(287px,116px)}4.934%{opacity:1;transform:translate(465px,116px)}4.973%{opacity:0}100%{opacity:0}}
+.rlk .rlk-3{animation-name:rlk-3}@keyframes rlk-3{0%{opacity:0}3.279%{opacity:0}3.318%{opacity:0.5;stroke-dashoffset:60}5.478%{opacity:0.5;stroke-dashoffset:-178}5.517%{opacity:0}100%{opacity:0}}
+.rlk .rlk-4{animation-name:rlk-4}@keyframes rlk-4{0%{opacity:0}4.895%{opacity:0}4.934%{opacity:1;transform:translate(465px,116px)}6.304%{opacity:1;transform:translate(616px,116px)}6.343%{opacity:0}100%{opacity:0}}
+.rlk .rlk-5{animation-name:rlk-5}@keyframes rlk-5{0%{opacity:0}4.895%{opacity:0}4.934%{opacity:0.5;stroke-dashoffset:60}6.849%{opacity:0.5;stroke-dashoffset:-151}6.888%{opacity:0}100%{opacity:0}}
+.rlk .rlk-6{animation-name:rlk-6}@keyframes rlk-6{0%{opacity:0}3.123%{opacity:0}3.903%{opacity:1}22.546%{opacity:1}23.327%{opacity:0}100%{opacity:0}}
+.rlk .rlk-7{animation-name:rlk-7}@keyframes rlk-7{0%{opacity:0}4.738%{opacity:0}5.519%{opacity:1}22.546%{opacity:1}23.327%{opacity:0}100%{opacity:0}}
+.rlk .rlk-8{animation-name:rlk-8}@keyframes rlk-8{0%{opacity:0}6.109%{opacity:0}6.89%{opacity:1}22.546%{opacity:1}23.327%{opacity:0}100%{opacity:0}}
+.rlk .rlk-9{animation-name:rlk-9}@keyframes rlk-9{0%{opacity:0}6.109%{opacity:0}6.89%{opacity:1}22.546%{opacity:1}23.327%{opacity:0}100%{opacity:0}}
+.rlk .rlk-10{animation-name:rlk-10}@keyframes rlk-10{0%{opacity:0}0.781%{opacity:1}22.546%{opacity:1}23.327%{opacity:0}100%{opacity:0}}
+.rlk .rlk-11{animation-name:rlk-11}@keyframes rlk-11{0%{opacity:0}25.24%{opacity:0}25.279%{opacity:1;transform:translate(144px,116px)}26.645%{opacity:1;transform:translate(287px,116px)}26.684%{opacity:0}100%{opacity:0}}
+.rlk .rlk-12{animation-name:rlk-12}@keyframes rlk-12{0%{opacity:0}25.24%{opacity:0}25.279%{opacity:0.5;stroke-dashoffset:60}27.218%{opacity:0.5;stroke-dashoffset:-143}27.257%{opacity:0}100%{opacity:0}}
+.rlk .rlk-13{animation-name:rlk-13}@keyframes rlk-13{0%{opacity:0}26.606%{opacity:0}26.645%{opacity:1;transform:translate(287px,116px)}28.261%{opacity:1;transform:translate(465px,116px)}28.3%{opacity:0}100%{opacity:0}}
+.rlk .rlk-14{animation-name:rlk-14}@keyframes rlk-14{0%{opacity:0}26.606%{opacity:0}26.645%{opacity:0.5;stroke-dashoffset:60}28.805%{opacity:0.5;stroke-dashoffset:-178}28.844%{opacity:0}100%{opacity:0}}
+.rlk .rlk-15{animation-name:rlk-15}@keyframes rlk-15{0%{opacity:0}29.393%{opacity:0}29.432%{opacity:1;transform:translate(465px,116px)}32.346%{opacity:1;transform:translate(144px,116px)}32.385%{opacity:0}100%{opacity:0}}
+.rlk .rlk-16{animation-name:rlk-16}@keyframes rlk-16{0%{opacity:0}29.393%{opacity:0}29.432%{opacity:0.5;stroke-dashoffset:60}32.89%{opacity:0.5;stroke-dashoffset:-321}32.929%{opacity:0}100%{opacity:0}}
+.rlk .rlk-17{animation-name:rlk-17}@keyframes rlk-17{0%{opacity:0}26.45%{opacity:0}27.23%{opacity:1}49.033%{opacity:1}49.814%{opacity:0}100%{opacity:0}}
+.rlk .rlk-18{animation-name:rlk-18}@keyframes rlk-18{0%{opacity:0}26.45%{opacity:0}27.23%{opacity:1}49.033%{opacity:1}49.814%{opacity:0}100%{opacity:0}}
+.rlk .rlk-19{animation-name:rlk-19}@keyframes rlk-19{0%{opacity:0}28.066%{opacity:0}28.846%{opacity:1}49.033%{opacity:1}49.814%{opacity:0}100%{opacity:0}}
+.rlk .rlk-20{animation-name:rlk-20}@keyframes rlk-20{0%{opacity:0}28.066%{opacity:0}28.846%{opacity:1}49.033%{opacity:1}49.814%{opacity:0}100%{opacity:0}}
+.rlk .rlk-21{animation-name:rlk-21}@keyframes rlk-21{0%{opacity:0}32.151%{opacity:0}32.931%{opacity:1}49.033%{opacity:1}49.814%{opacity:0}100%{opacity:0}}
+.rlk .rlk-22{animation-name:rlk-22}@keyframes rlk-22{0%{opacity:0}23.327%{opacity:0}24.108%{opacity:1}49.033%{opacity:1}49.814%{opacity:0}100%{opacity:0}}
+.rlk .rlk-23{animation-name:rlk-23}@keyframes rlk-23{0%{opacity:0}51.727%{opacity:0}51.766%{opacity:1;transform:translate(144px,116px)}53.132%{opacity:1;transform:translate(287px,116px)}53.171%{opacity:0}100%{opacity:0}}
+.rlk .rlk-24{animation-name:rlk-24}@keyframes rlk-24{0%{opacity:0}51.727%{opacity:0}51.766%{opacity:0.5;stroke-dashoffset:60}53.705%{opacity:0.5;stroke-dashoffset:-143}53.744%{opacity:0}100%{opacity:0}}
+.rlk .rlk-25{animation-name:rlk-25}@keyframes rlk-25{0%{opacity:0}53.093%{opacity:0}53.132%{opacity:1;transform:translate(287px,116px)}54.748%{opacity:1;transform:translate(465px,116px)}54.787%{opacity:0}100%{opacity:0}}
+.rlk .rlk-26{animation-name:rlk-26}@keyframes rlk-26{0%{opacity:0}53.093%{opacity:0}53.132%{opacity:0.5;stroke-dashoffset:60}55.292%{opacity:0.5;stroke-dashoffset:-178}55.331%{opacity:0}100%{opacity:0}}
+.rlk .rlk-27{animation-name:rlk-27}@keyframes rlk-27{0%{opacity:0}54.709%{opacity:0}54.748%{opacity:1;transform:translate(465px,116px)}56.118%{opacity:1;transform:translate(616px,116px)}56.158%{opacity:0}100%{opacity:0}}
+.rlk .rlk-28{animation-name:rlk-28}@keyframes rlk-28{0%{opacity:0}54.709%{opacity:0}54.748%{opacity:0.5;stroke-dashoffset:60}56.663%{opacity:0.5;stroke-dashoffset:-151}56.702%{opacity:0}100%{opacity:0}}
+.rlk .rlk-29{animation-name:rlk-29}@keyframes rlk-29{0%{opacity:0}52.937%{opacity:0}53.717%{opacity:1}80.353%{opacity:1}81.134%{opacity:0}100%{opacity:0}}
+.rlk .rlk-30{animation-name:rlk-30}@keyframes rlk-30{0%{opacity:0}54.553%{opacity:0}55.333%{opacity:1}80.353%{opacity:1}81.134%{opacity:0}100%{opacity:0}}
+.rlk .rlk-31{animation-name:rlk-31}@keyframes rlk-31{0%{opacity:0}54.553%{opacity:0}55.333%{opacity:1}80.353%{opacity:1}81.134%{opacity:0}100%{opacity:0}}
+.rlk .rlk-32{animation-name:rlk-32}@keyframes rlk-32{0%{opacity:0}55.923%{opacity:0}56.704%{opacity:1}80.353%{opacity:1}81.134%{opacity:0}100%{opacity:0}}
+.rlk .rlk-33{animation-name:rlk-33}@keyframes rlk-33{0%{opacity:0}55.923%{opacity:0}56.704%{opacity:1}80.353%{opacity:1}81.134%{opacity:0}100%{opacity:0}}
+.rlk .rlk-34{animation-name:rlk-34}@keyframes rlk-34{0%{opacity:0}49.814%{opacity:0}50.595%{opacity:1}80.353%{opacity:1}81.134%{opacity:0}100%{opacity:0}}
+.rlk .rlk-35{animation-name:rlk-35}@keyframes rlk-35{0%{opacity:0}83.046%{opacity:0}83.086%{opacity:1;transform:translate(144px,116px)}84.452%{opacity:1;transform:translate(287px,116px)}84.491%{opacity:0}100%{opacity:0}}
+.rlk .rlk-36{animation-name:rlk-36}@keyframes rlk-36{0%{opacity:0}83.046%{opacity:0}83.086%{opacity:0.5;stroke-dashoffset:60}85.025%{opacity:0.5;stroke-dashoffset:-143}85.064%{opacity:0}100%{opacity:0}}
+.rlk .rlk-37{animation-name:rlk-37}@keyframes rlk-37{0%{opacity:0}84.413%{opacity:0}84.452%{opacity:1;transform:translate(287px,116px)}86.067%{opacity:1;transform:translate(465px,116px)}86.107%{opacity:0}100%{opacity:0}}
+.rlk .rlk-38{animation-name:rlk-38}@keyframes rlk-38{0%{opacity:0}84.413%{opacity:0}84.452%{opacity:0.5;stroke-dashoffset:60}86.612%{opacity:0.5;stroke-dashoffset:-178}86.651%{opacity:0}100%{opacity:0}}
+.rlk .rlk-39{animation-name:rlk-39}@keyframes rlk-39{0%{opacity:0}86.614%{opacity:0}86.653%{opacity:1;transform:translate(465px,116px)}89.567%{opacity:1;transform:translate(144px,116px)}89.606%{opacity:0}100%{opacity:0}}
+.rlk .rlk-40{animation-name:rlk-40}@keyframes rlk-40{0%{opacity:0}86.614%{opacity:0}86.653%{opacity:0.5;stroke-dashoffset:60}90.112%{opacity:0.5;stroke-dashoffset:-321}90.151%{opacity:0}100%{opacity:0}}
+.rlk .rlk-41{animation-name:rlk-41}@keyframes rlk-41{0%{opacity:0}84.257%{opacity:0}85.037%{opacity:1}99.219%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.rlk .rlk-42{animation-name:rlk-42}@keyframes rlk-42{0%{opacity:0}85.872%{opacity:0}86.653%{opacity:1}99.219%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.rlk .rlk-43{animation-name:rlk-43}@keyframes rlk-43{0%{opacity:0}85.872%{opacity:0}86.653%{opacity:1}99.219%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.rlk .rlk-44{animation-name:rlk-44}@keyframes rlk-44{0%{opacity:0}89.372%{opacity:0}90.152%{opacity:1}99.219%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.rlk .rlk-45{animation-name:rlk-45}@keyframes rlk-45{0%{opacity:0}81.134%{opacity:0}81.914%{opacity:1}99.219%{opacity:1}100%{opacity:0}100%{opacity:0}}
+</style>
+<defs><marker id="rlk-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="rlk-head-edge" d="M0 0L10 5L0 10z"/></marker><marker id="rlk-log" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="rlk-head-log" d="M0 0L10 5L0 10z"/></marker><marker id="rlk-decision" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="rlk-head-decision" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="rlk-bg" x="0.5" y="0.5" width="759" height="289" rx="14"/>
+<rect class="rlk-frame" x="184" y="24" width="384" height="166" rx="14"/>
+<text class="rlk-title" x="200" y="46">Traefik</text>
+<rect class="rlk-frame rlk-plugin" x="200" y="56" width="352" height="118" rx="14"/>
+<text class="rlk-title rlk-plugin" x="216" y="78">This plugin: the buckets, in order</text>
+<path class="rlk-edge rlk-request" d="M144 116L216 116" marker-end="url(#rlk-edge)"/>
+<path class="rlk-edge rlk-request" d="M358 116L394 116" marker-end="url(#rlk-edge)"/>
+<path class="rlk-edge rlk-request" d="M536 116L616 116" marker-end="url(#rlk-edge)"/>
+<path class="rlk-trail rlk-info rlk-anim rlk-1" d="M144 116L287 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="rlk-trail rlk-ok rlk-anim rlk-3" d="M287 116L465 116" pathLength="178" stroke-dasharray="60 356"/>
+<path class="rlk-trail rlk-ok rlk-anim rlk-5" d="M465 116L616 116" pathLength="151" stroke-dasharray="60 302"/>
+<path class="rlk-trail rlk-info rlk-anim rlk-12" d="M144 116L287 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="rlk-trail rlk-info rlk-anim rlk-14" d="M287 116L465 116" pathLength="178" stroke-dasharray="60 356"/>
+<path class="rlk-trail rlk-log rlk-anim rlk-16" d="M465 116L144 116" pathLength="321" stroke-dasharray="60 642"/>
+<path class="rlk-trail rlk-info rlk-anim rlk-24" d="M144 116L287 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="rlk-trail rlk-info rlk-anim rlk-26" d="M287 116L465 116" pathLength="178" stroke-dasharray="60 356"/>
+<path class="rlk-trail rlk-ok rlk-anim rlk-28" d="M465 116L616 116" pathLength="151" stroke-dasharray="60 302"/>
+<path class="rlk-trail rlk-info rlk-anim rlk-36" d="M144 116L287 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="rlk-trail rlk-info rlk-anim rlk-38" d="M287 116L465 116" pathLength="178" stroke-dasharray="60 356"/>
+<path class="rlk-trail rlk-bad rlk-anim rlk-40" d="M465 116L144 116" pathLength="321" stroke-dasharray="60 642"/>
+<rect class="rlk-node" x="20" y="88" width="124" height="56" rx="10"/>
+<text class="rlk-name" x="82" y="113">Visitor</text>
+<text class="rlk-sub" x="82" y="130">browser or bot</text>
+<rect class="rlk-node" x="616" y="88" width="124" height="56" rx="10"/>
+<text class="rlk-name" x="678" y="113">Application</text>
+<text class="rlk-sub" x="678" y="130">your service</text>
+<rect class="rlk-node" x="216" y="92" width="142" height="48" rx="10"/>
+<text class="rlk-name" x="287" y="113">per-ip-soft</text>
+<text class="rlk-sub" x="287" y="130">60 a minute: captcha</text>
+<rect class="rlk-node" x="394" y="92" width="142" height="48" rx="10"/>
+<text class="rlk-name" x="465" y="113">per-ip-hard</text>
+<text class="rlk-sub" x="465" y="130">300 a minute: 429</text>
+<circle class="rlk-dot rlk-info rlk-anim rlk-0" r="6.5"/>
+<circle class="rlk-dot rlk-ok rlk-anim rlk-2" r="6.5"/>
+<circle class="rlk-dot rlk-ok rlk-anim rlk-4" r="6.5"/>
+<rect class="rlk-glow rlk-ok rlk-anim rlk-6" x="216" y="92" width="142" height="48" rx="10"/>
+<rect class="rlk-glow rlk-ok rlk-anim rlk-7" x="394" y="92" width="142" height="48" rx="10"/>
+<rect class="rlk-glow rlk-ok rlk-anim rlk-8" x="616" y="88" width="124" height="56" rx="10"/>
+<text class="rlk-caption rlk-anim rlk-10"><tspan x="380" y="245">Both buckets count every request of the client. Under 60 a minute, it reaches</tspan><tspan x="380" y="267">the application.</tspan></text>
+<circle class="rlk-dot rlk-info rlk-anim rlk-11" r="6.5"/>
+<circle class="rlk-dot rlk-info rlk-anim rlk-13" r="6.5"/>
+<circle class="rlk-dot rlk-log rlk-anim rlk-15" r="6.5"/>
+<rect class="rlk-glow rlk-log rlk-anim rlk-17" x="216" y="92" width="142" height="48" rx="10"/>
+<rect class="rlk-glow rlk-ok rlk-anim rlk-19" x="394" y="92" width="142" height="48" rx="10"/>
+<text class="rlk-caption rlk-anim rlk-22"><tspan x="380" y="245">Over 60 a minute the soft bucket asks for a captcha. The hard bucket is</tspan><tspan x="380" y="267">checked too, and it is under its limit.</tspan></text>
+<circle class="rlk-dot rlk-info rlk-anim rlk-23" r="6.5"/>
+<circle class="rlk-dot rlk-info rlk-anim rlk-25" r="6.5"/>
+<circle class="rlk-dot rlk-ok rlk-anim rlk-27" r="6.5"/>
+<rect class="rlk-glow rlk-ok rlk-anim rlk-31" x="394" y="92" width="142" height="48" rx="10"/>
+<rect class="rlk-glow rlk-ok rlk-anim rlk-32" x="616" y="88" width="124" height="56" rx="10"/>
+<text class="rlk-caption rlk-anim rlk-34"><tspan x="380" y="245">Once the client solves the captcha, the soft bucket skips it for the grace</tspan><tspan x="380" y="267">period, 24 hours by default. The hard bucket goes on counting.</tspan></text>
+<circle class="rlk-dot rlk-info rlk-anim rlk-35" r="6.5"/>
+<circle class="rlk-dot rlk-info rlk-anim rlk-37" r="6.5"/>
+<circle class="rlk-dot rlk-bad rlk-anim rlk-39" r="6.5"/>
+<rect class="rlk-glow rlk-bad rlk-anim rlk-43" x="394" y="92" width="142" height="48" rx="10"/>
+<text class="rlk-caption rlk-anim rlk-45"><tspan x="380" y="245">Over 300 a minute the answer is 429, with or without a solved captcha.</tspan></text>
+<g class="rlk-anim rlk-9"><rect class="rlk-dot rlk-ok" x="657" y="75" width="42" height="24" rx="12"/><text class="rlk-badge" x="678" y="92">200</text></g>
+<g class="rlk-anim rlk-18"><rect class="rlk-dot rlk-log" x="246" y="149" width="82" height="24" rx="12"/><text class="rlk-badge" x="287" y="166">61 of 60</text></g>
+<g class="rlk-anim rlk-20"><rect class="rlk-dot rlk-ok" x="420" y="149" width="90" height="24" rx="12"/><text class="rlk-badge" x="465" y="166">61 of 300</text></g>
+<g class="rlk-anim rlk-21"><rect class="rlk-dot rlk-log" x="45" y="75" width="74" height="24" rx="12"/><text class="rlk-badge" x="82" y="92">captcha</text></g>
+<g class="rlk-anim rlk-29"><rect class="rlk-dot rlk-info" x="250" y="149" width="74" height="24" rx="12"/><text class="rlk-badge" x="287" y="166">skipped</text></g>
+<g class="rlk-anim rlk-30"><rect class="rlk-dot rlk-ok" x="420" y="149" width="90" height="24" rx="12"/><text class="rlk-badge" x="465" y="166">62 of 300</text></g>
+<g class="rlk-anim rlk-33"><rect class="rlk-dot rlk-ok" x="657" y="75" width="42" height="24" rx="12"/><text class="rlk-badge" x="678" y="92">200</text></g>
+<g class="rlk-anim rlk-41"><rect class="rlk-dot rlk-info" x="250" y="149" width="74" height="24" rx="12"/><text class="rlk-badge" x="287" y="166">skipped</text></g>
+<g class="rlk-anim rlk-42"><rect class="rlk-dot rlk-bad" x="416" y="149" width="98" height="24" rx="12"/><text class="rlk-badge" x="465" y="166">301 of 300</text></g>
+<g class="rlk-anim rlk-44"><rect class="rlk-dot rlk-bad" x="61" y="75" width="42" height="24" rx="12"/><text class="rlk-badge" x="82" y="92">429</text></g>
+<text class="rlk-caption rlk-still"><tspan x="380" y="245">The first bucket asks for a captcha over 60 requests a minute. The second</tspan><tspan x="380" y="267">answers 429 over 300, also after a solved captcha.</tspan></text>
+</svg>

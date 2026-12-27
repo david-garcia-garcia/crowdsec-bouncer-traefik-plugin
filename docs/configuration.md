@@ -892,7 +892,7 @@ The rate-limit buckets, checked in list order. Required when `rateLimitEnabled` 
 
 `string` · default `slidingWindow`
 
-How every bucket of the policy counts: `slidingWindow` (`requests` per rolling `window`; a request over the limit still counts) or `tokenBucket` (refill `requests` per `window`, up to `burst` at once; a request over the limit takes no token). Changing it starts every bucket from zero. Read only on the middleware with `rateLimitEnabled`. See [Limit how often a client calls a route](rate-limit.md).
+How every bucket of the policy counts: [`slidingWindow`](rate-limit.md#sliding-window) (`requests` per `window`, where the previous window still weighs; a request over the limit still counts) or [`tokenBucket`](rate-limit.md#token-bucket) (refill `requests` per `window`, up to `burst` at once; a request over the limit takes no token). Changing it starts every bucket from zero. Read only on the middleware with `rateLimitEnabled`. See [Choose an algorithm](rate-limit.md#choose-an-algorithm).
 
 #### `rateLimitFailureAction`
 
@@ -904,7 +904,7 @@ What to do when the rate-limit Redis cannot answer: `passthrough`, `ban`, or `ca
 
 `string` · default `passthrough`
 
-What to do while the backoff gate skips the rate-limit Redis: `passthrough`, `ban`, or `captcha`, with the same rules as `rateLimitFailureAction`. The verdict header is `a=ban,r=ratelimit-backoff` or `a=captcha,r=ratelimit-backoff`, and the drop counts under `plugin:ratelimit_failure`. Read only on the middleware with `rateLimitEnabled`. Never applies with the buffered sliding window, which has no gate; `ban` or `captcha` there logs the same load WARN as `rateLimitFailureAction`. With a gate, a backoff action laxer than `rateLimitFailureAction` (for example `passthrough` with a failure action `ban`) logs WARN `crowdsec bouncer backoff action laxer than failure action` once at load, and a stricter one WARN `crowdsec bouncer backoff action stricter than failure action`. See [Rate limit › When Redis is down](rate-limit.md).
+What to do while the backoff gate skips the rate-limit Redis: `passthrough`, `ban`, or `captcha`, with the same rules as `rateLimitFailureAction`. The verdict header is `a=ban,r=ratelimit-backoff` or `a=captcha,r=ratelimit-backoff`, and the drop counts under `plugin:ratelimit_failure`. Read only on the middleware with `rateLimitEnabled`. Never applies with the buffered sliding window, which has no gate; `ban` or `captcha` there logs the same load WARN as `rateLimitFailureAction`. With a gate, a backoff action laxer than `rateLimitFailureAction` (for example `passthrough` with a failure action `ban`) logs WARN `crowdsec bouncer backoff action laxer than failure action` once at load, and a stricter one WARN `crowdsec bouncer backoff action stricter than failure action`. See [Rate limit › When Redis is down](rate-limit.md#when-redis-is-down).
 
 #### `rateLimitUnhealthyBackOffPeriodSecs`
 

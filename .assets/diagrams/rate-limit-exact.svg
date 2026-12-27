@@ -1,0 +1,166 @@
+<svg class="rle" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 372" width="760" height="372" role="img" aria-labelledby="rle-t rle-d" data-scenes="[{&quot;label&quot;:&quot;Ask, then answer&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;Every request is counted in Redis before the answer. All the replicas use the same count, so the limit is the same through any of them.&quot;},{&quot;label&quot;:&quot;Redis down&quot;,&quot;at&quot;:7.93,&quot;caption&quot;:&quot;A request waits for Redis 250 ms at most. Then it gets rateLimitFailureAction, which by default lets it through without a limit.&quot;},{&quot;label&quot;:&quot;Backoff&quot;,&quot;at&quot;:15.52,&quot;caption&quot;:&quot;After 5 failures in a row the replica skips Redis for 10 seconds. Requests get rateLimitBackOffAction at once: by default they pass.&quot;},{&quot;label&quot;:&quot;Redis is back&quot;,&quot;at&quot;:23.31,&quot;caption&quot;:&quot;After those 10 seconds one request tries Redis. If it answers, every request is counted again.&quot;}]">
+<title id="rle-t">A count that asks Redis before every answer</title>
+<desc id="rle-d">Every request is counted in Redis before the answer. All the replicas use the same count, so the limit is the same through any of them. A request waits for Redis 250 ms at most. Then it gets rateLimitFailureAction, which by default lets it through without a limit. After 5 failures in a row the replica skips Redis for 10 seconds. Requests get rateLimitBackOffAction at once: by default they pass. After those 10 seconds one request tries Redis. If it answers, every request is counted again.</desc>
+<style>
+.rle{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+@media (prefers-color-scheme:dark){.rle{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}}
+[data-md-color-scheme=default] .rle{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5}
+[data-md-color-scheme=slate] .rle{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}
+.rle-bg{fill:var(--a-bg);stroke:var(--a-border)}
+.rle-frame{fill:var(--a-frame);stroke:var(--a-border);stroke-width:1.5}
+.rle-frame.rle-plugin{fill:var(--a-plugin);stroke:var(--a-main);stroke-width:2}
+.rle-title{fill:var(--a-muted);font-size:13px;font-weight:600}.rle-title.rle-plugin{fill:var(--a-main)}
+.rle-node{fill:var(--a-node);stroke:var(--a-edge);stroke-width:1.5}
+.rle-node.rle-log{fill:var(--a-log-bg);stroke:var(--a-log);stroke-width:2}
+.rle-name{fill:var(--a-text);font-size:14.5px;font-weight:600;text-anchor:middle}
+.rle-sub{fill:var(--a-muted);font-size:12px;text-anchor:middle}
+.rle-edge{fill:none;stroke:var(--a-edge);stroke-width:1.8}
+.rle-edge.rle-call{stroke-dasharray:5 4}
+.rle-edge.rle-log{stroke:var(--a-log);stroke-width:2.4;stroke-dasharray:1 6;stroke-linecap:round}
+.rle-edge.rle-decision{stroke:var(--a-bad);stroke-width:2}
+.rle-label{fill:var(--a-muted);font-size:12.5px}
+.rle-label.rle-log{fill:var(--a-log);font-weight:600}.rle-label.rle-decision{fill:var(--a-bad);font-weight:600}
+.rle-head-edge{fill:var(--a-edge)}.rle-head-log{fill:var(--a-log)}.rle-head-decision{fill:var(--a-bad)}
+.rle-slot{fill:var(--a-node);stroke:var(--a-bad);stroke-width:1.2}
+.rle-badge{fill:var(--a-on);font-size:13px;font-weight:700;text-anchor:middle}
+.rle-caption{fill:var(--a-text);font-size:17px;font-weight:600;text-anchor:middle}
+.rle-glow{fill-opacity:.13;stroke-width:3}.rle-trail{fill:none;stroke-width:6;stroke-linecap:round}
+.rle-glow.rle-ok,.rle-dot.rle-ok{fill:var(--a-ok)}.rle-glow.rle-ok,.rle-trail.rle-ok{stroke:var(--a-ok)}
+.rle-glow.rle-bad,.rle-dot.rle-bad{fill:var(--a-bad)}.rle-glow.rle-bad,.rle-trail.rle-bad{stroke:var(--a-bad)}
+.rle-glow.rle-log,.rle-dot.rle-log{fill:var(--a-log)}.rle-glow.rle-log,.rle-trail.rle-log{stroke:var(--a-log)}
+.rle-glow.rle-info,.rle-dot.rle-info{fill:var(--a-info)}.rle-glow.rle-info,.rle-trail.rle-info{stroke:var(--a-info)}
+.rle-anim{opacity:0;animation:29.29s linear infinite}.rle-still{opacity:0}
+@media (prefers-reduced-motion:reduce){.rle .rle-anim{animation:none}.rle-still{opacity:1}}
+.rle .rle-0{animation-name:rle-0}@keyframes rle-0{0%{opacity:0}1.673%{opacity:0}1.707%{opacity:1;transform:translate(144px,146px)}2.038%{transform:translate(180px,146px)}2.571%{transform:translate(180px,88px)}2.902%{opacity:1;transform:translate(216px,88px)}2.937%{opacity:0}100%{opacity:0}}
+.rle .rle-1{animation-name:rle-1}@keyframes rle-1{0%{opacity:0}1.673%{opacity:0}1.707%{opacity:0.5;stroke-dashoffset:60}3.454%{opacity:0.5;stroke-dashoffset:-130}3.488%{opacity:0}100%{opacity:0}}
+.rle .rle-2{animation-name:rle-2}@keyframes rle-2{0%{opacity:0}2.868%{opacity:0}2.902%{opacity:1;transform:translate(340px,88px)}5.539%{transform:translate(672px,88px)}5.872%{opacity:1;transform:translate(672px,130px)}5.907%{opacity:0}100%{opacity:0}}
+.rle .rle-3{animation-name:rle-3}@keyframes rle-3{0%{opacity:0}2.868%{opacity:0}2.902%{opacity:0.5;stroke-dashoffset:60}6.349%{opacity:0.5;stroke-dashoffset:-374}6.383%{opacity:0}100%{opacity:0}}
+.rle .rle-4{animation-name:rle-4}@keyframes rle-4{0%{opacity:0}6.18%{opacity:0}6.214%{opacity:1;transform:translate(672px,130px)}6.547%{transform:translate(672px,88px)}9.184%{opacity:1;transform:translate(340px,88px)}9.218%{opacity:0}100%{opacity:0}}
+.rle .rle-5{animation-name:rle-5}@keyframes rle-5{0%{opacity:0}6.18%{opacity:0}6.214%{opacity:0.5;stroke-dashoffset:60}9.66%{opacity:0.5;stroke-dashoffset:-374}9.694%{opacity:0}100%{opacity:0}}
+.rle .rle-6{animation-name:rle-6}@keyframes rle-6{0%{opacity:0}9.15%{opacity:0}9.184%{opacity:1;transform:translate(216px,88px)}9.515%{transform:translate(180px,88px)}10.048%{transform:translate(180px,146px)}10.379%{opacity:1;transform:translate(144px,146px)}10.413%{opacity:0}100%{opacity:0}}
+.rle .rle-7{animation-name:rle-7}@keyframes rle-7{0%{opacity:0}9.15%{opacity:0}9.184%{opacity:0.5;stroke-dashoffset:60}10.93%{opacity:0.5;stroke-dashoffset:-130}10.965%{opacity:0}100%{opacity:0}}
+.rle .rle-8{animation-name:rle-8}@keyframes rle-8{0%{opacity:0}11.711%{opacity:0}11.745%{opacity:1;transform:translate(144px,170px)}12.076%{transform:translate(180px,170px)}12.609%{transform:translate(180px,228px)}12.94%{opacity:1;transform:translate(216px,228px)}12.974%{opacity:0}100%{opacity:0}}
+.rle .rle-9{animation-name:rle-9}@keyframes rle-9{0%{opacity:0}11.711%{opacity:0}11.745%{opacity:0.5;stroke-dashoffset:60}13.491%{opacity:0.5;stroke-dashoffset:-130}13.526%{opacity:0}100%{opacity:0}}
+.rle .rle-10{animation-name:rle-10}@keyframes rle-10{0%{opacity:0}12.906%{opacity:0}12.94%{opacity:1;transform:translate(340px,228px)}15.576%{transform:translate(672px,228px)}15.91%{opacity:1;transform:translate(672px,186px)}15.944%{opacity:0}100%{opacity:0}}
+.rle .rle-11{animation-name:rle-11}@keyframes rle-11{0%{opacity:0}12.906%{opacity:0}12.94%{opacity:0.5;stroke-dashoffset:60}16.386%{opacity:0.5;stroke-dashoffset:-374}16.42%{opacity:0}100%{opacity:0}}
+.rle .rle-12{animation-name:rle-12}@keyframes rle-12{0%{opacity:0}16.217%{opacity:0}16.251%{opacity:1;transform:translate(672px,186px)}16.585%{transform:translate(672px,228px)}19.221%{opacity:1;transform:translate(340px,228px)}19.255%{opacity:0}100%{opacity:0}}
+.rle .rle-13{animation-name:rle-13}@keyframes rle-13{0%{opacity:0}16.217%{opacity:0}16.251%{opacity:0.5;stroke-dashoffset:60}19.698%{opacity:0.5;stroke-dashoffset:-374}19.732%{opacity:0}100%{opacity:0}}
+.rle .rle-14{animation-name:rle-14}@keyframes rle-14{0%{opacity:0}19.187%{opacity:0}19.221%{opacity:1;transform:translate(216px,228px)}19.552%{transform:translate(180px,228px)}20.085%{transform:translate(180px,170px)}20.416%{opacity:1;transform:translate(144px,170px)}20.45%{opacity:0}100%{opacity:0}}
+.rle .rle-15{animation-name:rle-15}@keyframes rle-15{0%{opacity:0}19.187%{opacity:0}19.221%{opacity:0.5;stroke-dashoffset:60}20.968%{opacity:0.5;stroke-dashoffset:-130}21.002%{opacity:0}100%{opacity:0}}
+.rle .rle-16{animation-name:rle-16}@keyframes rle-16{0%{opacity:0}5.702%{opacity:0}6.385%{opacity:1}15.739%{opacity:1}16.422%{opacity:0}100%{opacity:0}}
+.rle .rle-17{animation-name:rle-17}@keyframes rle-17{0%{opacity:0}9.013%{opacity:0}9.696%{opacity:1}26.39%{opacity:1}27.073%{opacity:0}100%{opacity:0}}
+.rle .rle-18{animation-name:rle-18}@keyframes rle-18{0%{opacity:0}10.208%{opacity:0}10.891%{opacity:1}20.246%{opacity:1}20.929%{opacity:0}100%{opacity:0}}
+.rle .rle-19{animation-name:rle-19}@keyframes rle-19{0%{opacity:0}15.739%{opacity:0}16.422%{opacity:1}26.39%{opacity:1}27.073%{opacity:0}100%{opacity:0}}
+.rle .rle-20{animation-name:rle-20}@keyframes rle-20{0%{opacity:0}19.05%{opacity:0}19.733%{opacity:1}26.39%{opacity:1}27.073%{opacity:0}100%{opacity:0}}
+.rle .rle-21{animation-name:rle-21}@keyframes rle-21{0%{opacity:0}20.246%{opacity:0}20.929%{opacity:1}26.39%{opacity:1}27.073%{opacity:0}100%{opacity:0}}
+.rle .rle-22{animation-name:rle-22}@keyframes rle-22{0%{opacity:0}0.683%{opacity:1}26.39%{opacity:1}27.073%{opacity:0}100%{opacity:0}}
+.rle .rle-23{animation-name:rle-23}@keyframes rle-23{0%{opacity:0}28.746%{opacity:0}28.78%{opacity:1;transform:translate(144px,146px)}29.111%{transform:translate(180px,146px)}29.645%{transform:translate(180px,88px)}29.976%{opacity:1;transform:translate(216px,88px)}30.01%{opacity:0}100%{opacity:0}}
+.rle .rle-24{animation-name:rle-24}@keyframes rle-24{0%{opacity:0}28.746%{opacity:0}28.78%{opacity:0.5;stroke-dashoffset:60}30.527%{opacity:0.5;stroke-dashoffset:-130}30.561%{opacity:0}100%{opacity:0}}
+.rle .rle-25{animation-name:rle-25}@keyframes rle-25{0%{opacity:0}29.941%{opacity:0}29.976%{opacity:1;transform:translate(340px,88px)}32.612%{transform:translate(672px,88px)}32.946%{opacity:1;transform:translate(672px,130px)}32.98%{opacity:0}100%{opacity:0}}
+.rle .rle-26{animation-name:rle-26}@keyframes rle-26{0%{opacity:0}29.941%{opacity:0}29.976%{opacity:0.5;stroke-dashoffset:60}33.422%{opacity:0.5;stroke-dashoffset:-374}33.456%{opacity:0}100%{opacity:0}}
+.rle .rle-27{animation-name:rle-27}@keyframes rle-27{0%{opacity:0}37.009%{opacity:0}37.043%{opacity:1;transform:translate(216px,88px)}37.374%{transform:translate(180px,88px)}37.907%{transform:translate(180px,146px)}38.238%{opacity:1;transform:translate(144px,146px)}38.272%{opacity:0}100%{opacity:0}}
+.rle .rle-28{animation-name:rle-28}@keyframes rle-28{0%{opacity:0}37.009%{opacity:0}37.043%{opacity:0.5;stroke-dashoffset:60}38.79%{opacity:0.5;stroke-dashoffset:-130}38.824%{opacity:0}100%{opacity:0}}
+.rle .rle-29{animation-name:rle-29}@keyframes rle-29{0%{opacity:0}32.775%{opacity:0}33.458%{opacity:1}52.325%{opacity:1}53.008%{opacity:0}100%{opacity:0}}
+.rle .rle-30{animation-name:rle-30}@keyframes rle-30{0%{opacity:0}32.775%{opacity:0}33.458%{opacity:1}52.325%{opacity:1}53.008%{opacity:0}100%{opacity:0}}
+.rle .rle-31{animation-name:rle-31}@keyframes rle-31{0%{opacity:0}35.507%{opacity:0}36.189%{opacity:1}52.325%{opacity:1}53.008%{opacity:0}100%{opacity:0}}
+.rle .rle-32{animation-name:rle-32}@keyframes rle-32{0%{opacity:0}38.067%{opacity:0}38.75%{opacity:1}52.325%{opacity:1}53.008%{opacity:0}100%{opacity:0}}
+.rle .rle-33{animation-name:rle-33}@keyframes rle-33{0%{opacity:0}27.073%{opacity:0}27.756%{opacity:1}52.325%{opacity:1}53.008%{opacity:0}100%{opacity:0}}
+.rle .rle-34{animation-name:rle-34}@keyframes rle-34{0%{opacity:0}54.681%{opacity:0}54.715%{opacity:1;transform:translate(144px,146px)}55.046%{transform:translate(180px,146px)}55.58%{transform:translate(180px,88px)}55.911%{opacity:1;transform:translate(216px,88px)}55.945%{opacity:0}100%{opacity:0}}
+.rle .rle-35{animation-name:rle-35}@keyframes rle-35{0%{opacity:0}54.681%{opacity:0}54.715%{opacity:0.5;stroke-dashoffset:60}56.462%{opacity:0.5;stroke-dashoffset:-130}56.496%{opacity:0}100%{opacity:0}}
+.rle .rle-36{animation-name:rle-36}@keyframes rle-36{0%{opacity:0}57.242%{opacity:0}57.276%{opacity:1;transform:translate(216px,88px)}57.607%{transform:translate(180px,88px)}58.141%{transform:translate(180px,146px)}58.472%{opacity:1;transform:translate(144px,146px)}58.506%{opacity:0}100%{opacity:0}}
+.rle .rle-37{animation-name:rle-37}@keyframes rle-37{0%{opacity:0}57.242%{opacity:0}57.276%{opacity:0.5;stroke-dashoffset:60}59.023%{opacity:0.5;stroke-dashoffset:-130}59.057%{opacity:0}100%{opacity:0}}
+.rle .rle-38{animation-name:rle-38}@keyframes rle-38{0%{opacity:0}54.545%{opacity:0}55.228%{opacity:1}78.911%{opacity:1}79.593%{opacity:0}100%{opacity:0}}
+.rle .rle-39{animation-name:rle-39}@keyframes rle-39{0%{opacity:0}55.74%{opacity:0}56.423%{opacity:1}78.911%{opacity:1}79.593%{opacity:0}100%{opacity:0}}
+.rle .rle-40{animation-name:rle-40}@keyframes rle-40{0%{opacity:0}58.301%{opacity:0}58.984%{opacity:1}78.911%{opacity:1}79.593%{opacity:0}100%{opacity:0}}
+.rle .rle-41{animation-name:rle-41}@keyframes rle-41{0%{opacity:0}53.008%{opacity:0}53.691%{opacity:1}78.911%{opacity:1}79.593%{opacity:0}100%{opacity:0}}
+.rle .rle-42{animation-name:rle-42}@keyframes rle-42{0%{opacity:0}81.267%{opacity:0}81.301%{opacity:1;transform:translate(144px,146px)}81.632%{transform:translate(180px,146px)}82.165%{transform:translate(180px,88px)}82.496%{opacity:1;transform:translate(216px,88px)}82.53%{opacity:0}100%{opacity:0}}
+.rle .rle-43{animation-name:rle-43}@keyframes rle-43{0%{opacity:0}81.267%{opacity:0}81.301%{opacity:0.5;stroke-dashoffset:60}83.048%{opacity:0.5;stroke-dashoffset:-130}83.082%{opacity:0}100%{opacity:0}}
+.rle .rle-44{animation-name:rle-44}@keyframes rle-44{0%{opacity:0}82.462%{opacity:0}82.496%{opacity:1;transform:translate(340px,88px)}85.132%{transform:translate(672px,88px)}85.466%{opacity:1;transform:translate(672px,130px)}85.5%{opacity:0}100%{opacity:0}}
+.rle .rle-45{animation-name:rle-45}@keyframes rle-45{0%{opacity:0}82.462%{opacity:0}82.496%{opacity:0.5;stroke-dashoffset:60}85.942%{opacity:0.5;stroke-dashoffset:-374}85.976%{opacity:0}100%{opacity:0}}
+.rle .rle-46{animation-name:rle-46}@keyframes rle-46{0%{opacity:0}85.773%{opacity:0}85.807%{opacity:1;transform:translate(672px,130px)}86.141%{transform:translate(672px,88px)}88.777%{opacity:1;transform:translate(340px,88px)}88.811%{opacity:0}100%{opacity:0}}
+.rle .rle-47{animation-name:rle-47}@keyframes rle-47{0%{opacity:0}85.773%{opacity:0}85.807%{opacity:0.5;stroke-dashoffset:60}89.254%{opacity:0.5;stroke-dashoffset:-374}89.288%{opacity:0}100%{opacity:0}}
+.rle .rle-48{animation-name:rle-48}@keyframes rle-48{0%{opacity:0}88.743%{opacity:0}88.777%{opacity:1;transform:translate(216px,88px)}89.108%{transform:translate(180px,88px)}89.641%{transform:translate(180px,146px)}89.972%{opacity:1;transform:translate(144px,146px)}90.007%{opacity:0}100%{opacity:0}}
+.rle .rle-49{animation-name:rle-49}@keyframes rle-49{0%{opacity:0}88.743%{opacity:0}88.777%{opacity:0.5;stroke-dashoffset:60}90.524%{opacity:0.5;stroke-dashoffset:-130}90.558%{opacity:0}100%{opacity:0}}
+.rle .rle-50{animation-name:rle-50}@keyframes rle-50{0%{opacity:0}85.295%{opacity:0}85.978%{opacity:1}99.317%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.rle .rle-51{animation-name:rle-51}@keyframes rle-51{0%{opacity:0}88.607%{opacity:0}89.289%{opacity:1}99.317%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.rle .rle-52{animation-name:rle-52}@keyframes rle-52{0%{opacity:0}89.802%{opacity:0}90.485%{opacity:1}99.317%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.rle .rle-53{animation-name:rle-53}@keyframes rle-53{0%{opacity:0}79.593%{opacity:0}80.276%{opacity:1}99.317%{opacity:1}100%{opacity:0}100%{opacity:0}}
+</style>
+<defs><marker id="rle-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="rle-head-edge" d="M0 0L10 5L0 10z"/></marker><marker id="rle-log" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="rle-head-log" d="M0 0L10 5L0 10z"/></marker><marker id="rle-decision" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="rle-head-decision" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="rle-bg" x="0.5" y="0.5" width="759" height="371" rx="14"/>
+<rect class="rle-frame" x="196" y="20" width="332" height="112" rx="14"/>
+<text class="rle-title" x="212" y="42">Traefik replica A</text>
+<rect class="rle-frame" x="196" y="160" width="332" height="112" rx="14"/>
+<text class="rle-title" x="212" y="182">Traefik replica B</text>
+<path class="rle-edge rle-request" d="M144 146L168 146Q180 146 180 134L180 100Q180 88 192 88L216 88" marker-start="url(#rle-edge)" marker-end="url(#rle-edge)"/>
+<path class="rle-edge rle-request" d="M144 170L168 170Q180 170 180 182L180 216Q180 228 192 228L216 228" marker-start="url(#rle-edge)" marker-end="url(#rle-edge)"/>
+<path class="rle-edge rle-call" d="M340 88L660 88Q672 88 672 100L672 130" marker-start="url(#rle-edge)" marker-end="url(#rle-edge)"/>
+<path class="rle-edge rle-call" d="M340 228L660 228Q672 228 672 216L672 186" marker-start="url(#rle-edge)" marker-end="url(#rle-edge)"/>
+<path class="rle-trail rle-info rle-anim rle-1" d="M144 146L168 146Q180 146 180 134L180 100Q180 88 192 88L216 88" pathLength="130" stroke-dasharray="60 260"/>
+<path class="rle-trail rle-info rle-anim rle-3" d="M340 88L660 88Q672 88 672 100L672 130" pathLength="374" stroke-dasharray="60 748"/>
+<path class="rle-trail rle-ok rle-anim rle-5" d="M672 130L672 100Q672 88 660 88L340 88" pathLength="374" stroke-dasharray="60 748"/>
+<path class="rle-trail rle-ok rle-anim rle-7" d="M216 88L192 88Q180 88 180 100L180 134Q180 146 168 146L144 146" pathLength="130" stroke-dasharray="60 260"/>
+<path class="rle-trail rle-info rle-anim rle-9" d="M144 170L168 170Q180 170 180 182L180 216Q180 228 192 228L216 228" pathLength="130" stroke-dasharray="60 260"/>
+<path class="rle-trail rle-info rle-anim rle-11" d="M340 228L660 228Q672 228 672 216L672 186" pathLength="374" stroke-dasharray="60 748"/>
+<path class="rle-trail rle-bad rle-anim rle-13" d="M672 186L672 216Q672 228 660 228L340 228" pathLength="374" stroke-dasharray="60 748"/>
+<path class="rle-trail rle-bad rle-anim rle-15" d="M216 228L192 228Q180 228 180 216L180 182Q180 170 168 170L144 170" pathLength="130" stroke-dasharray="60 260"/>
+<path class="rle-trail rle-info rle-anim rle-24" d="M144 146L168 146Q180 146 180 134L180 100Q180 88 192 88L216 88" pathLength="130" stroke-dasharray="60 260"/>
+<path class="rle-trail rle-info rle-anim rle-26" d="M340 88L660 88Q672 88 672 100L672 130" pathLength="374" stroke-dasharray="60 748"/>
+<path class="rle-trail rle-log rle-anim rle-28" d="M216 88L192 88Q180 88 180 100L180 134Q180 146 168 146L144 146" pathLength="130" stroke-dasharray="60 260"/>
+<path class="rle-trail rle-info rle-anim rle-35" d="M144 146L168 146Q180 146 180 134L180 100Q180 88 192 88L216 88" pathLength="130" stroke-dasharray="60 260"/>
+<path class="rle-trail rle-log rle-anim rle-37" d="M216 88L192 88Q180 88 180 100L180 134Q180 146 168 146L144 146" pathLength="130" stroke-dasharray="60 260"/>
+<path class="rle-trail rle-info rle-anim rle-43" d="M144 146L168 146Q180 146 180 134L180 100Q180 88 192 88L216 88" pathLength="130" stroke-dasharray="60 260"/>
+<path class="rle-trail rle-info rle-anim rle-45" d="M340 88L660 88Q672 88 672 100L672 130" pathLength="374" stroke-dasharray="60 748"/>
+<path class="rle-trail rle-ok rle-anim rle-47" d="M672 130L672 100Q672 88 660 88L340 88" pathLength="374" stroke-dasharray="60 748"/>
+<path class="rle-trail rle-ok rle-anim rle-49" d="M216 88L192 88Q180 88 180 100L180 134Q180 146 168 146L144 146" pathLength="130" stroke-dasharray="60 260"/>
+<rect class="rle-node" x="20" y="130" width="124" height="56" rx="10"/>
+<text class="rle-name" x="82" y="155">One client</text>
+<text class="rle-sub" x="82" y="172">through a balancer</text>
+<rect class="rle-node" x="610" y="130" width="124" height="56" rx="10"/>
+<text class="rle-name" x="672" y="155">Redis</text>
+<text class="rle-sub" x="672" y="172">shared count</text>
+<rect class="rle-node" x="216" y="62" width="124" height="52" rx="10"/>
+<text class="rle-name" x="278" y="85">Rate limit</text>
+<text class="rle-sub" x="278" y="102">answers</text>
+<rect class="rle-node" x="216" y="202" width="124" height="52" rx="10"/>
+<text class="rle-name" x="278" y="225">Rate limit</text>
+<text class="rle-sub" x="278" y="242">answers</text>
+<circle class="rle-dot rle-info rle-anim rle-0" r="6.5"/>
+<circle class="rle-dot rle-info rle-anim rle-2" r="6.5"/>
+<circle class="rle-dot rle-ok rle-anim rle-4" r="6.5"/>
+<circle class="rle-dot rle-ok rle-anim rle-6" r="6.5"/>
+<circle class="rle-dot rle-info rle-anim rle-8" r="6.5"/>
+<circle class="rle-dot rle-info rle-anim rle-10" r="6.5"/>
+<circle class="rle-dot rle-bad rle-anim rle-12" r="6.5"/>
+<circle class="rle-dot rle-bad rle-anim rle-14" r="6.5"/>
+<rect class="rle-glow rle-ok rle-anim rle-16" x="610" y="130" width="124" height="56" rx="10"/>
+<rect class="rle-glow rle-ok rle-anim rle-17" x="216" y="62" width="124" height="52" rx="10"/>
+<rect class="rle-glow rle-bad rle-anim rle-19" x="610" y="130" width="124" height="56" rx="10"/>
+<rect class="rle-glow rle-bad rle-anim rle-20" x="216" y="202" width="124" height="52" rx="10"/>
+<text class="rle-caption rle-anim rle-22"><tspan x="380" y="327">Every request is counted in Redis before the answer. All the replicas use the</tspan><tspan x="380" y="349">same count, so the limit is the same through any of them.</tspan></text>
+<circle class="rle-dot rle-info rle-anim rle-23" r="6.5"/>
+<circle class="rle-dot rle-info rle-anim rle-25" r="6.5"/>
+<circle class="rle-dot rle-log rle-anim rle-27" r="6.5"/>
+<rect class="rle-glow rle-bad rle-anim rle-29" x="610" y="130" width="124" height="56" rx="10"/>
+<text class="rle-caption rle-anim rle-33"><tspan x="380" y="327">A request waits for Redis 250 ms at most. Then it gets rateLimitFailureAction,</tspan><tspan x="380" y="349">which by default lets it through without a limit.</tspan></text>
+<circle class="rle-dot rle-info rle-anim rle-34" r="6.5"/>
+<circle class="rle-dot rle-log rle-anim rle-36" r="6.5"/>
+<text class="rle-caption rle-anim rle-41"><tspan x="380" y="327">After 5 failures in a row the replica skips Redis for 10 seconds. Requests get</tspan><tspan x="380" y="349">rateLimitBackOffAction at once: by default they pass.</tspan></text>
+<circle class="rle-dot rle-info rle-anim rle-42" r="6.5"/>
+<circle class="rle-dot rle-info rle-anim rle-44" r="6.5"/>
+<circle class="rle-dot rle-ok rle-anim rle-46" r="6.5"/>
+<circle class="rle-dot rle-ok rle-anim rle-48" r="6.5"/>
+<rect class="rle-glow rle-ok rle-anim rle-50" x="610" y="130" width="124" height="56" rx="10"/>
+<rect class="rle-glow rle-ok rle-anim rle-51" x="216" y="62" width="124" height="52" rx="10"/>
+<text class="rle-caption rle-anim rle-53"><tspan x="380" y="327">After those 10 seconds one request tries Redis. If it answers, every request</tspan><tspan x="380" y="349">is counted again.</tspan></text>
+<g class="rle-anim rle-18"><rect class="rle-dot rle-ok" x="61" y="117" width="42" height="24" rx="12"/><text class="rle-badge" x="82" y="134">200</text></g>
+<g class="rle-anim rle-21"><rect class="rle-dot rle-bad" x="61" y="117" width="42" height="24" rx="12"/><text class="rle-badge" x="82" y="134">429</text></g>
+<g class="rle-anim rle-30"><rect class="rle-dot rle-bad" x="647" y="117" width="50" height="24" rx="12"/><text class="rle-badge" x="672" y="134">down</text></g>
+<g class="rle-anim rle-31"><rect class="rle-dot rle-log" x="213" y="49" width="130" height="24" rx="12"/><text class="rle-badge" x="278" y="66">failure action</text></g>
+<g class="rle-anim rle-32"><rect class="rle-dot rle-log" x="49" y="117" width="66" height="24" rx="12"/><text class="rle-badge" x="82" y="134">passes</text></g>
+<g class="rle-anim rle-38"><rect class="rle-dot rle-bad" x="647" y="117" width="50" height="24" rx="12"/><text class="rle-badge" x="672" y="134">down</text></g>
+<g class="rle-anim rle-39"><rect class="rle-dot rle-log" x="213" y="49" width="130" height="24" rx="12"/><text class="rle-badge" x="278" y="66">backoff action</text></g>
+<g class="rle-anim rle-40"><rect class="rle-dot rle-log" x="49" y="117" width="66" height="24" rx="12"/><text class="rle-badge" x="82" y="134">passes</text></g>
+<g class="rle-anim rle-52"><rect class="rle-dot rle-ok" x="61" y="117" width="42" height="24" rx="12"/><text class="rle-badge" x="82" y="134">200</text></g>
+<text class="rle-caption rle-still"><tspan x="380" y="327">Every request is counted in Redis before the answer, so all the replicas share</tspan><tspan x="380" y="349">one exact count.</tspan></text>
+</svg>
