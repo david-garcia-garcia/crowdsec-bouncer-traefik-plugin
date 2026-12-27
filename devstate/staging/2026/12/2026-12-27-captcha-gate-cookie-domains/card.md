@@ -30,7 +30,7 @@ Priority: P2 — visitors solve one captcha per subdomain and calls between subd
 In progress. 0 items remain.
 
 Priority: P2 — visitors solve one captcha per subdomain and calls between subdomains fail; `bypassCaptcha` rules are a partial workaround
-Reviewed head: dc12645a
+Reviewed head: 90e15fbf
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -53,9 +53,14 @@ Owner decision: Required. See Explore Decisions.
 
 ## Specs
 Worktree:
-- [core_plugin_middleware_captcha-gate](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/openspec/changes/share-captcha-across-subdomains/proposal.md) — modified
-- [core_plugin_middleware_config-validation](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/openspec/changes/share-captcha-across-subdomains/proposal.md) — modified
-- [core_plugin_middleware_instance-slots](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/openspec/changes/share-captcha-across-subdomains/proposal.md) — modified
+- [core_plugin_middleware_captcha-gate](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/openspec/changes/archive/2026-12-27-share-captcha-across-subdomains/proposal.md) — modified
+- [core_plugin_middleware_config-validation](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/openspec/changes/archive/2026-12-27-share-captcha-across-subdomains/proposal.md) — modified
+- [core_plugin_middleware_instance-slots](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/openspec/changes/archive/2026-12-27-share-captcha-across-subdomains/proposal.md) — modified
+
+Completed:
+- [core_plugin_middleware_captcha-gate](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/openspec/specs/core_plugin_middleware_captcha-gate/spec.md) — modified
+- [core_plugin_middleware_config-validation](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/openspec/specs/core_plugin_middleware_config-validation/spec.md) — modified
+- [core_plugin_middleware_instance-slots](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/openspec/specs/core_plugin_middleware_instance-slots/spec.md) — modified
 
 
 ## Deviations from the ask
@@ -96,9 +101,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | 0 added / 3 modified | Same list as ## Specs |
+| Specs in this PR | 0 added / 6 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | dc12645afd1b6550c862b6508443ee54d8fcc4d8 | Card must match the branch you measured |
+| Reviewed head | 90e15fbfd4b327b114d13a737deff5a20df22caf | Card must match the branch you measured |
 
 ### Stored data model
 None.
