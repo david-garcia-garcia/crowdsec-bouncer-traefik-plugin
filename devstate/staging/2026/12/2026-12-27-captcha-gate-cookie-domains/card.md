@@ -27,17 +27,17 @@ Priority: P2 — visitors solve one captcha per subdomain and calls between subd
 **End users.** With the list set, one solved captcha counts on all the subdomains of a listed domain; with or without it, an old invalid cookie does not hide a valid one.
 
 ## Merge readiness
-In progress. 0 items remain.
+Ready for review. 0 items remain.
 
 Priority: P2 — visitors solve one captcha per subdomain and calls between subdomains fail; `bypassCaptcha` rules are a partial workaround
-Reviewed head: 90e15fbf
+Reviewed head: e210821c
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
-| Overall readiness | 1/6 | Not ready |
-| CI proof | 1/6 | not seen |
+| Overall readiness | 6/6 | Ready |
+| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/52099365066 |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -47,7 +47,7 @@ Owner decision: Required. See Explore Decisions.
 | Branch | 2026-12-27-captcha-gate-cookie-domains pushed | `git` |
 | OpenSpec | share-captcha-across-subdomains | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/306 | pr-host |
-| CI | not seen | caller omitted CI snapshot |
+| CI | build 52099365066 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/52099365066 | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/52099365066 |
 | Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
@@ -70,7 +70,7 @@ None.
 None.
 
 ## How this fits together
-Ticket 2026-12-27-captcha-gate-cookie-domains on branch 2026-12-27-captcha-gate-cookie-domains targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/306; CI not seen.
+Ticket 2026-12-27-captcha-gate-cookie-domains on branch 2026-12-27-captcha-gate-cookie-domains targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/306; CI build 52099365066 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/52099365066.
 
 ## Explore Decisions
 | Question | Rank | Decision | By |
@@ -86,14 +86,14 @@ Ticket 2026-12-27-captcha-gate-cookie-domains on branch 2026-12-27-captcha-gate-
 None.
 
 ## Axis review
-[Standards](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/devstate/staging/2026/12/2026-12-27-captcha-gate-cookie-domains/codereview_standards.md) — 3 total, 0 pending, 2 completed, 1 skipped
-[Nitpicks](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/devstate/staging/2026/12/2026-12-27-captcha-gate-cookie-domains/codereview_nitpicks.md) — 0 total, 0 pending, 0 completed
-[Spec](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/devstate/staging/2026/12/2026-12-27-captcha-gate-cookie-domains/codereview_spec.md) — 0 total, 0 pending, 0 completed
-[Scope](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/devstate/staging/2026/12/2026-12-27-captcha-gate-cookie-domains/codereview_scope.md) — 0 total, 0 pending, 0 completed
-[Security](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/devstate/staging/2026/12/2026-12-27-captcha-gate-cookie-domains/codereview_security.md) — 1 total, 0 pending, 1 completed
-[Performance](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/devstate/staging/2026/12/2026-12-27-captcha-gate-cookie-domains/codereview_performance.md) — 1 total, 0 pending, 0 completed, 1 skipped
-[Dead](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/devstate/staging/2026/12/2026-12-27-captcha-gate-cookie-domains/codereview_dead.md) — 0 total, 0 pending, 0 completed
-[Test coverage](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/devstate/staging/2026/12/2026-12-27-captcha-gate-cookie-domains/codereview_coverage.md) — 0 total, 0 pending, 0 completed
+[Standards](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/devstate/2026/12/2026-12-27-captcha-gate-cookie-domains/codereview_standards.md) — 3 total, 0 pending, 2 completed, 1 skipped
+[Nitpicks](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/devstate/2026/12/2026-12-27-captcha-gate-cookie-domains/codereview_nitpicks.md) — 0 total, 0 pending, 0 completed
+[Spec](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/devstate/2026/12/2026-12-27-captcha-gate-cookie-domains/codereview_spec.md) — 0 total, 0 pending, 0 completed
+[Scope](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/devstate/2026/12/2026-12-27-captcha-gate-cookie-domains/codereview_scope.md) — 0 total, 0 pending, 0 completed
+[Security](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/devstate/2026/12/2026-12-27-captcha-gate-cookie-domains/codereview_security.md) — 1 total, 0 pending, 1 completed
+[Performance](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/devstate/2026/12/2026-12-27-captcha-gate-cookie-domains/codereview_performance.md) — 1 total, 0 pending, 0 completed, 1 skipped
+[Dead](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/devstate/2026/12/2026-12-27-captcha-gate-cookie-domains/codereview_dead.md) — 0 total, 0 pending, 0 completed
+[Test coverage](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-captcha-gate-cookie-domains/devstate/2026/12/2026-12-27-captcha-gate-cookie-domains/codereview_coverage.md) — 0 total, 0 pending, 0 completed
 
 
 ## Agent review details
@@ -103,7 +103,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 6 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 90e15fbfd4b327b114d13a737deff5a20df22caf | Card must match the branch you measured |
+| Reviewed head | e210821c3b7d5a0b71e9ca6523357cf0b186a2ae | Card must match the branch you measured |
 
 ### Stored data model
 None.
