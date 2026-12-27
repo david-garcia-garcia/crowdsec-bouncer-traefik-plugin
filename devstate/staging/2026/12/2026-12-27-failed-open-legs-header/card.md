@@ -17,14 +17,14 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: c7f1dfc1
+Reviewed head: a8c36c22
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
-| Overall readiness | 1/6 | Not ready |
-| CI proof | 1/6 | not seen |
+| Overall readiness | 3/6 | Limited confidence |
+| CI proof | 3/6 | in progress |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -34,8 +34,8 @@ Owner decision: Required. See Explore Decisions.
 | Branch | 2026-12-27-failed-open-legs-header pushed | `git` |
 | OpenSpec | report-leg-states-in-verdict-header | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/307 | pr-host |
-| CI | not seen | caller omitted CI snapshot |
-| Local tests | none | handoff.yaml localTests |
+| CI | build 52110910625 in progress | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/52110910625 |
+| Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
 ## Specs
@@ -57,7 +57,7 @@ None.
 None.
 
 ## How this fits together
-Ticket 2026-12-27-failed-open-legs-header on branch 2026-12-27-failed-open-legs-header targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/307; CI not seen.
+Ticket 2026-12-27-failed-open-legs-header on branch 2026-12-27-failed-open-legs-header targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/307; CI build 52110910625 in progress.
 
 ## Explore Decisions
 | Question | Rank | Decision | By |
@@ -78,7 +78,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 8 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | c7f1dfc1dcccb74f4395c66abd02396bda1257cb | Card must match the branch you measured |
+| Reviewed head | a8c36c2252c970417c281414d1b5671abeaad9d1 | Card must match the branch you measured |
 
 ### Stored data model
 None.
