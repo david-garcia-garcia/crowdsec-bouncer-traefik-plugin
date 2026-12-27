@@ -13,3 +13,4 @@
 - updated knowledge/devdocs/core_plugin_middleware_instance-slots.md
 - updated knowledge/devdocs/core_plugin_modsecurity_inspect.md
 - updated knowledge/devdocs/core_plugin_ratelimit.md
+- created knowledge/debt/2026-12-27-ci-yaegi-install-hides-failed-download.md
