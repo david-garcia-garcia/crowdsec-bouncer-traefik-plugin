@@ -114,7 +114,7 @@ In buffered mode (`rateLimitSyncRate` > 0) a Redis outage SHALL NOT be an error:
 
 With `tokenBucket` there is no buffered mode: every take is one Redis round trip, so a Redis outage is an error as in exact mode.
 
-When counting a hit returns an error (in exact mode or with `tokenBucket`: Redis unreachable or timeout; in every mode: the deadline or the request context), the step SHALL stop evaluating buckets and SHALL apply the owner's `rateLimitFailureAction`, even when a `captcha` bucket was already over its limit in that walk:
+When counting a hit returns an error (in exact mode or with `tokenBucket`: Redis unreachable or timeout; in every mode: the deadline) and the client has not canceled the request, the step SHALL stop evaluating buckets and SHALL apply the owner's `rateLimitFailureAction`, even when a `captcha` bucket was already over its limit in that walk:
 
 - `passthrough` (default): the request continues to the AppSec step as if no bucket answered. No remediation header. No drop is counted.
 - `ban`: the ban page with `bouncerRemediationStatusCode`, remediation header `a=ban,r=ratelimit-failure`, drop origin `plugin:ratelimit_failure`.
@@ -250,3 +250,16 @@ The rate-limit Redis client SHALL open at most `rateLimitRedisMaxConnections` co
 - **WHEN** the owner sets `rateLimitRedisMaxConnections` to 3
 - **THEN** the Redis client has a pool size of 3 and keeps 3 idle connections
 - **AND** the ownership key differs from the one of another value
+
+### Requirement: A client that leaves is not a rate-limit failure
+When counting a hit returns an error or a gate skip and the client has canceled the request, the bouncer SHALL answer HTTP 499 `Client Closed Request` with remediation header `a=error,r=client-disconnected`, as it does for the WAF legs. It SHALL NOT apply `rateLimitFailureAction` or `rateLimitBackOffAction`, SHALL NOT count a drop, SHALL NOT call the next step, and SHALL log at TRACE only. The 250ms step deadline is not the client leaving and SHALL keep applying the failure action.
+
+#### Scenario: Client leaves while Redis has not answered
+- **WHEN** `rateLimitFailureAction` is `ban` and the client cancels before the counter answers
+- **THEN** the response is HTTP 499 with `a=error,r=client-disconnected`, not a ban
+- **AND** no drop is counted under `plugin:ratelimit_failure`
+- **AND** the backend is not called
+
+#### Scenario: Client leaves with passthrough
+- **WHEN** `rateLimitFailureAction` is `passthrough` and the client cancels before the counter answers
+- **THEN** the response is HTTP 499 and the backend is not called

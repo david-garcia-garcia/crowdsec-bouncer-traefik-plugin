@@ -455,6 +455,51 @@ func TestRateLimit_blockingCounterReturnsWithinTheBudget(t *testing.T) {
 	}
 }
 
+// TestRateLimit_clientThatLeftGets499 proves a client that cancels before the counter answers gets HTTP 499
+// a=error,r=client-disconnected whatever the owner's failure and backoff actions say: no ban page, no drop,
+// no backend call, and no WARN or ERROR.
+func TestRateLimit_clientThatLeftGets499(t *testing.T) {
+	for _, action := range []string{configuration.FailureActionPassthrough, configuration.FailureActionBan, configuration.FailureActionCaptcha} {
+		for name, counterErr := range map[string]error{"while the counter waits": nil, "while the gate backs off": ratelimit.ErrGateSkip} {
+			t.Run(action+" "+name, func(t *testing.T) {
+				fixture := newTestRateLimitFixture(t, []ratelimit.BucketRule{perIPTestBucket("per-ip", 100)}, func(cfg *configuration.Config) {
+					cfg.RateLimitFailureAction = action
+					cfg.RateLimitBackOffAction = action
+				})
+				fixture.counter.block = counterErr == nil
+				fixture.counter.err = counterErr
+				sink := &syncLogSink{}
+				fixture.b.log = slog.New(slog.NewJSONHandler(sink, &slog.HandlerOptions{Level: slog.LevelDebug}))
+				ctx, cancel := context.WithCancel(context.Background())
+				if counterErr == nil {
+					time.AfterFunc(20*time.Millisecond, cancel)
+				} else {
+					cancel()
+				}
+				defer cancel()
+				req := httptest.NewRequest(http.MethodGet, "http://example.com/", nil).WithContext(ctx)
+				req.RemoteAddr = testRateLimitClientIP + ":1"
+				rw := httptest.NewRecorder()
+				fixture.b.ServeHTTP(rw, req)
+
+				if rw.Code != statusClientClosedRequest {
+					t.Fatalf("status %d want %d", rw.Code, statusClientClosedRequest)
+				}
+				if got := rw.Header().Get("X-Remediation"); got != "a=error,r=client-disconnected" {
+					t.Fatalf("header %q", got)
+				}
+				if fixture.next.called {
+					t.Fatal("a request whose client left must not reach the backend")
+				}
+				assertRateLimitFailureDrop(t, fixture.lapiClient, "")
+				if logged := sink.String(); strings.Contains(logged, `"level":"ERROR"`) || strings.Contains(logged, `"level":"WARN"`) {
+					t.Fatalf("a client that left must not log WARN or ERROR: %s", logged)
+				}
+			})
+		}
+	}
+}
+
 // TestRateLimit_offLeavesThePathUnchanged proves a router that does not subscribe to the rate limit, and
 // one whose owner is not published, pass every request with no header, no drop, and no charge.
 func TestRateLimit_offLeavesThePathUnchanged(t *testing.T) {
