@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
@@ -67,10 +68,12 @@ func (c *Client) Inspect(req clientrequest.Request, ctrl *http.ResponseControlle
 		return nil, ErrGateSkip
 	}
 
-	// The origin-form URI, the same one AppSec gets.
-	proxyReq, err := http.NewRequest(req.Method, c.modsecURL+req.OriginFormURI(), bytes.NewReader(body))
+	proxyReq, err := http.NewRequest(req.Method, c.modsecURL, bytes.NewReader(body))
 	if err != nil {
 		return nil, fmt.Errorf("%w: build request: %s", ErrUnavailable, err.Error())
+	}
+	if errURI := appendOriginForm(proxyReq.URL, req.OriginFormURI()); errURI != nil {
+		return nil, fmt.Errorf("%w: build request: %s", ErrUnavailable, errURI.Error())
 	}
 	// The sidecar sees the end-to-end request. Hop-by-hop headers belong to the client connection,
 	// and Content-Length is rebuilt from the bytes forwarded.
@@ -101,6 +104,21 @@ func (c *Client) Inspect(req clientrequest.Request, ctrl *http.ResponseControlle
 		c.gate.Record(ticket, true)
 		return nil, nil //nolint:nilnil // a nil response with a nil error is the allow verdict
 	}
+}
+
+// appendOriginForm puts the visitor's origin-form URI, the same one AppSec gets, after the path of
+// sidecarURL. It sets only the path and the query, so the scheme, the host and the port always come from
+// modsecUrl. The path is not cleaned: CRS has to see "../" and "%2F" as the visitor sent them.
+func appendOriginForm(sidecarURL *url.URL, originForm string) error {
+	escapedPath, query, _ := strings.Cut(originForm, "?")
+	path, err := url.PathUnescape(escapedPath)
+	if err != nil {
+		return err
+	}
+	sidecarURL.RawPath = sidecarURL.EscapedPath() + escapedPath
+	sidecarURL.Path += path
+	sidecarURL.RawQuery = query
+	return nil
 }
 
 // WriteBlock copies a sidecar block to the visitor and closes it: end-to-end headers except Server,

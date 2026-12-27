@@ -100,6 +100,40 @@ func TestInspect_sidecarGetsOriginFormURI(t *testing.T) {
 	}
 }
 
+// TestAppendOriginForm covers what the visitor can put in the URI: it changes the path and the query, never the host.
+func TestAppendOriginForm(t *testing.T) {
+	tests := []struct{ name, modsecURL, originForm, want string }{
+		{"path and query", "http://waf:8080", "/a?q=1", "http://waf:8080/a?q=1"},
+		{"root", "http://waf:8080", "/", "http://waf:8080/"},
+		{"path prefix in modsecUrl", "http://waf:8080/inspect", "/a", "http://waf:8080/inspect/a"},
+		{"encoded path prefix in modsecUrl", "http://waf:8080/in%2Fspect", "/a%2Fb", "http://waf:8080/in%2Fspect/a%2Fb"},
+		{"encoded slash", "http://waf:8080", "/a%2Fb", "http://waf:8080/a%2Fb"},
+		{"dot segments", "http://waf:8080/inspect", "/a/../../etc/./passwd", "http://waf:8080/inspect/a/../../etc/./passwd"},
+		{"double slash", "http://waf:8080", "//other/x", "http://waf:8080//other/x"},
+		{"encoded question mark", "http://waf:8080", "/a%3Fb?c?d", "http://waf:8080/a%3Fb?c?d"},
+		{"at sign without a leading slash", "http://waf:8080", "@other/x", "http://waf:8080/@other/x"},
+		{"port digits without a leading slash", "http://waf:80", "80/x", "http://waf:80/80/x"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			sidecarURL, err := url.Parse(tt.modsecURL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			host := sidecarURL.Host
+			if err := appendOriginForm(sidecarURL, tt.originForm); err != nil {
+				t.Fatal(err)
+			}
+			if sidecarURL.Host != host || sidecarURL.User != nil {
+				t.Fatalf("host=%q user=%v, want %q without user", sidecarURL.Host, sidecarURL.User, host)
+			}
+			if got := sidecarURL.String(); got != tt.want {
+				t.Fatalf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestInspect_cleanGETAllows(t *testing.T) {
 	sidecar := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != "example.com:443" {
