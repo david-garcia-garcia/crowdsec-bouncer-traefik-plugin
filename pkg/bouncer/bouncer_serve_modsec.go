@@ -30,7 +30,7 @@ func (b *Bouncer) serveModSec(rw http.ResponseWriter, req clientrequest.Request,
 		states.set(&b.modsecLeg, legStateFailure)
 		return b.applyModsecFailureAction(rw, req, states, match)
 	}
-	blocked, err := client.Inspect(req.Request, http.NewResponseController(rw))
+	blocked, err := client.Inspect(req, http.NewResponseController(rw))
 	switch {
 	case err == nil && blocked == nil:
 		states.set(&b.modsecLeg, legStateOK)

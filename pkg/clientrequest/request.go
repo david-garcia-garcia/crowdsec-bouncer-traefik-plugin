@@ -88,7 +88,7 @@ func (r Request) Hostname() string {
 // OriginFormURI is the origin-form request URI captured by New: the escaped path (a valid encoded
 // spelling is kept), "/" when the path is empty, plus "?" and the raw query when there is one.
 // It never carries a scheme or a host, whatever form the request target had (origin-form,
-// absolute-form, or HTTP/2 :path).
+// absolute-form, or HTTP/2 :path), and it always starts with a slash.
 func (r Request) OriginFormURI() string {
 	return r.originForm
 }
@@ -122,6 +122,8 @@ func (r Request) EstimatedSize() int64 {
 
 // originFormURIOf builds the origin-form URI from the path, encoded path, and query of requestURL.
 // A fresh url.URL without scheme, host, or opaque part keeps "//x/y" a path. Nil gives "/".
+// Origin-form always starts with "/" (RFC 9112 section 3.2.1), but a middleware before the bouncer can leave
+// a path without it: "@host/x" gives "/@host/x".
 func originFormURIOf(requestURL *url.URL) string {
 	if requestURL == nil {
 		return "/"
@@ -131,7 +133,11 @@ func originFormURIOf(requestURL *url.URL) string {
 		RawPath:  requestURL.RawPath,
 		RawQuery: requestURL.RawQuery,
 	}
-	return originForm.RequestURI()
+	uri := originForm.RequestURI()
+	if !strings.HasPrefix(uri, "/") {
+		return "/" + uri
+	}
+	return uri
 }
 
 // hostnameOf drops the port when SplitHostPort succeeds, then one trailing dot, then lowers the case.

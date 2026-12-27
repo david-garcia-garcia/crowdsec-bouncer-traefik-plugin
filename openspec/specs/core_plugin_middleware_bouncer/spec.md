@@ -689,6 +689,14 @@ A matching action row that has a `path` predicate SHALL contribute its `bypass`,
 - **AND** the bouncer subscribed to LAPI, AppSec, and ModSec
 - **THEN** ServeHTTP skips LAPI, AppSec, and ModSec
 
+### Requirement: Request target validation belongs to Traefik
+`ServeHTTP` MUST NOT reject a request because of the form of its request target. An opaque target (`scheme:rest` with no slash after the colon, `URL.Opaque` in Go) is none of the four forms of RFC 9112 section 3.2, and current Traefik versions answer it 400 at the entry point, before any middleware. Decision (2026-12-27): the plugin does not repeat that check, because it would never run there. The WAF legs SHALL use the origin-form request URI (`core_plugin_clientrequest_inbound-request`), which leaves the opaque part out.
+
+#### Scenario: Opaque target on a Traefik that lets it through
+- **WHEN** a request whose URL has an opaque part reaches `ServeHTTP`
+- **THEN** the checks run as for any other request
+- **AND** each WAF leg calls its configured host with the path `/` and the query
+
 ### Requirement: ServeHTTP runs ModSec after AppSec and captcha write
 When the bouncer subscribed to ModSec and no earlier writer returned, ServeHTTP SHALL run ModSec inspect after LAPI and AppSec and after an existing captcha-flag write (unsolved captcha still short-circuits before ModSec). A valid captcha gate cookie SHALL fall through to ModSec then `next`. Trusted clients SHALL skip LAPI, AppSec, and ModSec. Action-rule ban SHALL return before any WAF. AppSec FailureAction ban on an admitted miss SHALL return before ModSec. AppSec gate skip SHALL NOT return: ServeHTTP SHALL continue to ModSec when subscribed. A ModSec copied block, HTTP 413, or a ModSec failure action `ban` (or an unsolved `captcha`) SHALL return before `next`. A ModSec gate skip SHALL NOT return and SHALL NOT apply the ModSec failure action: ServeHTTP SHALL continue to `next`.
 
