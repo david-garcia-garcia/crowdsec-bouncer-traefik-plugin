@@ -58,8 +58,8 @@ Outside facts: `knowledge/research/ext_http_cookies_domain-scope`, `knowledge/re
   By: explore
 - Q: Does a cross-origin `fetch` that needs a CORS preflight work?
   Rank: additive incidental — documentation only; the requirement puts preflights out of scope
-  Decision: resolved — not by this change alone. In Edge the preflight carries no cookie, the plugin answers it with the 200 challenge page and the `fetch` fails. Without a preflight, `credentials: 'include'` sends the cookie. Docs say that a request with a preflight (JSON body, custom header, PUT, DELETE) also needs the preflight answered before the captcha: a Traefik `headers` middleware with CORS settings listed before this plugin answers it itself (`header.go` `ServeHTTP`, v3.7.19), or a `bouncerActionRules` rule with `method: "^OPTIONS$"` and `bypassCaptcha` lets it reach the backend.
-  By: explore
+  Decision: resolved — not by this change alone. In Edge the preflight carries no cookie, the plugin answers it with the 200 challenge page and the `fetch` fails. Without a preflight, `credentials: 'include'` sends the cookie. The docs state that limit. Two candidate workarounds were read in code and not run: a Traefik `headers` middleware with CORS settings listed before this plugin (`header.go` `ServeHTTP`, v3.7.19), and a `bouncerActionRules` rule with `method: "^OPTIONS$"` and `bypassCaptcha`. Implement runs both (task 5.3); the docs name only one that was seen to work.
+  By: propose
 - Q: Who owns the request host, and what about a host written with a trailing dot?
   Rank: additive incidental — reads an existing output; no criterion names the trailing dot
   Decision: assumed — reuse `req.Hostname()`. When the `Host` header has a trailing dot, set a host-only cookie: Edge drops `Domain=example.com` on `app.example.com.`, which would loop the visitor, and keeps a host-only cookie.
