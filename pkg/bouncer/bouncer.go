@@ -182,14 +182,6 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 		return
 	}
 
-	// An opaque target ("scheme:rest") is not a valid HTTP request target, and the checks would not see what
-	// next receives. Current Traefik versions answer it 400 at the entry point; older ones let it through.
-	if req.HasOpaqueTarget() {
-		logger.Trace(b.log, "opaque request target", "ip", req.IPAddrString())
-		writeNoStoreError(rw, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
-		return
-	}
-
 	// If we have a lapi client, add this to metrics
 	if lapiClient := b.loadedLAPI(); lapiClient != nil {
 		lapiClient.IncProcessed(req.IPType())

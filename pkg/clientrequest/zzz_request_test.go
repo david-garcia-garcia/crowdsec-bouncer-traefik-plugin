@@ -1,14 +1,12 @@
 package clientrequest
 
 import (
-	"bufio"
 	"crypto/tls"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"strings"
 	"testing"
 )
 
@@ -140,40 +138,6 @@ func TestOriginFormURI_targets(t *testing.T) {
 			httpReq.URL = tt.requestURL
 			if got := New(httpReq, "192.0.2.1", nil).OriginFormURI(); got != tt.want {
 				t.Fatalf("OriginFormURI=%q want %q", got, tt.want)
-			}
-		})
-	}
-}
-
-// TestHasOpaqueTarget reads each request line as net/http does: only "scheme:rest" is opaque, and the four
-// valid target forms are not, with or without a path.
-func TestHasOpaqueTarget(t *testing.T) {
-	tests := []struct {
-		line string
-		want bool
-	}{
-		{line: "GET /a?q=1", want: false},
-		{line: "GET //a", want: false},
-		{line: "GET /a:b@c", want: false},
-		{line: "GET http://h.example/a", want: false},
-		{line: "GET http://h.example", want: false},
-		{line: "GET http://h.example?q=1", want: false},
-		{line: "OPTIONS /a", want: false},
-		{line: "OPTIONS *", want: false},
-		{line: "OPTIONS http://h.example", want: false},
-		{line: "CONNECT h.example:443", want: false},
-		{line: "GET x:y", want: true},
-		{line: "GET h.example:80", want: true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.line, func(t *testing.T) {
-			raw := tt.line + " HTTP/1.1\r\nHost: h.example\r\n\r\n"
-			httpReq, err := http.ReadRequest(bufio.NewReader(strings.NewReader(raw)))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if got := New(httpReq, "192.0.2.1", nil).HasOpaqueTarget(); got != tt.want {
-				t.Fatalf("HasOpaqueTarget=%v want %v", got, tt.want)
 			}
 		})
 	}

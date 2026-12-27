@@ -85,14 +85,6 @@ func (r Request) Hostname() string {
 	return r.hostname
 }
 
-// HasOpaqueTarget reports a request target of the form "scheme:rest" with no slash after the colon, which Go
-// keeps in URL.Opaque instead of URL.Path. It is none of the four forms of RFC 9112 section 3.2: "/path",
-// "http://host/path", "host:port" (CONNECT), and "*" (OPTIONS). Go leaves Opaque empty for those four, also
-// when the path is empty, as in "GET http://host".
-func (r Request) HasOpaqueTarget() bool {
-	return r.URL != nil && r.URL.Opaque != ""
-}
-
 // OriginFormURI is the origin-form request URI captured by New: the escaped path (a valid encoded
 // spelling is kept), "/" when the path is empty, plus "?" and the raw query when there is one.
 // It never carries a scheme or a host, whatever form the request target had (origin-form,
