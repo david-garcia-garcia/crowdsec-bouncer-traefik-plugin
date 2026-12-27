@@ -55,10 +55,28 @@ A local plugin sets `cs-remediation` and calls `next`, or answers 403. A Go back
 
 Consequences:
 
-- A `headers` middleware cannot hide the header from visitors and keep it in the access log. It removes both. Hiding it and keeping the log needs a proxy or CDN in front of Traefik; that was not tested.
+- A `headers` middleware cannot hide the header from visitors and keep it in the access log. It removes both. `traefik-swapheaders` as the outermost middleware does both; see "Lab: header in the log only".
 - A backend that sends the same name adds a second value. In a Structured Fields dictionary the last duplicate key wins, so a backend can overwrite keys. Pick a name the backend does not send.
 - With a 1xx answer the header is lost. Cause: `httputil.ReverseProxy` clears the response header map after it relays a 1xx (Go 1.25.6 `reverseproxy.go`, `Got1xxResponse`).
 - Not tested: HTTP/2, HTTP/3, a CDN cache.
+
+### Lab: header in the log only
+
+Traefik v3.8.3 on Yaegi v1 and on v2 (same results on both), this branch and `traefik-swapheaders` v1.0.0-beta.1 as local plugins, a mock AppSec, a Go backend. `swapheaders` runs on the entry point, followed by a `headers` middleware with an empty `customRequestHeaders` value for the header.
+
+| Case | Visitor gets the header | Access log |
+| --- | --- | --- |
+| Allowed 200, ban 403, 502 with `retry` | no | `request_` carries it |
+| Router with `retry`, `buffering`, both, or `compress` | no | `request_` carries it; `buffering` also leaves `origin_` |
+| 103 then 200 | no, on neither | `request_` carries it |
+| WebSocket 101 | **yes** | `downstream_` carries it |
+| Server-sent events | no | `request_` carries it; the first event arrives at once |
+| Client sends the header, with the `headers` middleware (after or before `swapheaders`) | no | only the bouncer's value |
+| Client sends the header, without it | no | **the client's value first**, then the bouncer's |
+| `swapheaders` behind `retry` or `buffering` | no | **nothing** |
+| `mirroring` service | no | `request_` carries it; **the mirrors receive the header**, the main service does not |
+
+Load, 24 clients for 20 s on each of `mirroring`, `retry` plus `buffering`, and a plain route: 382 307 requests on v1 and 487 670 on v2, no error, no panic, no value reached the client, and every log line has the value of its own request.
 
 ### Lab: cost (same Traefik, Yaegi v2, 50 000 iterations, 3 rounds, four legs)
 
@@ -196,7 +214,7 @@ Rejected:
   By: explore
 - Q: Can a `headers` middleware hide the header from visitors and keep it in the access log?
   Rank: additive asked — "Do not claim either way in the docs without evidence"
-  Decision: resolved — no. It removes the header from the log too, and it does not remove it from a 101 or 103 answer.
+  Decision: resolved — no. It removes the header from the log too, and it does not remove it from a 101 or 103 answer. `traefik-swapheaders` as the outermost middleware does, except on a 101; the docs give the setup.
   By: explore
 - Q: What about a cache or CDN that stores the header with a passed response?
   Rank: additive asked — "A cache or CDN in front may store the header with a passed response"

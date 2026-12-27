@@ -139,11 +139,62 @@ Some states need a second look:
 
 ### Limits
 
-- **The visitor receives the header.** It shows which protections the router has and which are down.
-- **A `headers` middleware cannot hide it from visitors and keep it in the log.** A `headers` middleware that removes the header removes it from the access log too. It does not remove it from a 101 (WebSocket) or 103 answer.
-- **103 Early Hints.** When the application sends a 103, the header goes out with the 103 and is missing from the final response and from the log.
+- **The visitor receives the header.** It shows which protections the router has and which are down. To keep it in the log only, see [Keep the header in the log and hide it from visitors](#keep-the-header-in-the-log-and-hide-it-from-visitors).
+- **Traefik's `headers` middleware cannot do that.** A `headers` middleware that removes the header removes it from the access log too. It does not remove it from a 101 (WebSocket) or 103 answer.
+- **103 Early Hints.** When the application sends a 103, the header goes out with the 103 and is missing from the final response and from the log. With the setup that hides the header, the log has it.
 - **Another sender of the same name.** An application that sends the same header name adds a second value next to the plugin's, and a block from the ModSecurity sidecar that carries the name replaces it. Choose a name nothing else sends.
 - **Two plugin middlewares in a chain.** With the same header name, the value of the inner one stays.
 - **Caches.** A cache or CDN in front of Traefik may store the header with a page. The cached page then shows the states of the request that filled the cache. This case is not tested.
 
 A router with `bouncerEnabled: false` sends no header.
+
+## Keep the header in the log and hide it from visitors
+
+The plugin [traefik-swapheaders](https://github.com/david-garcia-garcia/traefik-swapheaders) moves a response header to the request before the response is sent. Traefik reads the request headers for the access log when the request ends, so the value is logged and the visitor does not get it. It works with and without the leg states.
+
+```yaml
+# Traefik static configuration
+experimental:
+  plugins:
+    swapheaders:
+      moduleName: github.com/david-garcia-garcia/traefik-swapheaders
+      version: v1.0.0-beta.1
+
+entryPoints:
+  web:
+    address: ":80"
+    http:
+      middlewares: # they run before the middlewares of every router
+        - hide-verdict@file
+        - drop-client-verdict@file
+
+accessLog:
+  format: json
+  fields:
+    headers:
+      names:
+        cs-remediation: keep
+```
+
+```yaml
+# Traefik dynamic configuration, file provider
+http:
+  middlewares:
+    hide-verdict:
+      plugin:
+        swapheaders:
+          responseHeaderToRequestRegex: "^cs-remediation$"
+    drop-client-verdict:
+      headers:
+        customRequestHeaders:
+          cs-remediation: "" # removes a value sent by the client
+```
+
+In the JSON log, the value is in the field `request_Cs-Remediation` instead of `downstream_Cs-Remediation`.
+
+- **Put `hide-verdict` outside every other middleware**, above all outside `retry` and `buffering`. These two copy the request, so behind them the visitor does not get the header, but the log does not have it either. The entry point is the simplest place.
+- **Keep `drop-client-verdict`.** Without it, a value that the client sends stays in the log in front of the real one: `a=pass,forged=ok,a=ban,r=appsec`. It must run before the bouncer; directly after or directly before `hide-verdict` both work.
+- **WebSocket.** The 101 answer of an upgrade still carries the header to the visitor, and its value is logged as `downstream_Cs-Remediation`.
+- **Mirroring.** On a service with `mirroring`, the mirrors receive the header with the copied request. The main service does not.
+
+This setup is tested with Traefik v3.8.3 on Yaegi v1 and v2: requests that pass, blocks, `retry`, `buffering`, `compress` and `mirroring` in the chain, a 502, a 103, a WebSocket upgrade and server-sent events, which still arrive as they are sent.

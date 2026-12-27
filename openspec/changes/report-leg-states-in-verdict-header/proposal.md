@@ -12,7 +12,7 @@ When a leg (LAPI, rate limit, AppSec, ModSec) gives no verdict and its failure o
 - **`a=unknown,r=appsec`** on a relayed AppSec answer whose action has no character the header can hold, so every value starts with `a=`.
 - **No response leaves with an unfinished value.** Every exit of the router completes the header, including relayed AppSec answers that carry the same header name.
 - **Off, or without a header name:** every response is what it is without the setting. Actions, gates, metrics, and existing header values do not change.
-- **Documentation** of the setting, the leg values, and the measured limits: the header reaches the visitor and shows which protections exist and are down, a `headers` middleware that hides it also removes it from the access log, a 103 Early Hints answer loses it, a backend that sends the same name adds a second value, and a cache or CDN may store it (not tested).
+- **Documentation** of the setting, the leg values, and the measured limits: the header reaches the visitor and shows which protections exist and are down, Traefik's `headers` middleware that hides it also removes it from the access log, a setup with `traefik-swapheaders` hides it and keeps it in the log, a 103 Early Hints answer loses it, a backend that sends the same name adds a second value, and a cache or CDN may store it (not tested).
 
 ## Capabilities
 

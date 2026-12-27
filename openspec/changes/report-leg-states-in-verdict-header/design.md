@@ -80,12 +80,18 @@ The three new reasons are written only with the feature on. They need their own 
 
 `BouncerRemediationHeadersLegStates bool` with JSON name `bouncerRemediationHeadersLegStates`, default false. It is per router, like the header name, and is not part of any connection's ownership key. On without a header name it does nothing, with no startup error and no log line.
 
+### 7. The header stays on the response
+
+Traefik's access log keeps a reference to the request headers and reads them when the request ends. The bouncer could therefore write the value to the request after `next.ServeHTTP` returns: logged, not sent to the visitor, not sent to the backend. Rejected, on measurements: with a `mirroring` service Traefik still copies the request headers for the mirrors at that moment, and the process ends with `concurrent map iteration and map write`. Behind `retry` or `buffering`, which copy the request, the value is not logged.
+
+Hiding the header is left to an outermost middleware that moves it from the response to the request while the response is written, which is before the mirrors are served. Measured with `traefik-swapheaders` v1.0.0-beta.1 and this plugin on Traefik v3.8.3, Yaegi v1 and v2: see `explore.md` of the run.
+
 ## Risks / Trade-offs
 
 - [A new exit added later forgets to complete the value] → the exit test checks every response with one helper, on the headers as they were sent (`ResponseRecorder.Result()`, or the `next` handler's view), not on the live map.
 - [A panic inside a leg: Traefik's own 500 could carry the unfinished value] → accepted and not covered by the requirement. The plugin does not write that response, and a recover on every request is not worth it.
 - [The header tells the visitor which protections exist and which are down] → off by default, and the docs say it next to the setting.
-- [`headers` middleware removes it from the access log too; a 103 loses it; the backend's same-name header is added] → measured, documented, no code.
+- [Traefik's `headers` middleware removes it from the access log too; a 103 loses it; the backend's same-name header is added] → measured, documented, no code. The docs give a setup that keeps it in the log and hides it from visitors: `traefik-swapheaders` as the outermost middleware (decision 7).
 - [A cache or CDN stores the states of the request that filled it] → documented as not tested.
 - [About 1.2 us per request on Yaegi v2 when on] → opt-in; a Go benchmark with the setting on and off is part of the tasks.
 - [The CI e2e runs Yaegi v1] → the affected Pester file also runs locally on Yaegi v2 from a scratch copy of the compose file.
