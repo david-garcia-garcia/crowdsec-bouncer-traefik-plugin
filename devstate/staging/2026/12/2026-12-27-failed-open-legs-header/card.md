@@ -35,7 +35,7 @@ Known limits, documented and not handled in code: a 103 Early Hints answer from 
 Ready for review. 0 items remain.
 
 Priority: P2 — real operator pain with limited blast radius: requests that passed uninspected cannot be told apart in the access log, while the Traefik log still reports the outage
-Reviewed head: 58aa0efe
+Reviewed head: 233bda5c
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -58,14 +58,24 @@ Owner decision: Required. See Explore Decisions.
 
 ## Specs
 Worktree:
-- [build_e2e_pester_crowdsec-stack](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/changes/report-leg-states-in-verdict-header/proposal.md) — modified
-- [core_plugin_lapi_failure-action](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/changes/report-leg-states-in-verdict-header/proposal.md) — modified
-- [core_plugin_middleware_bouncer](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/changes/report-leg-states-in-verdict-header/proposal.md) — modified
-- [core_plugin_middleware_captcha-routing](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/changes/report-leg-states-in-verdict-header/proposal.md) — modified
-- [core_plugin_middleware_captcha-widget](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/changes/report-leg-states-in-verdict-header/proposal.md) — modified
-- [core_plugin_modsecurity_inspect](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/changes/report-leg-states-in-verdict-header/proposal.md) — modified
-- [core_plugin_ratelimit_buckets](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/changes/report-leg-states-in-verdict-header/proposal.md) — modified
-- [core_plugin_ratelimit_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/changes/report-leg-states-in-verdict-header/proposal.md) — modified
+- [build_e2e_pester_crowdsec-stack](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/changes/archive/2026-12-27-report-leg-states-in-verdict-header/proposal.md) — modified
+- [core_plugin_lapi_failure-action](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/changes/archive/2026-12-27-report-leg-states-in-verdict-header/proposal.md) — modified
+- [core_plugin_middleware_bouncer](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/changes/archive/2026-12-27-report-leg-states-in-verdict-header/proposal.md) — modified
+- [core_plugin_middleware_captcha-routing](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/changes/archive/2026-12-27-report-leg-states-in-verdict-header/proposal.md) — modified
+- [core_plugin_middleware_captcha-widget](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/changes/archive/2026-12-27-report-leg-states-in-verdict-header/proposal.md) — modified
+- [core_plugin_modsecurity_inspect](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/changes/archive/2026-12-27-report-leg-states-in-verdict-header/proposal.md) — modified
+- [core_plugin_ratelimit_buckets](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/changes/archive/2026-12-27-report-leg-states-in-verdict-header/proposal.md) — modified
+- [core_plugin_ratelimit_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/changes/archive/2026-12-27-report-leg-states-in-verdict-header/proposal.md) — modified
+
+Completed:
+- [build_e2e_pester_crowdsec-stack](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/specs/build_e2e_pester_crowdsec-stack/spec.md) — modified
+- [core_plugin_lapi_failure-action](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/specs/core_plugin_lapi_failure-action/spec.md) — modified
+- [core_plugin_middleware_bouncer](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/specs/core_plugin_middleware_bouncer/spec.md) — modified
+- [core_plugin_middleware_captcha-routing](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/specs/core_plugin_middleware_captcha-routing/spec.md) — modified
+- [core_plugin_middleware_captcha-widget](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/specs/core_plugin_middleware_captcha-widget/spec.md) — modified
+- [core_plugin_modsecurity_inspect](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/specs/core_plugin_modsecurity_inspect/spec.md) — modified
+- [core_plugin_ratelimit_buckets](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/specs/core_plugin_ratelimit_buckets/spec.md) — modified
+- [core_plugin_ratelimit_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2026-12-27-failed-open-legs-header/openspec/specs/core_plugin_ratelimit_client/spec.md) — modified
 
 
 ## Deviations from the ask
@@ -102,9 +112,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | 0 added / 8 modified | Same list as ## Specs |
+| Specs in this PR | 0 added / 16 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 58aa0efe48ec6182c1a92e3dbc05cf40f0e57d0f | Card must match the branch you measured |
+| Reviewed head | 233bda5c043dcdd03d63d00751176e1804670f33 | Card must match the branch you measured |
 
 ### Stored data model
 None.
