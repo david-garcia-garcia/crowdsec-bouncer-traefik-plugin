@@ -17,6 +17,9 @@ const (
 	gateCookieName     = "crowdsec_captcha_gate"
 	clockSkewSeconds   = 30
 	gatePayloadVersion = "v1"
+	// maxCheckedGateCookies bounds the HMAC work of one Check. A browser holds one host-only gate cookie plus
+	// at most one per parent domain, so 10 is above what the plugin can produce.
+	maxCheckedGateCookies = 10
 )
 
 func mintGateValue(secret []byte, bindIP bool, remoteIP string, issued time.Time) string {
@@ -73,12 +76,13 @@ func validateGateValue(secret []byte, bindIPConfig bool, remoteIP, value string,
 	return true
 }
 
-// setGateCookie writes crowdsec_captcha_gate onto rw.
-func setGateCookie(rw http.ResponseWriter, req clientrequest.Request, value string, maxAge int64) {
+// setGateCookie writes crowdsec_captcha_gate onto rw. An empty domain makes it a host-only cookie.
+func setGateCookie(rw http.ResponseWriter, req clientrequest.Request, value string, maxAge int64, domain string) {
 	cookie := &http.Cookie{
 		Name:     gateCookieName,
 		Value:    value,
 		Path:     "/",
+		Domain:   domain,
 		MaxAge:   int(maxAge),
 		HttpOnly: true,
 		SameSite: http.SameSiteLaxMode,
@@ -90,10 +94,42 @@ func setGateCookie(rw http.ResponseWriter, req clientrequest.Request, value stri
 	http.SetCookie(rw, cookie)
 }
 
-func gateCookieValue(r *http.Request) string {
-	c, err := r.Cookie(gateCookieName)
-	if err != nil {
+// gateCookieDomainFor is the shortest of domains that equals the request host or is a suffix of it after a dot.
+// It is empty when none covers the host. domains is the normalized bouncerCaptchaGateCookieDomains list.
+func gateCookieDomainFor(domains []string, req clientrequest.Request) string {
+	hostname := req.Hostname()
+	// Hostname drops a trailing dot, but a browser on "app.example.com." drops a Domain=example.com cookie.
+	if strings.HasPrefix(strings.ToLower(req.Host), hostname+".") {
 		return ""
 	}
-	return c.Value
+	shortest := ""
+	for _, domain := range domains {
+		if hostname != domain && !strings.HasSuffix(hostname, "."+domain) {
+			continue
+		}
+		if shortest == "" || len(domain) < len(shortest) {
+			shortest = domain
+		}
+	}
+	return shortest
+}
+
+// hasValidGateCookie validates the gate cookies of req in request order and stops at the first valid one,
+// or after maxCheckedGateCookies. Cookies with another name do not count.
+func (c *Client) hasValidGateCookie(req clientrequest.Request) bool {
+	now := time.Now()
+	checked := 0
+	for _, cookie := range req.Cookies() {
+		if cookie.Name != gateCookieName {
+			continue
+		}
+		if validateGateValue(c.gateSecret, c.gateBindIP, req.IPAddrString(), cookie.Value, now, c.gracePeriodSeconds) {
+			return true
+		}
+		checked++
+		if checked == maxCheckedGateCookies {
+			return false
+		}
+	}
+	return false
 }

@@ -1,0 +1,16 @@
+issueKey: 2026-12-27-captcha-gate-cookie-domains
+jobName: 2026-12-27-captcha-gate-cookie-domains
+issueHost: local
+issueRef: none
+prHost: github
+ciHost: github
+repoSlug: crowdsec-bouncer-traefik-plugin
+destBranch: master
+qualify: qualified-with-gaps
+src: 26b3ef37b893d21d
+localTests: passed
+requirement: requirement.md
+comments: none
+explore: explore.md
+change: share-captcha-across-subdomains
+pr: { id: 306, url: https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/306 }

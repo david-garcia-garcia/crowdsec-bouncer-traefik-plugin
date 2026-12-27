@@ -1,0 +1,47 @@
+{
+  "issueKey": "2026-12-27-captcha-gate-cookie-domains",
+  "jobName": "2026-12-27-captcha-gate-cookie-domains",
+  "startedAt": "2026-12-27T10:29:01.477Z",
+  "phases": {
+    "prepare": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-27T10:30:22.499Z"
+    },
+    "explore": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-27T10:35:27.789Z"
+    },
+    "propose": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-27T10:38:55.271Z"
+    },
+    "implement": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-27T10:48:42.926Z"
+    },
+    "codereview": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-27T10:55:36.297Z"
+    },
+    "devdocsimpact": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-27T11:06:15.194Z"
+    },
+    "archive": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-27T11:07:31.741Z"
+    },
+    "pullrequest": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-27T11:17:14.028Z"
+    }
+  }
+}

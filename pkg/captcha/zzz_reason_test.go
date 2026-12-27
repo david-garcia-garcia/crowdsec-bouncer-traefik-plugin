@@ -42,7 +42,7 @@ func Test_ServeHTTP_enterpriseRejectReasons(t *testing.T) {
 		trip := &enterpriseTrip{status: http.StatusOK, body: tc.body}
 		client := newTestEnterpriseClient(t, configuration.CaptchaEnterpriseKeyTypeScore, Enterprise{Action: "login", MinScore: "0.5"}, &http.Client{Transport: trip})
 		rw := httptest.NewRecorder()
-		client.ServeHTTP(rw, testCaptchaRequest(enterpriseSolverPOST(), "192.0.2.10"), "", "")
+		client.ServeHTTP(rw, testCaptchaRequest(enterpriseSolverPOST(), "192.0.2.10"), "", "", nil)
 		body := rw.Body.String()
 		if !strings.Contains(body, "STATUS="+tc.want+"\n") && !strings.HasSuffix(body, "STATUS="+tc.want) {
 			t.Fatalf("%s: want STATUS=%s, got %s", name, tc.want, body)
@@ -60,7 +60,7 @@ func Test_ServeHTTP_enterpriseRejectReasons(t *testing.T) {
 func Test_ServeHTTP_firstRenderHasNoStatus(t *testing.T) {
 	client := newTestEnterpriseClient(t, configuration.CaptchaEnterpriseKeyTypeScore, Enterprise{Action: "login", MinScore: "0.5"}, nil)
 	rw := httptest.NewRecorder()
-	client.ServeHTTP(rw, testCaptchaRequest(httptest.NewRequest(http.MethodGet, "/foo", nil), "192.0.2.10"), "", "")
+	client.ServeHTTP(rw, testCaptchaRequest(httptest.NewRequest(http.MethodGet, "/foo", nil), "192.0.2.10"), "", "", nil)
 	body := rw.Body.String()
 	if !strings.HasSuffix(body, "STATUS=") || !strings.Contains(body, "grecaptcha.enterprise.ready") {
 		t.Fatalf("first render must have the boot and no status: %s", body)
@@ -72,7 +72,7 @@ func Test_ServeHTTP_checkboxRejectShowsReasonAndWidget(t *testing.T) {
 	trip := &enterpriseTrip{status: http.StatusOK, body: `{"tokenProperties":{"valid":false,"invalidReason":"EXPIRED"}}`}
 	client := newTestEnterpriseClient(t, configuration.CaptchaEnterpriseKeyTypeCheckbox, Enterprise{}, &http.Client{Transport: trip})
 	rw := httptest.NewRecorder()
-	client.ServeHTTP(rw, testCaptchaRequest(enterpriseSolverPOST(), "192.0.2.10"), "", "")
+	client.ServeHTTP(rw, testCaptchaRequest(enterpriseSolverPOST(), "192.0.2.10"), "", "", nil)
 	body := rw.Body.String()
 	if !strings.Contains(body, "DRAW=1") || !strings.HasSuffix(body, "STATUS="+ReasonExpired) {
 		t.Fatalf("checkbox refusal must draw the widget and show EXPIRED: %s", body)
@@ -129,7 +129,7 @@ func Test_ServeHTTP_siteverifyErrorCodesReason(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/foo", form)
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		rw := httptest.NewRecorder()
-		client.ServeHTTP(rw, testCaptchaRequest(req, "192.0.2.10"), "", "")
+		client.ServeHTTP(rw, testCaptchaRequest(req, "192.0.2.10"), "", "", nil)
 		if got := rw.Body.String(); got != "STATUS="+want {
 			t.Fatalf("%s: want STATUS=%s, got %q", body, want, got)
 		}
@@ -142,7 +142,7 @@ func Test_ServeHTTP_siteverifyUnreadableAnswerIsUnavailable(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/foo", strings.NewReader("provider-captcha-response=tok"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rw := httptest.NewRecorder()
-	client.ServeHTTP(rw, testCaptchaRequest(req, "192.0.2.10"), "", "")
+	client.ServeHTTP(rw, testCaptchaRequest(req, "192.0.2.10"), "", "", nil)
 	if got := rw.Body.String(); got != "STATUS="+ReasonVerifierUnavailable {
 		t.Fatalf("want VERIFIER_UNAVAILABLE, got %q", got)
 	}

@@ -144,6 +144,7 @@ type Config struct {
 	BouncerAppsecBackOffAction          string                       `json:"bouncerAppsecBackOffAction,omitempty"`
 	BouncerAppsecFailureAction          string                       `json:"bouncerAppsecFailureAction,omitempty"`
 	BouncerBanFilePath                  string                       `json:"bouncerBanFilePath,omitempty"`
+	BouncerCaptchaGateCookieDomains     []string                     `json:"bouncerCaptchaGateCookieDomains,omitempty"`
 	BouncerClientTrustedIPs             []string                     `json:"bouncerClientTrustedIps,omitempty"`
 	BouncerDecisionScopeHeaders         map[string]string            `json:"bouncerDecisionScopeHeaders,omitempty"`
 	BouncerEnabled                      bool                         `json:"bouncerEnabled,omitempty"`
@@ -429,6 +430,7 @@ func New() *Config {
 		BouncerAppsecBackOffAction:          FailureActionPassthrough,
 		BouncerAppsecFailureAction:          FailureActionPassthrough,
 		BouncerBanFilePath:                  "",
+		BouncerCaptchaGateCookieDomains:     []string{},
 		BouncerClientTrustedIPs:             []string{},
 		BouncerDecisionScopeHeaders:         map[string]string{},
 		BouncerEnabled:                      false,
@@ -669,6 +671,10 @@ func validateParamsBeforeTrustedIPs(config *Config) error {
 	}
 
 	if err := validateOriginBasedDecisionRemap(config); err != nil {
+		return err
+	}
+
+	if _, err := BouncerCaptchaGateCookieDomainList(config); err != nil {
 		return err
 	}
 

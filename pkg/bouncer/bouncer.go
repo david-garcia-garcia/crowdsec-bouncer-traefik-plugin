@@ -45,6 +45,7 @@ type Bouncer struct {
 	next                     http.Handler
 	rateLimitLeg             legBinding // *ratelimit.Client: the owner's counter, buckets, and policy
 	remediationCustomHeader  string
+	captchaGateCookieDomains []string
 	remediationStatusCode    int
 	trustedHops              *ip.PoolStrategy // hops allowed to set the forwarded client header
 	traceCustomHeader        string
@@ -85,13 +86,17 @@ func New(next http.Handler, name string, config *configuration.Config, trusted c
 	if config.BouncerBanFilePath == "" {
 		log.Warn(msgBanTemplateUnavailable, "reason", "empty")
 	} else {
-		var err error
 		banTemplate, banTemplateContentType, err = configuration.GetTemplate(config.BouncerBanFilePath)
 		if err != nil {
 			log.Error(msgBanTemplateUnavailable, "reason", configuration.TemplateUnavailableReason(config.BouncerBanFilePath, err))
 			banTemplate = nil
 			banTemplateContentType = ""
 		}
+	}
+
+	captchaGateCookieDomains, err := configuration.BouncerCaptchaGateCookieDomainList(config)
+	if err != nil {
+		return nil, err
 	}
 
 	routeHandler := &Bouncer{
@@ -106,6 +111,7 @@ func New(next http.Handler, name string, config *configuration.Config, trusted c
 		actionRules:              actionRules,
 		banTemplate:              banTemplate,
 		banTemplateContentType:   banTemplateContentType,
+		captchaGateCookieDomains: captchaGateCookieDomains,
 		trustedClients:           &ip.PoolStrategy{Checker: trusted.Client},
 		decisionScopeHeaders:     decisionscope.NormalizeDecisionScopeHeaders(config.BouncerDecisionScopeHeaders),
 		enabled:                  config.BouncerEnabled,

@@ -28,6 +28,8 @@ http:
           captchaProvider: custom
           captchaSecretKey: "e2e-dummy-secret"
           captchaSiteKey: "e2e-dummy-site"
+          bouncerCaptchaGateCookieDomains:
+            - example.com
           bouncerEnabled: "true"
           bouncerForwardedHeadersTrustedIps:
             - "127.0.0.1/32"

@@ -42,3 +42,8 @@ description: How Go net.ParseIP, SplitHostPort, and TCPAddr treat RFC 4007 IPv6 
 priority: normal
 local: std_go_net_ipv4-mapped-cidr/
 description: How Go ParseCIDR and IPNet.Contains treat IPv4-mapped IPv6 CIDRs.
+
+## Cookie.Domain validity
+priority: normal
+local: std_go_net-http_cookie-domain/
+description: Which Cookie.Domain values net/http writes, and which it drops without an error.
