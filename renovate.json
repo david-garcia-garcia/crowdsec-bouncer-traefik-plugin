@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "gitAuthor": "Renovate Bot <9599352+david-garcia-garcia@users.noreply.github.com>",
   "fetchChangeLogs": "off",
   "labels": ["dependencies"],

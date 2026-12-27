@@ -1292,6 +1292,10 @@ func validateModsecURL(config *Config) error {
 	if parsed.RawQuery != "" || parsed.ForceQuery || parsed.Fragment != "" {
 		return errors.New("ModsecURL: must not have a query or fragment")
 	}
+	// The visitor's own Authorization header is copied for CRS to inspect, and it would replace these credentials.
+	if parsed.User != nil {
+		return errors.New("ModsecURL: must not have a user or password")
+	}
 	return nil
 }
 
