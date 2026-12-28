@@ -32,11 +32,14 @@ func (b *Bouncer) handleBanServeHTTP(rw http.ResponseWriter, req clientrequest.R
 	b.handleBanStatusServeHTTP(rw, req, reason, headerReason, origin, b.remediationStatusCode)
 }
 
-// handleBanStatusServeHTTP writes the operator ban template for this client with statusCode.
+// handleBanStatusServeHTTP writes the operator ban template for this client with statusCode, or 499 when the client left.
 func (b *Bouncer) handleBanStatusServeHTTP(rw http.ResponseWriter, req clientrequest.Request, reason, headerReason, origin string, statusCode int) {
 	b.recordDropped(req, origin, "ban")
 
 	b.setRemediationHeader(rw, headerKindBan, headerReason, origin)
+	if answerPageClientGone(rw, req) {
+		return
+	}
 	rw.Header().Set("Content-Type", b.banTemplateContentType)
 	rw.Header().Set("Cache-Control", "no-cache, no-store")
 	rw.WriteHeader(statusCode)
@@ -54,7 +57,7 @@ func (b *Bouncer) handleBanStatusServeHTTP(rw http.ResponseWriter, req clientreq
 	}
 
 	err := b.banTemplate.Execute(rw, templateData)
-	if err != nil {
+	if err != nil && !pageWriteClientGone(rw, req, err) {
 		b.log.Warn("handleBanServeHTTP could not write template to ResponseWriter", "error", err)
 	}
 }

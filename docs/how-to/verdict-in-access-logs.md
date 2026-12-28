@@ -82,4 +82,6 @@ a=ban,r=appsec-failure
 | `a=error,r=body-read-timeout` | A request body without `Content-Length` did not arrive within `appsecBodyReadTimeout` or `modsecBodyReadTimeout`. Answered HTTP 400 `Bad Request` whatever the failure action. Not a ban. A gRPC stream or another body that never ends gets this: see [Run streaming request bodies through the WAF legs](streaming-request-bodies.md). |
 | `a=<action>,r=appsec` | Any other action returned by AppSec. |
 
+A `ban` or `challenge` value with HTTP status 499 means the verdict stands but the client left before it received the whole page. When the client left in the middle of the page, the client saw the original status and only the access log shows 499. A `compress` middleware listed before the bouncer hides that change, and the access log keeps the original status. A page cut by the entry point `writeTimeout` also keeps it, and the plugin logs a WARN.
+
 Requests that are let through get no header. A client address that cannot be read (`RemoteAddr` is not `host:port`, or the chosen text is not an IP) is HTTP 502 `Bad Gateway`, also with no header. So are HTTP 413 for a body over [`modsecBodyLimit`](../configuration.md#modsecbodylimit), and HTTP 404 under `/crowdsec-internal/challenge/` when AppSec does not answer the request itself.

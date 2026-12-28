@@ -1,8 +1,10 @@
 package bouncer
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
@@ -36,6 +38,29 @@ func (b *Bouncer) handleClientDisconnectedServeHTTP(rw http.ResponseWriter, req 
 	logger.Trace(b.log, "client disconnected before the leg answered", "ip", req.IPAddrString(), "leg", leg)
 	b.setRemediationHeader(rw, headerKindError, headerReasonClientDisconnected, "")
 	writeNoStoreError(rw, textClientClosedRequest, statusClientClosedRequest)
+}
+
+// answerPageClientGone answers 499 instead of a ban or AppSec page when the client left before the page was
+// written, and reports whether it did. The caller sets the remediation header first, so the verdict stays in
+// the access log: only the delivery failed.
+func answerPageClientGone(rw http.ResponseWriter, req clientrequest.Request) bool {
+	if req.Context().Err() == nil {
+		return false
+	}
+	writeNoStoreError(rw, textClientClosedRequest, statusClientClosedRequest)
+	return true
+}
+
+// pageWriteClientGone reports whether writing a page failed because the client left, and then records 499.
+// The status line is already sent, so this WriteHeader never reaches the client: Traefik's access log keeps
+// the last status it was given. A write deadline (entry point writeTimeout) also cancels the request context
+// on HTTP/1.1 and is not the client leaving, so it returns false.
+func pageWriteClientGone(rw http.ResponseWriter, req clientrequest.Request, err error) bool {
+	if req.Context().Err() == nil || errors.Is(err, os.ErrDeadlineExceeded) {
+		return false
+	}
+	rw.WriteHeader(statusClientClosedRequest)
+	return true
 }
 
 // handleServerReadTimeoutServeHTTP answers a client body the entry point readTimeout cut.

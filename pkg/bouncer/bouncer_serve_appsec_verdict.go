@@ -67,11 +67,18 @@ func (b *Bouncer) appsecBanStatusCode(decision *appsec.Response) int {
 	return b.remediationStatusCode
 }
 
-// handleAppsecResponseServeHTTP writes a structured AppSec envelope (challenge HTML, cookies, headers) to the client.
+// handleAppsecResponseServeHTTP writes a structured AppSec envelope (challenge HTML, cookies, headers) to the client,
+// or 499 when the client left.
 func (b *Bouncer) handleAppsecResponseServeHTTP(rw http.ResponseWriter, req clientrequest.Request, decision *appsec.Response) {
 	// Challenge scripts and submit are the same solve as the page; do not count them as extra drops.
 	if !isCrowdsecChallengeCallbackPath(req.URL.Path) {
 		b.recordDropped(req, originAppsec, "")
+	}
+
+	if req.Context().Err() != nil {
+		b.setAppsecRelayHeader(rw, decision.Action)
+		answerPageClientGone(rw, req)
+		return
 	}
 
 	// A relayed page is not cacheable by default; a Cache-Control in user_headers replaces this
@@ -89,11 +96,7 @@ func (b *Bouncer) handleAppsecResponseServeHTTP(rw http.ResponseWriter, req clie
 	for _, cookie := range decision.UserCookies {
 		rw.Header().Add("Set-Cookie", relayedAppsecCookie(cookie, secure))
 	}
-	if b.remediationCustomHeader != "" {
-		if value := formatAppsecRelayHeader(decision.Action); value != "" {
-			rw.Header().Set(b.remediationCustomHeader, value)
-		}
-	}
+	b.setAppsecRelayHeader(rw, decision.Action)
 	if rw.Header().Get("Content-Type") == "" && b.banTemplateContentType != "" {
 		rw.Header().Set("Content-Type", b.banTemplateContentType)
 	}
@@ -112,7 +115,20 @@ func (b *Bouncer) handleAppsecResponseServeHTTP(rw http.ResponseWriter, req clie
 		return
 	}
 	if _, err := rw.Write([]byte(decision.UserBodyContent)); err != nil { //nolint:gosec // G705 the body is the page CrowdSec AppSec asks to serve
+		if pageWriteClientGone(rw, req, err) {
+			return
+		}
 		b.log.Warn("handleAppsecResponseServeHTTP could not write appsec response", "ip", req.IPAddrString(), "error", err)
+	}
+}
+
+// setAppsecRelayHeader sets the remediation header for a relayed AppSec action, when the header is configured.
+func (b *Bouncer) setAppsecRelayHeader(rw http.ResponseWriter, action string) {
+	if b.remediationCustomHeader == "" {
+		return
+	}
+	if value := formatAppsecRelayHeader(action); value != "" {
+		rw.Header().Set(b.remediationCustomHeader, value)
 	}
 }
 

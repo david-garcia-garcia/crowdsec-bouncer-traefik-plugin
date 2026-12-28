@@ -168,6 +168,25 @@ When AppSec `Query` returns `ErrClientDisconnected`, the bouncer SHALL stop with
 - **AND** the response is HTTP 499, not a ban
 - **AND** if `bouncerRemediationHeadersCustomName` is `X-Remediation` the response header value is `a=error,r=client-disconnected`
 
+### Requirement: A ban or AppSec page the client did not wait for is recorded as 499
+When the inbound request context is already canceled before a ban page or a relayed AppSec page is written, the bouncer SHALL answer HTTP 499 `Client Closed Request` without the page, its cookies, or its headers. When writing the page fails and the inbound request context is canceled, the bouncer SHALL call `WriteHeader(499)` on the response, so an access log that keeps the last status shows it, and SHALL NOT log. In both cases the remediation header SHALL keep the verdict, LAPI dropped-request metrics SHALL count it, and origin SHALL NOT be called. A write that fails with `os.ErrDeadlineExceeded`, or while the request context is not canceled, SHALL keep the status already sent and log one WARN.
+
+#### Scenario: Client leaves in the middle of a challenge page
+- **WHEN** AppSec returns a challenge page and the client leaves before it is fully written
+- **THEN** the last status given to the response writer is 499
+- **AND** if `bouncerRemediationHeadersCustomName` is `X-Remediation` the response header value is `a=captcha,r=challenge`
+- **AND** no WARN is logged
+
+#### Scenario: Client leaves before a ban page
+- **WHEN** a request is banned and its context is already canceled
+- **THEN** the response is HTTP 499 without the ban page
+- **AND** if `bouncerRemediationHeadersCustomName` is `X-Remediation` the response header value is the ban verdict
+
+#### Scenario: Entry point writeTimeout cuts a page
+- **WHEN** the page write fails with `os.ErrDeadlineExceeded`
+- **THEN** the status stays the one already sent
+- **AND** one WARN is logged
+
 ### Requirement: Upload cut by the server read timeout is an error, not a ban
 When a WAF leg returns `ErrServerReadTimeout` (the entry point `readTimeout` cut the client body), the bouncer SHALL answer an error status without calling origin: HTTP 499 `Client Closed Request` when the inbound request context is canceled (HTTP/1.1, the status Traefik usually answers without this middleware), and HTTP 400 `Bad Request` otherwise (HTTP/2). It SHALL NOT write a ban template or `BouncerRemediationStatusCode`, and SHALL NOT increment LAPI dropped-request metrics. It SHALL log at TRACE only. When `bouncerRemediationHeadersCustomName` is set, it SHALL set that response header to `a=error,r=server-read-timeout` on both protocols. The leg's failure action SHALL NOT change this path.
 
