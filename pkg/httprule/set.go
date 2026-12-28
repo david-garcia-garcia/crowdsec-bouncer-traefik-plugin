@@ -20,21 +20,25 @@ type Set struct {
 	rules              []compiledRule
 }
 
-// compiledRule is one compiled exemption. Nil regexp means any for that predicate.
+// compiledRule is one compiled exemption.
 type compiledRule struct {
-	cookies   []valuePredicate
-	headers   []valuePredicate
-	hostRe    *regexp.Regexp
-	methodAny bool
-	methodNeg bool
-	methodRe  *regexp.Regexp
-	pathRe    *regexp.Regexp
+	cookies []valuePredicate
+	headers []valuePredicate
+	host    textPattern
+	method  textPattern
+	path    textPattern
 }
 
-// valuePredicate is a header or cookie check: nil pattern means the name is present.
+// textPattern is one compiled authoring pattern. A nil re means any. negated inverts the result of re.
+type textPattern struct {
+	negated bool
+	re      *regexp.Regexp
+}
+
+// valuePredicate is a header or cookie check. A pattern with a nil re means the name is present.
 type valuePredicate struct {
 	name    string
-	pattern *regexp.Regexp
+	pattern textPattern
 }
 
 // New compiles rules once. An empty list matches nothing. Fully empty rules and invalid RE2 fail.
@@ -104,20 +108,20 @@ func (set *Set) Matching(req clientrequest.Request) []int {
 
 // hasPath reports whether the rule at index i has a path predicate.
 func (set *Set) hasPath(i int) bool {
-	return set != nil && i >= 0 && i < len(set.rules) && set.rules[i].pathRe != nil
+	return set != nil && i >= 0 && i < len(set.rules) && !set.rules[i].path.isAny()
 }
 
 // compileRule rejects invalid syntax, and a rule whose every predicate is any unless allowCatchAll is set.
 func compileRule(rule Rule, allowCatchAll bool) (compiledRule, error) {
-	methodAny, methodNeg, methodRe, err := compileMethod(rule.Method)
+	method, err := compileMethod(rule.Method)
 	if err != nil {
 		return compiledRule{}, fmt.Errorf("method: %w", err)
 	}
-	pathRe, err := compileOptionalRegexp(rule.Path)
+	path, err := compilePattern(rule.Path)
 	if err != nil {
 		return compiledRule{}, fmt.Errorf("path: %w", err)
 	}
-	hostRe, err := compileOptionalRegexp(rule.Host)
+	host, err := compilePattern(rule.Host)
 	if err != nil {
 		return compiledRule{}, fmt.Errorf("host: %w", err)
 	}
@@ -129,51 +133,41 @@ func compileRule(rule Rule, allowCatchAll bool) (compiledRule, error) {
 	if err != nil {
 		return compiledRule{}, fmt.Errorf("cookies: %w", err)
 	}
-	if !allowCatchAll && methodAny && pathRe == nil && hostRe == nil && len(headers) == 0 && len(cookies) == 0 {
+	if !allowCatchAll && method.isAny() && path.isAny() && host.isAny() && len(headers) == 0 && len(cookies) == 0 {
 		return compiledRule{}, errors.New("empty")
 	}
-	return compiledRule{
-		cookies:   cookies,
-		headers:   headers,
-		hostRe:    hostRe,
-		methodAny: methodAny,
-		methodNeg: methodNeg,
-		methodRe:  methodRe,
-		pathRe:    pathRe,
-	}, nil
+	return compiledRule{cookies: cookies, headers: headers, host: host, method: method, path: path}, nil
 }
 
-// compileMethod trims, strips one leading !, and compiles Go RE2. Empty or .* without ! is any.
-func compileMethod(raw string) (methodAny bool, methodNeg bool, methodRe *regexp.Regexp, err error) {
-	pattern := strings.TrimSpace(raw)
-	if strings.HasPrefix(pattern, "!") {
-		rest := strings.TrimSpace(strings.TrimPrefix(pattern, "!"))
-		if rest == "" {
-			return false, false, nil, errors.New("empty negation")
-		}
-		if strings.HasPrefix(rest, "!") {
-			return false, false, nil, errors.New("double negation")
-		}
-		methodNeg = true
-		pattern = rest
+// compileMethod is compilePattern, except that .* without ! is any too.
+func compileMethod(raw string) (textPattern, error) {
+	if strings.TrimSpace(raw) == matchEverythingPattern {
+		return textPattern{}, nil
 	}
-	if !methodNeg && (pattern == "" || pattern == matchEverythingPattern) {
-		return true, false, nil, nil
-	}
-	methodRe, err = regexp.Compile(pattern)
-	if err != nil {
-		return false, false, nil, err
-	}
-	return false, methodNeg, methodRe, nil
+	return compilePattern(raw)
 }
 
-// compileOptionalRegexp trims and compiles. Empty after trim is any (nil, nil).
-func compileOptionalRegexp(raw string) (*regexp.Regexp, error) {
+// compilePattern trims, strips one leading !, and compiles Go RE2. Empty after trim is any.
+func compilePattern(raw string) (textPattern, error) {
 	pattern := strings.TrimSpace(raw)
 	if pattern == "" {
-		return nil, nil //nolint:nilnil // empty after trim is any, not a failure
+		return textPattern{}, nil
 	}
-	return regexp.Compile(pattern)
+	negated := strings.HasPrefix(pattern, "!")
+	if negated {
+		pattern = strings.TrimSpace(strings.TrimPrefix(pattern, "!"))
+		if pattern == "" {
+			return textPattern{}, errors.New("empty negation")
+		}
+		if strings.HasPrefix(pattern, "!") {
+			return textPattern{}, errors.New("double negation")
+		}
+	}
+	compiled, err := regexp.Compile(pattern)
+	if err != nil {
+		return textPattern{}, err
+	}
+	return textPattern{negated: negated, re: compiled}, nil
 }
 
 // compileValuePredicates compiles a name→pattern map. canonicalize uses CanonicalMIMEHeaderKey.
@@ -187,14 +181,9 @@ func compileValuePredicates(raw map[string]string, canonicalize bool) ([]valuePr
 		if canonicalize {
 			compiledName = textproto.CanonicalMIMEHeaderKey(compiledName)
 		}
-		pattern = strings.TrimSpace(pattern)
-		var compiledPattern *regexp.Regexp
-		if pattern != "" {
-			var err error
-			compiledPattern, err = regexp.Compile(pattern)
-			if err != nil {
-				return nil, fmt.Errorf("%s: %w", compiledName, err)
-			}
+		compiledPattern, err := compilePattern(pattern)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", compiledName, err)
 		}
 		predicates = append(predicates, valuePredicate{name: compiledName, pattern: compiledPattern})
 	}
@@ -203,17 +192,17 @@ func compileValuePredicates(raw map[string]string, canonicalize bool) ([]valuePr
 
 // match is AND of method, path, host, headers, then cookies. Host reads req.Hostname().
 func (rule compiledRule) match(req clientrequest.Request, cookies []*http.Cookie) bool {
-	if !rule.matchMethod(req.Method) {
+	if !rule.method.match(req.Method) {
 		return false
 	}
 	path := ""
 	if req.URL != nil {
 		path = req.URL.Path
 	}
-	if rule.pathRe != nil && !rule.pathRe.MatchString(path) {
+	if !rule.path.match(path) {
 		return false
 	}
-	if rule.hostRe != nil && !rule.hostRe.MatchString(req.Hostname()) {
+	if !rule.host.isAny() && !rule.host.match(req.Hostname()) {
 		return false
 	}
 	if !matchValuePredicates(rule.headers, req.Header) {
@@ -222,29 +211,33 @@ func (rule compiledRule) match(req clientrequest.Request, cookies []*http.Cookie
 	return matchCookies(rule.cookies, cookies)
 }
 
-// matchMethod applies unanchored RE2 on req.Method. Any always matches. methodNeg inverts.
-func (rule compiledRule) matchMethod(method string) bool {
-	if rule.methodAny {
-		return true
-	}
-	matched := rule.methodRe.MatchString(method)
-	if rule.methodNeg {
-		return !matched
-	}
-	return matched
+// isAny reports whether the pattern was omitted.
+func (pattern textPattern) isAny() bool {
+	return pattern.re == nil
 }
 
-// matchValuePredicates is AND across names. Empty pattern is present; else one RE2 hit is enough.
+// match applies the unanchored RE2 to one value. Any always matches. negated inverts.
+func (pattern textPattern) match(value string) bool {
+	return pattern.isAny() || pattern.re.MatchString(value) != pattern.negated
+}
+
+// matchValues reports whether the values of one header or cookie name satisfy the predicate.
+// Without a pattern the name must be present. With one, a missing name reads as one empty value and
+// one RE2 hit is enough; negated inverts that, so no value may hit.
+func (predicate valuePredicate) matchValues(values []string) bool {
+	if predicate.pattern.isAny() {
+		return len(values) > 0
+	}
+	if len(values) == 0 {
+		return predicate.pattern.match("")
+	}
+	return oneValueMatches(predicate.pattern.re, values) != predicate.pattern.negated
+}
+
+// matchValuePredicates is AND across header names.
 func matchValuePredicates(predicates []valuePredicate, header http.Header) bool {
 	for _, predicate := range predicates {
-		values := header[predicate.name]
-		if len(values) == 0 {
-			return false
-		}
-		if predicate.pattern == nil {
-			continue
-		}
-		if !oneValueMatches(predicate.pattern, values) {
+		if !predicate.matchValues(header[predicate.name]) {
 			return false
 		}
 	}
@@ -254,14 +247,7 @@ func matchValuePredicates(predicates []valuePredicate, header http.Header) bool 
 // matchCookies is AND across cookie names. Names are case-sensitive.
 func matchCookies(predicates []valuePredicate, cookies []*http.Cookie) bool {
 	for _, predicate := range predicates {
-		values := cookieValues(cookies, predicate.name)
-		if len(values) == 0 {
-			return false
-		}
-		if predicate.pattern == nil {
-			continue
-		}
-		if !oneValueMatches(predicate.pattern, values) {
+		if !predicate.matchValues(cookieValues(cookies, predicate.name)) {
 			return false
 		}
 	}

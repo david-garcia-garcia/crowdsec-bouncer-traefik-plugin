@@ -5,7 +5,7 @@ A bucket is one named rate limit on `rateLimitBuckets`: which requests it counts
 ## Requirements
 
 ### Requirement: A bucket row selects requests with action-rule predicates
-Each row of `rateLimitBuckets` SHALL have a `name` and MAY carry the request predicates of a `bouncerActionRules` row, flat on the row: `method`, `path`, `host`, `headers`, `cookies`. They SHALL match exactly as they match on an action rule (Go RE2, unanchored, set predicates AND, empty header or cookie pattern = present, `!` negation on `method` only, path is `req.URL.Path`, host is the hostname of `req.Host`). A row with no predicate set SHALL match every request. A `path` predicate on a bucket SHALL be applied as written; it has no single-reading path check.
+Each row of `rateLimitBuckets` SHALL have a `name` and MAY carry the request predicates of a `bouncerActionRules` row, flat on the row: `method`, `path`, `host`, `headers`, `cookies`. They SHALL match exactly as they match on an action rule (Go RE2, unanchored, set predicates AND, empty header or cookie pattern = present, a missing header or cookie matched as an empty value, `!` negation on every predicate, path is `req.URL.Path`, host is the hostname of `req.Host`). A row with no predicate set SHALL match every request. A `path` predicate on a bucket SHALL be applied as written; it has no single-reading path check.
 
 #### Scenario: Catch-all bucket
 - **WHEN** a bucket has no `method`, `path`, `host`, `headers`, or `cookies`

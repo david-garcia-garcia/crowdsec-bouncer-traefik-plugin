@@ -81,6 +81,9 @@ func New(next http.Handler, name string, config *configuration.Config, trusted c
 	if err != nil {
 		return nil, err
 	}
+	for _, rule := range config.BouncerActionRules {
+		httprule.WarnMatchesMissingValue(log, "bouncerActionRules", rule.Name, rule.Rule)
+	}
 	var banTemplate *template.Template
 	var banTemplateContentType string
 	if config.BouncerBanFilePath == "" {
