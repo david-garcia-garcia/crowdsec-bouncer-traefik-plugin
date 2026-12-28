@@ -73,7 +73,8 @@ func (b *Bouncer) appsecBanStatusCode(decision *appsec.Response) int {
 	return b.remediationStatusCode
 }
 
-// handleAppsecResponseServeHTTP writes a structured AppSec envelope (challenge HTML, cookies, headers) to the client.
+// handleAppsecResponseServeHTTP writes a structured AppSec envelope (challenge HTML, cookies, headers) to the client,
+// or 499 when the client left.
 func (b *Bouncer) handleAppsecResponseServeHTTP(rw http.ResponseWriter, req clientrequest.Request, states *legStates, decision *appsec.Response) {
 	// Challenge scripts and submit are the same solve as the page; do not count them as extra drops.
 	if !isCrowdsecChallengeCallbackPath(req.URL.Path) {
@@ -83,6 +84,13 @@ func (b *Bouncer) handleAppsecResponseServeHTTP(rw http.ResponseWriter, req clie
 	remediationValue := ""
 	if b.remediationCustomHeader != "" {
 		remediationValue = appsecRelayHeaderValue(states, decision.Action)
+	}
+	if req.Context().Err() != nil {
+		if remediationValue != "" {
+			rw.Header().Set(b.remediationCustomHeader, remediationValue)
+		}
+		answerPageClientGone(rw, req)
+		return
 	}
 
 	// A relayed page is not cacheable by default; a Cache-Control in user_headers replaces this
@@ -121,6 +129,9 @@ func (b *Bouncer) handleAppsecResponseServeHTTP(rw http.ResponseWriter, req clie
 		return
 	}
 	if _, err := rw.Write([]byte(decision.UserBodyContent)); err != nil { //nolint:gosec // G705 the body is the page CrowdSec AppSec asks to serve
+		if pageWriteClientGone(rw, req, err) {
+			return
+		}
 		b.log.Warn("handleAppsecResponseServeHTTP could not write appsec response", "ip", req.IPAddrString(), "error", err)
 	}
 }
