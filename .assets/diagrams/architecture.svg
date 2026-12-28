@@ -1,6 +1,6 @@
-<svg class="arch" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 752" width="1120" height="752" role="img" aria-labelledby="arch-t arch-d" data-scenes="[{&quot;label&quot;:&quot;Clean request&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;A clean request passes every check in order, then reaches the application. A check with no backend set up is skipped.&quot;},{&quot;label&quot;:&quot;Decisions&quot;,&quot;at&quot;:7.38,&quot;caption&quot;:&quot;LAPI holds the decisions: the blocklists from CAPI and your own bans. In stream mode the plugin downloads them and checks requests in memory.&quot;},{&quot;label&quot;:&quot;Access log&quot;,&quot;at&quot;:15.6,&quot;caption&quot;:&quot;Traefik writes every request to access.log. CrowdSec reads that file, sees a scan, and LAPI stores a ban. The next request of that IP gets a 403.&quot;},{&quot;label&quot;:&quot;AppSec events&quot;,&quot;at&quot;:25.4,&quot;caption&quot;:&quot;AppSec blocks an exploit at once. It also passes the event to the log processor: two different rules hit by the same IP become a ban.&quot;},{&quot;label&quot;:&quot;Sidecar log&quot;,&quot;at&quot;:33.23,&quot;caption&quot;:&quot;The CRS sidecar blocks an attack and writes the rule to its log. CrowdSec reads that log too: from then on, the IP is stopped before any WAF runs.&quot;},{&quot;label&quot;:&quot;Rate limit&quot;,&quot;at&quot;:43.53,&quot;caption&quot;:&quot;The rate limit counts in Redis, shared by every Traefik replica. Over the limit, the visitor gets a 429, or a captcha first.&quot;},{&quot;label&quot;:&quot;Captcha&quot;,&quot;at&quot;:50.94,&quot;caption&quot;:&quot;A captcha decision shows the captcha page. The plugin checks the answer with the provider, and the visitor goes on with a signed cookie.&quot;},{&quot;label&quot;:&quot;Captcha by country&quot;,&quot;at&quot;:60.19,&quot;caption&quot;:&quot;Your own rule asks for a captcha by country, with no CrowdSec decision. The other checks run first, so AppSec can still block an attack. Then the visitor gets the captcha.&quot;}]">
+<svg class="arch" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 752" width="1120" height="752" role="img" aria-labelledby="arch-t arch-d" data-scenes="[{&quot;label&quot;:&quot;Clean request&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;A clean request passes every check in order, then reaches the application. A check with no backend set up is skipped.&quot;},{&quot;label&quot;:&quot;Decisions&quot;,&quot;at&quot;:7.38,&quot;caption&quot;:&quot;LAPI holds the decisions: the blocklists from CAPI and your own bans. In stream mode the plugin downloads them and checks requests in memory.&quot;},{&quot;label&quot;:&quot;Access log&quot;,&quot;at&quot;:15.6,&quot;caption&quot;:&quot;Traefik writes every request to access.log. CrowdSec reads that file, sees a scan, and LAPI stores a ban. The next request of that IP gets a 403.&quot;},{&quot;label&quot;:&quot;AppSec events&quot;,&quot;at&quot;:25.4,&quot;caption&quot;:&quot;AppSec blocks an exploit at once. It also passes the event to the log processor: two different rules hit by the same IP become a ban.&quot;},{&quot;label&quot;:&quot;Sidecar log&quot;,&quot;at&quot;:33.23,&quot;caption&quot;:&quot;The CRS sidecar blocks an attack and writes the rule to its log. CrowdSec reads that log too: from then on, the IP is stopped before any WAF runs.&quot;},{&quot;label&quot;:&quot;Rate limit&quot;,&quot;at&quot;:43.53,&quot;caption&quot;:&quot;The rate limit counts in Redis, shared by every Traefik replica. Over the limit, the visitor gets a 429, or a captcha first.&quot;},{&quot;label&quot;:&quot;Captcha&quot;,&quot;at&quot;:50.94,&quot;caption&quot;:&quot;A captcha decision shows the captcha page. The plugin checks the answer with the provider, and the visitor goes on with a signed cookie.&quot;},{&quot;label&quot;:&quot;Captcha by country&quot;,&quot;at&quot;:60.19,&quot;caption&quot;:&quot;Your own rule asks for a captcha by country, with no CrowdSec decision. It answers before the other checks. Once the visitor solves it, all of them run.&quot;}]">
 <title id="arch-t">How the plugin, Traefik, CrowdSec, Redis and the CRS sidecar work together</title>
-<desc id="arch-d">A clean request passes every check in order, then reaches the application. A check with no backend set up is skipped. LAPI holds the decisions: the blocklists from CAPI and your own bans. In stream mode the plugin downloads them and checks requests in memory. Traefik writes every request to access.log. CrowdSec reads that file, sees a scan, and LAPI stores a ban. The next request of that IP gets a 403. AppSec blocks an exploit at once. It also passes the event to the log processor: two different rules hit by the same IP become a ban. The CRS sidecar blocks an attack and writes the rule to its log. CrowdSec reads that log too: from then on, the IP is stopped before any WAF runs. The rate limit counts in Redis, shared by every Traefik replica. Over the limit, the visitor gets a 429, or a captcha first. A captcha decision shows the captcha page. The plugin checks the answer with the provider, and the visitor goes on with a signed cookie. Your own rule asks for a captcha by country, with no CrowdSec decision. The other checks run first, so AppSec can still block an attack. Then the visitor gets the captcha.</desc>
+<desc id="arch-d">A clean request passes every check in order, then reaches the application. A check with no backend set up is skipped. LAPI holds the decisions: the blocklists from CAPI and your own bans. In stream mode the plugin downloads them and checks requests in memory. Traefik writes every request to access.log. CrowdSec reads that file, sees a scan, and LAPI stores a ban. The next request of that IP gets a 403. AppSec blocks an exploit at once. It also passes the event to the log processor: two different rules hit by the same IP become a ban. The CRS sidecar blocks an attack and writes the rule to its log. CrowdSec reads that log too: from then on, the IP is stopped before any WAF runs. The rate limit counts in Redis, shared by every Traefik replica. Over the limit, the visitor gets a 429, or a captcha first. A captcha decision shows the captcha page. The plugin checks the answer with the provider, and the visitor goes on with a signed cookie. Your own rule asks for a captcha by country, with no CrowdSec decision. It answers before the other checks. Once the visitor solves it, all of them run.</desc>
 <style>
 .arch{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
 @media (prefers-color-scheme:dark){.arch{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}}
@@ -29,288 +29,288 @@
 .arch-glow.arch-bad,.arch-dot.arch-bad{fill:var(--a-bad)}.arch-glow.arch-bad,.arch-trail.arch-bad{stroke:var(--a-bad)}
 .arch-glow.arch-log,.arch-dot.arch-log{fill:var(--a-log)}.arch-glow.arch-log,.arch-trail.arch-log{stroke:var(--a-log)}
 .arch-glow.arch-info,.arch-dot.arch-info{fill:var(--a-info)}.arch-glow.arch-info,.arch-trail.arch-info{stroke:var(--a-info)}
-.arch-anim{opacity:0;animation:72.45s linear infinite}.arch-still{opacity:0}
+.arch-anim{opacity:0;animation:70.92s linear infinite}.arch-still{opacity:0}
 @media (prefers-reduced-motion:reduce){.arch .arch-anim{animation:none}.arch-still{opacity:1}}
-.arch .arch-0{animation-name:arch-0}@keyframes arch-0{0%{opacity:0}0.676%{opacity:0}0.69%{opacity:1;transform:translate(160px,178px)}1.173%{opacity:1;transform:translate(287px,178px)}1.187%{opacity:0}100%{opacity:0}}
-.arch .arch-1{animation-name:arch-1}@keyframes arch-1{0%{opacity:0}0.676%{opacity:0}0.69%{opacity:0.5;stroke-dashoffset:60}1.401%{opacity:0.5;stroke-dashoffset:-127}1.415%{opacity:0}100%{opacity:0}}
-.arch .arch-2{animation-name:arch-2}@keyframes arch-2{0%{opacity:0}1.159%{opacity:0}1.173%{opacity:1;transform:translate(287px,178px)}1.656%{opacity:1;transform:translate(397px,178px)}1.67%{opacity:0}100%{opacity:0}}
-.arch .arch-3{animation-name:arch-3}@keyframes arch-3{0%{opacity:0}1.159%{opacity:0}1.173%{opacity:0.5;stroke-dashoffset:55}1.898%{opacity:0.5;stroke-dashoffset:-110}1.912%{opacity:0}100%{opacity:0}}
-.arch .arch-4{animation-name:arch-4}@keyframes arch-4{0%{opacity:0}1.642%{opacity:0}1.656%{opacity:1;transform:translate(397px,178px)}2.139%{opacity:1;transform:translate(507px,178px)}2.153%{opacity:0}100%{opacity:0}}
-.arch .arch-5{animation-name:arch-5}@keyframes arch-5{0%{opacity:0}1.642%{opacity:0}1.656%{opacity:0.5;stroke-dashoffset:55}2.381%{opacity:0.5;stroke-dashoffset:-110}2.395%{opacity:0}100%{opacity:0}}
-.arch .arch-6{animation-name:arch-6}@keyframes arch-6{0%{opacity:0}2.126%{opacity:0}2.139%{opacity:1;transform:translate(507px,178px)}2.622%{opacity:1;transform:translate(617px,178px)}2.636%{opacity:0}100%{opacity:0}}
-.arch .arch-7{animation-name:arch-7}@keyframes arch-7{0%{opacity:0}2.126%{opacity:0}2.139%{opacity:0.5;stroke-dashoffset:55}2.864%{opacity:0.5;stroke-dashoffset:-110}2.878%{opacity:0}100%{opacity:0}}
-.arch .arch-8{animation-name:arch-8}@keyframes arch-8{0%{opacity:0}2.609%{opacity:0}2.622%{opacity:1;transform:translate(617px,202px)}3.105%{opacity:1;transform:translate(617px,318px)}3.119%{opacity:0}100%{opacity:0}}
-.arch .arch-9{animation-name:arch-9}@keyframes arch-9{0%{opacity:0}2.609%{opacity:0}2.622%{opacity:0.5;stroke-dashoffset:58}3.347%{opacity:0.5;stroke-dashoffset:-116}3.361%{opacity:0}100%{opacity:0}}
-.arch .arch-10{animation-name:arch-10}@keyframes arch-10{0%{opacity:0}3.23%{opacity:0}3.244%{opacity:1;transform:translate(617px,318px)}3.727%{opacity:1;transform:translate(617px,202px)}3.74%{opacity:0}100%{opacity:0}}
-.arch .arch-11{animation-name:arch-11}@keyframes arch-11{0%{opacity:0}3.23%{opacity:0}3.244%{opacity:0.5;stroke-dashoffset:58}3.968%{opacity:0.5;stroke-dashoffset:-116}3.982%{opacity:0}100%{opacity:0}}
-.arch .arch-12{animation-name:arch-12}@keyframes arch-12{0%{opacity:0}3.713%{opacity:0}3.727%{opacity:1;transform:translate(617px,178px)}4.21%{opacity:1;transform:translate(727px,178px)}4.223%{opacity:0}100%{opacity:0}}
-.arch .arch-13{animation-name:arch-13}@keyframes arch-13{0%{opacity:0}3.713%{opacity:0}3.727%{opacity:0.5;stroke-dashoffset:55}4.451%{opacity:0.5;stroke-dashoffset:-110}4.465%{opacity:0}100%{opacity:0}}
-.arch .arch-14{animation-name:arch-14}@keyframes arch-14{0%{opacity:0}4.196%{opacity:0}4.21%{opacity:1;transform:translate(727px,202px)}4.993%{opacity:1;transform:translate(727px,446px)}5.007%{opacity:0}100%{opacity:0}}
-.arch .arch-15{animation-name:arch-15}@keyframes arch-15{0%{opacity:0}4.196%{opacity:0}4.21%{opacity:0.5;stroke-dashoffset:60}5.185%{opacity:0.5;stroke-dashoffset:-244}5.199%{opacity:0}100%{opacity:0}}
-.arch .arch-16{animation-name:arch-16}@keyframes arch-16{0%{opacity:0}5.117%{opacity:0}5.131%{opacity:1;transform:translate(727px,446px)}5.914%{opacity:1;transform:translate(727px,202px)}5.928%{opacity:0}100%{opacity:0}}
-.arch .arch-17{animation-name:arch-17}@keyframes arch-17{0%{opacity:0}5.117%{opacity:0}5.131%{opacity:0.5;stroke-dashoffset:60}6.107%{opacity:0.5;stroke-dashoffset:-244}6.12%{opacity:0}100%{opacity:0}}
-.arch .arch-18{animation-name:arch-18}@keyframes arch-18{0%{opacity:0}5.9%{opacity:0}5.914%{opacity:1;transform:translate(727px,178px)}6.397%{opacity:1;transform:translate(837px,178px)}6.411%{opacity:0}100%{opacity:0}}
-.arch .arch-19{animation-name:arch-19}@keyframes arch-19{0%{opacity:0}5.9%{opacity:0}5.914%{opacity:0.5;stroke-dashoffset:55}6.639%{opacity:0.5;stroke-dashoffset:-110}6.652%{opacity:0}100%{opacity:0}}
-.arch .arch-20{animation-name:arch-20}@keyframes arch-20{0%{opacity:0}6.383%{opacity:0}6.397%{opacity:1;transform:translate(850px,202px)}6.88%{opacity:1;transform:translate(850px,318px)}6.894%{opacity:0}100%{opacity:0}}
-.arch .arch-21{animation-name:arch-21}@keyframes arch-21{0%{opacity:0}6.383%{opacity:0}6.397%{opacity:0.5;stroke-dashoffset:58}7.122%{opacity:0.5;stroke-dashoffset:-116}7.136%{opacity:0}100%{opacity:0}}
-.arch .arch-22{animation-name:arch-22}@keyframes arch-22{0%{opacity:0}7.004%{opacity:0}7.018%{opacity:1;transform:translate(850px,318px)}7.501%{opacity:1;transform:translate(850px,202px)}7.515%{opacity:0}100%{opacity:0}}
-.arch .arch-23{animation-name:arch-23}@keyframes arch-23{0%{opacity:0}7.004%{opacity:0}7.018%{opacity:0.5;stroke-dashoffset:58}7.743%{opacity:0.5;stroke-dashoffset:-116}7.757%{opacity:0}100%{opacity:0}}
-.arch .arch-24{animation-name:arch-24}@keyframes arch-24{0%{opacity:0}7.488%{opacity:0}7.501%{opacity:1;transform:translate(837px,178px)}7.984%{opacity:1;transform:translate(965px,178px)}7.998%{opacity:0}100%{opacity:0}}
-.arch .arch-25{animation-name:arch-25}@keyframes arch-25{0%{opacity:0}7.488%{opacity:0}7.501%{opacity:0.5;stroke-dashoffset:60}8.211%{opacity:0.5;stroke-dashoffset:-128}8.225%{opacity:0}100%{opacity:0}}
-.arch .arch-26{animation-name:arch-26}@keyframes arch-26{0%{opacity:0}1.104%{opacity:0}1.38%{opacity:1}9.917%{opacity:1}10.193%{opacity:0}100%{opacity:0}}
-.arch .arch-27{animation-name:arch-27}@keyframes arch-27{0%{opacity:0}1.587%{opacity:0}1.863%{opacity:1}9.917%{opacity:1}10.193%{opacity:0}100%{opacity:0}}
-.arch .arch-28{animation-name:arch-28}@keyframes arch-28{0%{opacity:0}2.07%{opacity:0}2.346%{opacity:1}9.917%{opacity:1}10.193%{opacity:0}100%{opacity:0}}
-.arch .arch-29{animation-name:arch-29}@keyframes arch-29{0%{opacity:0}3.036%{opacity:0}3.313%{opacity:1}9.917%{opacity:1}10.193%{opacity:0}100%{opacity:0}}
-.arch .arch-30{animation-name:arch-30}@keyframes arch-30{0%{opacity:0}3.658%{opacity:0}3.934%{opacity:1}9.917%{opacity:1}10.193%{opacity:0}100%{opacity:0}}
-.arch .arch-31{animation-name:arch-31}@keyframes arch-31{0%{opacity:0}4.924%{opacity:0}5.2%{opacity:1}9.917%{opacity:1}10.193%{opacity:0}100%{opacity:0}}
-.arch .arch-32{animation-name:arch-32}@keyframes arch-32{0%{opacity:0}5.845%{opacity:0}6.121%{opacity:1}9.917%{opacity:1}10.193%{opacity:0}100%{opacity:0}}
-.arch .arch-33{animation-name:arch-33}@keyframes arch-33{0%{opacity:0}6.811%{opacity:0}7.087%{opacity:1}9.917%{opacity:1}10.193%{opacity:0}100%{opacity:0}}
-.arch .arch-34{animation-name:arch-34}@keyframes arch-34{0%{opacity:0}7.432%{opacity:0}7.708%{opacity:1}9.917%{opacity:1}10.193%{opacity:0}100%{opacity:0}}
-.arch .arch-35{animation-name:arch-35}@keyframes arch-35{0%{opacity:0}7.915%{opacity:0}8.191%{opacity:1}9.917%{opacity:1}10.193%{opacity:0}100%{opacity:0}}
-.arch .arch-36{animation-name:arch-36}@keyframes arch-36{0%{opacity:0}7.915%{opacity:0}8.191%{opacity:1}9.917%{opacity:1}10.193%{opacity:0}100%{opacity:0}}
-.arch .arch-37{animation-name:arch-37}@keyframes arch-37{0%{opacity:0}0.276%{opacity:1}9.917%{opacity:1}10.193%{opacity:0}100%{opacity:0}}
-.arch .arch-38{animation-name:arch-38}@keyframes arch-38{0%{opacity:0}10.869%{opacity:0}10.883%{opacity:1;transform:translate(367px,472px)}11.366%{opacity:1;transform:translate(420px,472px)}11.38%{opacity:0}100%{opacity:0}}
-.arch .arch-39{animation-name:arch-39}@keyframes arch-39{0%{opacity:0}10.869%{opacity:0}10.883%{opacity:0.5;stroke-dashoffset:26}11.607%{opacity:0.5;stroke-dashoffset:-53}11.621%{opacity:0}100%{opacity:0}}
-.arch .arch-40{animation-name:arch-40}@keyframes arch-40{0%{opacity:0}11.628%{opacity:0}11.642%{opacity:1;transform:translate(507px,446px)}12.316%{opacity:1;transform:translate(507px,236px)}12.33%{opacity:0}100%{opacity:0}}
-.arch .arch-41{animation-name:arch-41}@keyframes arch-41{0%{opacity:0}11.628%{opacity:0}11.642%{opacity:0.5;stroke-dashoffset:60}12.509%{opacity:0.5;stroke-dashoffset:-210}12.522%{opacity:0}100%{opacity:0}}
-.arch .arch-42{animation-name:arch-42}@keyframes arch-42{0%{opacity:0}12.716%{opacity:0}12.73%{opacity:1;transform:translate(160px,178px)}13.213%{opacity:1;transform:translate(287px,178px)}13.227%{opacity:0}100%{opacity:0}}
-.arch .arch-43{animation-name:arch-43}@keyframes arch-43{0%{opacity:0}12.716%{opacity:0}12.73%{opacity:0.5;stroke-dashoffset:60}13.441%{opacity:0.5;stroke-dashoffset:-127}13.455%{opacity:0}100%{opacity:0}}
-.arch .arch-44{animation-name:arch-44}@keyframes arch-44{0%{opacity:0}13.199%{opacity:0}13.213%{opacity:1;transform:translate(287px,178px)}13.696%{opacity:1;transform:translate(397px,178px)}13.71%{opacity:0}100%{opacity:0}}
-.arch .arch-45{animation-name:arch-45}@keyframes arch-45{0%{opacity:0}13.199%{opacity:0}13.213%{opacity:0.5;stroke-dashoffset:55}13.938%{opacity:0.5;stroke-dashoffset:-110}13.952%{opacity:0}100%{opacity:0}}
-.arch .arch-46{animation-name:arch-46}@keyframes arch-46{0%{opacity:0}13.682%{opacity:0}13.696%{opacity:1;transform:translate(397px,178px)}14.179%{opacity:1;transform:translate(507px,178px)}14.193%{opacity:0}100%{opacity:0}}
-.arch .arch-47{animation-name:arch-47}@keyframes arch-47{0%{opacity:0}13.682%{opacity:0}13.696%{opacity:0.5;stroke-dashoffset:55}14.421%{opacity:0.5;stroke-dashoffset:-110}14.435%{opacity:0}100%{opacity:0}}
-.arch .arch-48{animation-name:arch-48}@keyframes arch-48{0%{opacity:0}14.373%{opacity:0}14.386%{opacity:1;transform:translate(507px,178px)}15.5%{opacity:1;transform:translate(160px,178px)}15.514%{opacity:0}100%{opacity:0}}
-.arch .arch-49{animation-name:arch-49}@keyframes arch-49{0%{opacity:0}14.373%{opacity:0}14.386%{opacity:0.5;stroke-dashoffset:60}15.693%{opacity:0.5;stroke-dashoffset:-347}15.707%{opacity:0}100%{opacity:0}}
-.arch .arch-50{animation-name:arch-50}@keyframes arch-50{0%{opacity:0}11.297%{opacity:0}11.573%{opacity:1}21.254%{opacity:1}21.53%{opacity:0}100%{opacity:0}}
-.arch .arch-51{animation-name:arch-51}@keyframes arch-51{0%{opacity:0}12.247%{opacity:0}12.523%{opacity:1}21.254%{opacity:1}21.53%{opacity:0}100%{opacity:0}}
-.arch .arch-52{animation-name:arch-52}@keyframes arch-52{0%{opacity:0}13.144%{opacity:0}13.42%{opacity:1}21.254%{opacity:1}21.53%{opacity:0}100%{opacity:0}}
-.arch .arch-53{animation-name:arch-53}@keyframes arch-53{0%{opacity:0}13.627%{opacity:0}13.903%{opacity:1}21.254%{opacity:1}21.53%{opacity:0}100%{opacity:0}}
-.arch .arch-54{animation-name:arch-54}@keyframes arch-54{0%{opacity:0}14.11%{opacity:0}14.386%{opacity:1}21.254%{opacity:1}21.53%{opacity:0}100%{opacity:0}}
-.arch .arch-55{animation-name:arch-55}@keyframes arch-55{0%{opacity:0}15.431%{opacity:0}15.707%{opacity:1}21.254%{opacity:1}21.53%{opacity:0}100%{opacity:0}}
-.arch .arch-56{animation-name:arch-56}@keyframes arch-56{0%{opacity:0}10.193%{opacity:0}10.469%{opacity:1}21.254%{opacity:1}21.53%{opacity:0}100%{opacity:0}}
-.arch .arch-57{animation-name:arch-57}@keyframes arch-57{0%{opacity:0}22.207%{opacity:0}22.22%{opacity:1;transform:translate(160px,178px)}24.804%{opacity:1;transform:translate(965px,178px)}24.818%{opacity:0}100%{opacity:0}}
-.arch .arch-58{animation-name:arch-58}@keyframes arch-58{0%{opacity:0}22.207%{opacity:0}22.22%{opacity:0.5;stroke-dashoffset:60}24.997%{opacity:0.5;stroke-dashoffset:-805}25.011%{opacity:0}100%{opacity:0}}
-.arch .arch-59{animation-name:arch-59}@keyframes arch-59{0%{opacity:0}24.928%{opacity:0}24.942%{opacity:1;transform:translate(280px,274px)}25.425%{opacity:1;transform:translate(280px,318px)}25.439%{opacity:0}100%{opacity:0}}
-.arch .arch-60{animation-name:arch-60}@keyframes arch-60{0%{opacity:0}24.928%{opacity:0}24.942%{opacity:0.5;stroke-dashoffset:22}25.667%{opacity:0.5;stroke-dashoffset:-44}25.681%{opacity:0}100%{opacity:0}}
-.arch .arch-61{animation-name:arch-61}@keyframes arch-61{0%{opacity:0}22.69%{opacity:0}22.703%{opacity:1;transform:translate(160px,178px)}25.287%{opacity:1;transform:translate(965px,178px)}25.301%{opacity:0}100%{opacity:0}}
-.arch .arch-62{animation-name:arch-62}@keyframes arch-62{0%{opacity:0}22.69%{opacity:0}22.703%{opacity:0.5;stroke-dashoffset:60}25.48%{opacity:0.5;stroke-dashoffset:-805}25.494%{opacity:0}100%{opacity:0}}
-.arch .arch-63{animation-name:arch-63}@keyframes arch-63{0%{opacity:0}25.412%{opacity:0}25.425%{opacity:1;transform:translate(280px,274px)}25.908%{opacity:1;transform:translate(280px,318px)}25.922%{opacity:0}100%{opacity:0}}
-.arch .arch-64{animation-name:arch-64}@keyframes arch-64{0%{opacity:0}25.412%{opacity:0}25.425%{opacity:0.5;stroke-dashoffset:22}26.15%{opacity:0.5;stroke-dashoffset:-44}26.164%{opacity:0}100%{opacity:0}}
-.arch .arch-65{animation-name:arch-65}@keyframes arch-65{0%{opacity:0}23.173%{opacity:0}23.186%{opacity:1;transform:translate(160px,178px)}25.77%{opacity:1;transform:translate(965px,178px)}25.784%{opacity:0}100%{opacity:0}}
-.arch .arch-66{animation-name:arch-66}@keyframes arch-66{0%{opacity:0}23.173%{opacity:0}23.186%{opacity:0.5;stroke-dashoffset:60}25.963%{opacity:0.5;stroke-dashoffset:-805}25.977%{opacity:0}100%{opacity:0}}
-.arch .arch-67{animation-name:arch-67}@keyframes arch-67{0%{opacity:0}25.895%{opacity:0}25.908%{opacity:1;transform:translate(280px,274px)}26.391%{opacity:1;transform:translate(280px,318px)}26.405%{opacity:0}100%{opacity:0}}
-.arch .arch-68{animation-name:arch-68}@keyframes arch-68{0%{opacity:0}25.895%{opacity:0}25.908%{opacity:0.5;stroke-dashoffset:22}26.633%{opacity:0.5;stroke-dashoffset:-44}26.647%{opacity:0}100%{opacity:0}}
-.arch .arch-69{animation-name:arch-69}@keyframes arch-69{0%{opacity:0}26.24%{opacity:0}26.253%{opacity:1;transform:translate(230px,366px)}27.072%{transform:translate(230px,621px)}27.682%{opacity:1;transform:translate(420px,621px)}27.696%{opacity:0}100%{opacity:0}}
-.arch .arch-70{animation-name:arch-70}@keyframes arch-70{0%{opacity:0}26.24%{opacity:0}26.253%{opacity:0.5;stroke-dashoffset:60}27.874%{opacity:0.5;stroke-dashoffset:-445}27.888%{opacity:0}100%{opacity:0}}
-.arch .arch-71{animation-name:arch-71}@keyframes arch-71{0%{opacity:0}28.151%{opacity:0}28.165%{opacity:1;transform:translate(507px,590px)}28.648%{opacity:1;transform:translate(507px,498px)}28.662%{opacity:0}100%{opacity:0}}
-.arch .arch-72{animation-name:arch-72}@keyframes arch-72{0%{opacity:0}28.151%{opacity:0}28.165%{opacity:0.5;stroke-dashoffset:46}28.89%{opacity:0.5;stroke-dashoffset:-92}28.903%{opacity:0}100%{opacity:0}}
-.arch .arch-73{animation-name:arch-73}@keyframes arch-73{0%{opacity:0}28.979%{opacity:0}28.993%{opacity:1;transform:translate(507px,446px)}29.667%{opacity:1;transform:translate(507px,236px)}29.681%{opacity:0}100%{opacity:0}}
-.arch .arch-74{animation-name:arch-74}@keyframes arch-74{0%{opacity:0}28.979%{opacity:0}28.993%{opacity:0.5;stroke-dashoffset:60}29.86%{opacity:0.5;stroke-dashoffset:-210}29.873%{opacity:0}100%{opacity:0}}
-.arch .arch-75{animation-name:arch-75}@keyframes arch-75{0%{opacity:0}30.067%{opacity:0}30.081%{opacity:1;transform:translate(160px,178px)}30.564%{opacity:1;transform:translate(287px,178px)}30.578%{opacity:0}100%{opacity:0}}
-.arch .arch-76{animation-name:arch-76}@keyframes arch-76{0%{opacity:0}30.067%{opacity:0}30.081%{opacity:0.5;stroke-dashoffset:60}30.792%{opacity:0.5;stroke-dashoffset:-127}30.806%{opacity:0}100%{opacity:0}}
-.arch .arch-77{animation-name:arch-77}@keyframes arch-77{0%{opacity:0}30.55%{opacity:0}30.564%{opacity:1;transform:translate(287px,178px)}31.047%{opacity:1;transform:translate(397px,178px)}31.061%{opacity:0}100%{opacity:0}}
-.arch .arch-78{animation-name:arch-78}@keyframes arch-78{0%{opacity:0}30.55%{opacity:0}30.564%{opacity:0.5;stroke-dashoffset:55}31.289%{opacity:0.5;stroke-dashoffset:-110}31.303%{opacity:0}100%{opacity:0}}
-.arch .arch-79{animation-name:arch-79}@keyframes arch-79{0%{opacity:0}31.034%{opacity:0}31.047%{opacity:1;transform:translate(397px,178px)}31.53%{opacity:1;transform:translate(507px,178px)}31.544%{opacity:0}100%{opacity:0}}
-.arch .arch-80{animation-name:arch-80}@keyframes arch-80{0%{opacity:0}31.034%{opacity:0}31.047%{opacity:0.5;stroke-dashoffset:55}31.772%{opacity:0.5;stroke-dashoffset:-110}31.786%{opacity:0}100%{opacity:0}}
-.arch .arch-81{animation-name:arch-81}@keyframes arch-81{0%{opacity:0}31.724%{opacity:0}31.737%{opacity:1;transform:translate(507px,178px)}32.851%{opacity:1;transform:translate(160px,178px)}32.865%{opacity:0}100%{opacity:0}}
-.arch .arch-82{animation-name:arch-82}@keyframes arch-82{0%{opacity:0}31.724%{opacity:0}31.737%{opacity:0.5;stroke-dashoffset:60}33.044%{opacity:0.5;stroke-dashoffset:-347}33.058%{opacity:0}100%{opacity:0}}
-.arch .arch-83{animation-name:arch-83}@keyframes arch-83{0%{opacity:0}24.735%{opacity:0}25.011%{opacity:1}34.784%{opacity:1}35.06%{opacity:0}100%{opacity:0}}
-.arch .arch-84{animation-name:arch-84}@keyframes arch-84{0%{opacity:0}25.356%{opacity:0}25.632%{opacity:1}34.784%{opacity:1}35.06%{opacity:0}100%{opacity:0}}
-.arch .arch-85{animation-name:arch-85}@keyframes arch-85{0%{opacity:0}27.613%{opacity:0}27.889%{opacity:1}34.784%{opacity:1}35.06%{opacity:0}100%{opacity:0}}
-.arch .arch-86{animation-name:arch-86}@keyframes arch-86{0%{opacity:0}28.579%{opacity:0}28.855%{opacity:1}34.784%{opacity:1}35.06%{opacity:0}100%{opacity:0}}
-.arch .arch-87{animation-name:arch-87}@keyframes arch-87{0%{opacity:0}29.598%{opacity:0}29.874%{opacity:1}34.784%{opacity:1}35.06%{opacity:0}100%{opacity:0}}
-.arch .arch-88{animation-name:arch-88}@keyframes arch-88{0%{opacity:0}30.495%{opacity:0}30.771%{opacity:1}34.784%{opacity:1}35.06%{opacity:0}100%{opacity:0}}
-.arch .arch-89{animation-name:arch-89}@keyframes arch-89{0%{opacity:0}30.978%{opacity:0}31.254%{opacity:1}34.784%{opacity:1}35.06%{opacity:0}100%{opacity:0}}
-.arch .arch-90{animation-name:arch-90}@keyframes arch-90{0%{opacity:0}31.461%{opacity:0}31.737%{opacity:1}34.784%{opacity:1}35.06%{opacity:0}100%{opacity:0}}
-.arch .arch-91{animation-name:arch-91}@keyframes arch-91{0%{opacity:0}32.782%{opacity:0}33.058%{opacity:1}34.784%{opacity:1}35.06%{opacity:0}100%{opacity:0}}
-.arch .arch-92{animation-name:arch-92}@keyframes arch-92{0%{opacity:0}21.53%{opacity:0}21.806%{opacity:1}34.784%{opacity:1}35.06%{opacity:0}100%{opacity:0}}
-.arch .arch-93{animation-name:arch-93}@keyframes arch-93{0%{opacity:0}35.736%{opacity:0}35.75%{opacity:1;transform:translate(160px,178px)}36.233%{opacity:1;transform:translate(287px,178px)}36.247%{opacity:0}100%{opacity:0}}
-.arch .arch-94{animation-name:arch-94}@keyframes arch-94{0%{opacity:0}35.736%{opacity:0}35.75%{opacity:0.5;stroke-dashoffset:60}36.461%{opacity:0.5;stroke-dashoffset:-127}36.475%{opacity:0}100%{opacity:0}}
-.arch .arch-95{animation-name:arch-95}@keyframes arch-95{0%{opacity:0}36.219%{opacity:0}36.233%{opacity:1;transform:translate(287px,178px)}36.716%{opacity:1;transform:translate(397px,178px)}36.73%{opacity:0}100%{opacity:0}}
-.arch .arch-96{animation-name:arch-96}@keyframes arch-96{0%{opacity:0}36.219%{opacity:0}36.233%{opacity:0.5;stroke-dashoffset:55}36.957%{opacity:0.5;stroke-dashoffset:-110}36.971%{opacity:0}100%{opacity:0}}
-.arch .arch-97{animation-name:arch-97}@keyframes arch-97{0%{opacity:0}36.702%{opacity:0}36.716%{opacity:1;transform:translate(397px,178px)}37.199%{opacity:1;transform:translate(507px,178px)}37.213%{opacity:0}100%{opacity:0}}
-.arch .arch-98{animation-name:arch-98}@keyframes arch-98{0%{opacity:0}36.702%{opacity:0}36.716%{opacity:0.5;stroke-dashoffset:55}37.44%{opacity:0.5;stroke-dashoffset:-110}37.454%{opacity:0}100%{opacity:0}}
-.arch .arch-99{animation-name:arch-99}@keyframes arch-99{0%{opacity:0}37.185%{opacity:0}37.199%{opacity:1;transform:translate(507px,178px)}37.682%{opacity:1;transform:translate(617px,178px)}37.696%{opacity:0}100%{opacity:0}}
-.arch .arch-100{animation-name:arch-100}@keyframes arch-100{0%{opacity:0}37.185%{opacity:0}37.199%{opacity:0.5;stroke-dashoffset:55}37.924%{opacity:0.5;stroke-dashoffset:-110}37.937%{opacity:0}100%{opacity:0}}
-.arch .arch-101{animation-name:arch-101}@keyframes arch-101{0%{opacity:0}37.668%{opacity:0}37.682%{opacity:1;transform:translate(617px,178px)}38.165%{opacity:1;transform:translate(727px,178px)}38.179%{opacity:0}100%{opacity:0}}
-.arch .arch-102{animation-name:arch-102}@keyframes arch-102{0%{opacity:0}37.668%{opacity:0}37.682%{opacity:0.5;stroke-dashoffset:55}38.407%{opacity:0.5;stroke-dashoffset:-110}38.42%{opacity:0}100%{opacity:0}}
-.arch .arch-103{animation-name:arch-103}@keyframes arch-103{0%{opacity:0}38.151%{opacity:0}38.165%{opacity:1;transform:translate(727px,202px)}38.948%{opacity:1;transform:translate(727px,446px)}38.962%{opacity:0}100%{opacity:0}}
-.arch .arch-104{animation-name:arch-104}@keyframes arch-104{0%{opacity:0}38.151%{opacity:0}38.165%{opacity:0.5;stroke-dashoffset:60}39.141%{opacity:0.5;stroke-dashoffset:-244}39.155%{opacity:0}100%{opacity:0}}
-.arch .arch-105{animation-name:arch-105}@keyframes arch-105{0%{opacity:0}39.072%{opacity:0}39.086%{opacity:1;transform:translate(727px,446px)}39.869%{opacity:1;transform:translate(727px,202px)}39.883%{opacity:0}100%{opacity:0}}
-.arch .arch-106{animation-name:arch-106}@keyframes arch-106{0%{opacity:0}39.072%{opacity:0}39.086%{opacity:0.5;stroke-dashoffset:60}40.062%{opacity:0.5;stroke-dashoffset:-244}40.076%{opacity:0}100%{opacity:0}}
-.arch .arch-107{animation-name:arch-107}@keyframes arch-107{0%{opacity:0}40.063%{opacity:0}40.077%{opacity:1;transform:translate(727px,178px)}41.896%{opacity:1;transform:translate(160px,178px)}41.91%{opacity:0}100%{opacity:0}}
-.arch .arch-108{animation-name:arch-108}@keyframes arch-108{0%{opacity:0}40.063%{opacity:0}40.077%{opacity:0.5;stroke-dashoffset:60}42.089%{opacity:0.5;stroke-dashoffset:-567}42.103%{opacity:0}100%{opacity:0}}
-.arch .arch-109{animation-name:arch-109}@keyframes arch-109{0%{opacity:0}40.27%{opacity:0}40.284%{opacity:1;transform:translate(712px,498px)}40.767%{opacity:1;transform:translate(712px,590px)}40.78%{opacity:0}100%{opacity:0}}
-.arch .arch-110{animation-name:arch-110}@keyframes arch-110{0%{opacity:0}40.27%{opacity:0}40.284%{opacity:0.5;stroke-dashoffset:46}41.008%{opacity:0.5;stroke-dashoffset:-92}41.022%{opacity:0}100%{opacity:0}}
-.arch .arch-111{animation-name:arch-111}@keyframes arch-111{0%{opacity:0}41.236%{opacity:0}41.25%{opacity:1;transform:translate(507px,590px)}41.733%{opacity:1;transform:translate(507px,498px)}41.747%{opacity:0}100%{opacity:0}}
-.arch .arch-112{animation-name:arch-112}@keyframes arch-112{0%{opacity:0}41.236%{opacity:0}41.25%{opacity:0.5;stroke-dashoffset:46}41.974%{opacity:0.5;stroke-dashoffset:-92}41.988%{opacity:0}100%{opacity:0}}
-.arch .arch-113{animation-name:arch-113}@keyframes arch-113{0%{opacity:0}42.064%{opacity:0}42.078%{opacity:1;transform:translate(507px,446px)}42.752%{opacity:1;transform:translate(507px,236px)}42.766%{opacity:0}100%{opacity:0}}
-.arch .arch-114{animation-name:arch-114}@keyframes arch-114{0%{opacity:0}42.064%{opacity:0}42.078%{opacity:0.5;stroke-dashoffset:60}42.944%{opacity:0.5;stroke-dashoffset:-210}42.958%{opacity:0}100%{opacity:0}}
-.arch .arch-115{animation-name:arch-115}@keyframes arch-115{0%{opacity:0}36.164%{opacity:0}36.44%{opacity:1}45.595%{opacity:1}45.871%{opacity:0}100%{opacity:0}}
-.arch .arch-116{animation-name:arch-116}@keyframes arch-116{0%{opacity:0}36.647%{opacity:0}36.923%{opacity:1}45.595%{opacity:1}45.871%{opacity:0}100%{opacity:0}}
-.arch .arch-117{animation-name:arch-117}@keyframes arch-117{0%{opacity:0}37.13%{opacity:0}37.406%{opacity:1}45.595%{opacity:1}45.871%{opacity:0}100%{opacity:0}}
-.arch .arch-118{animation-name:arch-118}@keyframes arch-118{0%{opacity:0}37.613%{opacity:0}37.889%{opacity:1}45.595%{opacity:1}45.871%{opacity:0}100%{opacity:0}}
-.arch .arch-119{animation-name:arch-119}@keyframes arch-119{0%{opacity:0}38.879%{opacity:0}39.155%{opacity:1}45.595%{opacity:1}45.871%{opacity:0}100%{opacity:0}}
-.arch .arch-120{animation-name:arch-120}@keyframes arch-120{0%{opacity:0}39.8%{opacity:0}40.077%{opacity:1}45.595%{opacity:1}45.871%{opacity:0}100%{opacity:0}}
-.arch .arch-121{animation-name:arch-121}@keyframes arch-121{0%{opacity:0}41.827%{opacity:0}42.103%{opacity:1}45.595%{opacity:1}45.871%{opacity:0}100%{opacity:0}}
-.arch .arch-122{animation-name:arch-122}@keyframes arch-122{0%{opacity:0}40.698%{opacity:0}40.974%{opacity:1}45.595%{opacity:1}45.871%{opacity:0}100%{opacity:0}}
-.arch .arch-123{animation-name:arch-123}@keyframes arch-123{0%{opacity:0}41.664%{opacity:0}41.94%{opacity:1}45.595%{opacity:1}45.871%{opacity:0}100%{opacity:0}}
-.arch .arch-124{animation-name:arch-124}@keyframes arch-124{0%{opacity:0}42.683%{opacity:0}42.959%{opacity:1}45.595%{opacity:1}45.871%{opacity:0}100%{opacity:0}}
-.arch .arch-125{animation-name:arch-125}@keyframes arch-125{0%{opacity:0}35.06%{opacity:0}35.336%{opacity:1}45.595%{opacity:1}45.871%{opacity:0}100%{opacity:0}}
-.arch .arch-126{animation-name:arch-126}@keyframes arch-126{0%{opacity:0}46.548%{opacity:0}46.561%{opacity:1;transform:translate(160px,178px)}47.044%{opacity:1;transform:translate(287px,178px)}47.058%{opacity:0}100%{opacity:0}}
-.arch .arch-127{animation-name:arch-127}@keyframes arch-127{0%{opacity:0}46.548%{opacity:0}46.561%{opacity:0.5;stroke-dashoffset:60}47.273%{opacity:0.5;stroke-dashoffset:-127}47.286%{opacity:0}100%{opacity:0}}
-.arch .arch-128{animation-name:arch-128}@keyframes arch-128{0%{opacity:0}47.031%{opacity:0}47.044%{opacity:1;transform:translate(287px,178px)}47.528%{opacity:1;transform:translate(397px,178px)}47.541%{opacity:0}100%{opacity:0}}
-.arch .arch-129{animation-name:arch-129}@keyframes arch-129{0%{opacity:0}47.031%{opacity:0}47.044%{opacity:0.5;stroke-dashoffset:55}47.769%{opacity:0.5;stroke-dashoffset:-110}47.783%{opacity:0}100%{opacity:0}}
-.arch .arch-130{animation-name:arch-130}@keyframes arch-130{0%{opacity:0}47.514%{opacity:0}47.528%{opacity:1;transform:translate(397px,178px)}48.011%{opacity:1;transform:translate(507px,178px)}48.024%{opacity:0}100%{opacity:0}}
-.arch .arch-131{animation-name:arch-131}@keyframes arch-131{0%{opacity:0}47.514%{opacity:0}47.528%{opacity:0.5;stroke-dashoffset:55}48.252%{opacity:0.5;stroke-dashoffset:-110}48.266%{opacity:0}100%{opacity:0}}
-.arch .arch-132{animation-name:arch-132}@keyframes arch-132{0%{opacity:0}47.997%{opacity:0}48.011%{opacity:1;transform:translate(507px,178px)}48.494%{opacity:1;transform:translate(617px,178px)}48.507%{opacity:0}100%{opacity:0}}
-.arch .arch-133{animation-name:arch-133}@keyframes arch-133{0%{opacity:0}47.997%{opacity:0}48.011%{opacity:0.5;stroke-dashoffset:55}48.735%{opacity:0.5;stroke-dashoffset:-110}48.749%{opacity:0}100%{opacity:0}}
-.arch .arch-134{animation-name:arch-134}@keyframes arch-134{0%{opacity:0}48.48%{opacity:0}48.494%{opacity:1;transform:translate(617px,178px)}48.977%{opacity:1;transform:translate(727px,178px)}48.991%{opacity:0}100%{opacity:0}}
-.arch .arch-135{animation-name:arch-135}@keyframes arch-135{0%{opacity:0}48.48%{opacity:0}48.494%{opacity:0.5;stroke-dashoffset:55}49.218%{opacity:0.5;stroke-dashoffset:-110}49.232%{opacity:0}100%{opacity:0}}
-.arch .arch-136{animation-name:arch-136}@keyframes arch-136{0%{opacity:0}48.963%{opacity:0}48.977%{opacity:1;transform:translate(727px,178px)}49.46%{opacity:1;transform:translate(837px,178px)}49.474%{opacity:0}100%{opacity:0}}
-.arch .arch-137{animation-name:arch-137}@keyframes arch-137{0%{opacity:0}48.963%{opacity:0}48.977%{opacity:0.5;stroke-dashoffset:55}49.701%{opacity:0.5;stroke-dashoffset:-110}49.715%{opacity:0}100%{opacity:0}}
-.arch .arch-138{animation-name:arch-138}@keyframes arch-138{0%{opacity:0}49.446%{opacity:0}49.46%{opacity:1;transform:translate(850px,202px)}49.943%{opacity:1;transform:translate(850px,318px)}49.957%{opacity:0}100%{opacity:0}}
-.arch .arch-139{animation-name:arch-139}@keyframes arch-139{0%{opacity:0}49.446%{opacity:0}49.46%{opacity:0.5;stroke-dashoffset:58}50.184%{opacity:0.5;stroke-dashoffset:-116}50.198%{opacity:0}100%{opacity:0}}
-.arch .arch-140{animation-name:arch-140}@keyframes arch-140{0%{opacity:0}50.067%{opacity:0}50.081%{opacity:1;transform:translate(850px,318px)}50.564%{opacity:1;transform:translate(850px,202px)}50.578%{opacity:0}100%{opacity:0}}
-.arch .arch-141{animation-name:arch-141}@keyframes arch-141{0%{opacity:0}50.067%{opacity:0}50.081%{opacity:0.5;stroke-dashoffset:58}50.806%{opacity:0.5;stroke-dashoffset:-116}50.819%{opacity:0}100%{opacity:0}}
-.arch .arch-142{animation-name:arch-142}@keyframes arch-142{0%{opacity:0}50.757%{opacity:0}50.771%{opacity:1;transform:translate(837px,178px)}52.944%{opacity:1;transform:translate(160px,178px)}52.958%{opacity:0}100%{opacity:0}}
-.arch .arch-143{animation-name:arch-143}@keyframes arch-143{0%{opacity:0}50.757%{opacity:0}50.771%{opacity:0.5;stroke-dashoffset:60}53.137%{opacity:0.5;stroke-dashoffset:-677}53.15%{opacity:0}100%{opacity:0}}
-.arch .arch-144{animation-name:arch-144}@keyframes arch-144{0%{opacity:0}50.964%{opacity:0}50.978%{opacity:1;transform:translate(910px,366px)}51.461%{opacity:1;transform:translate(910px,446px)}51.475%{opacity:0}100%{opacity:0}}
-.arch .arch-145{animation-name:arch-145}@keyframes arch-145{0%{opacity:0}50.964%{opacity:0}50.978%{opacity:0.5;stroke-dashoffset:40}51.703%{opacity:0.5;stroke-dashoffset:-80}51.716%{opacity:0}100%{opacity:0}}
-.arch .arch-146{animation-name:arch-146}@keyframes arch-146{0%{opacity:0}51.861%{opacity:0}51.875%{opacity:1;transform:translate(910px,498px)}52.27%{transform:translate(910px,621px)}52.707%{opacity:1;transform:translate(774px,621px)}52.72%{opacity:0}100%{opacity:0}}
-.arch .arch-147{animation-name:arch-147}@keyframes arch-147{0%{opacity:0}51.861%{opacity:0}51.875%{opacity:0.5;stroke-dashoffset:60}52.899%{opacity:0.5;stroke-dashoffset:-259}52.913%{opacity:0}100%{opacity:0}}
-.arch .arch-148{animation-name:arch-148}@keyframes arch-148{0%{opacity:0}53.176%{opacity:0}53.19%{opacity:1;transform:translate(507px,590px)}53.673%{opacity:1;transform:translate(507px,498px)}53.687%{opacity:0}100%{opacity:0}}
-.arch .arch-149{animation-name:arch-149}@keyframes arch-149{0%{opacity:0}53.176%{opacity:0}53.19%{opacity:0.5;stroke-dashoffset:46}53.914%{opacity:0.5;stroke-dashoffset:-92}53.928%{opacity:0}100%{opacity:0}}
-.arch .arch-150{animation-name:arch-150}@keyframes arch-150{0%{opacity:0}54.004%{opacity:0}54.018%{opacity:1;transform:translate(507px,446px)}54.692%{opacity:1;transform:translate(507px,236px)}54.706%{opacity:0}100%{opacity:0}}
-.arch .arch-151{animation-name:arch-151}@keyframes arch-151{0%{opacity:0}54.004%{opacity:0}54.018%{opacity:0.5;stroke-dashoffset:60}54.884%{opacity:0.5;stroke-dashoffset:-210}54.898%{opacity:0}100%{opacity:0}}
-.arch .arch-152{animation-name:arch-152}@keyframes arch-152{0%{opacity:0}55.092%{opacity:0}55.106%{opacity:1;transform:translate(160px,178px)}55.589%{opacity:1;transform:translate(287px,178px)}55.603%{opacity:0}100%{opacity:0}}
-.arch .arch-153{animation-name:arch-153}@keyframes arch-153{0%{opacity:0}55.092%{opacity:0}55.106%{opacity:0.5;stroke-dashoffset:60}55.817%{opacity:0.5;stroke-dashoffset:-127}55.831%{opacity:0}100%{opacity:0}}
-.arch .arch-154{animation-name:arch-154}@keyframes arch-154{0%{opacity:0}55.575%{opacity:0}55.589%{opacity:1;transform:translate(287px,178px)}56.072%{opacity:1;transform:translate(397px,178px)}56.086%{opacity:0}100%{opacity:0}}
-.arch .arch-155{animation-name:arch-155}@keyframes arch-155{0%{opacity:0}55.575%{opacity:0}55.589%{opacity:0.5;stroke-dashoffset:55}56.314%{opacity:0.5;stroke-dashoffset:-110}56.327%{opacity:0}100%{opacity:0}}
-.arch .arch-156{animation-name:arch-156}@keyframes arch-156{0%{opacity:0}56.058%{opacity:0}56.072%{opacity:1;transform:translate(397px,178px)}56.555%{opacity:1;transform:translate(507px,178px)}56.569%{opacity:0}100%{opacity:0}}
-.arch .arch-157{animation-name:arch-157}@keyframes arch-157{0%{opacity:0}56.058%{opacity:0}56.072%{opacity:0.5;stroke-dashoffset:55}56.797%{opacity:0.5;stroke-dashoffset:-110}56.81%{opacity:0}100%{opacity:0}}
-.arch .arch-158{animation-name:arch-158}@keyframes arch-158{0%{opacity:0}56.748%{opacity:0}56.762%{opacity:1;transform:translate(507px,178px)}57.876%{opacity:1;transform:translate(160px,178px)}57.89%{opacity:0}100%{opacity:0}}
-.arch .arch-159{animation-name:arch-159}@keyframes arch-159{0%{opacity:0}56.748%{opacity:0}56.762%{opacity:0.5;stroke-dashoffset:60}58.069%{opacity:0.5;stroke-dashoffset:-347}58.082%{opacity:0}100%{opacity:0}}
-.arch .arch-160{animation-name:arch-160}@keyframes arch-160{0%{opacity:0}46.975%{opacity:0}47.251%{opacity:1}59.808%{opacity:1}60.084%{opacity:0}100%{opacity:0}}
-.arch .arch-161{animation-name:arch-161}@keyframes arch-161{0%{opacity:0}47.459%{opacity:0}47.735%{opacity:1}59.808%{opacity:1}60.084%{opacity:0}100%{opacity:0}}
-.arch .arch-162{animation-name:arch-162}@keyframes arch-162{0%{opacity:0}47.942%{opacity:0}48.218%{opacity:1}56.486%{opacity:1}56.762%{opacity:0}100%{opacity:0}}
-.arch .arch-163{animation-name:arch-163}@keyframes arch-163{0%{opacity:0}48.425%{opacity:0}48.701%{opacity:1}59.808%{opacity:1}60.084%{opacity:0}100%{opacity:0}}
-.arch .arch-164{animation-name:arch-164}@keyframes arch-164{0%{opacity:0}48.908%{opacity:0}49.184%{opacity:1}59.808%{opacity:1}60.084%{opacity:0}100%{opacity:0}}
-.arch .arch-165{animation-name:arch-165}@keyframes arch-165{0%{opacity:0}49.874%{opacity:0}50.15%{opacity:1}59.808%{opacity:1}60.084%{opacity:0}100%{opacity:0}}
-.arch .arch-166{animation-name:arch-166}@keyframes arch-166{0%{opacity:0}50.495%{opacity:0}50.771%{opacity:1}59.808%{opacity:1}60.084%{opacity:0}100%{opacity:0}}
-.arch .arch-167{animation-name:arch-167}@keyframes arch-167{0%{opacity:0}52.875%{opacity:0}53.151%{opacity:1}57.807%{opacity:1}58.083%{opacity:0}100%{opacity:0}}
-.arch .arch-168{animation-name:arch-168}@keyframes arch-168{0%{opacity:0}51.392%{opacity:0}51.668%{opacity:1}59.808%{opacity:1}60.084%{opacity:0}100%{opacity:0}}
-.arch .arch-169{animation-name:arch-169}@keyframes arch-169{0%{opacity:0}52.638%{opacity:0}52.914%{opacity:1}59.808%{opacity:1}60.084%{opacity:0}100%{opacity:0}}
-.arch .arch-170{animation-name:arch-170}@keyframes arch-170{0%{opacity:0}53.604%{opacity:0}53.88%{opacity:1}59.808%{opacity:1}60.084%{opacity:0}100%{opacity:0}}
-.arch .arch-171{animation-name:arch-171}@keyframes arch-171{0%{opacity:0}54.623%{opacity:0}54.899%{opacity:1}59.808%{opacity:1}60.084%{opacity:0}100%{opacity:0}}
-.arch .arch-172{animation-name:arch-172}@keyframes arch-172{0%{opacity:0}56.486%{opacity:0}56.762%{opacity:1}59.808%{opacity:1}60.084%{opacity:0}100%{opacity:0}}
-.arch .arch-173{animation-name:arch-173}@keyframes arch-173{0%{opacity:0}57.807%{opacity:0}58.083%{opacity:1}59.808%{opacity:1}60.084%{opacity:0}100%{opacity:0}}
-.arch .arch-174{animation-name:arch-174}@keyframes arch-174{0%{opacity:0}45.871%{opacity:0}46.147%{opacity:1}59.808%{opacity:1}60.084%{opacity:0}100%{opacity:0}}
-.arch .arch-175{animation-name:arch-175}@keyframes arch-175{0%{opacity:0}60.761%{opacity:0}60.774%{opacity:1;transform:translate(160px,178px)}61.257%{opacity:1;transform:translate(287px,178px)}61.271%{opacity:0}100%{opacity:0}}
-.arch .arch-176{animation-name:arch-176}@keyframes arch-176{0%{opacity:0}60.761%{opacity:0}60.774%{opacity:0.5;stroke-dashoffset:60}61.486%{opacity:0.5;stroke-dashoffset:-127}61.5%{opacity:0}100%{opacity:0}}
-.arch .arch-177{animation-name:arch-177}@keyframes arch-177{0%{opacity:0}61.244%{opacity:0}61.257%{opacity:1;transform:translate(287px,178px)}61.741%{opacity:1;transform:translate(397px,178px)}61.754%{opacity:0}100%{opacity:0}}
-.arch .arch-178{animation-name:arch-178}@keyframes arch-178{0%{opacity:0}61.244%{opacity:0}61.257%{opacity:0.5;stroke-dashoffset:55}61.982%{opacity:0.5;stroke-dashoffset:-110}61.996%{opacity:0}100%{opacity:0}}
-.arch .arch-179{animation-name:arch-179}@keyframes arch-179{0%{opacity:0}61.727%{opacity:0}61.741%{opacity:1;transform:translate(397px,178px)}62.224%{opacity:1;transform:translate(507px,178px)}62.237%{opacity:0}100%{opacity:0}}
-.arch .arch-180{animation-name:arch-180}@keyframes arch-180{0%{opacity:0}61.727%{opacity:0}61.741%{opacity:0.5;stroke-dashoffset:55}62.465%{opacity:0.5;stroke-dashoffset:-110}62.479%{opacity:0}100%{opacity:0}}
-.arch .arch-181{animation-name:arch-181}@keyframes arch-181{0%{opacity:0}62.21%{opacity:0}62.224%{opacity:1;transform:translate(507px,178px)}62.707%{opacity:1;transform:translate(617px,178px)}62.721%{opacity:0}100%{opacity:0}}
-.arch .arch-182{animation-name:arch-182}@keyframes arch-182{0%{opacity:0}62.21%{opacity:0}62.224%{opacity:0.5;stroke-dashoffset:55}62.948%{opacity:0.5;stroke-dashoffset:-110}62.962%{opacity:0}100%{opacity:0}}
-.arch .arch-183{animation-name:arch-183}@keyframes arch-183{0%{opacity:0}62.693%{opacity:0}62.707%{opacity:1;transform:translate(617px,202px)}63.19%{opacity:1;transform:translate(617px,318px)}63.204%{opacity:0}100%{opacity:0}}
-.arch .arch-184{animation-name:arch-184}@keyframes arch-184{0%{opacity:0}62.693%{opacity:0}62.707%{opacity:0.5;stroke-dashoffset:58}63.431%{opacity:0.5;stroke-dashoffset:-116}63.445%{opacity:0}100%{opacity:0}}
-.arch .arch-185{animation-name:arch-185}@keyframes arch-185{0%{opacity:0}63.314%{opacity:0}63.328%{opacity:1;transform:translate(617px,318px)}63.811%{opacity:1;transform:translate(617px,202px)}63.825%{opacity:0}100%{opacity:0}}
-.arch .arch-186{animation-name:arch-186}@keyframes arch-186{0%{opacity:0}63.314%{opacity:0}63.328%{opacity:0.5;stroke-dashoffset:58}64.052%{opacity:0.5;stroke-dashoffset:-116}64.066%{opacity:0}100%{opacity:0}}
-.arch .arch-187{animation-name:arch-187}@keyframes arch-187{0%{opacity:0}64.004%{opacity:0}64.018%{opacity:1;transform:translate(617px,178px)}65.485%{opacity:1;transform:translate(160px,178px)}65.499%{opacity:0}100%{opacity:0}}
-.arch .arch-188{animation-name:arch-188}@keyframes arch-188{0%{opacity:0}64.004%{opacity:0}64.018%{opacity:0.5;stroke-dashoffset:60}65.677%{opacity:0.5;stroke-dashoffset:-457}65.691%{opacity:0}100%{opacity:0}}
-.arch .arch-189{animation-name:arch-189}@keyframes arch-189{0%{opacity:0}61.188%{opacity:0}61.465%{opacity:1}70.028%{opacity:1}70.304%{opacity:0}100%{opacity:0}}
-.arch .arch-190{animation-name:arch-190}@keyframes arch-190{0%{opacity:0}61.672%{opacity:0}61.948%{opacity:1}70.028%{opacity:1}70.304%{opacity:0}100%{opacity:0}}
-.arch .arch-191{animation-name:arch-191}@keyframes arch-191{0%{opacity:0}62.155%{opacity:0}62.431%{opacity:1}70.028%{opacity:1}70.304%{opacity:0}100%{opacity:0}}
-.arch .arch-192{animation-name:arch-192}@keyframes arch-192{0%{opacity:0}63.121%{opacity:0}63.397%{opacity:1}70.028%{opacity:1}70.304%{opacity:0}100%{opacity:0}}
-.arch .arch-193{animation-name:arch-193}@keyframes arch-193{0%{opacity:0}63.742%{opacity:0}64.018%{opacity:1}70.028%{opacity:1}70.304%{opacity:0}100%{opacity:0}}
-.arch .arch-194{animation-name:arch-194}@keyframes arch-194{0%{opacity:0}65.416%{opacity:0}65.692%{opacity:1}70.028%{opacity:1}70.304%{opacity:0}100%{opacity:0}}
-.arch .arch-195{animation-name:arch-195}@keyframes arch-195{0%{opacity:0}60.084%{opacity:0}60.36%{opacity:1}70.028%{opacity:1}70.304%{opacity:0}100%{opacity:0}}
-.arch .arch-196{animation-name:arch-196}@keyframes arch-196{0%{opacity:0}70.981%{opacity:0}70.995%{opacity:1;transform:translate(160px,178px)}71.478%{opacity:1;transform:translate(287px,178px)}71.491%{opacity:0}100%{opacity:0}}
-.arch .arch-197{animation-name:arch-197}@keyframes arch-197{0%{opacity:0}70.981%{opacity:0}70.995%{opacity:0.5;stroke-dashoffset:60}71.706%{opacity:0.5;stroke-dashoffset:-127}71.72%{opacity:0}100%{opacity:0}}
-.arch .arch-198{animation-name:arch-198}@keyframes arch-198{0%{opacity:0}71.464%{opacity:0}71.478%{opacity:1;transform:translate(287px,178px)}71.961%{opacity:1;transform:translate(397px,178px)}71.975%{opacity:0}100%{opacity:0}}
-.arch .arch-199{animation-name:arch-199}@keyframes arch-199{0%{opacity:0}71.464%{opacity:0}71.478%{opacity:0.5;stroke-dashoffset:55}72.202%{opacity:0.5;stroke-dashoffset:-110}72.216%{opacity:0}100%{opacity:0}}
-.arch .arch-200{animation-name:arch-200}@keyframes arch-200{0%{opacity:0}71.947%{opacity:0}71.961%{opacity:1;transform:translate(397px,178px)}72.444%{opacity:1;transform:translate(507px,178px)}72.458%{opacity:0}100%{opacity:0}}
-.arch .arch-201{animation-name:arch-201}@keyframes arch-201{0%{opacity:0}71.947%{opacity:0}71.961%{opacity:0.5;stroke-dashoffset:55}72.685%{opacity:0.5;stroke-dashoffset:-110}72.699%{opacity:0}100%{opacity:0}}
-.arch .arch-202{animation-name:arch-202}@keyframes arch-202{0%{opacity:0}72.637%{opacity:0}72.651%{opacity:1;transform:translate(507px,178px)}73.765%{opacity:1;transform:translate(160px,178px)}73.778%{opacity:0}100%{opacity:0}}
-.arch .arch-203{animation-name:arch-203}@keyframes arch-203{0%{opacity:0}72.637%{opacity:0}72.651%{opacity:0.5;stroke-dashoffset:60}73.957%{opacity:0.5;stroke-dashoffset:-347}73.971%{opacity:0}100%{opacity:0}}
-.arch .arch-204{animation-name:arch-204}@keyframes arch-204{0%{opacity:0}74.165%{opacity:0}74.179%{opacity:1;transform:translate(90px,150px)}74.662%{opacity:1;transform:translate(90px,72px)}74.676%{opacity:0}100%{opacity:0}}
-.arch .arch-205{animation-name:arch-205}@keyframes arch-205{0%{opacity:0}74.165%{opacity:0}74.179%{opacity:0.5;stroke-dashoffset:39}74.903%{opacity:0.5;stroke-dashoffset:-78}74.917%{opacity:0}100%{opacity:0}}
-.arch .arch-206{animation-name:arch-206}@keyframes arch-206{0%{opacity:0}74.648%{opacity:0}74.662%{opacity:1;transform:translate(90px,72px)}75.145%{opacity:1;transform:translate(90px,150px)}75.159%{opacity:0}100%{opacity:0}}
-.arch .arch-207{animation-name:arch-207}@keyframes arch-207{0%{opacity:0}74.648%{opacity:0}74.662%{opacity:0.5;stroke-dashoffset:39}75.386%{opacity:0.5;stroke-dashoffset:-78}75.4%{opacity:0}100%{opacity:0}}
-.arch .arch-208{animation-name:arch-208}@keyframes arch-208{0%{opacity:0}75.131%{opacity:0}75.145%{opacity:1;transform:translate(160px,178px)}76.259%{opacity:1;transform:translate(507px,178px)}76.272%{opacity:0}100%{opacity:0}}
-.arch .arch-209{animation-name:arch-209}@keyframes arch-209{0%{opacity:0}75.131%{opacity:0}75.145%{opacity:0.5;stroke-dashoffset:60}76.451%{opacity:0.5;stroke-dashoffset:-347}76.465%{opacity:0}100%{opacity:0}}
-.arch .arch-210{animation-name:arch-210}@keyframes arch-210{0%{opacity:0}76.245%{opacity:0}76.259%{opacity:1;transform:translate(507px,118px)}76.483%{transform:translate(507px,48px)}77.597%{opacity:1;transform:translate(160px,48px)}77.611%{opacity:0}100%{opacity:0}}
-.arch .arch-211{animation-name:arch-211}@keyframes arch-211{0%{opacity:0}76.245%{opacity:0}76.259%{opacity:0.5;stroke-dashoffset:60}77.79%{opacity:0.5;stroke-dashoffset:-417}77.804%{opacity:0}100%{opacity:0}}
-.arch .arch-212{animation-name:arch-212}@keyframes arch-212{0%{opacity:0}77.583%{opacity:0}77.597%{opacity:1;transform:translate(160px,48px)}78.711%{transform:translate(507px,48px)}78.936%{opacity:1;transform:translate(507px,118px)}78.949%{opacity:0}100%{opacity:0}}
-.arch .arch-213{animation-name:arch-213}@keyframes arch-213{0%{opacity:0}77.583%{opacity:0}77.597%{opacity:0.5;stroke-dashoffset:60}79.128%{opacity:0.5;stroke-dashoffset:-417}79.142%{opacity:0}100%{opacity:0}}
-.arch .arch-214{animation-name:arch-214}@keyframes arch-214{0%{opacity:0}78.922%{opacity:0}78.936%{opacity:1;transform:translate(507px,178px)}79.419%{opacity:1;transform:translate(617px,178px)}79.433%{opacity:0}100%{opacity:0}}
-.arch .arch-215{animation-name:arch-215}@keyframes arch-215{0%{opacity:0}78.922%{opacity:0}78.936%{opacity:0.5;stroke-dashoffset:55}79.66%{opacity:0.5;stroke-dashoffset:-110}79.674%{opacity:0}100%{opacity:0}}
-.arch .arch-216{animation-name:arch-216}@keyframes arch-216{0%{opacity:0}79.405%{opacity:0}79.419%{opacity:1;transform:translate(617px,178px)}79.902%{opacity:1;transform:translate(727px,178px)}79.916%{opacity:0}100%{opacity:0}}
-.arch .arch-217{animation-name:arch-217}@keyframes arch-217{0%{opacity:0}79.405%{opacity:0}79.419%{opacity:0.5;stroke-dashoffset:55}80.143%{opacity:0.5;stroke-dashoffset:-110}80.157%{opacity:0}100%{opacity:0}}
-.arch .arch-218{animation-name:arch-218}@keyframes arch-218{0%{opacity:0}79.888%{opacity:0}79.902%{opacity:1;transform:translate(727px,178px)}80.385%{opacity:1;transform:translate(837px,178px)}80.399%{opacity:0}100%{opacity:0}}
-.arch .arch-219{animation-name:arch-219}@keyframes arch-219{0%{opacity:0}79.888%{opacity:0}79.902%{opacity:0.5;stroke-dashoffset:55}80.626%{opacity:0.5;stroke-dashoffset:-110}80.64%{opacity:0}100%{opacity:0}}
-.arch .arch-220{animation-name:arch-220}@keyframes arch-220{0%{opacity:0}80.371%{opacity:0}80.385%{opacity:1;transform:translate(837px,178px)}80.868%{opacity:1;transform:translate(965px,178px)}80.882%{opacity:0}100%{opacity:0}}
-.arch .arch-221{animation-name:arch-221}@keyframes arch-221{0%{opacity:0}80.371%{opacity:0}80.385%{opacity:0.5;stroke-dashoffset:60}81.094%{opacity:0.5;stroke-dashoffset:-128}81.108%{opacity:0}100%{opacity:0}}
-.arch .arch-222{animation-name:arch-222}@keyframes arch-222{0%{opacity:0}71.409%{opacity:0}71.685%{opacity:1}82.8%{opacity:1}83.076%{opacity:0}100%{opacity:0}}
-.arch .arch-223{animation-name:arch-223}@keyframes arch-223{0%{opacity:0}71.892%{opacity:0}72.168%{opacity:1}82.8%{opacity:1}83.076%{opacity:0}100%{opacity:0}}
-.arch .arch-224{animation-name:arch-224}@keyframes arch-224{0%{opacity:0}72.375%{opacity:0}72.651%{opacity:1}78.867%{opacity:1}79.143%{opacity:0}100%{opacity:0}}
-.arch .arch-225{animation-name:arch-225}@keyframes arch-225{0%{opacity:0}73.696%{opacity:0}73.972%{opacity:1}82.8%{opacity:1}83.076%{opacity:0}100%{opacity:0}}
-.arch .arch-226{animation-name:arch-226}@keyframes arch-226{0%{opacity:0}74.593%{opacity:0}74.869%{opacity:1}82.8%{opacity:1}83.076%{opacity:0}100%{opacity:0}}
-.arch .arch-227{animation-name:arch-227}@keyframes arch-227{0%{opacity:0}78.867%{opacity:0}79.143%{opacity:1}82.8%{opacity:1}83.076%{opacity:0}100%{opacity:0}}
-.arch .arch-228{animation-name:arch-228}@keyframes arch-228{0%{opacity:0}79.35%{opacity:0}79.626%{opacity:1}82.8%{opacity:1}83.076%{opacity:0}100%{opacity:0}}
-.arch .arch-229{animation-name:arch-229}@keyframes arch-229{0%{opacity:0}79.833%{opacity:0}80.109%{opacity:1}82.8%{opacity:1}83.076%{opacity:0}100%{opacity:0}}
-.arch .arch-230{animation-name:arch-230}@keyframes arch-230{0%{opacity:0}80.316%{opacity:0}80.592%{opacity:1}82.8%{opacity:1}83.076%{opacity:0}100%{opacity:0}}
-.arch .arch-231{animation-name:arch-231}@keyframes arch-231{0%{opacity:0}80.799%{opacity:0}81.075%{opacity:1}82.8%{opacity:1}83.076%{opacity:0}100%{opacity:0}}
-.arch .arch-232{animation-name:arch-232}@keyframes arch-232{0%{opacity:0}80.799%{opacity:0}81.075%{opacity:1}82.8%{opacity:1}83.076%{opacity:0}100%{opacity:0}}
-.arch .arch-233{animation-name:arch-233}@keyframes arch-233{0%{opacity:0}70.304%{opacity:0}70.581%{opacity:1}82.8%{opacity:1}83.076%{opacity:0}100%{opacity:0}}
-.arch .arch-234{animation-name:arch-234}@keyframes arch-234{0%{opacity:0}83.753%{opacity:0}83.766%{opacity:1;transform:translate(160px,268px)}83.887%{transform:translate(190px,268px)}84.249%{opacity:1;transform:translate(190px,178px)}84.263%{opacity:0}100%{opacity:0}}
-.arch .arch-235{animation-name:arch-235}@keyframes arch-235{0%{opacity:0}83.753%{opacity:0}83.766%{opacity:0.5;stroke-dashoffset:60}84.491%{opacity:0.5;stroke-dashoffset:-120}84.505%{opacity:0}100%{opacity:0}}
-.arch .arch-236{animation-name:arch-236}@keyframes arch-236{0%{opacity:0}84.236%{opacity:0}84.249%{opacity:1;transform:translate(160px,178px)}84.733%{opacity:1;transform:translate(287px,178px)}84.746%{opacity:0}100%{opacity:0}}
-.arch .arch-237{animation-name:arch-237}@keyframes arch-237{0%{opacity:0}84.236%{opacity:0}84.249%{opacity:0.5;stroke-dashoffset:60}84.961%{opacity:0.5;stroke-dashoffset:-127}84.975%{opacity:0}100%{opacity:0}}
-.arch .arch-238{animation-name:arch-238}@keyframes arch-238{0%{opacity:0}84.719%{opacity:0}84.733%{opacity:1;transform:translate(287px,178px)}85.216%{opacity:1;transform:translate(397px,178px)}85.229%{opacity:0}100%{opacity:0}}
-.arch .arch-239{animation-name:arch-239}@keyframes arch-239{0%{opacity:0}84.719%{opacity:0}84.733%{opacity:0.5;stroke-dashoffset:55}85.457%{opacity:0.5;stroke-dashoffset:-110}85.471%{opacity:0}100%{opacity:0}}
-.arch .arch-240{animation-name:arch-240}@keyframes arch-240{0%{opacity:0}85.754%{opacity:0}85.768%{opacity:1;transform:translate(397px,178px)}86.251%{opacity:1;transform:translate(507px,178px)}86.265%{opacity:0}100%{opacity:0}}
-.arch .arch-241{animation-name:arch-241}@keyframes arch-241{0%{opacity:0}85.754%{opacity:0}85.768%{opacity:0.5;stroke-dashoffset:55}86.492%{opacity:0.5;stroke-dashoffset:-110}86.506%{opacity:0}100%{opacity:0}}
-.arch .arch-242{animation-name:arch-242}@keyframes arch-242{0%{opacity:0}86.237%{opacity:0}86.251%{opacity:1;transform:translate(507px,178px)}86.734%{opacity:1;transform:translate(617px,178px)}86.748%{opacity:0}100%{opacity:0}}
-.arch .arch-243{animation-name:arch-243}@keyframes arch-243{0%{opacity:0}86.237%{opacity:0}86.251%{opacity:0.5;stroke-dashoffset:55}86.975%{opacity:0.5;stroke-dashoffset:-110}86.989%{opacity:0}100%{opacity:0}}
-.arch .arch-244{animation-name:arch-244}@keyframes arch-244{0%{opacity:0}86.72%{opacity:0}86.734%{opacity:1;transform:translate(617px,178px)}87.217%{opacity:1;transform:translate(727px,178px)}87.231%{opacity:0}100%{opacity:0}}
-.arch .arch-245{animation-name:arch-245}@keyframes arch-245{0%{opacity:0}86.72%{opacity:0}86.734%{opacity:0.5;stroke-dashoffset:55}87.458%{opacity:0.5;stroke-dashoffset:-110}87.472%{opacity:0}100%{opacity:0}}
-.arch .arch-246{animation-name:arch-246}@keyframes arch-246{0%{opacity:0}87.203%{opacity:0}87.217%{opacity:1;transform:translate(727px,202px)}88%{opacity:1;transform:translate(727px,446px)}88.014%{opacity:0}100%{opacity:0}}
-.arch .arch-247{animation-name:arch-247}@keyframes arch-247{0%{opacity:0}87.203%{opacity:0}87.217%{opacity:0.5;stroke-dashoffset:60}88.193%{opacity:0.5;stroke-dashoffset:-244}88.207%{opacity:0}100%{opacity:0}}
-.arch .arch-248{animation-name:arch-248}@keyframes arch-248{0%{opacity:0}88.124%{opacity:0}88.138%{opacity:1;transform:translate(727px,446px)}88.921%{opacity:1;transform:translate(727px,202px)}88.935%{opacity:0}100%{opacity:0}}
-.arch .arch-249{animation-name:arch-249}@keyframes arch-249{0%{opacity:0}88.124%{opacity:0}88.138%{opacity:0.5;stroke-dashoffset:60}89.114%{opacity:0.5;stroke-dashoffset:-244}89.128%{opacity:0}100%{opacity:0}}
-.arch .arch-250{animation-name:arch-250}@keyframes arch-250{0%{opacity:0}89.115%{opacity:0}89.128%{opacity:1;transform:translate(727px,178px)}90.948%{opacity:1;transform:translate(160px,178px)}90.962%{opacity:0}100%{opacity:0}}
-.arch .arch-251{animation-name:arch-251}@keyframes arch-251{0%{opacity:0}89.115%{opacity:0}89.128%{opacity:0.5;stroke-dashoffset:60}91.141%{opacity:0.5;stroke-dashoffset:-567}91.155%{opacity:0}100%{opacity:0}}
-.arch .arch-252{animation-name:arch-252}@keyframes arch-252{0%{opacity:0}91.349%{opacity:0}91.362%{opacity:1;transform:translate(90px,150px)}91.845%{opacity:1;transform:translate(90px,72px)}91.859%{opacity:0}100%{opacity:0}}
-.arch .arch-253{animation-name:arch-253}@keyframes arch-253{0%{opacity:0}91.349%{opacity:0}91.362%{opacity:0.5;stroke-dashoffset:39}92.087%{opacity:0.5;stroke-dashoffset:-78}92.101%{opacity:0}100%{opacity:0}}
-.arch .arch-254{animation-name:arch-254}@keyframes arch-254{0%{opacity:0}91.832%{opacity:0}91.845%{opacity:1;transform:translate(90px,72px)}92.329%{opacity:1;transform:translate(90px,150px)}92.342%{opacity:0}100%{opacity:0}}
-.arch .arch-255{animation-name:arch-255}@keyframes arch-255{0%{opacity:0}91.832%{opacity:0}91.845%{opacity:0.5;stroke-dashoffset:39}92.57%{opacity:0.5;stroke-dashoffset:-78}92.584%{opacity:0}100%{opacity:0}}
-.arch .arch-256{animation-name:arch-256}@keyframes arch-256{0%{opacity:0}92.315%{opacity:0}92.329%{opacity:1;transform:translate(160px,178px)}94.149%{opacity:1;transform:translate(727px,178px)}94.162%{opacity:0}100%{opacity:0}}
-.arch .arch-257{animation-name:arch-257}@keyframes arch-257{0%{opacity:0}92.315%{opacity:0}92.329%{opacity:0.5;stroke-dashoffset:60}94.341%{opacity:0.5;stroke-dashoffset:-567}94.355%{opacity:0}100%{opacity:0}}
-.arch .arch-258{animation-name:arch-258}@keyframes arch-258{0%{opacity:0}94.135%{opacity:0}94.149%{opacity:1;transform:translate(507px,118px)}94.373%{transform:translate(507px,48px)}95.487%{opacity:1;transform:translate(160px,48px)}95.501%{opacity:0}100%{opacity:0}}
-.arch .arch-259{animation-name:arch-259}@keyframes arch-259{0%{opacity:0}94.135%{opacity:0}94.149%{opacity:0.5;stroke-dashoffset:60}95.68%{opacity:0.5;stroke-dashoffset:-417}95.693%{opacity:0}100%{opacity:0}}
-.arch .arch-260{animation-name:arch-260}@keyframes arch-260{0%{opacity:0}95.473%{opacity:0}95.487%{opacity:1;transform:translate(160px,48px)}96.601%{transform:translate(507px,48px)}96.826%{opacity:1;transform:translate(507px,118px)}96.839%{opacity:0}100%{opacity:0}}
-.arch .arch-261{animation-name:arch-261}@keyframes arch-261{0%{opacity:0}95.473%{opacity:0}95.487%{opacity:0.5;stroke-dashoffset:60}97.018%{opacity:0.5;stroke-dashoffset:-417}97.032%{opacity:0}100%{opacity:0}}
-.arch .arch-262{animation-name:arch-262}@keyframes arch-262{0%{opacity:0}96.812%{opacity:0}96.826%{opacity:1;transform:translate(727px,178px)}97.309%{opacity:1;transform:translate(837px,178px)}97.322%{opacity:0}100%{opacity:0}}
-.arch .arch-263{animation-name:arch-263}@keyframes arch-263{0%{opacity:0}96.812%{opacity:0}96.826%{opacity:0.5;stroke-dashoffset:55}97.55%{opacity:0.5;stroke-dashoffset:-110}97.564%{opacity:0}100%{opacity:0}}
-.arch .arch-264{animation-name:arch-264}@keyframes arch-264{0%{opacity:0}97.295%{opacity:0}97.309%{opacity:1;transform:translate(837px,178px)}97.792%{opacity:1;transform:translate(965px,178px)}97.805%{opacity:0}100%{opacity:0}}
-.arch .arch-265{animation-name:arch-265}@keyframes arch-265{0%{opacity:0}97.295%{opacity:0}97.309%{opacity:0.5;stroke-dashoffset:60}98.018%{opacity:0.5;stroke-dashoffset:-128}98.032%{opacity:0}100%{opacity:0}}
-.arch .arch-266{animation-name:arch-266}@keyframes arch-266{0%{opacity:0}83.697%{opacity:0}83.973%{opacity:1}99.724%{opacity:1}100%{opacity:0}100%{opacity:0}}
-.arch .arch-267{animation-name:arch-267}@keyframes arch-267{0%{opacity:0}84.664%{opacity:0}84.94%{opacity:1}99.724%{opacity:1}100%{opacity:0}100%{opacity:0}}
-.arch .arch-268{animation-name:arch-268}@keyframes arch-268{0%{opacity:0}85.147%{opacity:0}85.423%{opacity:1}99.724%{opacity:1}100%{opacity:0}100%{opacity:0}}
-.arch .arch-269{animation-name:arch-269}@keyframes arch-269{0%{opacity:0}85.147%{opacity:0}85.423%{opacity:1}99.724%{opacity:1}100%{opacity:0}100%{opacity:0}}
-.arch .arch-270{animation-name:arch-270}@keyframes arch-270{0%{opacity:0}86.182%{opacity:0}86.458%{opacity:1}99.724%{opacity:1}100%{opacity:0}100%{opacity:0}}
-.arch .arch-271{animation-name:arch-271}@keyframes arch-271{0%{opacity:0}86.665%{opacity:0}86.941%{opacity:1}99.724%{opacity:1}100%{opacity:0}100%{opacity:0}}
-.arch .arch-272{animation-name:arch-272}@keyframes arch-272{0%{opacity:0}87.931%{opacity:0}88.207%{opacity:1}99.724%{opacity:1}100%{opacity:0}100%{opacity:0}}
-.arch .arch-273{animation-name:arch-273}@keyframes arch-273{0%{opacity:0}88.852%{opacity:0}89.128%{opacity:1}99.724%{opacity:1}100%{opacity:0}100%{opacity:0}}
-.arch .arch-274{animation-name:arch-274}@keyframes arch-274{0%{opacity:0}90.879%{opacity:0}91.155%{opacity:1}99.724%{opacity:1}100%{opacity:0}100%{opacity:0}}
-.arch .arch-275{animation-name:arch-275}@keyframes arch-275{0%{opacity:0}91.776%{opacity:0}92.053%{opacity:1}99.724%{opacity:1}100%{opacity:0}100%{opacity:0}}
-.arch .arch-276{animation-name:arch-276}@keyframes arch-276{0%{opacity:0}97.24%{opacity:0}97.516%{opacity:1}99.724%{opacity:1}100%{opacity:0}100%{opacity:0}}
-.arch .arch-277{animation-name:arch-277}@keyframes arch-277{0%{opacity:0}97.723%{opacity:0}97.999%{opacity:1}99.724%{opacity:1}100%{opacity:0}100%{opacity:0}}
-.arch .arch-278{animation-name:arch-278}@keyframes arch-278{0%{opacity:0}97.723%{opacity:0}97.999%{opacity:1}99.724%{opacity:1}100%{opacity:0}100%{opacity:0}}
-.arch .arch-279{animation-name:arch-279}@keyframes arch-279{0%{opacity:0}83.076%{opacity:0}83.352%{opacity:1}99.724%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.arch .arch-0{animation-name:arch-0}@keyframes arch-0{0%{opacity:0}0.691%{opacity:0}0.705%{opacity:1;transform:translate(160px,178px)}1.199%{opacity:1;transform:translate(287px,178px)}1.213%{opacity:0}100%{opacity:0}}
+.arch .arch-1{animation-name:arch-1}@keyframes arch-1{0%{opacity:0}0.691%{opacity:0}0.705%{opacity:0.5;stroke-dashoffset:60}1.432%{opacity:0.5;stroke-dashoffset:-127}1.446%{opacity:0}100%{opacity:0}}
+.arch .arch-2{animation-name:arch-2}@keyframes arch-2{0%{opacity:0}1.184%{opacity:0}1.199%{opacity:1;transform:translate(287px,178px)}1.692%{opacity:1;transform:translate(397px,178px)}1.706%{opacity:0}100%{opacity:0}}
+.arch .arch-3{animation-name:arch-3}@keyframes arch-3{0%{opacity:0}1.184%{opacity:0}1.199%{opacity:0.5;stroke-dashoffset:55}1.939%{opacity:0.5;stroke-dashoffset:-110}1.953%{opacity:0}100%{opacity:0}}
+.arch .arch-4{animation-name:arch-4}@keyframes arch-4{0%{opacity:0}1.678%{opacity:0}1.692%{opacity:1;transform:translate(397px,178px)}2.186%{opacity:1;transform:translate(507px,178px)}2.2%{opacity:0}100%{opacity:0}}
+.arch .arch-5{animation-name:arch-5}@keyframes arch-5{0%{opacity:0}1.678%{opacity:0}1.692%{opacity:0.5;stroke-dashoffset:55}2.432%{opacity:0.5;stroke-dashoffset:-110}2.447%{opacity:0}100%{opacity:0}}
+.arch .arch-6{animation-name:arch-6}@keyframes arch-6{0%{opacity:0}2.172%{opacity:0}2.186%{opacity:1;transform:translate(507px,178px)}2.679%{opacity:1;transform:translate(617px,178px)}2.693%{opacity:0}100%{opacity:0}}
+.arch .arch-7{animation-name:arch-7}@keyframes arch-7{0%{opacity:0}2.172%{opacity:0}2.186%{opacity:0.5;stroke-dashoffset:55}2.926%{opacity:0.5;stroke-dashoffset:-110}2.94%{opacity:0}100%{opacity:0}}
+.arch .arch-8{animation-name:arch-8}@keyframes arch-8{0%{opacity:0}2.665%{opacity:0}2.679%{opacity:1;transform:translate(617px,202px)}3.173%{opacity:1;transform:translate(617px,318px)}3.187%{opacity:0}100%{opacity:0}}
+.arch .arch-9{animation-name:arch-9}@keyframes arch-9{0%{opacity:0}2.665%{opacity:0}2.679%{opacity:0.5;stroke-dashoffset:58}3.419%{opacity:0.5;stroke-dashoffset:-116}3.434%{opacity:0}100%{opacity:0}}
+.arch .arch-10{animation-name:arch-10}@keyframes arch-10{0%{opacity:0}3.3%{opacity:0}3.314%{opacity:1;transform:translate(617px,318px)}3.807%{opacity:1;transform:translate(617px,202px)}3.821%{opacity:0}100%{opacity:0}}
+.arch .arch-11{animation-name:arch-11}@keyframes arch-11{0%{opacity:0}3.3%{opacity:0}3.314%{opacity:0.5;stroke-dashoffset:58}4.054%{opacity:0.5;stroke-dashoffset:-116}4.068%{opacity:0}100%{opacity:0}}
+.arch .arch-12{animation-name:arch-12}@keyframes arch-12{0%{opacity:0}3.793%{opacity:0}3.807%{opacity:1;transform:translate(617px,178px)}4.301%{opacity:1;transform:translate(727px,178px)}4.315%{opacity:0}100%{opacity:0}}
+.arch .arch-13{animation-name:arch-13}@keyframes arch-13{0%{opacity:0}3.793%{opacity:0}3.807%{opacity:0.5;stroke-dashoffset:55}4.548%{opacity:0.5;stroke-dashoffset:-110}4.562%{opacity:0}100%{opacity:0}}
+.arch .arch-14{animation-name:arch-14}@keyframes arch-14{0%{opacity:0}4.287%{opacity:0}4.301%{opacity:1;transform:translate(727px,202px)}5.101%{opacity:1;transform:translate(727px,446px)}5.115%{opacity:0}100%{opacity:0}}
+.arch .arch-15{animation-name:arch-15}@keyframes arch-15{0%{opacity:0}4.287%{opacity:0}4.301%{opacity:0.5;stroke-dashoffset:60}5.298%{opacity:0.5;stroke-dashoffset:-244}5.312%{opacity:0}100%{opacity:0}}
+.arch .arch-16{animation-name:arch-16}@keyframes arch-16{0%{opacity:0}5.228%{opacity:0}5.242%{opacity:1;transform:translate(727px,446px)}6.042%{opacity:1;transform:translate(727px,202px)}6.056%{opacity:0}100%{opacity:0}}
+.arch .arch-17{animation-name:arch-17}@keyframes arch-17{0%{opacity:0}5.228%{opacity:0}5.242%{opacity:0.5;stroke-dashoffset:60}6.239%{opacity:0.5;stroke-dashoffset:-244}6.253%{opacity:0}100%{opacity:0}}
+.arch .arch-18{animation-name:arch-18}@keyframes arch-18{0%{opacity:0}6.028%{opacity:0}6.042%{opacity:1;transform:translate(727px,178px)}6.536%{opacity:1;transform:translate(837px,178px)}6.55%{opacity:0}100%{opacity:0}}
+.arch .arch-19{animation-name:arch-19}@keyframes arch-19{0%{opacity:0}6.028%{opacity:0}6.042%{opacity:0.5;stroke-dashoffset:55}6.782%{opacity:0.5;stroke-dashoffset:-110}6.796%{opacity:0}100%{opacity:0}}
+.arch .arch-20{animation-name:arch-20}@keyframes arch-20{0%{opacity:0}6.521%{opacity:0}6.536%{opacity:1;transform:translate(850px,202px)}7.029%{opacity:1;transform:translate(850px,318px)}7.043%{opacity:0}100%{opacity:0}}
+.arch .arch-21{animation-name:arch-21}@keyframes arch-21{0%{opacity:0}6.521%{opacity:0}6.536%{opacity:0.5;stroke-dashoffset:58}7.276%{opacity:0.5;stroke-dashoffset:-116}7.29%{opacity:0}100%{opacity:0}}
+.arch .arch-22{animation-name:arch-22}@keyframes arch-22{0%{opacity:0}7.156%{opacity:0}7.17%{opacity:1;transform:translate(850px,318px)}7.664%{opacity:1;transform:translate(850px,202px)}7.678%{opacity:0}100%{opacity:0}}
+.arch .arch-23{animation-name:arch-23}@keyframes arch-23{0%{opacity:0}7.156%{opacity:0}7.17%{opacity:0.5;stroke-dashoffset:58}7.91%{opacity:0.5;stroke-dashoffset:-116}7.925%{opacity:0}100%{opacity:0}}
+.arch .arch-24{animation-name:arch-24}@keyframes arch-24{0%{opacity:0}7.65%{opacity:0}7.664%{opacity:1;transform:translate(837px,178px)}8.157%{opacity:1;transform:translate(965px,178px)}8.171%{opacity:0}100%{opacity:0}}
+.arch .arch-25{animation-name:arch-25}@keyframes arch-25{0%{opacity:0}7.65%{opacity:0}7.664%{opacity:0.5;stroke-dashoffset:60}8.389%{opacity:0.5;stroke-dashoffset:-128}8.403%{opacity:0}100%{opacity:0}}
+.arch .arch-26{animation-name:arch-26}@keyframes arch-26{0%{opacity:0}1.128%{opacity:0}1.41%{opacity:1}10.131%{opacity:1}10.413%{opacity:0}100%{opacity:0}}
+.arch .arch-27{animation-name:arch-27}@keyframes arch-27{0%{opacity:0}1.622%{opacity:0}1.904%{opacity:1}10.131%{opacity:1}10.413%{opacity:0}100%{opacity:0}}
+.arch .arch-28{animation-name:arch-28}@keyframes arch-28{0%{opacity:0}2.115%{opacity:0}2.397%{opacity:1}10.131%{opacity:1}10.413%{opacity:0}100%{opacity:0}}
+.arch .arch-29{animation-name:arch-29}@keyframes arch-29{0%{opacity:0}3.102%{opacity:0}3.384%{opacity:1}10.131%{opacity:1}10.413%{opacity:0}100%{opacity:0}}
+.arch .arch-30{animation-name:arch-30}@keyframes arch-30{0%{opacity:0}3.737%{opacity:0}4.019%{opacity:1}10.131%{opacity:1}10.413%{opacity:0}100%{opacity:0}}
+.arch .arch-31{animation-name:arch-31}@keyframes arch-31{0%{opacity:0}5.03%{opacity:0}5.312%{opacity:1}10.131%{opacity:1}10.413%{opacity:0}100%{opacity:0}}
+.arch .arch-32{animation-name:arch-32}@keyframes arch-32{0%{opacity:0}5.972%{opacity:0}6.254%{opacity:1}10.131%{opacity:1}10.413%{opacity:0}100%{opacity:0}}
+.arch .arch-33{animation-name:arch-33}@keyframes arch-33{0%{opacity:0}6.959%{opacity:0}7.241%{opacity:1}10.131%{opacity:1}10.413%{opacity:0}100%{opacity:0}}
+.arch .arch-34{animation-name:arch-34}@keyframes arch-34{0%{opacity:0}7.593%{opacity:0}7.875%{opacity:1}10.131%{opacity:1}10.413%{opacity:0}100%{opacity:0}}
+.arch .arch-35{animation-name:arch-35}@keyframes arch-35{0%{opacity:0}8.087%{opacity:0}8.369%{opacity:1}10.131%{opacity:1}10.413%{opacity:0}100%{opacity:0}}
+.arch .arch-36{animation-name:arch-36}@keyframes arch-36{0%{opacity:0}8.087%{opacity:0}8.369%{opacity:1}10.131%{opacity:1}10.413%{opacity:0}100%{opacity:0}}
+.arch .arch-37{animation-name:arch-37}@keyframes arch-37{0%{opacity:0}0.282%{opacity:1}10.131%{opacity:1}10.413%{opacity:0}100%{opacity:0}}
+.arch .arch-38{animation-name:arch-38}@keyframes arch-38{0%{opacity:0}11.104%{opacity:0}11.118%{opacity:1;transform:translate(367px,472px)}11.612%{opacity:1;transform:translate(420px,472px)}11.626%{opacity:0}100%{opacity:0}}
+.arch .arch-39{animation-name:arch-39}@keyframes arch-39{0%{opacity:0}11.104%{opacity:0}11.118%{opacity:0.5;stroke-dashoffset:26}11.859%{opacity:0.5;stroke-dashoffset:-53}11.873%{opacity:0}100%{opacity:0}}
+.arch .arch-40{animation-name:arch-40}@keyframes arch-40{0%{opacity:0}11.88%{opacity:0}11.894%{opacity:1;transform:translate(507px,446px)}12.583%{opacity:1;transform:translate(507px,236px)}12.597%{opacity:0}100%{opacity:0}}
+.arch .arch-41{animation-name:arch-41}@keyframes arch-41{0%{opacity:0}11.88%{opacity:0}11.894%{opacity:0.5;stroke-dashoffset:60}12.779%{opacity:0.5;stroke-dashoffset:-210}12.793%{opacity:0}100%{opacity:0}}
+.arch .arch-42{animation-name:arch-42}@keyframes arch-42{0%{opacity:0}12.992%{opacity:0}13.006%{opacity:1;transform:translate(160px,178px)}13.499%{opacity:1;transform:translate(287px,178px)}13.513%{opacity:0}100%{opacity:0}}
+.arch .arch-43{animation-name:arch-43}@keyframes arch-43{0%{opacity:0}12.992%{opacity:0}13.006%{opacity:0.5;stroke-dashoffset:60}13.732%{opacity:0.5;stroke-dashoffset:-127}13.746%{opacity:0}100%{opacity:0}}
+.arch .arch-44{animation-name:arch-44}@keyframes arch-44{0%{opacity:0}13.485%{opacity:0}13.499%{opacity:1;transform:translate(287px,178px)}13.993%{opacity:1;transform:translate(397px,178px)}14.007%{opacity:0}100%{opacity:0}}
+.arch .arch-45{animation-name:arch-45}@keyframes arch-45{0%{opacity:0}13.485%{opacity:0}13.499%{opacity:0.5;stroke-dashoffset:55}14.239%{opacity:0.5;stroke-dashoffset:-110}14.254%{opacity:0}100%{opacity:0}}
+.arch .arch-46{animation-name:arch-46}@keyframes arch-46{0%{opacity:0}13.979%{opacity:0}13.993%{opacity:1;transform:translate(397px,178px)}14.486%{opacity:1;transform:translate(507px,178px)}14.5%{opacity:0}100%{opacity:0}}
+.arch .arch-47{animation-name:arch-47}@keyframes arch-47{0%{opacity:0}13.979%{opacity:0}13.993%{opacity:0.5;stroke-dashoffset:55}14.733%{opacity:0.5;stroke-dashoffset:-110}14.747%{opacity:0}100%{opacity:0}}
+.arch .arch-48{animation-name:arch-48}@keyframes arch-48{0%{opacity:0}14.684%{opacity:0}14.698%{opacity:1;transform:translate(507px,178px)}15.836%{opacity:1;transform:translate(160px,178px)}15.85%{opacity:0}100%{opacity:0}}
+.arch .arch-49{animation-name:arch-49}@keyframes arch-49{0%{opacity:0}14.684%{opacity:0}14.698%{opacity:0.5;stroke-dashoffset:60}16.032%{opacity:0.5;stroke-dashoffset:-347}16.046%{opacity:0}100%{opacity:0}}
+.arch .arch-50{animation-name:arch-50}@keyframes arch-50{0%{opacity:0}11.541%{opacity:0}11.823%{opacity:1}21.714%{opacity:1}21.996%{opacity:0}100%{opacity:0}}
+.arch .arch-51{animation-name:arch-51}@keyframes arch-51{0%{opacity:0}12.512%{opacity:0}12.794%{opacity:1}21.714%{opacity:1}21.996%{opacity:0}100%{opacity:0}}
+.arch .arch-52{animation-name:arch-52}@keyframes arch-52{0%{opacity:0}13.429%{opacity:0}13.711%{opacity:1}21.714%{opacity:1}21.996%{opacity:0}100%{opacity:0}}
+.arch .arch-53{animation-name:arch-53}@keyframes arch-53{0%{opacity:0}13.922%{opacity:0}14.204%{opacity:1}21.714%{opacity:1}21.996%{opacity:0}100%{opacity:0}}
+.arch .arch-54{animation-name:arch-54}@keyframes arch-54{0%{opacity:0}14.416%{opacity:0}14.698%{opacity:1}21.714%{opacity:1}21.996%{opacity:0}100%{opacity:0}}
+.arch .arch-55{animation-name:arch-55}@keyframes arch-55{0%{opacity:0}15.765%{opacity:0}16.047%{opacity:1}21.714%{opacity:1}21.996%{opacity:0}100%{opacity:0}}
+.arch .arch-56{animation-name:arch-56}@keyframes arch-56{0%{opacity:0}10.413%{opacity:0}10.695%{opacity:1}21.714%{opacity:1}21.996%{opacity:0}100%{opacity:0}}
+.arch .arch-57{animation-name:arch-57}@keyframes arch-57{0%{opacity:0}22.687%{opacity:0}22.701%{opacity:1;transform:translate(160px,178px)}25.341%{opacity:1;transform:translate(965px,178px)}25.355%{opacity:0}100%{opacity:0}}
+.arch .arch-58{animation-name:arch-58}@keyframes arch-58{0%{opacity:0}22.687%{opacity:0}22.701%{opacity:0.5;stroke-dashoffset:60}25.538%{opacity:0.5;stroke-dashoffset:-805}25.552%{opacity:0}100%{opacity:0}}
+.arch .arch-59{animation-name:arch-59}@keyframes arch-59{0%{opacity:0}25.468%{opacity:0}25.482%{opacity:1;transform:translate(280px,274px)}25.976%{opacity:1;transform:translate(280px,318px)}25.99%{opacity:0}100%{opacity:0}}
+.arch .arch-60{animation-name:arch-60}@keyframes arch-60{0%{opacity:0}25.468%{opacity:0}25.482%{opacity:0.5;stroke-dashoffset:22}26.222%{opacity:0.5;stroke-dashoffset:-44}26.236%{opacity:0}100%{opacity:0}}
+.arch .arch-61{animation-name:arch-61}@keyframes arch-61{0%{opacity:0}23.181%{opacity:0}23.195%{opacity:1;transform:translate(160px,178px)}25.835%{opacity:1;transform:translate(965px,178px)}25.849%{opacity:0}100%{opacity:0}}
+.arch .arch-62{animation-name:arch-62}@keyframes arch-62{0%{opacity:0}23.181%{opacity:0}23.195%{opacity:0.5;stroke-dashoffset:60}26.031%{opacity:0.5;stroke-dashoffset:-805}26.045%{opacity:0}100%{opacity:0}}
+.arch .arch-63{animation-name:arch-63}@keyframes arch-63{0%{opacity:0}25.962%{opacity:0}25.976%{opacity:1;transform:translate(280px,274px)}26.469%{opacity:1;transform:translate(280px,318px)}26.483%{opacity:0}100%{opacity:0}}
+.arch .arch-64{animation-name:arch-64}@keyframes arch-64{0%{opacity:0}25.962%{opacity:0}25.976%{opacity:0.5;stroke-dashoffset:22}26.716%{opacity:0.5;stroke-dashoffset:-44}26.73%{opacity:0}100%{opacity:0}}
+.arch .arch-65{animation-name:arch-65}@keyframes arch-65{0%{opacity:0}23.674%{opacity:0}23.688%{opacity:1;transform:translate(160px,178px)}26.328%{opacity:1;transform:translate(965px,178px)}26.342%{opacity:0}100%{opacity:0}}
+.arch .arch-66{animation-name:arch-66}@keyframes arch-66{0%{opacity:0}23.674%{opacity:0}23.688%{opacity:0.5;stroke-dashoffset:60}26.525%{opacity:0.5;stroke-dashoffset:-805}26.539%{opacity:0}100%{opacity:0}}
+.arch .arch-67{animation-name:arch-67}@keyframes arch-67{0%{opacity:0}26.455%{opacity:0}26.469%{opacity:1;transform:translate(280px,274px)}26.963%{opacity:1;transform:translate(280px,318px)}26.977%{opacity:0}100%{opacity:0}}
+.arch .arch-68{animation-name:arch-68}@keyframes arch-68{0%{opacity:0}26.455%{opacity:0}26.469%{opacity:0.5;stroke-dashoffset:22}27.209%{opacity:0.5;stroke-dashoffset:-44}27.224%{opacity:0}100%{opacity:0}}
+.arch .arch-69{animation-name:arch-69}@keyframes arch-69{0%{opacity:0}26.808%{opacity:0}26.822%{opacity:1;transform:translate(230px,366px)}27.658%{transform:translate(230px,621px)}28.281%{opacity:1;transform:translate(420px,621px)}28.295%{opacity:0}100%{opacity:0}}
+.arch .arch-70{animation-name:arch-70}@keyframes arch-70{0%{opacity:0}26.808%{opacity:0}26.822%{opacity:0.5;stroke-dashoffset:60}28.478%{opacity:0.5;stroke-dashoffset:-445}28.492%{opacity:0}100%{opacity:0}}
+.arch .arch-71{animation-name:arch-71}@keyframes arch-71{0%{opacity:0}28.76%{opacity:0}28.774%{opacity:1;transform:translate(507px,590px)}29.268%{opacity:1;transform:translate(507px,498px)}29.282%{opacity:0}100%{opacity:0}}
+.arch .arch-72{animation-name:arch-72}@keyframes arch-72{0%{opacity:0}28.76%{opacity:0}28.774%{opacity:0.5;stroke-dashoffset:46}29.515%{opacity:0.5;stroke-dashoffset:-92}29.529%{opacity:0}100%{opacity:0}}
+.arch .arch-73{animation-name:arch-73}@keyframes arch-73{0%{opacity:0}29.606%{opacity:0}29.621%{opacity:1;transform:translate(507px,446px)}30.309%{opacity:1;transform:translate(507px,236px)}30.323%{opacity:0}100%{opacity:0}}
+.arch .arch-74{animation-name:arch-74}@keyframes arch-74{0%{opacity:0}29.606%{opacity:0}29.621%{opacity:0.5;stroke-dashoffset:60}30.506%{opacity:0.5;stroke-dashoffset:-210}30.52%{opacity:0}100%{opacity:0}}
+.arch .arch-75{animation-name:arch-75}@keyframes arch-75{0%{opacity:0}30.718%{opacity:0}30.732%{opacity:1;transform:translate(160px,178px)}31.226%{opacity:1;transform:translate(287px,178px)}31.24%{opacity:0}100%{opacity:0}}
+.arch .arch-76{animation-name:arch-76}@keyframes arch-76{0%{opacity:0}30.718%{opacity:0}30.732%{opacity:0.5;stroke-dashoffset:60}31.459%{opacity:0.5;stroke-dashoffset:-127}31.473%{opacity:0}100%{opacity:0}}
+.arch .arch-77{animation-name:arch-77}@keyframes arch-77{0%{opacity:0}31.212%{opacity:0}31.226%{opacity:1;transform:translate(287px,178px)}31.719%{opacity:1;transform:translate(397px,178px)}31.733%{opacity:0}100%{opacity:0}}
+.arch .arch-78{animation-name:arch-78}@keyframes arch-78{0%{opacity:0}31.212%{opacity:0}31.226%{opacity:0.5;stroke-dashoffset:55}31.966%{opacity:0.5;stroke-dashoffset:-110}31.98%{opacity:0}100%{opacity:0}}
+.arch .arch-79{animation-name:arch-79}@keyframes arch-79{0%{opacity:0}31.705%{opacity:0}31.719%{opacity:1;transform:translate(397px,178px)}32.213%{opacity:1;transform:translate(507px,178px)}32.227%{opacity:0}100%{opacity:0}}
+.arch .arch-80{animation-name:arch-80}@keyframes arch-80{0%{opacity:0}31.705%{opacity:0}31.719%{opacity:0.5;stroke-dashoffset:55}32.46%{opacity:0.5;stroke-dashoffset:-110}32.474%{opacity:0}100%{opacity:0}}
+.arch .arch-81{animation-name:arch-81}@keyframes arch-81{0%{opacity:0}32.41%{opacity:0}32.424%{opacity:1;transform:translate(507px,178px)}33.562%{opacity:1;transform:translate(160px,178px)}33.576%{opacity:0}100%{opacity:0}}
+.arch .arch-82{animation-name:arch-82}@keyframes arch-82{0%{opacity:0}32.41%{opacity:0}32.424%{opacity:0.5;stroke-dashoffset:60}33.759%{opacity:0.5;stroke-dashoffset:-347}33.773%{opacity:0}100%{opacity:0}}
+.arch .arch-83{animation-name:arch-83}@keyframes arch-83{0%{opacity:0}25.271%{opacity:0}25.553%{opacity:1}35.536%{opacity:1}35.818%{opacity:0}100%{opacity:0}}
+.arch .arch-84{animation-name:arch-84}@keyframes arch-84{0%{opacity:0}25.905%{opacity:0}26.187%{opacity:1}35.536%{opacity:1}35.818%{opacity:0}100%{opacity:0}}
+.arch .arch-85{animation-name:arch-85}@keyframes arch-85{0%{opacity:0}28.21%{opacity:0}28.492%{opacity:1}35.536%{opacity:1}35.818%{opacity:0}100%{opacity:0}}
+.arch .arch-86{animation-name:arch-86}@keyframes arch-86{0%{opacity:0}29.198%{opacity:0}29.48%{opacity:1}35.536%{opacity:1}35.818%{opacity:0}100%{opacity:0}}
+.arch .arch-87{animation-name:arch-87}@keyframes arch-87{0%{opacity:0}30.239%{opacity:0}30.521%{opacity:1}35.536%{opacity:1}35.818%{opacity:0}100%{opacity:0}}
+.arch .arch-88{animation-name:arch-88}@keyframes arch-88{0%{opacity:0}31.155%{opacity:0}31.437%{opacity:1}35.536%{opacity:1}35.818%{opacity:0}100%{opacity:0}}
+.arch .arch-89{animation-name:arch-89}@keyframes arch-89{0%{opacity:0}31.649%{opacity:0}31.931%{opacity:1}35.536%{opacity:1}35.818%{opacity:0}100%{opacity:0}}
+.arch .arch-90{animation-name:arch-90}@keyframes arch-90{0%{opacity:0}32.142%{opacity:0}32.424%{opacity:1}35.536%{opacity:1}35.818%{opacity:0}100%{opacity:0}}
+.arch .arch-91{animation-name:arch-91}@keyframes arch-91{0%{opacity:0}33.492%{opacity:0}33.774%{opacity:1}35.536%{opacity:1}35.818%{opacity:0}100%{opacity:0}}
+.arch .arch-92{animation-name:arch-92}@keyframes arch-92{0%{opacity:0}21.996%{opacity:0}22.278%{opacity:1}35.536%{opacity:1}35.818%{opacity:0}100%{opacity:0}}
+.arch .arch-93{animation-name:arch-93}@keyframes arch-93{0%{opacity:0}36.509%{opacity:0}36.523%{opacity:1;transform:translate(160px,178px)}37.017%{opacity:1;transform:translate(287px,178px)}37.031%{opacity:0}100%{opacity:0}}
+.arch .arch-94{animation-name:arch-94}@keyframes arch-94{0%{opacity:0}36.509%{opacity:0}36.523%{opacity:0.5;stroke-dashoffset:60}37.25%{opacity:0.5;stroke-dashoffset:-127}37.264%{opacity:0}100%{opacity:0}}
+.arch .arch-95{animation-name:arch-95}@keyframes arch-95{0%{opacity:0}37.003%{opacity:0}37.017%{opacity:1;transform:translate(287px,178px)}37.51%{opacity:1;transform:translate(397px,178px)}37.525%{opacity:0}100%{opacity:0}}
+.arch .arch-96{animation-name:arch-96}@keyframes arch-96{0%{opacity:0}37.003%{opacity:0}37.017%{opacity:0.5;stroke-dashoffset:55}37.757%{opacity:0.5;stroke-dashoffset:-110}37.771%{opacity:0}100%{opacity:0}}
+.arch .arch-97{animation-name:arch-97}@keyframes arch-97{0%{opacity:0}37.496%{opacity:0}37.51%{opacity:1;transform:translate(397px,178px)}38.004%{opacity:1;transform:translate(507px,178px)}38.018%{opacity:0}100%{opacity:0}}
+.arch .arch-98{animation-name:arch-98}@keyframes arch-98{0%{opacity:0}37.496%{opacity:0}37.51%{opacity:0.5;stroke-dashoffset:55}38.251%{opacity:0.5;stroke-dashoffset:-110}38.265%{opacity:0}100%{opacity:0}}
+.arch .arch-99{animation-name:arch-99}@keyframes arch-99{0%{opacity:0}37.99%{opacity:0}38.004%{opacity:1;transform:translate(507px,178px)}38.498%{opacity:1;transform:translate(617px,178px)}38.512%{opacity:0}100%{opacity:0}}
+.arch .arch-100{animation-name:arch-100}@keyframes arch-100{0%{opacity:0}37.99%{opacity:0}38.004%{opacity:0.5;stroke-dashoffset:55}38.744%{opacity:0.5;stroke-dashoffset:-110}38.758%{opacity:0}100%{opacity:0}}
+.arch .arch-101{animation-name:arch-101}@keyframes arch-101{0%{opacity:0}38.483%{opacity:0}38.498%{opacity:1;transform:translate(617px,178px)}38.991%{opacity:1;transform:translate(727px,178px)}39.005%{opacity:0}100%{opacity:0}}
+.arch .arch-102{animation-name:arch-102}@keyframes arch-102{0%{opacity:0}38.483%{opacity:0}38.498%{opacity:0.5;stroke-dashoffset:55}39.238%{opacity:0.5;stroke-dashoffset:-110}39.252%{opacity:0}100%{opacity:0}}
+.arch .arch-103{animation-name:arch-103}@keyframes arch-103{0%{opacity:0}38.977%{opacity:0}38.991%{opacity:1;transform:translate(727px,202px)}39.791%{opacity:1;transform:translate(727px,446px)}39.805%{opacity:0}100%{opacity:0}}
+.arch .arch-104{animation-name:arch-104}@keyframes arch-104{0%{opacity:0}38.977%{opacity:0}38.991%{opacity:0.5;stroke-dashoffset:60}39.988%{opacity:0.5;stroke-dashoffset:-244}40.002%{opacity:0}100%{opacity:0}}
+.arch .arch-105{animation-name:arch-105}@keyframes arch-105{0%{opacity:0}39.918%{opacity:0}39.932%{opacity:1;transform:translate(727px,446px)}40.732%{opacity:1;transform:translate(727px,202px)}40.746%{opacity:0}100%{opacity:0}}
+.arch .arch-106{animation-name:arch-106}@keyframes arch-106{0%{opacity:0}39.918%{opacity:0}39.932%{opacity:0.5;stroke-dashoffset:60}40.929%{opacity:0.5;stroke-dashoffset:-244}40.943%{opacity:0}100%{opacity:0}}
+.arch .arch-107{animation-name:arch-107}@keyframes arch-107{0%{opacity:0}40.93%{opacity:0}40.944%{opacity:1;transform:translate(727px,178px)}42.803%{opacity:1;transform:translate(160px,178px)}42.817%{opacity:0}100%{opacity:0}}
+.arch .arch-108{animation-name:arch-108}@keyframes arch-108{0%{opacity:0}40.93%{opacity:0}40.944%{opacity:0.5;stroke-dashoffset:60}43%{opacity:0.5;stroke-dashoffset:-567}43.014%{opacity:0}100%{opacity:0}}
+.arch .arch-109{animation-name:arch-109}@keyframes arch-109{0%{opacity:0}41.141%{opacity:0}41.155%{opacity:1;transform:translate(712px,498px)}41.649%{opacity:1;transform:translate(712px,590px)}41.663%{opacity:0}100%{opacity:0}}
+.arch .arch-110{animation-name:arch-110}@keyframes arch-110{0%{opacity:0}41.141%{opacity:0}41.155%{opacity:0.5;stroke-dashoffset:46}41.896%{opacity:0.5;stroke-dashoffset:-92}41.91%{opacity:0}100%{opacity:0}}
+.arch .arch-111{animation-name:arch-111}@keyframes arch-111{0%{opacity:0}42.128%{opacity:0}42.142%{opacity:1;transform:translate(507px,590px)}42.636%{opacity:1;transform:translate(507px,498px)}42.65%{opacity:0}100%{opacity:0}}
+.arch .arch-112{animation-name:arch-112}@keyframes arch-112{0%{opacity:0}42.128%{opacity:0}42.142%{opacity:0.5;stroke-dashoffset:46}42.883%{opacity:0.5;stroke-dashoffset:-92}42.897%{opacity:0}100%{opacity:0}}
+.arch .arch-113{animation-name:arch-113}@keyframes arch-113{0%{opacity:0}42.974%{opacity:0}42.989%{opacity:1;transform:translate(507px,446px)}43.677%{opacity:1;transform:translate(507px,236px)}43.691%{opacity:0}100%{opacity:0}}
+.arch .arch-114{animation-name:arch-114}@keyframes arch-114{0%{opacity:0}42.974%{opacity:0}42.989%{opacity:0.5;stroke-dashoffset:60}43.874%{opacity:0.5;stroke-dashoffset:-210}43.888%{opacity:0}100%{opacity:0}}
+.arch .arch-115{animation-name:arch-115}@keyframes arch-115{0%{opacity:0}36.946%{opacity:0}37.228%{opacity:1}46.582%{opacity:1}46.864%{opacity:0}100%{opacity:0}}
+.arch .arch-116{animation-name:arch-116}@keyframes arch-116{0%{opacity:0}37.44%{opacity:0}37.722%{opacity:1}46.582%{opacity:1}46.864%{opacity:0}100%{opacity:0}}
+.arch .arch-117{animation-name:arch-117}@keyframes arch-117{0%{opacity:0}37.934%{opacity:0}38.216%{opacity:1}46.582%{opacity:1}46.864%{opacity:0}100%{opacity:0}}
+.arch .arch-118{animation-name:arch-118}@keyframes arch-118{0%{opacity:0}38.427%{opacity:0}38.709%{opacity:1}46.582%{opacity:1}46.864%{opacity:0}100%{opacity:0}}
+.arch .arch-119{animation-name:arch-119}@keyframes arch-119{0%{opacity:0}39.721%{opacity:0}40.003%{opacity:1}46.582%{opacity:1}46.864%{opacity:0}100%{opacity:0}}
+.arch .arch-120{animation-name:arch-120}@keyframes arch-120{0%{opacity:0}40.662%{opacity:0}40.944%{opacity:1}46.582%{opacity:1}46.864%{opacity:0}100%{opacity:0}}
+.arch .arch-121{animation-name:arch-121}@keyframes arch-121{0%{opacity:0}42.733%{opacity:0}43.015%{opacity:1}46.582%{opacity:1}46.864%{opacity:0}100%{opacity:0}}
+.arch .arch-122{animation-name:arch-122}@keyframes arch-122{0%{opacity:0}41.578%{opacity:0}41.86%{opacity:1}46.582%{opacity:1}46.864%{opacity:0}100%{opacity:0}}
+.arch .arch-123{animation-name:arch-123}@keyframes arch-123{0%{opacity:0}42.565%{opacity:0}42.848%{opacity:1}46.582%{opacity:1}46.864%{opacity:0}100%{opacity:0}}
+.arch .arch-124{animation-name:arch-124}@keyframes arch-124{0%{opacity:0}43.607%{opacity:0}43.889%{opacity:1}46.582%{opacity:1}46.864%{opacity:0}100%{opacity:0}}
+.arch .arch-125{animation-name:arch-125}@keyframes arch-125{0%{opacity:0}35.818%{opacity:0}36.1%{opacity:1}46.582%{opacity:1}46.864%{opacity:0}100%{opacity:0}}
+.arch .arch-126{animation-name:arch-126}@keyframes arch-126{0%{opacity:0}47.555%{opacity:0}47.569%{opacity:1;transform:translate(160px,178px)}48.063%{opacity:1;transform:translate(287px,178px)}48.077%{opacity:0}100%{opacity:0}}
+.arch .arch-127{animation-name:arch-127}@keyframes arch-127{0%{opacity:0}47.555%{opacity:0}47.569%{opacity:0.5;stroke-dashoffset:60}48.296%{opacity:0.5;stroke-dashoffset:-127}48.31%{opacity:0}100%{opacity:0}}
+.arch .arch-128{animation-name:arch-128}@keyframes arch-128{0%{opacity:0}48.049%{opacity:0}48.063%{opacity:1;transform:translate(287px,178px)}48.556%{opacity:1;transform:translate(397px,178px)}48.57%{opacity:0}100%{opacity:0}}
+.arch .arch-129{animation-name:arch-129}@keyframes arch-129{0%{opacity:0}48.049%{opacity:0}48.063%{opacity:0.5;stroke-dashoffset:55}48.803%{opacity:0.5;stroke-dashoffset:-110}48.817%{opacity:0}100%{opacity:0}}
+.arch .arch-130{animation-name:arch-130}@keyframes arch-130{0%{opacity:0}48.542%{opacity:0}48.556%{opacity:1;transform:translate(397px,178px)}49.05%{opacity:1;transform:translate(507px,178px)}49.064%{opacity:0}100%{opacity:0}}
+.arch .arch-131{animation-name:arch-131}@keyframes arch-131{0%{opacity:0}48.542%{opacity:0}48.556%{opacity:0.5;stroke-dashoffset:55}49.296%{opacity:0.5;stroke-dashoffset:-110}49.311%{opacity:0}100%{opacity:0}}
+.arch .arch-132{animation-name:arch-132}@keyframes arch-132{0%{opacity:0}49.036%{opacity:0}49.05%{opacity:1;transform:translate(507px,178px)}49.543%{opacity:1;transform:translate(617px,178px)}49.557%{opacity:0}100%{opacity:0}}
+.arch .arch-133{animation-name:arch-133}@keyframes arch-133{0%{opacity:0}49.036%{opacity:0}49.05%{opacity:0.5;stroke-dashoffset:55}49.79%{opacity:0.5;stroke-dashoffset:-110}49.804%{opacity:0}100%{opacity:0}}
+.arch .arch-134{animation-name:arch-134}@keyframes arch-134{0%{opacity:0}49.529%{opacity:0}49.543%{opacity:1;transform:translate(617px,178px)}50.037%{opacity:1;transform:translate(727px,178px)}50.051%{opacity:0}100%{opacity:0}}
+.arch .arch-135{animation-name:arch-135}@keyframes arch-135{0%{opacity:0}49.529%{opacity:0}49.543%{opacity:0.5;stroke-dashoffset:55}50.284%{opacity:0.5;stroke-dashoffset:-110}50.298%{opacity:0}100%{opacity:0}}
+.arch .arch-136{animation-name:arch-136}@keyframes arch-136{0%{opacity:0}50.023%{opacity:0}50.037%{opacity:1;transform:translate(727px,178px)}50.53%{opacity:1;transform:translate(837px,178px)}50.544%{opacity:0}100%{opacity:0}}
+.arch .arch-137{animation-name:arch-137}@keyframes arch-137{0%{opacity:0}50.023%{opacity:0}50.037%{opacity:0.5;stroke-dashoffset:55}50.777%{opacity:0.5;stroke-dashoffset:-110}50.791%{opacity:0}100%{opacity:0}}
+.arch .arch-138{animation-name:arch-138}@keyframes arch-138{0%{opacity:0}50.516%{opacity:0}50.53%{opacity:1;transform:translate(850px,202px)}51.024%{opacity:1;transform:translate(850px,318px)}51.038%{opacity:0}100%{opacity:0}}
+.arch .arch-139{animation-name:arch-139}@keyframes arch-139{0%{opacity:0}50.516%{opacity:0}50.53%{opacity:0.5;stroke-dashoffset:58}51.271%{opacity:0.5;stroke-dashoffset:-116}51.285%{opacity:0}100%{opacity:0}}
+.arch .arch-140{animation-name:arch-140}@keyframes arch-140{0%{opacity:0}51.151%{opacity:0}51.165%{opacity:1;transform:translate(850px,318px)}51.658%{opacity:1;transform:translate(850px,202px)}51.672%{opacity:0}100%{opacity:0}}
+.arch .arch-141{animation-name:arch-141}@keyframes arch-141{0%{opacity:0}51.151%{opacity:0}51.165%{opacity:0.5;stroke-dashoffset:58}51.905%{opacity:0.5;stroke-dashoffset:-116}51.919%{opacity:0}100%{opacity:0}}
+.arch .arch-142{animation-name:arch-142}@keyframes arch-142{0%{opacity:0}51.856%{opacity:0}51.87%{opacity:1;transform:translate(837px,178px)}54.09%{opacity:1;transform:translate(160px,178px)}54.104%{opacity:0}100%{opacity:0}}
+.arch .arch-143{animation-name:arch-143}@keyframes arch-143{0%{opacity:0}51.856%{opacity:0}51.87%{opacity:0.5;stroke-dashoffset:60}54.287%{opacity:0.5;stroke-dashoffset:-677}54.301%{opacity:0}100%{opacity:0}}
+.arch .arch-144{animation-name:arch-144}@keyframes arch-144{0%{opacity:0}52.067%{opacity:0}52.081%{opacity:1;transform:translate(910px,366px)}52.575%{opacity:1;transform:translate(910px,446px)}52.589%{opacity:0}100%{opacity:0}}
+.arch .arch-145{animation-name:arch-145}@keyframes arch-145{0%{opacity:0}52.067%{opacity:0}52.081%{opacity:0.5;stroke-dashoffset:40}52.822%{opacity:0.5;stroke-dashoffset:-80}52.836%{opacity:0}100%{opacity:0}}
+.arch .arch-146{animation-name:arch-146}@keyframes arch-146{0%{opacity:0}52.984%{opacity:0}52.998%{opacity:1;transform:translate(910px,498px)}53.401%{transform:translate(910px,621px)}53.847%{opacity:1;transform:translate(774px,621px)}53.861%{opacity:0}100%{opacity:0}}
+.arch .arch-147{animation-name:arch-147}@keyframes arch-147{0%{opacity:0}52.984%{opacity:0}52.998%{opacity:0.5;stroke-dashoffset:60}54.044%{opacity:0.5;stroke-dashoffset:-259}54.058%{opacity:0}100%{opacity:0}}
+.arch .arch-148{animation-name:arch-148}@keyframes arch-148{0%{opacity:0}54.327%{opacity:0}54.341%{opacity:1;transform:translate(507px,590px)}54.834%{opacity:1;transform:translate(507px,498px)}54.848%{opacity:0}100%{opacity:0}}
+.arch .arch-149{animation-name:arch-149}@keyframes arch-149{0%{opacity:0}54.327%{opacity:0}54.341%{opacity:0.5;stroke-dashoffset:46}55.081%{opacity:0.5;stroke-dashoffset:-92}55.095%{opacity:0}100%{opacity:0}}
+.arch .arch-150{animation-name:arch-150}@keyframes arch-150{0%{opacity:0}55.173%{opacity:0}55.187%{opacity:1;transform:translate(507px,446px)}55.876%{opacity:1;transform:translate(507px,236px)}55.89%{opacity:0}100%{opacity:0}}
+.arch .arch-151{animation-name:arch-151}@keyframes arch-151{0%{opacity:0}55.173%{opacity:0}55.187%{opacity:0.5;stroke-dashoffset:60}56.072%{opacity:0.5;stroke-dashoffset:-210}56.086%{opacity:0}100%{opacity:0}}
+.arch .arch-152{animation-name:arch-152}@keyframes arch-152{0%{opacity:0}56.284%{opacity:0}56.299%{opacity:1;transform:translate(160px,178px)}56.792%{opacity:1;transform:translate(287px,178px)}56.806%{opacity:0}100%{opacity:0}}
+.arch .arch-153{animation-name:arch-153}@keyframes arch-153{0%{opacity:0}56.284%{opacity:0}56.299%{opacity:0.5;stroke-dashoffset:60}57.025%{opacity:0.5;stroke-dashoffset:-127}57.039%{opacity:0}100%{opacity:0}}
+.arch .arch-154{animation-name:arch-154}@keyframes arch-154{0%{opacity:0}56.778%{opacity:0}56.792%{opacity:1;transform:translate(287px,178px)}57.286%{opacity:1;transform:translate(397px,178px)}57.3%{opacity:0}100%{opacity:0}}
+.arch .arch-155{animation-name:arch-155}@keyframes arch-155{0%{opacity:0}56.778%{opacity:0}56.792%{opacity:0.5;stroke-dashoffset:55}57.532%{opacity:0.5;stroke-dashoffset:-110}57.546%{opacity:0}100%{opacity:0}}
+.arch .arch-156{animation-name:arch-156}@keyframes arch-156{0%{opacity:0}57.272%{opacity:0}57.286%{opacity:1;transform:translate(397px,178px)}57.779%{opacity:1;transform:translate(507px,178px)}57.793%{opacity:0}100%{opacity:0}}
+.arch .arch-157{animation-name:arch-157}@keyframes arch-157{0%{opacity:0}57.272%{opacity:0}57.286%{opacity:0.5;stroke-dashoffset:55}58.026%{opacity:0.5;stroke-dashoffset:-110}58.04%{opacity:0}100%{opacity:0}}
+.arch .arch-158{animation-name:arch-158}@keyframes arch-158{0%{opacity:0}57.977%{opacity:0}57.991%{opacity:1;transform:translate(507px,178px)}59.129%{opacity:1;transform:translate(160px,178px)}59.143%{opacity:0}100%{opacity:0}}
+.arch .arch-159{animation-name:arch-159}@keyframes arch-159{0%{opacity:0}57.977%{opacity:0}57.991%{opacity:0.5;stroke-dashoffset:60}59.325%{opacity:0.5;stroke-dashoffset:-347}59.339%{opacity:0}100%{opacity:0}}
+.arch .arch-160{animation-name:arch-160}@keyframes arch-160{0%{opacity:0}47.992%{opacity:0}48.274%{opacity:1}61.103%{opacity:1}61.385%{opacity:0}100%{opacity:0}}
+.arch .arch-161{animation-name:arch-161}@keyframes arch-161{0%{opacity:0}48.486%{opacity:0}48.768%{opacity:1}61.103%{opacity:1}61.385%{opacity:0}100%{opacity:0}}
+.arch .arch-162{animation-name:arch-162}@keyframes arch-162{0%{opacity:0}48.979%{opacity:0}49.261%{opacity:1}57.709%{opacity:1}57.991%{opacity:0}100%{opacity:0}}
+.arch .arch-163{animation-name:arch-163}@keyframes arch-163{0%{opacity:0}49.473%{opacity:0}49.755%{opacity:1}61.103%{opacity:1}61.385%{opacity:0}100%{opacity:0}}
+.arch .arch-164{animation-name:arch-164}@keyframes arch-164{0%{opacity:0}49.966%{opacity:0}50.248%{opacity:1}61.103%{opacity:1}61.385%{opacity:0}100%{opacity:0}}
+.arch .arch-165{animation-name:arch-165}@keyframes arch-165{0%{opacity:0}50.953%{opacity:0}51.235%{opacity:1}61.103%{opacity:1}61.385%{opacity:0}100%{opacity:0}}
+.arch .arch-166{animation-name:arch-166}@keyframes arch-166{0%{opacity:0}51.588%{opacity:0}51.87%{opacity:1}61.103%{opacity:1}61.385%{opacity:0}100%{opacity:0}}
+.arch .arch-167{animation-name:arch-167}@keyframes arch-167{0%{opacity:0}54.019%{opacity:0}54.301%{opacity:1}59.058%{opacity:1}59.34%{opacity:0}100%{opacity:0}}
+.arch .arch-168{animation-name:arch-168}@keyframes arch-168{0%{opacity:0}52.504%{opacity:0}52.786%{opacity:1}61.103%{opacity:1}61.385%{opacity:0}100%{opacity:0}}
+.arch .arch-169{animation-name:arch-169}@keyframes arch-169{0%{opacity:0}53.777%{opacity:0}54.059%{opacity:1}61.103%{opacity:1}61.385%{opacity:0}100%{opacity:0}}
+.arch .arch-170{animation-name:arch-170}@keyframes arch-170{0%{opacity:0}54.764%{opacity:0}55.046%{opacity:1}61.103%{opacity:1}61.385%{opacity:0}100%{opacity:0}}
+.arch .arch-171{animation-name:arch-171}@keyframes arch-171{0%{opacity:0}55.805%{opacity:0}56.087%{opacity:1}61.103%{opacity:1}61.385%{opacity:0}100%{opacity:0}}
+.arch .arch-172{animation-name:arch-172}@keyframes arch-172{0%{opacity:0}57.709%{opacity:0}57.991%{opacity:1}61.103%{opacity:1}61.385%{opacity:0}100%{opacity:0}}
+.arch .arch-173{animation-name:arch-173}@keyframes arch-173{0%{opacity:0}59.058%{opacity:0}59.34%{opacity:1}61.103%{opacity:1}61.385%{opacity:0}100%{opacity:0}}
+.arch .arch-174{animation-name:arch-174}@keyframes arch-174{0%{opacity:0}46.864%{opacity:0}47.146%{opacity:1}61.103%{opacity:1}61.385%{opacity:0}100%{opacity:0}}
+.arch .arch-175{animation-name:arch-175}@keyframes arch-175{0%{opacity:0}62.076%{opacity:0}62.09%{opacity:1;transform:translate(160px,178px)}62.583%{opacity:1;transform:translate(287px,178px)}62.597%{opacity:0}100%{opacity:0}}
+.arch .arch-176{animation-name:arch-176}@keyframes arch-176{0%{opacity:0}62.076%{opacity:0}62.09%{opacity:0.5;stroke-dashoffset:60}62.816%{opacity:0.5;stroke-dashoffset:-127}62.831%{opacity:0}100%{opacity:0}}
+.arch .arch-177{animation-name:arch-177}@keyframes arch-177{0%{opacity:0}62.569%{opacity:0}62.583%{opacity:1;transform:translate(287px,178px)}63.077%{opacity:1;transform:translate(397px,178px)}63.091%{opacity:0}100%{opacity:0}}
+.arch .arch-178{animation-name:arch-178}@keyframes arch-178{0%{opacity:0}62.569%{opacity:0}62.583%{opacity:0.5;stroke-dashoffset:55}63.324%{opacity:0.5;stroke-dashoffset:-110}63.338%{opacity:0}100%{opacity:0}}
+.arch .arch-179{animation-name:arch-179}@keyframes arch-179{0%{opacity:0}63.063%{opacity:0}63.077%{opacity:1;transform:translate(397px,178px)}63.57%{opacity:1;transform:translate(507px,178px)}63.584%{opacity:0}100%{opacity:0}}
+.arch .arch-180{animation-name:arch-180}@keyframes arch-180{0%{opacity:0}63.063%{opacity:0}63.077%{opacity:0.5;stroke-dashoffset:55}63.817%{opacity:0.5;stroke-dashoffset:-110}63.831%{opacity:0}100%{opacity:0}}
+.arch .arch-181{animation-name:arch-181}@keyframes arch-181{0%{opacity:0}63.556%{opacity:0}63.57%{opacity:1;transform:translate(507px,178px)}64.064%{opacity:1;transform:translate(617px,178px)}64.078%{opacity:0}100%{opacity:0}}
+.arch .arch-182{animation-name:arch-182}@keyframes arch-182{0%{opacity:0}63.556%{opacity:0}63.57%{opacity:0.5;stroke-dashoffset:55}64.311%{opacity:0.5;stroke-dashoffset:-110}64.325%{opacity:0}100%{opacity:0}}
+.arch .arch-183{animation-name:arch-183}@keyframes arch-183{0%{opacity:0}64.05%{opacity:0}64.064%{opacity:1;transform:translate(617px,202px)}64.557%{opacity:1;transform:translate(617px,318px)}64.572%{opacity:0}100%{opacity:0}}
+.arch .arch-184{animation-name:arch-184}@keyframes arch-184{0%{opacity:0}64.05%{opacity:0}64.064%{opacity:0.5;stroke-dashoffset:58}64.804%{opacity:0.5;stroke-dashoffset:-116}64.818%{opacity:0}100%{opacity:0}}
+.arch .arch-185{animation-name:arch-185}@keyframes arch-185{0%{opacity:0}64.684%{opacity:0}64.698%{opacity:1;transform:translate(617px,318px)}65.192%{opacity:1;transform:translate(617px,202px)}65.206%{opacity:0}100%{opacity:0}}
+.arch .arch-186{animation-name:arch-186}@keyframes arch-186{0%{opacity:0}64.684%{opacity:0}64.698%{opacity:0.5;stroke-dashoffset:58}65.439%{opacity:0.5;stroke-dashoffset:-116}65.453%{opacity:0}100%{opacity:0}}
+.arch .arch-187{animation-name:arch-187}@keyframes arch-187{0%{opacity:0}65.389%{opacity:0}65.403%{opacity:1;transform:translate(617px,178px)}66.902%{opacity:1;transform:translate(160px,178px)}66.916%{opacity:0}100%{opacity:0}}
+.arch .arch-188{animation-name:arch-188}@keyframes arch-188{0%{opacity:0}65.389%{opacity:0}65.403%{opacity:0.5;stroke-dashoffset:60}67.099%{opacity:0.5;stroke-dashoffset:-457}67.113%{opacity:0}100%{opacity:0}}
+.arch .arch-189{animation-name:arch-189}@keyframes arch-189{0%{opacity:0}62.513%{opacity:0}62.795%{opacity:1}71.544%{opacity:1}71.826%{opacity:0}100%{opacity:0}}
+.arch .arch-190{animation-name:arch-190}@keyframes arch-190{0%{opacity:0}63.006%{opacity:0}63.288%{opacity:1}71.544%{opacity:1}71.826%{opacity:0}100%{opacity:0}}
+.arch .arch-191{animation-name:arch-191}@keyframes arch-191{0%{opacity:0}63.5%{opacity:0}63.782%{opacity:1}71.544%{opacity:1}71.826%{opacity:0}100%{opacity:0}}
+.arch .arch-192{animation-name:arch-192}@keyframes arch-192{0%{opacity:0}64.487%{opacity:0}64.769%{opacity:1}71.544%{opacity:1}71.826%{opacity:0}100%{opacity:0}}
+.arch .arch-193{animation-name:arch-193}@keyframes arch-193{0%{opacity:0}65.121%{opacity:0}65.403%{opacity:1}71.544%{opacity:1}71.826%{opacity:0}100%{opacity:0}}
+.arch .arch-194{animation-name:arch-194}@keyframes arch-194{0%{opacity:0}66.832%{opacity:0}67.114%{opacity:1}71.544%{opacity:1}71.826%{opacity:0}100%{opacity:0}}
+.arch .arch-195{animation-name:arch-195}@keyframes arch-195{0%{opacity:0}61.385%{opacity:0}61.667%{opacity:1}71.544%{opacity:1}71.826%{opacity:0}100%{opacity:0}}
+.arch .arch-196{animation-name:arch-196}@keyframes arch-196{0%{opacity:0}72.517%{opacity:0}72.531%{opacity:1;transform:translate(160px,178px)}73.025%{opacity:1;transform:translate(287px,178px)}73.039%{opacity:0}100%{opacity:0}}
+.arch .arch-197{animation-name:arch-197}@keyframes arch-197{0%{opacity:0}72.517%{opacity:0}72.531%{opacity:0.5;stroke-dashoffset:60}73.258%{opacity:0.5;stroke-dashoffset:-127}73.272%{opacity:0}100%{opacity:0}}
+.arch .arch-198{animation-name:arch-198}@keyframes arch-198{0%{opacity:0}73.011%{opacity:0}73.025%{opacity:1;transform:translate(287px,178px)}73.518%{opacity:1;transform:translate(397px,178px)}73.532%{opacity:0}100%{opacity:0}}
+.arch .arch-199{animation-name:arch-199}@keyframes arch-199{0%{opacity:0}73.011%{opacity:0}73.025%{opacity:0.5;stroke-dashoffset:55}73.765%{opacity:0.5;stroke-dashoffset:-110}73.779%{opacity:0}100%{opacity:0}}
+.arch .arch-200{animation-name:arch-200}@keyframes arch-200{0%{opacity:0}73.504%{opacity:0}73.518%{opacity:1;transform:translate(397px,178px)}74.012%{opacity:1;transform:translate(507px,178px)}74.026%{opacity:0}100%{opacity:0}}
+.arch .arch-201{animation-name:arch-201}@keyframes arch-201{0%{opacity:0}73.504%{opacity:0}73.518%{opacity:0.5;stroke-dashoffset:55}74.258%{opacity:0.5;stroke-dashoffset:-110}74.273%{opacity:0}100%{opacity:0}}
+.arch .arch-202{animation-name:arch-202}@keyframes arch-202{0%{opacity:0}74.209%{opacity:0}74.223%{opacity:1;transform:translate(507px,178px)}75.361%{opacity:1;transform:translate(160px,178px)}75.375%{opacity:0}100%{opacity:0}}
+.arch .arch-203{animation-name:arch-203}@keyframes arch-203{0%{opacity:0}74.209%{opacity:0}74.223%{opacity:0.5;stroke-dashoffset:60}75.558%{opacity:0.5;stroke-dashoffset:-347}75.572%{opacity:0}100%{opacity:0}}
+.arch .arch-204{animation-name:arch-204}@keyframes arch-204{0%{opacity:0}75.77%{opacity:0}75.784%{opacity:1;transform:translate(90px,150px)}76.278%{opacity:1;transform:translate(90px,72px)}76.292%{opacity:0}100%{opacity:0}}
+.arch .arch-205{animation-name:arch-205}@keyframes arch-205{0%{opacity:0}75.77%{opacity:0}75.784%{opacity:0.5;stroke-dashoffset:39}76.524%{opacity:0.5;stroke-dashoffset:-78}76.539%{opacity:0}100%{opacity:0}}
+.arch .arch-206{animation-name:arch-206}@keyframes arch-206{0%{opacity:0}76.264%{opacity:0}76.278%{opacity:1;transform:translate(90px,72px)}76.771%{opacity:1;transform:translate(90px,150px)}76.785%{opacity:0}100%{opacity:0}}
+.arch .arch-207{animation-name:arch-207}@keyframes arch-207{0%{opacity:0}76.264%{opacity:0}76.278%{opacity:0.5;stroke-dashoffset:39}77.018%{opacity:0.5;stroke-dashoffset:-78}77.032%{opacity:0}100%{opacity:0}}
+.arch .arch-208{animation-name:arch-208}@keyframes arch-208{0%{opacity:0}76.757%{opacity:0}76.771%{opacity:1;transform:translate(160px,178px)}77.909%{opacity:1;transform:translate(507px,178px)}77.923%{opacity:0}100%{opacity:0}}
+.arch .arch-209{animation-name:arch-209}@keyframes arch-209{0%{opacity:0}76.757%{opacity:0}76.771%{opacity:0.5;stroke-dashoffset:60}78.106%{opacity:0.5;stroke-dashoffset:-347}78.12%{opacity:0}100%{opacity:0}}
+.arch .arch-210{animation-name:arch-210}@keyframes arch-210{0%{opacity:0}77.895%{opacity:0}77.909%{opacity:1;transform:translate(507px,118px)}78.139%{transform:translate(507px,48px)}79.277%{opacity:1;transform:translate(160px,48px)}79.291%{opacity:0}100%{opacity:0}}
+.arch .arch-211{animation-name:arch-211}@keyframes arch-211{0%{opacity:0}77.895%{opacity:0}77.909%{opacity:0.5;stroke-dashoffset:60}79.473%{opacity:0.5;stroke-dashoffset:-417}79.487%{opacity:0}100%{opacity:0}}
+.arch .arch-212{animation-name:arch-212}@keyframes arch-212{0%{opacity:0}79.263%{opacity:0}79.277%{opacity:1;transform:translate(160px,48px)}80.415%{transform:translate(507px,48px)}80.644%{opacity:1;transform:translate(507px,118px)}80.658%{opacity:0}100%{opacity:0}}
+.arch .arch-213{animation-name:arch-213}@keyframes arch-213{0%{opacity:0}79.263%{opacity:0}79.277%{opacity:0.5;stroke-dashoffset:60}80.841%{opacity:0.5;stroke-dashoffset:-417}80.855%{opacity:0}100%{opacity:0}}
+.arch .arch-214{animation-name:arch-214}@keyframes arch-214{0%{opacity:0}80.63%{opacity:0}80.644%{opacity:1;transform:translate(507px,178px)}81.138%{opacity:1;transform:translate(617px,178px)}81.152%{opacity:0}100%{opacity:0}}
+.arch .arch-215{animation-name:arch-215}@keyframes arch-215{0%{opacity:0}80.63%{opacity:0}80.644%{opacity:0.5;stroke-dashoffset:55}81.384%{opacity:0.5;stroke-dashoffset:-110}81.398%{opacity:0}100%{opacity:0}}
+.arch .arch-216{animation-name:arch-216}@keyframes arch-216{0%{opacity:0}81.123%{opacity:0}81.138%{opacity:1;transform:translate(617px,178px)}81.631%{opacity:1;transform:translate(727px,178px)}81.645%{opacity:0}100%{opacity:0}}
+.arch .arch-217{animation-name:arch-217}@keyframes arch-217{0%{opacity:0}81.123%{opacity:0}81.138%{opacity:0.5;stroke-dashoffset:55}81.878%{opacity:0.5;stroke-dashoffset:-110}81.892%{opacity:0}100%{opacity:0}}
+.arch .arch-218{animation-name:arch-218}@keyframes arch-218{0%{opacity:0}81.617%{opacity:0}81.631%{opacity:1;transform:translate(727px,178px)}82.125%{opacity:1;transform:translate(837px,178px)}82.139%{opacity:0}100%{opacity:0}}
+.arch .arch-219{animation-name:arch-219}@keyframes arch-219{0%{opacity:0}81.617%{opacity:0}81.631%{opacity:0.5;stroke-dashoffset:55}82.371%{opacity:0.5;stroke-dashoffset:-110}82.386%{opacity:0}100%{opacity:0}}
+.arch .arch-220{animation-name:arch-220}@keyframes arch-220{0%{opacity:0}82.111%{opacity:0}82.125%{opacity:1;transform:translate(837px,178px)}82.618%{opacity:1;transform:translate(965px,178px)}82.632%{opacity:0}100%{opacity:0}}
+.arch .arch-221{animation-name:arch-221}@keyframes arch-221{0%{opacity:0}82.111%{opacity:0}82.125%{opacity:0.5;stroke-dashoffset:60}82.85%{opacity:0.5;stroke-dashoffset:-128}82.864%{opacity:0}100%{opacity:0}}
+.arch .arch-222{animation-name:arch-222}@keyframes arch-222{0%{opacity:0}72.954%{opacity:0}73.236%{opacity:1}84.592%{opacity:1}84.874%{opacity:0}100%{opacity:0}}
+.arch .arch-223{animation-name:arch-223}@keyframes arch-223{0%{opacity:0}73.448%{opacity:0}73.73%{opacity:1}84.592%{opacity:1}84.874%{opacity:0}100%{opacity:0}}
+.arch .arch-224{animation-name:arch-224}@keyframes arch-224{0%{opacity:0}73.941%{opacity:0}74.223%{opacity:1}80.574%{opacity:1}80.856%{opacity:0}100%{opacity:0}}
+.arch .arch-225{animation-name:arch-225}@keyframes arch-225{0%{opacity:0}75.291%{opacity:0}75.573%{opacity:1}84.592%{opacity:1}84.874%{opacity:0}100%{opacity:0}}
+.arch .arch-226{animation-name:arch-226}@keyframes arch-226{0%{opacity:0}76.207%{opacity:0}76.489%{opacity:1}84.592%{opacity:1}84.874%{opacity:0}100%{opacity:0}}
+.arch .arch-227{animation-name:arch-227}@keyframes arch-227{0%{opacity:0}80.574%{opacity:0}80.856%{opacity:1}84.592%{opacity:1}84.874%{opacity:0}100%{opacity:0}}
+.arch .arch-228{animation-name:arch-228}@keyframes arch-228{0%{opacity:0}81.067%{opacity:0}81.349%{opacity:1}84.592%{opacity:1}84.874%{opacity:0}100%{opacity:0}}
+.arch .arch-229{animation-name:arch-229}@keyframes arch-229{0%{opacity:0}81.561%{opacity:0}81.843%{opacity:1}84.592%{opacity:1}84.874%{opacity:0}100%{opacity:0}}
+.arch .arch-230{animation-name:arch-230}@keyframes arch-230{0%{opacity:0}82.054%{opacity:0}82.336%{opacity:1}84.592%{opacity:1}84.874%{opacity:0}100%{opacity:0}}
+.arch .arch-231{animation-name:arch-231}@keyframes arch-231{0%{opacity:0}82.548%{opacity:0}82.83%{opacity:1}84.592%{opacity:1}84.874%{opacity:0}100%{opacity:0}}
+.arch .arch-232{animation-name:arch-232}@keyframes arch-232{0%{opacity:0}82.548%{opacity:0}82.83%{opacity:1}84.592%{opacity:1}84.874%{opacity:0}100%{opacity:0}}
+.arch .arch-233{animation-name:arch-233}@keyframes arch-233{0%{opacity:0}71.826%{opacity:0}72.108%{opacity:1}84.592%{opacity:1}84.874%{opacity:0}100%{opacity:0}}
+.arch .arch-234{animation-name:arch-234}@keyframes arch-234{0%{opacity:0}85.565%{opacity:0}85.579%{opacity:1;transform:translate(160px,268px)}85.703%{transform:translate(190px,268px)}86.073%{opacity:1;transform:translate(190px,178px)}86.087%{opacity:0}100%{opacity:0}}
+.arch .arch-235{animation-name:arch-235}@keyframes arch-235{0%{opacity:0}85.565%{opacity:0}85.579%{opacity:0.5;stroke-dashoffset:60}86.32%{opacity:0.5;stroke-dashoffset:-120}86.334%{opacity:0}100%{opacity:0}}
+.arch .arch-236{animation-name:arch-236}@keyframes arch-236{0%{opacity:0}86.059%{opacity:0}86.073%{opacity:1;transform:translate(160px,178px)}86.566%{opacity:1;transform:translate(287px,178px)}86.581%{opacity:0}100%{opacity:0}}
+.arch .arch-237{animation-name:arch-237}@keyframes arch-237{0%{opacity:0}86.059%{opacity:0}86.073%{opacity:0.5;stroke-dashoffset:60}86.8%{opacity:0.5;stroke-dashoffset:-127}86.814%{opacity:0}100%{opacity:0}}
+.arch .arch-238{animation-name:arch-238}@keyframes arch-238{0%{opacity:0}86.552%{opacity:0}86.566%{opacity:1;transform:translate(287px,178px)}87.06%{opacity:1;transform:translate(397px,178px)}87.074%{opacity:0}100%{opacity:0}}
+.arch .arch-239{animation-name:arch-239}@keyframes arch-239{0%{opacity:0}86.552%{opacity:0}86.566%{opacity:0.5;stroke-dashoffset:55}87.307%{opacity:0.5;stroke-dashoffset:-110}87.321%{opacity:0}100%{opacity:0}}
+.arch .arch-240{animation-name:arch-240}@keyframes arch-240{0%{opacity:0}87.821%{opacity:0}87.836%{opacity:1;transform:translate(397px,178px)}88.613%{opacity:1;transform:translate(160px,178px)}88.627%{opacity:0}100%{opacity:0}}
+.arch .arch-241{animation-name:arch-241}@keyframes arch-241{0%{opacity:0}87.821%{opacity:0}87.836%{opacity:0.5;stroke-dashoffset:60}88.809%{opacity:0.5;stroke-dashoffset:-237}88.824%{opacity:0}100%{opacity:0}}
+.arch .arch-242{animation-name:arch-242}@keyframes arch-242{0%{opacity:0}89.022%{opacity:0}89.036%{opacity:1;transform:translate(90px,150px)}89.529%{opacity:1;transform:translate(90px,72px)}89.543%{opacity:0}100%{opacity:0}}
+.arch .arch-243{animation-name:arch-243}@keyframes arch-243{0%{opacity:0}89.022%{opacity:0}89.036%{opacity:0.5;stroke-dashoffset:39}89.776%{opacity:0.5;stroke-dashoffset:-78}89.79%{opacity:0}100%{opacity:0}}
+.arch .arch-244{animation-name:arch-244}@keyframes arch-244{0%{opacity:0}89.515%{opacity:0}89.529%{opacity:1;transform:translate(90px,72px)}90.023%{opacity:1;transform:translate(90px,150px)}90.037%{opacity:0}100%{opacity:0}}
+.arch .arch-245{animation-name:arch-245}@keyframes arch-245{0%{opacity:0}89.515%{opacity:0}89.529%{opacity:0.5;stroke-dashoffset:39}90.27%{opacity:0.5;stroke-dashoffset:-78}90.284%{opacity:0}100%{opacity:0}}
+.arch .arch-246{animation-name:arch-246}@keyframes arch-246{0%{opacity:0}90.009%{opacity:0}90.023%{opacity:1;transform:translate(160px,178px)}90.8%{opacity:1;transform:translate(397px,178px)}90.814%{opacity:0}100%{opacity:0}}
+.arch .arch-247{animation-name:arch-247}@keyframes arch-247{0%{opacity:0}90.009%{opacity:0}90.023%{opacity:0.5;stroke-dashoffset:60}90.997%{opacity:0.5;stroke-dashoffset:-237}91.011%{opacity:0}100%{opacity:0}}
+.arch .arch-248{animation-name:arch-248}@keyframes arch-248{0%{opacity:0}90.786%{opacity:0}90.8%{opacity:1;transform:translate(507px,118px)}91.03%{transform:translate(507px,48px)}92.167%{opacity:1;transform:translate(160px,48px)}92.182%{opacity:0}100%{opacity:0}}
+.arch .arch-249{animation-name:arch-249}@keyframes arch-249{0%{opacity:0}90.786%{opacity:0}90.8%{opacity:0.5;stroke-dashoffset:60}92.364%{opacity:0.5;stroke-dashoffset:-417}92.378%{opacity:0}100%{opacity:0}}
+.arch .arch-250{animation-name:arch-250}@keyframes arch-250{0%{opacity:0}92.153%{opacity:0}92.167%{opacity:1;transform:translate(160px,48px)}93.305%{transform:translate(507px,48px)}93.535%{opacity:1;transform:translate(507px,118px)}93.549%{opacity:0}100%{opacity:0}}
+.arch .arch-251{animation-name:arch-251}@keyframes arch-251{0%{opacity:0}92.153%{opacity:0}92.167%{opacity:0.5;stroke-dashoffset:60}93.732%{opacity:0.5;stroke-dashoffset:-417}93.746%{opacity:0}100%{opacity:0}}
+.arch .arch-252{animation-name:arch-252}@keyframes arch-252{0%{opacity:0}93.521%{opacity:0}93.535%{opacity:1;transform:translate(397px,178px)}94.028%{opacity:1;transform:translate(507px,178px)}94.043%{opacity:0}100%{opacity:0}}
+.arch .arch-253{animation-name:arch-253}@keyframes arch-253{0%{opacity:0}93.521%{opacity:0}93.535%{opacity:0.5;stroke-dashoffset:55}94.275%{opacity:0.5;stroke-dashoffset:-110}94.289%{opacity:0}100%{opacity:0}}
+.arch .arch-254{animation-name:arch-254}@keyframes arch-254{0%{opacity:0}94.014%{opacity:0}94.028%{opacity:1;transform:translate(507px,178px)}94.522%{opacity:1;transform:translate(617px,178px)}94.536%{opacity:0}100%{opacity:0}}
+.arch .arch-255{animation-name:arch-255}@keyframes arch-255{0%{opacity:0}94.014%{opacity:0}94.028%{opacity:0.5;stroke-dashoffset:55}94.769%{opacity:0.5;stroke-dashoffset:-110}94.783%{opacity:0}100%{opacity:0}}
+.arch .arch-256{animation-name:arch-256}@keyframes arch-256{0%{opacity:0}94.508%{opacity:0}94.522%{opacity:1;transform:translate(617px,178px)}95.015%{opacity:1;transform:translate(727px,178px)}95.03%{opacity:0}100%{opacity:0}}
+.arch .arch-257{animation-name:arch-257}@keyframes arch-257{0%{opacity:0}94.508%{opacity:0}94.522%{opacity:0.5;stroke-dashoffset:55}95.262%{opacity:0.5;stroke-dashoffset:-110}95.276%{opacity:0}100%{opacity:0}}
+.arch .arch-258{animation-name:arch-258}@keyframes arch-258{0%{opacity:0}95.001%{opacity:0}95.015%{opacity:1;transform:translate(727px,202px)}95.816%{opacity:1;transform:translate(727px,446px)}95.83%{opacity:0}100%{opacity:0}}
+.arch .arch-259{animation-name:arch-259}@keyframes arch-259{0%{opacity:0}95.001%{opacity:0}95.015%{opacity:0.5;stroke-dashoffset:60}96.012%{opacity:0.5;stroke-dashoffset:-244}96.026%{opacity:0}100%{opacity:0}}
+.arch .arch-260{animation-name:arch-260}@keyframes arch-260{0%{opacity:0}95.943%{opacity:0}95.957%{opacity:1;transform:translate(727px,446px)}96.757%{opacity:1;transform:translate(727px,202px)}96.771%{opacity:0}100%{opacity:0}}
+.arch .arch-261{animation-name:arch-261}@keyframes arch-261{0%{opacity:0}95.943%{opacity:0}95.957%{opacity:0.5;stroke-dashoffset:60}96.954%{opacity:0.5;stroke-dashoffset:-244}96.968%{opacity:0}100%{opacity:0}}
+.arch .arch-262{animation-name:arch-262}@keyframes arch-262{0%{opacity:0}96.743%{opacity:0}96.757%{opacity:1;transform:translate(727px,178px)}97.25%{opacity:1;transform:translate(837px,178px)}97.264%{opacity:0}100%{opacity:0}}
+.arch .arch-263{animation-name:arch-263}@keyframes arch-263{0%{opacity:0}96.743%{opacity:0}96.757%{opacity:0.5;stroke-dashoffset:55}97.497%{opacity:0.5;stroke-dashoffset:-110}97.511%{opacity:0}100%{opacity:0}}
+.arch .arch-264{animation-name:arch-264}@keyframes arch-264{0%{opacity:0}97.236%{opacity:0}97.25%{opacity:1;transform:translate(837px,178px)}97.744%{opacity:1;transform:translate(965px,178px)}97.758%{opacity:0}100%{opacity:0}}
+.arch .arch-265{animation-name:arch-265}@keyframes arch-265{0%{opacity:0}97.236%{opacity:0}97.25%{opacity:0.5;stroke-dashoffset:60}97.975%{opacity:0.5;stroke-dashoffset:-128}97.989%{opacity:0}100%{opacity:0}}
+.arch .arch-266{animation-name:arch-266}@keyframes arch-266{0%{opacity:0}85.509%{opacity:0}85.791%{opacity:1}99.718%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.arch .arch-267{animation-name:arch-267}@keyframes arch-267{0%{opacity:0}86.496%{opacity:0}86.778%{opacity:1}99.718%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.arch .arch-268{animation-name:arch-268}@keyframes arch-268{0%{opacity:0}86.989%{opacity:0}87.271%{opacity:1}99.718%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.arch .arch-269{animation-name:arch-269}@keyframes arch-269{0%{opacity:0}86.989%{opacity:0}87.271%{opacity:1}99.718%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.arch .arch-270{animation-name:arch-270}@keyframes arch-270{0%{opacity:0}88.542%{opacity:0}88.824%{opacity:1}99.718%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.arch .arch-271{animation-name:arch-271}@keyframes arch-271{0%{opacity:0}89.459%{opacity:0}89.741%{opacity:1}99.718%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.arch .arch-272{animation-name:arch-272}@keyframes arch-272{0%{opacity:0}93.958%{opacity:0}94.24%{opacity:1}99.718%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.arch .arch-273{animation-name:arch-273}@keyframes arch-273{0%{opacity:0}94.451%{opacity:0}94.733%{opacity:1}99.718%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.arch .arch-274{animation-name:arch-274}@keyframes arch-274{0%{opacity:0}95.745%{opacity:0}96.027%{opacity:1}99.718%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.arch .arch-275{animation-name:arch-275}@keyframes arch-275{0%{opacity:0}96.686%{opacity:0}96.968%{opacity:1}99.718%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.arch .arch-276{animation-name:arch-276}@keyframes arch-276{0%{opacity:0}97.18%{opacity:0}97.462%{opacity:1}99.718%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.arch .arch-277{animation-name:arch-277}@keyframes arch-277{0%{opacity:0}97.673%{opacity:0}97.955%{opacity:1}99.718%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.arch .arch-278{animation-name:arch-278}@keyframes arch-278{0%{opacity:0}97.673%{opacity:0}97.955%{opacity:1}99.718%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.arch .arch-279{animation-name:arch-279}@keyframes arch-279{0%{opacity:0}84.874%{opacity:0}85.156%{opacity:1}99.718%{opacity:1}100%{opacity:0}100%{opacity:0}}
 </style>
 <defs><marker id="arch-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="arch-head-edge" d="M0 0L10 5L0 10z"/></marker><marker id="arch-log" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="arch-head-log" d="M0 0L10 5L0 10z"/></marker><marker id="arch-decision" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="arch-head-decision" d="M0 0L10 5L0 10z"/></marker></defs>
 <rect class="arch-bg" x="0.5" y="0.5" width="1119" height="751" rx="14"/>
@@ -448,17 +448,17 @@
 <path class="arch-trail arch-info arch-anim arch-235" d="M160 268L178 268Q190 268 190 256L190 178" pathLength="120" stroke-dasharray="60 240"/>
 <path class="arch-trail arch-info arch-anim arch-237" d="M160 178L287 178" pathLength="127" stroke-dasharray="60 254"/>
 <path class="arch-trail arch-info arch-anim arch-239" d="M287 178L397 178" pathLength="110" stroke-dasharray="55 220"/>
-<path class="arch-trail arch-info arch-anim arch-241" d="M397 178L507 178" pathLength="110" stroke-dasharray="55 220"/>
-<path class="arch-trail arch-info arch-anim arch-243" d="M507 178L617 178" pathLength="110" stroke-dasharray="55 220"/>
-<path class="arch-trail arch-info arch-anim arch-245" d="M617 178L727 178" pathLength="110" stroke-dasharray="55 220"/>
-<path class="arch-trail arch-info arch-anim arch-247" d="M727 202L727 446" pathLength="244" stroke-dasharray="60 488"/>
-<path class="arch-trail arch-ok arch-anim arch-249" d="M727 446L727 202" pathLength="244" stroke-dasharray="60 488"/>
-<path class="arch-trail arch-log arch-anim arch-251" d="M727 178L160 178" pathLength="567" stroke-dasharray="60 1134"/>
-<path class="arch-trail arch-info arch-anim arch-253" d="M90 150L90 72" pathLength="78" stroke-dasharray="39 156"/>
-<path class="arch-trail arch-info arch-anim arch-255" d="M90 72L90 150" pathLength="78" stroke-dasharray="39 156"/>
-<path class="arch-trail arch-info arch-anim arch-257" d="M160 178L727 178" pathLength="567" stroke-dasharray="60 1134"/>
-<path class="arch-trail arch-info arch-anim arch-259" d="M507 118L507 60Q507 48 495 48L160 48" pathLength="417" stroke-dasharray="60 834"/>
-<path class="arch-trail arch-ok arch-anim arch-261" d="M160 48L495 48Q507 48 507 60L507 118" pathLength="417" stroke-dasharray="60 834"/>
+<path class="arch-trail arch-log arch-anim arch-241" d="M397 178L160 178" pathLength="237" stroke-dasharray="60 474"/>
+<path class="arch-trail arch-info arch-anim arch-243" d="M90 150L90 72" pathLength="78" stroke-dasharray="39 156"/>
+<path class="arch-trail arch-info arch-anim arch-245" d="M90 72L90 150" pathLength="78" stroke-dasharray="39 156"/>
+<path class="arch-trail arch-info arch-anim arch-247" d="M160 178L397 178" pathLength="237" stroke-dasharray="60 474"/>
+<path class="arch-trail arch-info arch-anim arch-249" d="M507 118L507 60Q507 48 495 48L160 48" pathLength="417" stroke-dasharray="60 834"/>
+<path class="arch-trail arch-ok arch-anim arch-251" d="M160 48L495 48Q507 48 507 60L507 118" pathLength="417" stroke-dasharray="60 834"/>
+<path class="arch-trail arch-ok arch-anim arch-253" d="M397 178L507 178" pathLength="110" stroke-dasharray="55 220"/>
+<path class="arch-trail arch-ok arch-anim arch-255" d="M507 178L617 178" pathLength="110" stroke-dasharray="55 220"/>
+<path class="arch-trail arch-ok arch-anim arch-257" d="M617 178L727 178" pathLength="110" stroke-dasharray="55 220"/>
+<path class="arch-trail arch-ok arch-anim arch-259" d="M727 202L727 446" pathLength="244" stroke-dasharray="60 488"/>
+<path class="arch-trail arch-ok arch-anim arch-261" d="M727 446L727 202" pathLength="244" stroke-dasharray="60 488"/>
 <path class="arch-trail arch-ok arch-anim arch-263" d="M727 178L837 178" pathLength="110" stroke-dasharray="55 220"/>
 <path class="arch-trail arch-ok arch-anim arch-265" d="M837 178L965 178" pathLength="128" stroke-dasharray="60 256"/>
 <rect class="arch-node" x="20" y="24" width="140" height="48" rx="10"/>
@@ -660,30 +660,30 @@
 <circle class="arch-dot arch-info arch-anim arch-234" r="6.5"/>
 <circle class="arch-dot arch-info arch-anim arch-236" r="6.5"/>
 <circle class="arch-dot arch-info arch-anim arch-238" r="6.5"/>
-<circle class="arch-dot arch-info arch-anim arch-240" r="6.5"/>
+<circle class="arch-dot arch-log arch-anim arch-240" r="6.5"/>
 <circle class="arch-dot arch-info arch-anim arch-242" r="6.5"/>
 <circle class="arch-dot arch-info arch-anim arch-244" r="6.5"/>
 <circle class="arch-dot arch-info arch-anim arch-246" r="6.5"/>
-<circle class="arch-dot arch-ok arch-anim arch-248" r="6.5"/>
-<circle class="arch-dot arch-log arch-anim arch-250" r="6.5"/>
-<circle class="arch-dot arch-info arch-anim arch-252" r="6.5"/>
-<circle class="arch-dot arch-info arch-anim arch-254" r="6.5"/>
-<circle class="arch-dot arch-info arch-anim arch-256" r="6.5"/>
-<circle class="arch-dot arch-info arch-anim arch-258" r="6.5"/>
+<circle class="arch-dot arch-info arch-anim arch-248" r="6.5"/>
+<circle class="arch-dot arch-ok arch-anim arch-250" r="6.5"/>
+<circle class="arch-dot arch-ok arch-anim arch-252" r="6.5"/>
+<circle class="arch-dot arch-ok arch-anim arch-254" r="6.5"/>
+<circle class="arch-dot arch-ok arch-anim arch-256" r="6.5"/>
+<circle class="arch-dot arch-ok arch-anim arch-258" r="6.5"/>
 <circle class="arch-dot arch-ok arch-anim arch-260" r="6.5"/>
 <circle class="arch-dot arch-ok arch-anim arch-262" r="6.5"/>
 <circle class="arch-dot arch-ok arch-anim arch-264" r="6.5"/>
 <rect class="arch-glow arch-info arch-anim arch-266" x="20" y="244" width="140" height="48" rx="10"/>
 <rect class="arch-glow arch-ok arch-anim arch-267" x="238" y="154" width="98" height="48" rx="10"/>
 <rect class="arch-glow arch-log arch-anim arch-268" x="348" y="154" width="98" height="48" rx="10"/>
-<rect class="arch-glow arch-ok arch-anim arch-270" x="458" y="154" width="98" height="48" rx="10"/>
-<rect class="arch-glow arch-ok arch-anim arch-271" x="568" y="154" width="98" height="48" rx="10"/>
-<rect class="arch-glow arch-ok arch-anim arch-272" x="650" y="446" width="124" height="52" rx="10"/>
-<rect class="arch-glow arch-ok arch-anim arch-273" x="678" y="154" width="98" height="48" rx="10"/>
-<rect class="arch-glow arch-info arch-anim arch-275" x="20" y="24" width="140" height="48" rx="10"/>
+<rect class="arch-glow arch-info arch-anim arch-271" x="20" y="24" width="140" height="48" rx="10"/>
+<rect class="arch-glow arch-ok arch-anim arch-272" x="458" y="154" width="98" height="48" rx="10"/>
+<rect class="arch-glow arch-ok arch-anim arch-273" x="568" y="154" width="98" height="48" rx="10"/>
+<rect class="arch-glow arch-ok arch-anim arch-274" x="650" y="446" width="124" height="52" rx="10"/>
+<rect class="arch-glow arch-ok arch-anim arch-275" x="678" y="154" width="98" height="48" rx="10"/>
 <rect class="arch-glow arch-ok arch-anim arch-276" x="788" y="154" width="98" height="48" rx="10"/>
 <rect class="arch-glow arch-ok arch-anim arch-277" x="965" y="150" width="135" height="56" rx="10"/>
-<text class="arch-caption arch-anim arch-279"><tspan x="560" y="707">Your own rule asks for a captcha by country, with no CrowdSec decision. The other checks run first,</tspan><tspan x="560" y="729">so AppSec can still block an attack. Then the visitor gets the captcha.</tspan></text>
+<text class="arch-caption arch-anim arch-279"><tspan x="560" y="707">Your own rule asks for a captcha by country, with no CrowdSec decision. It answers before the other</tspan><tspan x="560" y="729">checks. Once the visitor solves it, all of them run.</tspan></text>
 <g class="arch-anim arch-36"><rect class="arch-dot arch-ok" x="1011.5" y="137" width="42" height="24" rx="12"/><text class="arch-badge" x="1032.5" y="154">200</text></g>
 <g class="arch-anim arch-51"><rect class="arch-dot arch-bad" x="462" y="211" width="90" height="24" rx="12"/><text class="arch-badge" x="507" y="228">bans</text></g>
 <g class="arch-anim arch-55"><rect class="arch-dot arch-bad" x="69" y="137" width="42" height="24" rx="12"/><text class="arch-badge" x="90" y="154">403</text></g>
@@ -699,7 +699,7 @@
 <g class="arch-anim arch-225"><rect class="arch-dot arch-log" x="53" y="137" width="74" height="24" rx="12"/><text class="arch-badge" x="90" y="154">captcha</text></g>
 <g class="arch-anim arch-232"><rect class="arch-dot arch-ok" x="1011.5" y="137" width="42" height="24" rx="12"/><text class="arch-badge" x="1032.5" y="154">200</text></g>
 <g class="arch-anim arch-269"><rect class="arch-dot arch-log" x="360" y="211" width="74" height="24" rx="12"/><text class="arch-badge" x="397" y="228">captcha</text></g>
-<g class="arch-anim arch-274"><rect class="arch-dot arch-log" x="53" y="137" width="74" height="24" rx="12"/><text class="arch-badge" x="90" y="154">captcha</text></g>
+<g class="arch-anim arch-270"><rect class="arch-dot arch-log" x="53" y="137" width="74" height="24" rx="12"/><text class="arch-badge" x="90" y="154">captcha</text></g>
 <g class="arch-anim arch-278"><rect class="arch-dot arch-ok" x="1011.5" y="137" width="42" height="24" rx="12"/><text class="arch-badge" x="1032.5" y="154">200</text></g>
 <text class="arch-caption arch-still"><tspan x="560" y="707">Requests go through the checks. CrowdSec reads three sources of logs and turns attacks into</tspan><tspan x="560" y="729">decisions, which the plugin enforces.</tspan></text>
 </svg>
