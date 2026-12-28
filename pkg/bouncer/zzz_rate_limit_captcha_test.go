@@ -88,14 +88,10 @@ func countLogLines(logged string, attrs ...string) int {
 }
 
 // TestRateLimit_captchaBucketServesTheChallenge proves a captcha bucket over its limit serves the
-// router's challenge page with a=captcha,r=ratelimit,b=<bucket>, counts a captcha drop, and does not warn
-// warnCaptchaSuperseded although a captcha action rule also matched.
+// router's challenge page with a=captcha,r=ratelimit,b=<bucket>, and counts a captcha drop.
 func TestRateLimit_captchaBucketServesTheChallenge(t *testing.T) {
 	fixture := newTestRateLimitFixture(t, []ratelimit.BucketRule{perIPSoftTestCaptchaBucket(1)}, nil)
 	fixture.bindUsableTestCaptcha(t)
-	fixture.b.actionRules = mustPathAction(t, "site-captcha", "^/api/", httprule.ActionCaptcha)
-	log, sink := newTestLogSink(slog.LevelWarn)
-	fixture.b.log = log
 	if fixture.serve(http.MethodGet, "/", testRateLimitClientIP); !fixture.next.called {
 		t.Fatal("first request must reach the backend")
 	}
@@ -113,9 +109,6 @@ func TestRateLimit_captchaBucketServesTheChallenge(t *testing.T) {
 	}
 	if got := fixture.lapiClient.TestDroppedCount(lapi.OriginPluginRateLimit("per-ip-soft"), "ipv4", "ban"); got != 0 {
 		t.Fatalf("ban drops=%d want 0", got)
-	}
-	if strings.Contains(sink.String(), "warnCaptchaSuperseded") {
-		t.Fatalf("a captcha answer must not warn warnCaptchaSuperseded: %s", sink.String())
 	}
 }
 

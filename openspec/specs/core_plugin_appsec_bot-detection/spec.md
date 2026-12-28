@@ -164,7 +164,7 @@ Bot-detection SHALL work with `appsecEnabled` and the AppSec host/key/TLS knobs.
 - **THEN** the plugin relays it without any other middleware field
 
 ### Requirement: AppSec captcha verdict uses the router captcha gate
-An AppSec `captcha` verdict SHALL be remediated as captcha kind through the same captcha gate that serves a CrowdSec captcha decision, with metrics origin `appsec`, header reason `appsec`, and downgrade template reason `APPSEC`. The bouncer MUST NOT write the envelope's `http_status`, `user_headers`, `user_cookies`, or `user_body_content`. When a captcha action rule matched the request, the rule's captcha gate SHALL serve it instead.
+An AppSec `captcha` verdict SHALL be remediated as captcha kind through the same captcha gate that serves a CrowdSec captcha decision, with metrics origin `appsec`, header reason `appsec`, and downgrade template reason `APPSEC`. The bouncer MUST NOT write the envelope's `http_status`, `user_headers`, `user_cookies`, or `user_body_content`. When a captcha action rule matched the request, its gate already answered before AppSec, and the solved captcha covers the verdict.
 
 #### Scenario: Captcha JSON is parsed
 - **WHEN** AppSec returns HTTP 403 with `{"action":"captcha","http_status":403}`
@@ -192,9 +192,9 @@ An AppSec `captcha` verdict SHALL be remediated as captcha kind through the same
 
 #### Scenario: Captcha action rule serves its own gate
 - **WHEN** a captcha action rule named `login` matched the request
-- **AND** AppSec returns `{"action":"captcha","http_status":403}`
 - **AND** the request has no valid gate cookie
 - **THEN** the client receives the captcha challenge page with header `a=captcha,r=rules`
+- **AND** AppSec is not queried
 
 ### Requirement: Challenge-marker POST let through by AppSec stays on the captcha gate
 When the AppSec leg (a verdict, or failure action `passthrough`) did not write a response for a request with no matching captcha action rule and no AppSec skip, a POST carrying challenge marker `crowdsec_captcha_challenge=v1` SHALL go to the router captcha gate (metrics origin `appsec`) instead of `next`, provided this router has a subscribed, published, Valid captcha client. Every other request SHALL reach `next` with its body unchanged.

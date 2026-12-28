@@ -1,6 +1,6 @@
 # LAPI captcha and AppSec on one router. A cleared gate and the widget path
-# continue into AppSec. /captcha-appsec/rule is a captcha action rule, so AppSec
-# runs before the plugin gate.
+# continue into AppSec. /captcha-appsec/rule is a captcha action rule, so the
+# plugin gate answers before AppSec.
 http:
   routers:
     captcha-appsec:

@@ -106,27 +106,6 @@ func TestServeHTTP_forcedDecisionCaptchaWhenLookupIsNotBan(t *testing.T) {
 	}
 }
 
-func TestServeHTTP_forcedDecisionCaptchaDoesNotOverrideBan(t *testing.T) {
-	log, sink := newTestLogSink(slog.LevelWarn)
-	client := testCaptchaClient(t, "/fast.js", "", "", nil)
-	b, _, passed := testForcedDecisionBouncer(t, log, client, nil, true)
-	rw := httptest.NewRecorder()
-	b.ServeHTTP(rw, testForcedDecisionRequest("c"))
-	if *passed {
-		t.Fatal("stream ban must not reach origin")
-	}
-	if rw.Code != http.StatusForbidden || !strings.Contains(rw.Body.String(), "banned") {
-		t.Fatalf("status=%d body=%q", rw.Code, rw.Body.String())
-	}
-	logged := sink.String()
-	if !strings.Contains(logged, "warnCaptchaSuperseded") {
-		t.Fatalf("want WARN warnCaptchaSuperseded, got %s", logged)
-	}
-	if !strings.Contains(logged, `"name":"decision-captcha"`) {
-		t.Fatalf("want name=decision-captcha, got %s", logged)
-	}
-}
-
 // TestServeHTTP_anchoredHeaderDoesNotMatchPaddedValues fails if ^b$ / ^c$ match padded Header.Get values.
 func TestServeHTTP_anchoredHeaderDoesNotMatchPaddedValues(t *testing.T) {
 	client := testCaptchaClient(t, "/fast.js", "", "", nil)

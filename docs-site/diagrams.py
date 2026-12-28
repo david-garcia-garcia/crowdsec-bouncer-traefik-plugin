@@ -410,28 +410,33 @@ def architecture_scenes(film: Film) -> None:
         s.glow("app", "ok")
         s.badge("app", "ok", "200")
 
-    with Scene(film, "Captcha by country", "Your own rule asks for a captcha by country, with no CrowdSec decision. The other checks run first, so AppSec can still block an attack. Then the visitor gets the captcha.") as s:
+    with Scene(film, "Captcha by country", "Your own rule asks for a captcha by country, with no CrowdSec decision. It answers before the other checks. Once the visitor solves it, all of them run.") as s:
         s.glow("country", "info")
         s.go("country", "info")
         s.at = film.travel([(160, 178), film.drawing.center("ip")], "info", s.at)
-        for step in film.drawing.steps[:4]:
+        for step in film.drawing.steps[:2]:
             s.glow(step, "log" if step == "rules" else "ok")
             if step == "rules":
                 s.badge("rules", "log", "captcha")
                 s.at += 0.4
-            s.walk(step, "info")
-        # A captcha rule waits for AppSec: an attack is blocked, not challenged.
-        s.ask("appsec", "appsec", "info", "ok")
-        s.glow("waf", "ok")
-        s.at = film.travel([film.drawing.center("waf"), (160, 178)], "log", s.at + 0.15)
+            else:
+                s.walk(step, "info")
+        # A captcha rule answers before every leg.
+        s.at = film.travel([film.drawing.center("rules"), (160, 178)], "log", s.at + 0.15)
         s.badge("client", "log", "captcha")
         s.at += 0.3
         s.go("solve", "info")
         s.glow("provider", "info")
         s.go("solve", "info", back=True)
-        s.at = film.travel([(160, 178), film.drawing.center("waf")], "info", s.at)
+        s.at = film.travel([(160, 178), film.drawing.center("rules")], "info", s.at)
         s.go("verify", "info")
         s.go("verify", "ok", back=True)
+        s.walk("rules", "ok")
+        for step in film.drawing.steps[2:4]:
+            s.glow(step, "ok")
+            s.walk(step, "ok")
+        s.ask("appsec", "appsec", "ok", "ok")
+        s.glow("waf", "ok")
         s.walk("waf", "ok")
         s.glow("crs", "ok")
         s.at = film.travel([film.drawing.center("crs"), (965, 178)], "ok", s.at)

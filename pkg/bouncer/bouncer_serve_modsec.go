@@ -79,7 +79,7 @@ func (b *Bouncer) applyModsecFailureAction(rw http.ResponseWriter, req clientreq
 	case configuration.FailureActionCaptcha:
 		return b.captchaModsecFailure(rw, req, states, match)
 	default:
-		b.banWarnCaptchaRule(rw, req, states, match, configuration.ReasonMODSEC, headerReasonModsecFailure, lapi.OriginPluginModsecFailure)
+		b.handleBanServeHTTP(rw, req, states, configuration.ReasonMODSEC, headerReasonModsecFailure, lapi.OriginPluginModsecFailure)
 		return true
 	}
 }

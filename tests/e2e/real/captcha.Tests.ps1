@@ -282,7 +282,7 @@ Describe "CrowdSec Bouncer Captcha Remediation Tests" {
             $sqli.Content | Should -Not -Match "E2E captcha challenge"
         }
 
-        It "Should run AppSec before a captcha action rule" {
+        It "Should serve the captcha of an action rule before AppSec, and run AppSec once it is solved" {
             $ip = "172.19.0.51"
 
             $page = Test-HttpRequest -Endpoint "/captcha-appsec/rule" -IP $ip -TraefikUrl $script:TraefikUrl
@@ -290,7 +290,24 @@ Describe "CrowdSec Bouncer Captcha Remediation Tests" {
             $page.Content | Should -Match "E2E captcha challenge"
 
             $sqli = Test-HttpRequest -Endpoint "/captcha-appsec/rule?id=1%27%20OR%20%271%27%3D%271" -IP $ip -TraefikUrl $script:TraefikUrl
-            $sqli.StatusCode | Should -Be 403 -Because "an AppSec ban prevails over the captcha action rule"
+            $sqli.StatusCode | Should -Be 200 -Because "the captcha action rule answers before AppSec is asked"
+            $sqli.Content | Should -Match "E2E captcha challenge"
+
+            $formHeaders = @{ "Content-Type" = "application/x-www-form-urlencoded" }
+            $solve = Test-HttpRequest -Endpoint "/captcha-appsec/rule" -IP $ip -TraefikUrl $script:TraefikUrl `
+                -Method POST -Body "crowdsec_captcha_challenge=v1&dummy-captcha-response=ok" -ExtraHeaders $formHeaders `
+                -MaximumRedirection 0
+            $solve.StatusCode | Should -Be 302
+            $cookieHeaders = @{ Cookie = (([string]$solve.Headers["Set-Cookie"]) -split ';')[0].Trim() }
+
+            $passed = Test-HttpRequest -Endpoint "/captcha-appsec/rule" -IP $ip -TraefikUrl $script:TraefikUrl `
+                -ExtraHeaders $cookieHeaders
+            $passed.StatusCode | Should -Be 200
+            $passed.Content | Should -Match "Hostname:"
+
+            $sqli = Test-HttpRequest -Endpoint "/captcha-appsec/rule?id=1%27%20OR%20%271%27%3D%271" -IP $ip -TraefikUrl $script:TraefikUrl `
+                -ExtraHeaders $cookieHeaders
+            $sqli.StatusCode | Should -Be 403 -Because "a solved captcha does not exempt from AppSec"
             $sqli.Content | Should -Not -Match "E2E captcha challenge"
         }
     }

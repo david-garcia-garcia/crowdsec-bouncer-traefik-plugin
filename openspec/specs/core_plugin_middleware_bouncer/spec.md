@@ -498,12 +498,10 @@ After a `GetRemoteIP` error (HTTP 502, not a ban), `IncProcessed`, and the trust
 - An AppSec skip SHALL skip AppSec `Query` and the AppSec body buffer on that path.
 - A ModSec skip SHALL skip sidecar inspect, body buffer, the admission gate, and the missing-subscribed-ModSec failure action.
 - A rate-limit skip SHALL skip every bucket: no bucket is charged, none can deny, and the rate-limit failure action does not apply.
-- `captcha` MUST NOT return immediately. Legs that were not skipped SHALL still run. An active LAPI ban, or a fail-closed ban from that leg (lookup error, stream/alone unhealthy, failure action `ban`), SHALL prevail over the captcha rule and SHALL keep that leg's origin, not `plugin:rules:`. An AppSec `ban` verdict, or an AppSec failure-action `ban`, SHALL prevail over the captcha rule and SHALL keep origin `appsec` / `plugin:appsec_failure`. Those drops SHALL log WARN `warnCaptchaSuperseded` with attributes `name` (the first matching captcha row that lost) and dest `ip`. The plugin MUST NOT log attr `header` for this WARN.
-- An AppSec `challenge` with non-empty body is not a ban and MUST NOT override the captcha rule (MUST NOT relay; apply the plugin gate). An AppSec `challenge` with empty `UserBodyContent` SHALL stay dest fail-closed ban (`a=ban,r=appsec-challenge-empty`, origin `appsec`) and therefore SHALL prevail over the captcha rule like `ban`. Empty-challenge dest when no captcha rule matched MUST NOT change.
-- A CrowdSec captcha decision SHALL be unchanged: the rule MUST NOT replace that outcome, the metrics origin SHALL stay the CrowdSec origin, and AppSec for that decision SHALL stay after a valid captcha gate cookie, not before the challenge page.
-- If no leg banned and a captcha rule matched, ServeHTTP SHALL serve the existing captcha gate. Origin `plugin:rules:<name>` of the first matching captcha row, `remediation=captcha`, only when that rule is what is applied. A valid gate cookie SHALL still pass. After the cookie is valid, AppSec SHALL still run unless a matching `bypass` or `bypassAppsec` skipped it.
-- When a captcha rule matched and AppSec was not skipped, AppSec Query SHALL run before serving the plugin captcha gate so an AppSec ban can stop an unsolved visitor.
-- The only way for a captcha rule to avoid a LAPI ban is a matching `bypass` or `bypassLapi` (same row or another matching row). The only way to avoid an AppSec ban is a matching `bypass` or `bypassAppsec`. The only way to avoid a ModSec copied block is a matching `bypass` or `bypassModsec`.
+- Else, when a `captcha` row matched and no `bypassCaptcha` row did, ServeHTTP SHALL serve the captcha gate before any leg. Until the visitor holds a valid gate cookie, LAPI, the rate limit, AppSec, and ModSec MUST NOT run, except for a same-origin widget asset, which continues. Origin SHALL be `plugin:rules:<name>` of the first matching captcha row, with `remediation=captcha`.
+- A valid gate cookie SHALL let the request continue to every leg that no matching row skips. An answer of a leg SHALL then apply as without the rule and keep that leg's origin.
+- On a request a `captcha` row matched whose gate is cleared, an AppSec `captcha` verdict, and an AppSec `challenge` with non-empty body, MUST NOT be served again: the solved captcha covers them. An AppSec `challenge` with empty `UserBodyContent` SHALL stay a fail-closed ban (`a=ban,r=appsec-challenge-empty`, origin `appsec`), with or without the rule.
+- For a CrowdSec captcha decision without a matching captcha rule, the metrics origin SHALL stay the CrowdSec origin, and AppSec for that decision SHALL stay after a valid captcha gate cookie, not before the challenge page.
 - Captcha with no usable captcha client MUST NOT fail `New`. It SHALL downgrade to a ban at request time with dest WARN `crowdsec bouncer captcha unsubscribed`. That drop's origin SHALL still be `plugin:rules:<name>`, `remediation=ban`.
 - Skips MUST NOT increment `dropped`. `recordProcessed` SHALL still run.
 - These rules MUST NOT enter LAPI ownership keys or AppSec identity keys.
@@ -579,40 +577,29 @@ Cookies SHALL use the same predicate shape as headers against that cookie's valu
 - **AND** origin is `plugin:rules:challenge-health`
 - **AND** `remediation=captcha`
 
-#### Scenario: Captcha alone still allows a LAPI ban
-- **WHEN** `bouncerActionRules` contains `{name: c, headers: {X-Crowdsec-Decision: "^c$"}, action: [captcha]}`
-- **AND** the request has `X-Crowdsec-Decision: c`
-- **AND** stream lookup is ban for that client
-- **THEN** the response is the ban page
-- **AND** origin is the LAPI origin, not `plugin:rules:`
-- **AND** the log includes WARN `warnCaptchaSuperseded` with `name` `c`
-
-#### Scenario: Captcha plus bypassLapi still allows an AppSec ban
-- **WHEN** `bouncerActionRules` contains `{name: c, path: "^/x$", action: [captcha, bypassLapi]}`
-- **AND** `req.URL.Path` is `/x`
-- **AND** AppSec returns `action: ban`
-- **THEN** the response is the ban page
-- **AND** origin is `appsec`
-- **AND** the log includes WARN `warnCaptchaSuperseded` with `name` `c`
-
-#### Scenario: Non-empty AppSec challenge does not override captcha rule
-- **WHEN** a captcha rule matched and AppSec was not skipped
-- **AND** AppSec returns `action: challenge` with non-empty body
+#### Scenario: Captcha rule answers before LAPI
+- **WHEN** a captcha rule matched and the stream lookup is ban for that client
 - **AND** the captcha gate cookie is absent or invalid
-- **THEN** the response is the plugin captcha challenge
-- **AND** origin is `plugin:rules:<name>` of the first matching captcha row
-- **AND** ServeHTTP does not relay the AppSec envelope
+- **THEN** the response is the captcha challenge with origin `plugin:rules:<name>`
+- **AND** LAPI, the rate limit, AppSec, and ModSec are not consulted
+
+#### Scenario: Solved captcha rule still allows a ban from a leg
+- **WHEN** a captcha rule matched and the captcha gate cookie is valid
+- **AND** the stream lookup is ban, or AppSec returns `action: ban`
+- **THEN** the response is the ban page
+- **AND** origin is that leg's origin, not `plugin:rules:`
+
+#### Scenario: Solved captcha rule covers an AppSec captcha or challenge
+- **WHEN** a captcha rule matched and the captcha gate cookie is valid
+- **AND** AppSec returns `action: captcha`, or `action: challenge` with non-empty body
+- **THEN** ServeHTTP does not relay the AppSec envelope and does not serve the captcha page
+- **AND** the request continues to ModSec
 
 #### Scenario: Empty AppSec challenge body still bans over captcha rule
-- **WHEN** a captcha rule matched and AppSec was not skipped
+- **WHEN** a captcha rule matched and the captcha gate cookie is valid
 - **AND** AppSec returns `action: challenge` with empty body
 - **THEN** the response is the ban page
 - **AND** origin is `appsec`
-
-#### Scenario: AppSec Query runs before the plugin captcha gate
-- **WHEN** a captcha rule matched and AppSec was not skipped
-- **AND** the captcha gate cookie is absent or invalid
-- **THEN** ServeHTTP calls AppSec `Query` before serving the plugin captcha page
 
 #### Scenario: Unanchored path matches a substring
 - **WHEN** `bouncerActionRules` contains `{name: health, path: "health", action: [bypassLapi]}`
@@ -659,7 +646,7 @@ Cookies SHALL use the same predicate shape as headers against that cookie's valu
 - **AND** `processed` is incremented
 
 #### Scenario: Unusable captcha client on a captcha rule bans with rules origin
-- **WHEN** a captcha rule matched, no leg banned, and this bouncer did not subscribe to captcha
+- **WHEN** a captcha rule matched and this bouncer did not subscribe to captcha
 - **THEN** the response is a ban
 - **AND** origin is `plugin:rules:<name>` of that captcha row
 - **AND** `remediation=ban`
@@ -742,7 +729,6 @@ When the bouncer subscribed to ModSec and no earlier writer returned, ServeHTTP 
 
 #### Scenario: Unsolved captcha does not call ModSec
 - **WHEN** a captcha rule matched and the gate cookie is absent
-- **AND** no leg banned
 - **THEN** the response is the captcha challenge
 - **AND** ModSec inspect does not run
 
@@ -779,7 +765,7 @@ The captcha sources that continue instead of writing SHALL be:
 
 A bypassed captcha MUST NOT increment `dropped`, MUST NOT set the remediation header while `bouncerRemediationHeadersLegStates` is off, and MUST NOT log WARN `crowdsec bouncer captcha unsubscribed`. It SHALL log TRACE `bypassCaptcha` with attrs `ip` and `name` (the rule). The bypass SHALL apply before the captcha downgrade: on a router with no usable captcha client the request also continues, it is not banned.
 
-When a captcha-bypass flag is set, `ActionMatch.CaptchaName` SHALL be empty even when another matching row carries `captcha`. No captcha rule applies to that request, and WARN `warnCaptchaSuperseded` MUST NOT be logged for it.
+When a captcha-bypass flag is set, `ActionMatch.CaptchaName` SHALL be empty even when another matching row carries `captcha`. No captcha rule applies to that request.
 
 A rate-limit bucket with `action: captcha` is the one exception: on a request a `bypassCaptcha` row matches, that bucket SHALL answer as a `ratelimit` bucket (`rateLimitStatusCode`, `Retry-After`, `a=ban,r=ratelimit,b=<bucket>`) instead of letting the request through, so a rate limit does not become unlimited (`core_plugin_ratelimit_buckets`).
 
@@ -874,10 +860,10 @@ The rate-limit step SHALL NOT increment `processed` a second time.
 - **WHEN** the client address is in `bouncerClientTrustedIps`
 - **THEN** the request reaches the backend and no bucket counter moves
 
-#### Scenario: Action-rule captcha comes after the rate limit
-- **WHEN** a `captcha` action rule matches the request and a `ratelimit` bucket is over its limit for the client
-- **THEN** the response is the `ratelimit` answer, not the captcha page
-- **AND** WARN `warnCaptchaSuperseded` is logged with attribute `name` of that captcha rule
+#### Scenario: Action-rule captcha comes before the rate limit
+- **WHEN** a `captcha` action rule matches and the client has not solved the captcha
+- **THEN** the response is the captcha page and no bucket counter moves, also when a `ratelimit` bucket is over its limit for the client
+- **AND** once the captcha is solved, the request is charged and that bucket answers
 
 #### Scenario: Owner without bouncerEnabled charges nothing
 - **WHEN** a middleware sets `rateLimitEnabled` and leaves `bouncerEnabled` false
@@ -931,15 +917,6 @@ When the LAPI, AppSec, or ModSec Client reports a gate skip, the router SHALL ap
 - **WHEN** the ModSec gate is backing off and `bouncerModsecBackOffAction` is `captcha`
 - **AND** the router's captcha instance is not published
 - **THEN** the response is a ban with `a=ban,r=captcha-downgrade`
-
-### Requirement: A backoff ban outranks a captcha action rule
-A backoff-action `ban` on any leg SHALL prevail over a matching `captcha` action rule, as that leg's failure-action `ban` does. It SHALL keep that leg's failure origin, not `plugin:rules:`, and SHALL log WARN `warnCaptchaSuperseded` with attrs `name` and `ip`.
-
-#### Scenario: LAPI backoff ban beats a captcha rule
-- **WHEN** a matching row is `{name: gate, action: [captcha]}`
-- **AND** the LAPI gate is backing off and `bouncerLapiBackOffAction` is `ban`
-- **THEN** the response is a ban with `a=ban,r=lapi-backoff` and origin `plugin:lapi_failure`
-- **AND** WARN `warnCaptchaSuperseded` is logged with `name` `gate`
 
 ### Requirement: A backoff action stricter than the failure action warns at startup
 `bouncer.New` SHALL log one WARN `crowdsec bouncer backoff action stricter than failure action` per subscribed leg (LAPI, AppSec, ModSec) when that leg's effective backoff action ranks above its effective failure action (passthrough < captcha < ban). Attrs SHALL be `leg`, `failureAction`, `backOffAction`. It MUST NOT fail `New`. A router that opens LAPI itself in `stream` or `alone` SHALL NOT warn for LAPI.
@@ -1231,9 +1208,9 @@ With `bouncerRemediationHeadersLegStates` on and a header name set, every respon
 - **THEN** the request reaches `next` with `a=pass` and that leg's own value: `block`, `fail`, or `backoff`
 
 #### Scenario: Captcha action rule
-- **WHEN** the setting is on, the router uses the four legs, a `captcha` action rule matches, AppSec allows, and the client has not solved the captcha
-- **THEN** the header is `a=captcha,r=rules,l=ok,rl=ok,as=ok`
-- **AND** once the client solved it, the request reaches `next` with `a=pass,l=ok,rl=ok,as=ok,ms=ok`
+- **WHEN** the setting is on, the router uses the four legs, the `captcha` action rule `gate` matches, and the client has not solved the captcha
+- **THEN** the header is `a=captcha,r=rules,rules=gate`
+- **AND** once the client solved it and the legs allow the request, it reaches `next` with `a=pass,rules=gate,l=ok,rl=ok,as=ok,ms=ok`
 
 #### Scenario: AppSec relay with the same header name
 - **WHEN** the setting is on, the router uses LAPI and AppSec, and AppSec returns `challenge` with a page and `user_headers` that carry the configured header name in any casing

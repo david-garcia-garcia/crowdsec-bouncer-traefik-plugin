@@ -33,9 +33,12 @@ func testClientRequest(req *http.Request, remoteIP string) clientrequest.Request
 	return clientrequest.New(req, remoteIP, parsed)
 }
 
-// continueAfterLAPIForTest is the ServeHTTP tail these tests enter directly: AppSec, then ModSec, then next.
+// continueAfterLAPIForTest is the ServeHTTP tail these tests enter directly: the captcha rule, AppSec, ModSec, then next.
 func continueAfterLAPIForTest(b *Bouncer, rw http.ResponseWriter, req clientrequest.Request) {
 	match := b.foldActionRules(req)
+	if match.CaptchaName != "" && b.handleRemediationServeHTTP(rw, req, nil, decisionscope.CaptchaValue, lapi.OriginPluginRules(match.CaptchaName)) {
+		return
+	}
 	if b.serveAppSec(rw, req, nil, match) {
 		return
 	}

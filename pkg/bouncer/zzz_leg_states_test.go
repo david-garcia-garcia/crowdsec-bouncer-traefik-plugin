@@ -414,7 +414,6 @@ func TestLegStates_appsec(t *testing.T) {
 		bindTestAppSec(fixture.b, client)
 	}
 	page := `"http_status":403,"user_body_content":"page"}`
-	captchaRule := matchAllRule("gate", httprule.ActionCaptcha)
 	const forbidden = http.StatusForbidden
 	cases := []legStatesCase{
 		{name: "ok: 200", wantOn: "a=pass,l=off,rl=off,as=ok,ms=off"},
@@ -432,12 +431,6 @@ func TestLegStates_appsec(t *testing.T) {
 		{name: "failure: captcha", captcha: true, change: appsecAction(configuration.FailureActionCaptcha), prepare: bindUnreachableAppsec, wantStatus: http.StatusOK, wantOn: "a=captcha,r=appsec-failure,l=off,rl=off,as=fail,as-r=down", wantOff: "a=captcha,r=appsec-failure"},
 		{name: "bypass: rule", rules: matchAllRule("no-appsec", httprule.ActionBypassAppsec), wantOn: "a=pass,rules=no-appsec,l=off,rl=off,as=bypass,ms=off"},
 		{name: "bypass: rule wins over a missing connection", rules: matchAllRule("no-appsec", httprule.ActionBypassAppsec), prepare: noClient, wantOn: "a=pass,rules=no-appsec,l=off,rl=off,as=bypass,ms=off"},
-		// A captcha action rule: AppSec runs first and keeps its own state.
-		{name: "captcha rule: ok", captcha: true, rules: captchaRule, wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate,l=off,rl=off,as=ok", wantOff: "a=captcha,r=rules"},
-		{name: "captcha rule: blocked by a captcha verdict", captcha: true, rules: captchaRule, prepare: appsecVerdict(forbidden, appsecCaptchaEnvelope), wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate,l=off,rl=off,as=block", wantOff: "a=captcha,r=rules"},
-		{name: "captcha rule: failure", captcha: true, rules: captchaRule, prepare: bindUnreachableAppsec, wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate,l=off,rl=off,as=fail,as-r=down", wantOff: "a=captcha,r=rules"},
-		{name: "captcha rule: backoff", captcha: true, rules: captchaRule, prepare: backingOff, wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate,l=off,rl=off,as=backoff", wantOff: "a=captcha,r=rules"},
-		{name: "captcha rule: bypass", captcha: true, rules: matchAllRule("gate", httprule.ActionCaptcha, httprule.ActionBypassAppsec), wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate,l=off,rl=off,as=bypass", wantOff: "a=captcha,r=rules"},
 	}
 	// AppSec gives no verdict: passthrough and ban for each cause.
 	for cause, prepare := range map[string]func(*testing.T, *legStatesFixture){

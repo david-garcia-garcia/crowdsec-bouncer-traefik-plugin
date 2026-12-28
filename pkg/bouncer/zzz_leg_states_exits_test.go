@@ -62,9 +62,9 @@ func TestLegStates_everyExit(t *testing.T) {
 		{name: "widget asset", captcha: true, legs: Subscriptions{LAPI: true, RateLimit: true}, prepare: lapiCaptcha, request: targetRequest(http.MethodGet, testCaptchaWidgetAsset), wantOn: "a=pass,l=block,rl=bypass,as=off,ms=off"},
 		{name: "cleared gate", captcha: true, prepare: lapiCaptcha, request: clearedGateRequest, wantOn: "a=pass,l=block,rl=ok,as=ok,ms=ok"},
 		{name: "bypassCaptcha", captcha: true, rules: matchAllRule("api", httprule.ActionBypassCaptcha), prepare: lapiCaptcha, wantOn: "a=pass,rules=api,l=block,rl=ok,as=ok,ms=ok"},
-		{name: "captcha rule, unsolved", captcha: true, rules: matchAllRule("gate", httprule.ActionCaptcha), wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate" + threeLegsOK, wantOff: "a=captcha,r=rules"},
+		{name: "captcha rule, unsolved", captcha: true, rules: matchAllRule("gate", httprule.ActionCaptcha), wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate", wantOff: "a=captcha,r=rules"},
 		{name: "captcha rule, solved", captcha: true, rules: matchAllRule("gate", httprule.ActionCaptcha), request: clearedGateRequest, wantOn: "a=pass,rules=gate" + allLegsOK},
-		{name: "captcha rule on a router without AppSec", captcha: true, legs: onlyLapi, rules: matchAllRule("gate", httprule.ActionCaptcha), wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate,l=ok,rl=off,as=off", wantOff: "a=captcha,r=rules"},
+		{name: "captcha rule on a router without AppSec", captcha: true, legs: onlyLapi, rules: matchAllRule("gate", httprule.ActionCaptcha), wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate", wantOff: "a=captcha,r=rules"},
 		// A rule that skips legs the router does not use.
 		{name: "bypass rule on unused legs", legs: onlyLapi, rules: matchAllRule("no-waf", httprule.ActionBypassRateLimit, httprule.ActionBypassAppsec, httprule.ActionBypassModsec), wantOn: "a=pass,rules=no-waf,l=ok,rl=off,as=off,ms=off"},
 		// The rate limit.

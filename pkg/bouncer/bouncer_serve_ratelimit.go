@@ -100,7 +100,7 @@ func (b *Bouncer) serveRateLimit(rw http.ResponseWriter, req clientrequest.Reque
 	if verdict.RateLimit.Name != "" {
 		logger.Trace(b.log, "serveRateLimit", "ip", req.IPAddrString(), "bucket", verdict.RateLimit.Name)
 		states.set(&b.rateLimitLeg, legStateBlock)
-		b.answerRateLimit(rw, req, states, match, verdict.RateLimit, policy)
+		b.answerRateLimit(rw, req, states, verdict.RateLimit, policy)
 		return true
 	}
 	if verdict.Captcha.Name != "" {
@@ -127,10 +127,8 @@ func (b *Bouncer) isRateLimitChallengeFormAnswer(req clientrequest.Request, matc
 }
 
 // answerRateLimit is the ratelimit answer for bucket: the ban page with the owner's status code,
-// Retry-After when its policy says so, and header a=ban,r=ratelimit,b=<bucket>. When a captcha action rule also
-// matched, it warns that the rule lost.
-func (b *Bouncer) answerRateLimit(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, bucket ratelimit.AnsweringBucket, policy ratelimit.Policy) {
-	b.warnCaptchaSuperseded(req, match)
+// Retry-After when its policy says so, and header a=ban,r=ratelimit,b=<bucket>.
+func (b *Bouncer) answerRateLimit(rw http.ResponseWriter, req clientrequest.Request, states *legStates, bucket ratelimit.AnsweringBucket, policy ratelimit.Policy) {
 	if policy.ResponseHeaders {
 		rw.Header().Set("Retry-After", strconv.FormatInt(int64(bucket.RetryAfter/time.Second), 10))
 	}
@@ -145,12 +143,12 @@ func (b *Bouncer) answerRateLimit(rw http.ResponseWriter, req clientrequest.Requ
 func (b *Bouncer) answerCaptchaBucket(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, bucket ratelimit.AnsweringBucket, policy ratelimit.Policy, captchaClient *captcha.Client) bool {
 	origin := lapi.OriginPluginRateLimit(bucket.Name)
 	if b.bypassesCaptcha(req, match) {
-		b.answerRateLimit(rw, req, states, match, bucket, policy)
+		b.answerRateLimit(rw, req, states, bucket, policy)
 		return true
 	}
 	if captchaClient == nil {
 		b.logRateLimitCaptchaDowngrade(req, origin)
-		b.answerRateLimit(rw, req, states, match, bucket, policy)
+		b.answerRateLimit(rw, req, states, bucket, policy)
 		return true
 	}
 	return b.handleCaptchaKindServeHTTP(rw, req, states, configuration.ReasonRateLimit, headerReasonRateLimit, origin)
@@ -168,7 +166,7 @@ func (b *Bouncer) applyRateLimitAction(rw http.ResponseWriter, req clientrequest
 	case configuration.FailureActionCaptcha:
 		return b.captchaRateLimitAction(rw, req, states, match, headerReason, captchaClient)
 	default:
-		b.banWarnCaptchaRule(rw, req, states, match, configuration.ReasonRateLimit, headerReason, lapi.OriginPluginRateLimitFailure)
+		b.handleBanServeHTTP(rw, req, states, configuration.ReasonRateLimit, headerReason, lapi.OriginPluginRateLimitFailure)
 		return true
 	}
 }

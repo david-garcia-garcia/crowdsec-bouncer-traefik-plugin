@@ -12,9 +12,9 @@ import (
 )
 
 // answerAppsecVerdict writes the response for the verdict Query returned.
-// True means the response was written. False means allow, a captcha or challenge verdict
-// that a matched captcha action rule answers instead, or a captcha verdict on a request
-// a bypassCaptcha rule matched, and the caller may continue.
+// True means the response was written. False means allow, a captcha verdict that a cleared gate
+// or a bypassCaptcha rule lets through, or a challenge page on a request a captcha rule matched,
+// whose captcha the visitor already solved, and the caller may continue.
 func (b *Bouncer) answerAppsecVerdict(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, decision *appsec.Response) bool {
 	if decision == nil || decision.Action == "" || decision.Action == appsec.ActionAllow {
 		if decision != nil && decision.FailureCause != "" {
@@ -27,18 +27,14 @@ func (b *Bouncer) answerAppsecVerdict(rw http.ResponseWriter, req clientrequest.
 	states.set(&b.appsecLeg, legStateBlock)
 	switch decision.Action {
 	case appsec.ActionBan:
-		b.warnCaptchaSuperseded(req, match)
 		b.handleBanStatusServeHTTP(rw, req, states, configuration.ReasonAPPSEC, headerReasonAppsec, originAppsec, b.appsecBanStatusCode(decision))
 		return true
 	case appsec.ActionCaptcha:
 		// CrowdSec sends captcha without a page: the bouncer renders its own captcha.
-		if match.CaptchaName != "" {
-			return false
-		}
 		return b.serveAppsecCaptchaGate(rw, req, states, match)
 	case appsec.ActionChallenge:
 		if decision.UserBodyContent == "" {
-			b.banAppsecVerdict(rw, req, states, match, headerReasonAppsecChallengeEmpty)
+			b.banAppsecVerdict(rw, req, states, headerReasonAppsecChallengeEmpty)
 			return true
 		}
 		if match.CaptchaName != "" {
@@ -47,7 +43,7 @@ func (b *Bouncer) answerAppsecVerdict(rw http.ResponseWriter, req clientrequest.
 	default:
 		// An action this bouncer cannot render, with no page to relay, must not become an empty page.
 		if decision.UserBodyContent == "" {
-			b.banAppsecVerdict(rw, req, states, match, headerReasonAppsecActionEmpty)
+			b.banAppsecVerdict(rw, req, states, headerReasonAppsecActionEmpty)
 			return true
 		}
 	}
@@ -57,9 +53,8 @@ func (b *Bouncer) answerAppsecVerdict(rw http.ResponseWriter, req clientrequest.
 }
 
 // banAppsecVerdict writes a ban an AppSec verdict decided, with bouncerRemediationStatusCode.
-// When a captcha action rule also matched, it warns that the rule lost.
-func (b *Bouncer) banAppsecVerdict(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, headerReason string) {
-	b.banWarnCaptchaRule(rw, req, states, match, configuration.ReasonAPPSEC, headerReason, originAppsec)
+func (b *Bouncer) banAppsecVerdict(rw http.ResponseWriter, req clientrequest.Request, states *legStates, headerReason string) {
+	b.handleBanServeHTTP(rw, req, states, configuration.ReasonAPPSEC, headerReason, originAppsec)
 }
 
 // appsecBanStatusCode is the client status for an AppSec ban.

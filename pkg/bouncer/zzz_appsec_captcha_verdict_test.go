@@ -156,28 +156,6 @@ func TestAppsecCaptchaVerdict_routerWithoutCaptchaBans(t *testing.T) {
 	}
 }
 
-func TestAppsecCaptchaVerdict_captchaRuleServesItsOwnGate(t *testing.T) {
-	b, next, lapiClient := testAppsecVerdictBouncer(t, appsecAnswers(http.StatusForbidden, appsecCaptchaEnvelope), testCaptchaClient(t, "/fast.js", "", "", nil))
-	b.actionRules = mustPathAction(t, "login", "^/protected$", httprule.ActionCaptcha)
-
-	rw := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "http://example.com/protected", nil)
-	continueAfterLAPIForTest(b, rw, testClientRequest(req, testCaptchaRemoteIP))
-
-	if next.called {
-		t.Fatal("captcha rule plus AppSec captcha must not reach the backend")
-	}
-	if !strings.Contains(rw.Body.String(), "CAPTCHA_CHALLENGE_PAGE") {
-		t.Fatalf("want captcha page, got %q", rw.Body.String())
-	}
-	if got := rw.Header().Get("X-Remediation"); got != "a=captcha,r=rules" {
-		t.Fatalf("X-Remediation=%q want a=captcha,r=rules", got)
-	}
-	if got := lapiClient.TestDroppedCount("appsec", "ipv4", "captcha"); got != 0 {
-		t.Fatalf("dropped appsec/captcha=%d want 0 (the rule served the gate)", got)
-	}
-}
-
 func TestAppsecCaptchaVerdict_headServesCaptchaPage(t *testing.T) {
 	b, next, _ := testAppsecVerdictBouncer(t, appsecAnswers(http.StatusForbidden, appsecCaptchaEnvelope), testCaptchaClient(t, "/fast.js", "", "", nil))
 

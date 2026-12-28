@@ -391,7 +391,7 @@ func TestLegStates_rulesMatrix(t *testing.T) {
 				want       string
 			}{
 				{"ban rule", matchAllRule("deny", httprule.ActionBan), "", http.StatusForbidden, "a=ban,r=rules,rules=deny"},
-				{"captcha rule, unsolved", matchAllRule("gate", httprule.ActionCaptcha), "", http.StatusOK, "a=captcha,r=rules,rules=" + skip + "gate" + members(2)},
+				{"captcha rule, unsolved", matchAllRule("gate", httprule.ActionCaptcha), "", http.StatusOK, "a=captcha,r=rules,rules=" + skip + "gate"},
 				{"captcha rule, solved", matchAllRule("gate", httprule.ActionCaptcha), backends.captchaCookie, 0, "a=pass,rules=" + skip + "gate" + members(len(legs))},
 			} {
 				t.Run(name+" "+leg.String()+", "+testCase.name, func(t *testing.T) {

@@ -14,14 +14,14 @@ What the plugin does with each request: the order of the checks, what the visito
 On each request the middleware runs these steps in order. The first step that answers (ban page, captcha page, 429, or an error status) ends the request: later steps do not run and your application is not called.
 
 1. **Client IP.** The address comes from the [trusted proxy settings](how-to/behind-proxy.md). If it cannot be read, the answer is HTTP 502. An address in [`bouncerClientTrustedIps`](how-to/trusted-ips.md) goes straight to your application: none of the steps below run.
-2. **`ban` action rule.** A matching [`bouncerActionRules`](configuration.md#bounceractionrules) row with `ban` answers here, before CrowdSec is asked.
+2. **`ban` or `captcha` action rule.** A matching [`bouncerActionRules`](configuration.md#bounceractionrules) row with `ban` or `captcha` answers here, before CrowdSec is asked. `ban` wins when both match. A visitor who already solved the captcha goes on to the next steps.
 3. **LAPI decision.** A ban or captcha decision for the client IP, a range that contains it, or a mapped header scope.
 4. **Rate limit.** The buckets of the [rate limit](rate-limit.md). A client that step 3 already banned or challenged is not counted.
-5. **AppSec, then the captcha of a `captcha` action rule.** With a `captcha` rule, AppSec is asked first; when it lets the request through, the client gets the captcha page, or goes on if it already solved one. The rule's captcha replaces a captcha or a challenge that AppSec asks for; an AppSec ban still applies.
+5. **AppSec.** See [AppSec](appsec.md). On a request that matches a `captcha` rule, the captcha the visitor already solved also covers a captcha or a challenge that AppSec asks for; an AppSec ban still applies.
 6. **ModSecurity sidecar.** See [ModSecurity (OWASP CRS)](modsecurity.md).
 7. **Your application.**
 
-Steps 1 and 2 need no backend. Steps 3 to 6 are the [legs](#legs); each one that cannot reach its backend handles that on its own, as described in [When a dependency is down](failure-modes.md).
+Steps 1 and 2 need no backend, except the captcha provider when a visitor solves a captcha. Steps 3 to 6 are the [legs](#legs); each one that cannot reach its backend handles that on its own, as described in [When a dependency is down](failure-modes.md).
 
 A step the router does not use (no LAPI, rate-limit, AppSec, or ModSec instance name) is skipped. <a name="your-own-rules-a-captcha-by-country"></a>Some [action rules](rules.md#rules-that-skip-a-check) skip single steps.
 

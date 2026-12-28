@@ -8,7 +8,7 @@ _Avoid_: first-match-wins, `bouncerAppsecBypassRules`, `bouncerLapiBypassRules`,
 
 ## Overview
 
-Compile `bouncerActionRules` once into `*httprule.ActionSet`. After trusted-IP, fold every match: any ban remediates immediately; otherwise OR skipLapi, skipAppsec, skipModsec, skipRateLimit, and captchaFlag, and name the first bypassCaptcha row. Captcha is not an early return. Express the old header as anchored `^b$` / `^c$` header rules.
+Compile `bouncerActionRules` once into `*httprule.ActionSet`. After trusted-IP, fold every match: any ban remediates immediately, then any captcha serves the gate; otherwise OR skipLapi, skipAppsec, skipModsec, skipRateLimit, and captchaFlag, and name the first bypassCaptcha row. A cleared gate continues to every leg. Express the old header as anchored `^b$` / `^c$` header rules.
 
 ## How to use
 
@@ -18,8 +18,8 @@ Compile `bouncerActionRules` once into `*httprule.ActionSet`. After trusted-IP, 
 - One caller does not continue: a rate-limit `captcha` bucket over its limit (`answerCaptchaBucket`) asks `bypassesCaptcha` and gives the `ratelimit` answer instead (429 by default, `a=ban,r=ratelimit,b=<bucket>`), so `bypassCaptcha` never lifts a limit. `isRateLimitChallengeFormAnswer` reads `match.BypassCaptchaName` directly, because it runs on every POST and must not repeat the TRACE (`core_plugin_ratelimit.md`).
 - `appliedLAPIRemediation` takes the match: on a bypassCaptcha request a stored ban that `bouncerOriginBasedDecisionRemap` would soften to a captcha stays a ban.
 - After trusted-IP, call `foldActionRules` once (it wraps `ActionSet.Fold`). It clears `SkipAppsec` under `/crowdsec-internal/challenge/` (`isCrowdsecChallengeCallbackPath`) so the challenge stays solvable; LAPI and ModSec skips stay. `Fold` itself drops the skips of a path rule on an ambiguous path (`httprule.SingleReadingPath`). Both log TRACE only (`challengePathKeepsAppsec`, `ambiguousPathRule`). Any ban → `handleRemediationServeHTTP` ban with `lapi.OriginPluginRules(match.BanName)` and return. Pass that match into `serveLAPI`, `serveRateLimit`, `serveAppSec`, and `serveModSec`.
-- `serveLAPI` returns false when LAPI does not write the response (skip LAPI, no subscription, clean miss, passthrough, cleared captcha gate, widget asset, bypassed captcha). `serveRateLimit` then runs with the same match (skipped by `SkipRateLimit`), then `serveAppSec`. `serveModSec` runs after AppSec. A captcha rule queries AppSec first, then serves the plugin gate. Skip AppSec skips that query in `serveAppSec` and `applyCaptchaRuleServeHTTP`. Skip ModSec skips inspect in `serveModSec` (`core_plugin_modsecurity_inspect.md`).
-- Captcha flag still runs after LAPI when LAPI did not write. LAPI/AppSec ban (including fail-closed) prevails; WARN `warnCaptchaSuperseded` with attrs `ip` and `name` (the captcha rule). Non-empty AppSec challenge does not override the captcha rule; empty challenge body stays dest fail-closed ban.
+- `serveLAPI` returns false when LAPI does not write the response (skip LAPI, no subscription, clean miss, passthrough, cleared captcha gate, widget asset, bypassed captcha). `serveRateLimit` then runs with the same match (skipped by `SkipRateLimit`), then `serveAppSec`. `serveModSec` runs after AppSec. Skip AppSec skips that query in `serveAppSec`. Skip ModSec skips inspect in `serveModSec` (`core_plugin_modsecurity_inspect.md`).
+- A captcha rule answers right after the ban rules, before any leg, and `false` (cleared gate, widget asset) continues to every leg that is not skipped. The solved captcha covers an AppSec `captcha` verdict (same gate) and a non-empty `challenge` (`answerAppsecVerdict` reads `match.CaptchaName`); an empty challenge body stays a fail-closed ban.
 - Do not put captcha or skip flags on the inbound request (`core_plugin_clientrequest_inbound-request.md`). Fold once in `ServeHTTP`. A cleared gate and a widget asset return false from the captcha handler so that same match reaches `serveAppSec`.
 - Closed remediation reason is `rules` (prefix-map `plugin:rules:`). Metrics origin is `plugin:rules:<name>`. Do not hash the list into LAPI ownership or AppSec identity.
 - Leftover `bouncerAppsecBypassRules` / `bouncerLapiBypassRules` / `bouncerDecisionHeader` YAML never reaches `New`.
@@ -30,6 +30,9 @@ Compile `bouncerActionRules` once into `*httprule.ActionSet`. After trusted-IP, 
 match := b.foldActionRules(req)
 if match.BanName != "" {
 	b.handleRemediationServeHTTP(rw, req, decisionscope.BannedValue, lapi.OriginPluginRules(match.BanName))
+	return
+}
+if match.CaptchaName != "" && b.handleRemediationServeHTTP(rw, req, decisionscope.CaptchaValue, lapi.OriginPluginRules(match.CaptchaName)) {
 	return
 }
 if b.serveLAPI(rw, req, match) {
@@ -60,7 +63,7 @@ b.next.ServeHTTP(rw, req.Request)
 ## Gotchas
 
 - Header match is unanchored RE2 against each value. Write `^b$` and `^c$`. Bare `b` matches `abc`.
-- `[captcha]` still lets LAPI or AppSec ban. `[captcha, bypass]` skips LAPI, AppSec, and ModSec then captchas. `[bypassModsec]` still runs LAPI and AppSec.
+- `[captcha]` answers before any leg; LAPI, the rate limit, or a WAF can still ban once it is solved. `[captcha, bypass]` skips LAPI, AppSec, and ModSec after the captcha is solved. `[bypassModsec]` still runs LAPI and AppSec.
 - Captcha without a usable client still passes `ValidateParams` and bans at request time with origin `plugin:rules:<name>`.
 - With `bouncerRemediationHeadersLegStates` on, a leg skipped by a rule is `<key>=bypass` in the remediation header (`core_plugin_middleware.md`). A `[ban]` rule answers before any leg, so its value has no leg member. The names of the matching rules are in `rules` (`ActionMatch.RuleNames`: list order, joined by `:`; the ban rule alone when one matched), also when the skip of a rule was dropped.
 - Trusted `bouncerClientTrustedIPs` never hit these rules.

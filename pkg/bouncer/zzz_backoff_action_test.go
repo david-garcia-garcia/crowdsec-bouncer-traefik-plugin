@@ -16,7 +16,6 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionstore"
-	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
 	logger "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/modsecurity"
@@ -310,27 +309,6 @@ func TestServeHTTP_lapiBackOffCaptchaIsBypassed(t *testing.T) {
 	}
 	if got := client.TestDroppedCount(lapi.OriginPluginLapiFailure, "ipv4", "captcha"); got != 0 {
 		t.Fatalf("dropped captcha=%d want 0", got)
-	}
-}
-
-// TestServeHTTP_lapiBackOffBanSupersedesCaptchaRule proves a backoff ban beats a matching captcha rule,
-// keeps the LAPI failure origin, and warns that the rule lost.
-func TestServeHTTP_lapiBackOffBanSupersedesCaptchaRule(t *testing.T) {
-	log, sink := newTestLogSink(slog.LevelWarn)
-	b, passed := newTestBackoffRouter(t, testBackoffRouterConfig(), Subscriptions{LAPI: true, Captcha: true}, log)
-	b.actionRules = mustPathAction(t, "gate", "^/", httprule.ActionCaptcha)
-	client, _ := trippedLiveLAPI(t)
-	bindLiveTestLAPI(b, client)
-	bindTestCaptcha(b, testCaptchaClient(t, "/fast.js", "", "", nil))
-	rw := serveBackoffRequest(b, httptest.NewRequest(http.MethodGet, "http://example.com/", nil))
-	if *passed || rw.Header().Get("X-Remediation") != "a=ban,r=lapi-backoff" {
-		t.Fatalf("passed=%v header=%q want a=ban,r=lapi-backoff", *passed, rw.Header().Get("X-Remediation"))
-	}
-	if got := client.TestDroppedCount(lapi.OriginPluginLapiFailure, "ipv4", "ban"); got != 1 {
-		t.Fatalf("dropped %s/ban=%d want 1", lapi.OriginPluginLapiFailure, got)
-	}
-	if logged := sink.String(); !strings.Contains(logged, "warnCaptchaSuperseded") || !strings.Contains(logged, `"name":"gate"`) {
-		t.Fatalf("want WARN warnCaptchaSuperseded naming gate, got %s", logged)
 	}
 }
 

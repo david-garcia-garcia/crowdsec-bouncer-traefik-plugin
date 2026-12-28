@@ -204,6 +204,11 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 		b.handleRemediationServeHTTP(rw, req, states, decisionscope.BannedValue, lapi.OriginPluginRules(match.BanName))
 		return
 	}
+	// A captcha rule answers here too, before any leg. A solved captcha does not exempt from the legs: they all run.
+	if match.CaptchaName != "" &&
+		b.handleRemediationServeHTTP(rw, req, states, decisionscope.CaptchaValue, lapi.OriginPluginRules(match.CaptchaName)) {
+		return
+	}
 
 	if b.serveLAPI(rw, req, states, match) {
 		return

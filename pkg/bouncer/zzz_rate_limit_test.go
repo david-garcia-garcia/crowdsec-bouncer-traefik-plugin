@@ -251,25 +251,6 @@ func TestRateLimit_answeredRequestDoesNotReachAppsec(t *testing.T) {
 	}
 }
 
-// TestRateLimit_captchaRuleComesAfterTheRateLimit proves a ratelimit answer wins over a matching captcha rule and warns that it lost.
-func TestRateLimit_captchaRuleComesAfterTheRateLimit(t *testing.T) {
-	fixture := newTestRateLimitFixture(t, []ratelimit.BucketRule{perIPTestBucket("per-ip", 1)}, nil)
-	fixture.b.actionRules = mustPathAction(t, "site-captcha", "^/", httprule.ActionCaptcha)
-	bindTestCaptcha(fixture.b, testCaptchaClient(t, "/fast.js", "", "", nil))
-	log, sink := newTestLogSink(slog.LevelWarn)
-	fixture.b.log = log
-	if rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP); rw.Header().Get("X-Remediation") != "a=captcha,r=rules" {
-		t.Fatalf("first request: header %q want a=captcha,r=rules", rw.Header().Get("X-Remediation"))
-	}
-	rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP)
-	if rw.Code != http.StatusTooManyRequests || rw.Header().Get("X-Remediation") != "a=ban,r=ratelimit,b=per-ip" {
-		t.Fatalf("second request: %d %q want the ratelimit answer", rw.Code, rw.Header().Get("X-Remediation"))
-	}
-	if logged := sink.String(); !strings.Contains(logged, `"msg":"warnCaptchaSuperseded"`) || !strings.Contains(logged, `"name":"site-captcha"`) {
-		t.Fatalf("want WARN warnCaptchaSuperseded naming site-captcha, got %s", logged)
-	}
-}
-
 // TestRateLimit_actionRuleSkips proves bypassRateLimit skips only the rate limit and bypass does not skip it.
 func TestRateLimit_actionRuleSkips(t *testing.T) {
 	fixture := newTestRateLimitFixture(t, []ratelimit.BucketRule{perIPTestBucket("per-ip", 1)}, nil)

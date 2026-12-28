@@ -8,7 +8,6 @@ import (
 	configuration "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionscope"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
-	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 )
 
@@ -31,15 +30,6 @@ func (b *Bouncer) usableCaptcha() *captcha.Client {
 func (b *Bouncer) isCaptchaFormAnswer(req clientrequest.Request) bool {
 	captchaClient := b.usableCaptcha()
 	return captchaClient != nil && captchaClient.HasChallengeMarker(req.Request)
-}
-
-// applyCaptchaRuleServeHTTP queries AppSec unless this rule skips it, then serves the captcha gate when AppSec did not write.
-// False means the gate did not write, and ServeHTTP calls next.
-func (b *Bouncer) applyCaptchaRuleServeHTTP(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
-	if !b.appsecLeg.skips(states, match.SkipAppsec) && b.applyAppsecServeHTTP(rw, req, states, match) {
-		return true
-	}
-	return b.handleRemediationServeHTTP(rw, req, states, decisionscope.CaptchaValue, lapi.OriginPluginRules(match.CaptchaName))
 }
 
 // bypassesCaptcha reports whether a bypassCaptcha action rule matched, so this request gets no captcha.
@@ -107,32 +97,12 @@ func (b *Bouncer) handleCaptchaKindServeHTTP(rw http.ResponseWriter, req clientr
 	return true
 }
 
-// warnCaptchaSuperseded logs when a captcha rule lost to a ban from another leg.
-func (b *Bouncer) warnCaptchaSuperseded(req clientrequest.Request, match httprule.ActionMatch) {
-	if match.CaptchaName == "" {
-		return
-	}
-	b.log.Warn("warnCaptchaSuperseded", "ip", req.IPAddrString(), "name", match.CaptchaName)
-}
-
 // remediateUnderActionRules writes kind and origin as the matched action rules allow.
-// When kind is a ban and a captcha action rule also matched, it warns that the rule lost.
 // When kind is a captcha and a bypassCaptcha rule matched, it writes nothing.
 // False means a captcha kind did not write: a widget asset, a cleared gate, or a bypassCaptcha rule.
 func (b *Bouncer) remediateUnderActionRules(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, kind, origin string) bool {
-	switch decisionscope.RemediationKind(kind) {
-	case decisionscope.BannedValue:
-		b.warnCaptchaSuperseded(req, match)
-	case decisionscope.CaptchaValue:
-		if b.bypassesCaptcha(req, match) {
-			return false
-		}
+	if decisionscope.RemediationKind(kind) == decisionscope.CaptchaValue && b.bypassesCaptcha(req, match) {
+		return false
 	}
 	return b.handleRemediationServeHTTP(rw, req, states, kind, origin)
-}
-
-// banWarnCaptchaRule writes a ban. When a captcha action rule also matched, it warns that the rule lost.
-func (b *Bouncer) banWarnCaptchaRule(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, reason, headerReason, origin string) {
-	b.warnCaptchaSuperseded(req, match)
-	b.handleBanServeHTTP(rw, req, states, reason, headerReason, origin)
 }

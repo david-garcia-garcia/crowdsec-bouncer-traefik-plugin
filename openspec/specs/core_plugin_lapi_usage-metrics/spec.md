@@ -153,7 +153,7 @@ In stream and alone modes, DecisionStore SHALL keep compact origin-id × family 
 - **THEN** `active_decisions` origin for that slot is empty
 
 ### Requirement: Action-rule drops use plugin origin
-When the bouncer remediates because a matching `bouncerActionRules` row applied ban or captcha, the `dropped` item SHALL send `origin=plugin:rules:<name>` of the first matching row of that winning kind. It MUST NOT reuse `crowdsec`, `cscli`, `CAPI`, `appsec`, `lists:`, `plugin:forced_decision`, or the tech/lapi/appsec failure origins. Ban and captcha remediations still send `remediation=ban` or `remediation=captcha`. A skip-to-next MUST NOT increment `dropped`. A gated-OK captcha that reaches the next handler MUST NOT increment `dropped` for that rule. LAPI, AppSec, and fail-closed drops that prevail over a captcha rule SHALL keep that leg's origin, not `plugin:rules:`. An unusable captcha client on a captcha rule SHALL still send `origin=plugin:rules:<name>` with `remediation=ban`.
+When the bouncer remediates because a matching `bouncerActionRules` row applied ban or captcha, the `dropped` item SHALL send `origin=plugin:rules:<name>` of the first matching row of that winning kind. It MUST NOT reuse `crowdsec`, `cscli`, `CAPI`, `appsec`, `lists:`, `plugin:forced_decision`, or the tech/lapi/appsec failure origins. Ban and captcha remediations still send `remediation=ban` or `remediation=captcha`. A skip-to-next MUST NOT increment `dropped`. A gated-OK captcha that reaches the next handler MUST NOT increment `dropped` for that rule. LAPI, AppSec, and fail-closed drops after a solved captcha rule SHALL keep that leg's origin, not `plugin:rules:`. An unusable captcha client on a captcha rule SHALL still send `origin=plugin:rules:<name>` with `remediation=ban`.
 
 #### Scenario: Action-rule ban drop uses plugin origin
 - **WHEN** a non-trusted client is banned because a matching action rule applied ban
@@ -167,8 +167,8 @@ When the bouncer remediates because a matching `bouncerActionRules` row applied 
 - **WHEN** a matching action rule skips both legs and no captcha or ban is applied
 - **THEN** the next usage-metrics POST does not include a `dropped` item for that skip
 
-#### Scenario: Captcha rule lost to LAPI keeps LAPI origin
-- **WHEN** a captcha rule matched and LAPI lookup is ban
+#### Scenario: LAPI ban after a solved captcha rule keeps LAPI origin
+- **WHEN** a captcha rule matched, the captcha gate cookie is valid, and LAPI lookup is ban
 - **THEN** the `dropped` item has the LAPI origin and `remediation=ban`
 - **AND** it does not use `plugin:rules:`
 

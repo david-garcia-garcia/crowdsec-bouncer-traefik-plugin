@@ -130,7 +130,7 @@ func (b *Bouncer) applyFailureAction(rw http.ResponseWriter, req clientrequest.R
 		// A LAPI failure captcha downgrade keeps RemediationReason LAPI, stream-unhealthy included.
 		return b.captchaUnlessBypassed(rw, req, states, match, configuration.ReasonLAPI, headerReason, origin)
 	default:
-		b.banWarnCaptchaRule(rw, req, states, match, banReason, headerReason, origin)
+		b.handleBanServeHTTP(rw, req, states, banReason, headerReason, origin)
 		return true
 	}
 }

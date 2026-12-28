@@ -24,7 +24,7 @@ const originAppsec = "appsec"
 // AppSec must answer these paths: an unanswered result is 404, never origin, and a relay here is not a new drop.
 const crowdsecChallengeCallbackPrefix = "/crowdsec-internal/challenge/"
 
-// serveAppSec reports whether AppSec or a captcha rule wrote the response.
+// serveAppSec reports whether AppSec wrote the response, its captcha included.
 // A cleared captcha gate or a widget asset did not write. False means ServeHTTP calls next.
 // When AppSec is in use and nothing wrote, the challenge prefix gets 404 so origin is not called.
 func (b *Bouncer) serveAppSec(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
@@ -41,11 +41,8 @@ func (b *Bouncer) serveAppSec(rw http.ResponseWriter, req clientrequest.Request,
 	return false
 }
 
-// answerAppSec runs the captcha rule or AppSec for this request. True means the response was written.
+// answerAppSec runs AppSec for this request. True means the response was written.
 func (b *Bouncer) answerAppSec(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
-	if match.CaptchaName != "" {
-		return b.applyCaptchaRuleServeHTTP(rw, req, states, match)
-	}
 	if b.appsecLeg.skips(states, match.SkipAppsec) {
 		return false
 	}
@@ -83,7 +80,7 @@ func (b *Bouncer) applyAppsecFailureAction(rw http.ResponseWriter, req clientreq
 	case configuration.FailureActionCaptcha:
 		return b.captchaAppsecFailure(rw, req, states, match)
 	default:
-		b.banAppsecFailure(rw, req, states, match)
+		b.banAppsecFailure(rw, req, states)
 		return true
 	}
 }
@@ -117,7 +114,7 @@ func (b *Bouncer) answerAppsecQueryError(rw http.ResponseWriter, req clientreque
 	default:
 		b.log.Debug("applyAppsecServeHTTP", "ip", req.IPAddrString(), "isWaf", true, "error", err)
 		states.setFailure(&b.appsecLeg, appsecFailureCause(decision))
-		b.banAppsecFailure(rw, req, states, match)
+		b.banAppsecFailure(rw, req, states)
 		return true
 	}
 }
@@ -140,9 +137,9 @@ func (b *Bouncer) captchaAppsecFailure(rw http.ResponseWriter, req clientrequest
 	return b.handleCaptchaKindServeHTTP(rw, req, states, configuration.ReasonAPPSEC, headerReasonAppsecFailure, lapi.OriginPluginAppsecFailure)
 }
 
-// banAppsecFailure writes the ban for an AppSec failure. When a captcha action rule also matched, it warns that the rule lost.
-func (b *Bouncer) banAppsecFailure(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) {
-	b.banWarnCaptchaRule(rw, req, states, match, configuration.ReasonAPPSEC, headerReasonAppsecFailure, lapi.OriginPluginAppsecFailure)
+// banAppsecFailure writes the ban for an AppSec failure.
+func (b *Bouncer) banAppsecFailure(rw http.ResponseWriter, req clientrequest.Request, states *legStates) {
+	b.handleBanServeHTTP(rw, req, states, configuration.ReasonAPPSEC, headerReasonAppsecFailure, lapi.OriginPluginAppsecFailure)
 }
 
 // isCrowdsecChallengeCallbackPath reports script and submit paths under /crowdsec-internal/challenge/.
