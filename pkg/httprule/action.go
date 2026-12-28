@@ -22,11 +22,18 @@ const (
 	ActionCaptcha         = "captcha"
 )
 
-// ActionRule is one authoring row: unique name, action tokens, and Rule predicates.
+// Stages of a ban rule: where in the order of the checks it answers. An omitted stage is StageBeforeLapi.
+const (
+	StageAfterLapi  = "afterLapi"
+	StageBeforeLapi = "beforeLapi"
+)
+
+// ActionRule is one authoring row: unique name, action tokens, an optional stage (ban only), and Rule predicates.
 // Traefik mapstructure squashes the embedded Rule so YAML stays flat with name and action.
 type ActionRule struct {
 	Action []string `json:"action,omitempty"`
 	Name   string   `json:"name,omitempty"`
+	Stage  string   `json:"stage,omitempty"`
 	Rule   `json:",inline"          mapstructure:",squash"`
 }
 
@@ -40,6 +47,7 @@ type ActionSet struct {
 // actionTokens is the parsed action array for one compiled row.
 type actionTokens struct {
 	ban           bool
+	banAfterLapi  bool // the ban waits for the LAPI step; set only with ban
 	bypassCaptcha bool
 	captcha       bool
 	skipAppsec    bool
@@ -64,6 +72,10 @@ func NewActionSet(rules []ActionRule) (*ActionSet, error) {
 		if err != nil {
 			return nil, fmt.Errorf("rule %d: %w", i, err)
 		}
+		parsed.banAfterLapi, err = compileStage(rule.Stage, parsed.ban)
+		if err != nil {
+			return nil, fmt.Errorf("rule %d: %w", i, err)
+		}
 		names[i] = name
 		tokens[i] = parsed
 		extracted[i] = rule.Rule
@@ -78,14 +90,16 @@ func NewActionSet(rules []ActionRule) (*ActionSet, error) {
 
 // ActionMatch is every matching row reduced for one request.
 // BanName, CaptchaName and BypassCaptchaName are the first matching rule of that token. Empty means none.
+// BanName is a ban that answers before LAPI; BanAfterLapiName is one that answers after the LAPI step.
 // BypassCaptchaName means the request gets no captcha, so CaptchaName is empty whenever it is set.
 // SkipLapi, SkipAppsec, SkipModsec, and SkipRateLimit are OR'd across every non-ban hit. A ban row contributes only its name.
 // AmbiguousPathName is the first matching rule with a path predicate whose skips were dropped
 // because the request path has more than one reading (see SingleReadingPath). Empty means none.
-// RuleNames is every matching rule in list order, joined by ":", which no name contains. It is the ban rule alone when
-// one matched, because nothing else applies then. It is a string so that ActionMatch stays comparable.
+// RuleNames is every matching rule in list order, joined by ":", which no name contains. It is BanName alone when
+// that is set, because nothing else applies then. It is a string so that ActionMatch stays comparable.
 type ActionMatch struct {
 	AmbiguousPathName string
+	BanAfterLapiName  string
 	BanName           string
 	BypassCaptchaName string
 	CaptchaName       string
@@ -105,7 +119,7 @@ func (set *ActionSet) Matching(req clientrequest.Request) []int {
 }
 
 // Fold reduces every matching row. A nil set matches nothing.
-// The first ban name wins and that row contributes nothing else. Skip flags OR. The first captcha name wins.
+// The first ban name of each stage wins and that row contributes nothing else but its name. Skip flags OR. The first captcha name wins.
 // The first bypassCaptcha name wins, and it clears the captcha name: a request that gets no captcha has no captcha rule.
 // A row with a path predicate skips no leg when the path has more than one reading: its regex saw
 // one reading and the backend may serve another. Its captcha and bypassCaptcha tokens still apply.
@@ -116,11 +130,15 @@ func (set *ActionSet) Fold(req clientrequest.Request) ActionMatch {
 	}
 	reading := pathReading{requestURL: req.URL}
 	for _, i := range set.Matching(req) {
-		if set.Ban(i) {
+		if set.Ban(i) && !set.tokens[i].banAfterLapi {
 			match.BanName = firstName(match.BanName, set.Name(i))
 			continue
 		}
 		match.RuleNames = joinRuleName(match.RuleNames, set.Name(i))
+		if set.Ban(i) {
+			match.BanAfterLapiName = firstName(match.BanAfterLapiName, set.Name(i))
+			continue
+		}
 		if set.Captcha(i) && match.CaptchaName == "" {
 			match.CaptchaName = set.Name(i)
 		}
@@ -250,6 +268,21 @@ func CompileRowName(raw string, seen map[string]struct{}) (string, error) {
 		return "", errors.New("name: duplicate")
 	}
 	return name, nil
+}
+
+// compileStage reports whether the ban of a row waits for the LAPI step. Any stage on a row without ban is rejected.
+func compileStage(raw string, ban bool) (bool, error) {
+	stage := strings.TrimSpace(raw)
+	if stage == "" {
+		return false, nil
+	}
+	if stage != StageBeforeLapi && stage != StageAfterLapi {
+		return false, fmt.Errorf("stage: unknown %q, want %q or %q", stage, StageBeforeLapi, StageAfterLapi)
+	}
+	if !ban {
+		return false, errors.New("stage: only applies to ban")
+	}
+	return stage == StageAfterLapi, nil
 }
 
 // compileActionTokens rejects empty, unknown, duplicate, ban mixed with other tokens, and captcha with bypassCaptcha.

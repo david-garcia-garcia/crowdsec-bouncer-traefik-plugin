@@ -8,6 +8,7 @@ A rule can also skip checks: see [Rules that skip a check](#rules-that-skip-a-ch
 
 - [A captcha by country](#a-captcha-by-country)
 - [Allow only some countries](#allow-only-some-countries)
+- [Ban before or after CrowdSec](#ban-before-or-after-crowdsec)
 - [A rule or a CrowdSec decision](#a-rule-or-a-crowdsec-decision)
 - [Rules that skip a check](#rules-that-skip-a-check)
 
@@ -28,7 +29,7 @@ It needs two pieces:
 - **The country, in a header.** Cloudflare sends `CF-IPCountry`. Without a CDN, put [traefik-geoblock](https://github.com/david-garcia-garcia/traefik-geoblock) before the plugin, as in the [geoenrich example](../examples/geoenrich-decisions/README.md), and match `X-IPCountry`. Visitors must not be able to set the header themselves: anyone who reaches Traefik without passing through the CDN could choose their country.
 - **A captcha on the same middleware** ([step 6 of the setup](setup.md#the-steps)). Without one, the visitor gets a ban instead.
 
-The other checks still run. The CrowdSec decision, the rate limit and AppSec come first, so an attack is blocked and not challenged. ModSecurity comes after, once the captcha is solved. The rule's captcha replaces the captcha or the [bot-detection challenge](appsec.md#bot-detection) AppSec would ask for on those requests; an AppSec ban still applies. After solving the captcha, the visitor is not asked again for [`captchaGracePeriodSeconds`](configuration.md#captchagraceperiodseconds). With `action: [ban]`, the rule answers at once and no other check runs.
+The other checks still run. The CrowdSec decision, the rate limit and AppSec come first, so an attack is blocked and not challenged. ModSecurity comes after, once the captcha is solved. The rule's captcha replaces the captcha or the [bot-detection challenge](appsec.md#bot-detection) AppSec would ask for on those requests; an AppSec ban still applies. After solving the captcha, the visitor is not asked again for [`captchaGracePeriodSeconds`](configuration.md#captchagraceperiodseconds). With `action: [ban]`, the rule answers at once and no other check runs, unless it has [`stage: afterLapi`](#ban-before-or-after-crowdsec).
 
 *Check:* open the site from one of those countries, or [force a captcha with a test header](how-to/test-ban-or-captcha.md). The verdict header says `a=captcha,r=rules`.
 
@@ -47,6 +48,28 @@ bouncerActionRules:
 A request without the header is banned too, because a missing header is matched as an empty value. If the country lookup fails, that is every visitor. To let those requests through, add an empty alternative: `"!^(ES|PT|FR|)$"`. Addresses in [`bouncerClientTrustedIps`](configuration.md#bouncerclienttrustedips) never reach the rules.
 
 The CDN or the middleware that adds the header must replace the one sent by the visitor, not add a second one: with `CN` and `ES` both present, the rule does not match.
+
+## Ban before or after CrowdSec
+
+A `ban` rule answers before CrowdSec is asked. With `stage: afterLapi` it answers after the CrowdSec decision and before the rate limit:
+
+```yaml
+bouncerActionRules:
+  - name: allowed-countries
+    headers:
+      CF-IPCountry: "!^(ES|PT|FR)$"
+    action: [ban]
+    stage: afterLapi
+```
+
+| | `beforeLapi` (default) | `afterLapi` |
+| - | - | - |
+| A client that CrowdSec bans | Counted for the rule: `plugin:rules:allowed-countries` | Counted for CrowdSec, under the origin of the decision |
+| A client with a CrowdSec captcha decision | Banned by the rule | Gets the captcha first, and the ban once it is solved |
+| Any other client | Banned by the rule | Banned by the rule |
+| Cost | None | The CrowdSec lookup. In `live` and `none` mode it can be a call to LAPI |
+
+In both, the request is not counted by the rate limit and does not reach AppSec or ModSecurity. The [usage metrics](how-to/metrics.md) show the origins.
 
 ## A rule or a CrowdSec decision
 

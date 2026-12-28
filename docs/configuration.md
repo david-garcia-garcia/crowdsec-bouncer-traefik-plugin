@@ -385,7 +385,8 @@ Rules that, for matching requests, skip checks or force a ban or captcha. Each r
 - A leading `!` negates any condition: `method: "!^POST$"`, `path: "!^/public/"`, `CF-IPCountry: "!^(ES|PT)$"`. Quote the value, because YAML reads an unquoted `!` as a tag. To match a value that starts with `!`, write `[!]`. When a header is repeated, a negated pattern matches only if none of its values match the expression.
 - A missing header or cookie is matched as an empty value: `!^(ES|PT)$` matches a request without the header, `!^(ES|PT|)$` does not, and `^$` matches a header that is missing or empty. An empty pattern (`""`) means "is present". `.*` does not: it matches every request. At startup, a pattern without `!` that also matches an empty value logs WARN `crowdsec bouncer rule matches a missing value` with the rule `name` and the header or cookie in `key`. `^$` does not log it.
 - Actions: `bypass` (skip LAPI, AppSec, and ModSec), `bypassLapi`, `bypassAppsec`, `bypassModsec`, `bypassCaptcha`, `bypassRateLimit` (skip only the [rate limit](rate-limit.md); `bypass` does not skip it), `captcha`, `ban`. `ban` must be the only action of its rule. `captcha` and `bypassCaptcha` cannot share a rule.
-- Every matching rule applies. A `ban` applies immediately. A `captcha` is shown unless an earlier check answers first: a CrowdSec decision, the rate limit, or an AppSec ban. When a ban or a rate-limit answer wins, the plugin logs WARN `warnCaptchaSuperseded` with the `ip` and the rule `name`, once per request. A visitor who already solved a captcha is not asked again.
+- `stage` (optional, only on a `ban` rule) sets when the ban answers: `beforeLapi` (default), before any other check, or `afterLapi`, after the LAPI step and before the rate limit. With `afterLapi`, a client that CrowdSec already bans counts as a CrowdSec ban. The rule still answers when LAPI is skipped, not used by the router, or down with the failure action `passthrough`. When both stages match, `beforeLapi` answers.
+- Every matching rule applies. A `ban` applies at its `stage`. A `captcha` is shown unless an earlier check answers first: a CrowdSec decision, the rate limit, or an AppSec ban. When a ban or a rate-limit answer wins, the plugin logs WARN `warnCaptchaSuperseded` with the `ip` and the rule `name`, once per request. A visitor who already solved a captcha is not asked again.
 - A `bypass`, `bypassLapi`, `bypassAppsec`, `bypassModsec` or `bypassRateLimit` rule with a `path` only skips checks when the path can be read one way. If the request path has percent-encoding (`%2F`, `%20`...), `;`, `\`, `*`, or `.`, `..` or empty segments, the rule still applies its `captcha` but skips nothing. Some backends read such paths differently: Java servers read `/health/..;/admin` as `/admin`. Anchoring the pattern does not prevent this; this check does.
 - `bypass*` rules never skip AppSec under `/crowdsec-internal/challenge/` (see [bot detection](appsec.md)).
 - `bypassCaptcha` skips no check. Where a captcha would be served, the request goes through; bans still apply. It wins over a `captcha` action of another matching rule. Its `path` is matched as written, without the check of the previous point. See [Keep captchas off API routes](how-to/captcha-off-api-routes.md) for where it applies and where it does not.
@@ -410,6 +411,11 @@ bouncerActionRules:
   - name: api-no-captcha
     path: "^/api/"
     action: [bypassCaptcha]
+  - name: allowed-countries
+    headers:
+      CF-IPCountry: "!^(ES|PT|FR)$"
+    action: [ban]
+    stage: afterLapi
 ```
 
 To try the rules out, see [Test a ban or a captcha](how-to/test-ban-or-captcha.md).

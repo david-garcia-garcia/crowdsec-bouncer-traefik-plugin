@@ -52,10 +52,18 @@ http:
                 X-Country: "!^(ES|PT)$"
               action:
                 - ban
+            - name: countries-after-lapi
+              path: ^/foo/geo-after$
+              headers:
+                X-Country: "!^(ES|PT)$"
+              action:
+                - ban
+              stage: afterLapi
           bouncerAppsecFailureAction: ban
           bouncerEnabled: "true"
           bouncerForwardedHeadersTrustedIps:
             - "127.0.0.1/32"
+          bouncerRemediationHeadersCustomName: X-Remediation
           lapiEnabled: "true"
           lapiHost: "@@LAPI_HOST@@"
           lapiKey: "@@APIKEY@@"

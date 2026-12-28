@@ -52,6 +52,13 @@ body() {
   assert_status "http://127.0.0.1:${WEB_PORT}/foo/geo" 403 -H "X-Forwarded-For: 5.6.7.8" -H "X-Country: CN"
   assert_status "http://127.0.0.1:${WEB_PORT}/foo/geo" 403 -H "X-Forwarded-For: 5.6.7.8"
   assert_status "http://127.0.0.1:${WEB_PORT}/foo/geo" 200 -H "X-Forwarded-For: 5.6.7.8" -H "X-Country: ES"
+
+  echo "[$SCENARIO] ban rule answers before LAPI, and with stage afterLapi only when LAPI has no decision"
+  assert_header "http://127.0.0.1:${WEB_PORT}/foo/geo" X-Remediation "a=ban,r=rules" -H "X-Forwarded-For: 1.2.3.4" -H "X-Country: CN"
+  assert_header "http://127.0.0.1:${WEB_PORT}/foo/geo-after" X-Remediation "a=ban,r=lapi,o=crowdsec" -H "X-Forwarded-For: 1.2.3.4" -H "X-Country: CN"
+  assert_header "http://127.0.0.1:${WEB_PORT}/foo/geo-after" X-Remediation "a=ban,r=rules" -H "X-Forwarded-For: 5.6.7.8" -H "X-Country: CN"
+  assert_status "http://127.0.0.1:${WEB_PORT}/foo/geo-after" 403 -H "X-Forwarded-For: 5.6.7.8" -H "X-Country: CN"
+  assert_status "http://127.0.0.1:${WEB_PORT}/foo/geo-after" 200 -H "X-Forwarded-For: 5.6.7.8" -H "X-Country: ES"
 }
 
 run_scenario "$SCENARIO" "$HERE" body
