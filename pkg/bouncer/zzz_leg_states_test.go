@@ -200,9 +200,9 @@ func TestLegStates_lapi(t *testing.T) {
 	const forbidden = http.StatusForbidden
 	for _, testCase := range []legStatesCase{
 		// LAPI allows.
-		{name: "ok: stream miss", wantOn: "a=pass,l=ok"},
-		{name: "ok: live miss", prepare: live(configuration.LiveMode, liveDecisions("null")), wantOn: "a=pass,l=ok"},
-		{name: "ok: none miss", prepare: live(configuration.NoneMode, liveDecisions("null")), wantOn: "a=pass,l=ok"},
+		{name: "ok: stream miss", wantOn: "a=pass,l=ok,rl=unsubscribed,as=unsubscribed,ms=unsubscribed"},
+		{name: "ok: live miss", prepare: live(configuration.LiveMode, liveDecisions("null")), wantOn: "a=pass,l=ok,rl=unsubscribed,as=unsubscribed,ms=unsubscribed"},
+		{name: "ok: none miss", prepare: live(configuration.NoneMode, liveDecisions("null")), wantOn: "a=pass,l=ok,rl=unsubscribed,as=unsubscribed,ms=unsubscribed"},
 		{
 			name: "ok: cached clean answer",
 			prepare: func(t *testing.T, fixture *legStatesFixture) {
@@ -213,7 +213,7 @@ func TestLegStates_lapi(t *testing.T) {
 					t.Fatalf("cached kind=%q err=%v want the clean answer", kind, err)
 				}
 			},
-			wantOn: "a=pass,l=ok",
+			wantOn: "a=pass,l=ok,rl=unsubscribed,as=unsubscribed,ms=unsubscribed",
 		},
 		{
 			name: "ok: decision remapped to pass",
@@ -221,7 +221,7 @@ func TestLegStates_lapi(t *testing.T) {
 				cfg.BouncerOriginBasedDecisionRemap = map[string]map[string]string{"CAPI": {"ban": "pass"}}
 			},
 			prepare: seedDecision(decisionscope.BannedValue, "CAPI"),
-			wantOn:  "a=pass,l=ok",
+			wantOn:  "a=pass,l=ok,rl=unsubscribed,as=unsubscribed,ms=unsubscribed",
 		},
 		// LAPI has a decision.
 		{name: "blocked: ban", prepare: seedDecision(decisionscope.BannedValue, "crowdsec"), wantStatus: forbidden, wantOn: "a=ban,r=lapi,o=crowdsec,l=blocked", wantOff: "a=ban,r=lapi,o=crowdsec"},
@@ -231,34 +231,34 @@ func TestLegStates_lapi(t *testing.T) {
 			seedDecision(decisionscope.BannedValue, "crowdsec")(t, fixture)
 		}, wantStatus: forbidden, wantOn: "a=ban,r=lapi,o=crowdsec,l=blocked", wantOff: "a=ban,r=lapi,o=crowdsec"},
 		{name: "blocked: captcha", captcha: true, prepare: seedDecision(decisionscope.CaptchaValue, "cscli"), wantStatus: http.StatusOK, wantOn: "a=captcha,r=lapi,o=cscli,l=blocked", wantOff: "a=captcha,r=lapi,o=cscli"},
-		{name: "blocked: captcha let through by a cleared gate", captcha: true, prepare: seedDecision(decisionscope.CaptchaValue, "cscli"), request: clearedGateRequest, wantOn: "a=pass,l=blocked"},
-		{name: "blocked: captcha let through by bypassCaptcha", captcha: true, rules: matchAllRule("api", httprule.ActionBypassCaptcha), prepare: seedDecision(decisionscope.CaptchaValue, "cscli"), wantOn: "a=pass,rules=api,l=blocked"},
+		{name: "blocked: captcha let through by a cleared gate", captcha: true, prepare: seedDecision(decisionscope.CaptchaValue, "cscli"), request: clearedGateRequest, wantOn: "a=pass,l=blocked,rl=unsubscribed,as=unsubscribed,ms=unsubscribed"},
+		{name: "blocked: captcha let through by bypassCaptcha", captcha: true, rules: matchAllRule("api", httprule.ActionBypassCaptcha), prepare: seedDecision(decisionscope.CaptchaValue, "cscli"), wantOn: "a=pass,rules=api,l=blocked,rl=unsubscribed,as=unsubscribed,ms=unsubscribed"},
 		{name: "blocked: live decision while another query fails", change: countryScope, request: countryRequest, prepare: live(configuration.LiveMode, liveDecisions(liveBanDecision)), wantStatus: forbidden, wantOn: "a=ban,r=lapi,o=cscli,l=blocked", wantOff: "a=ban,r=lapi,o=cscli"},
 		// LAPI gives no verdict, whatever the action.
-		{name: "failure: no client, passthrough", change: lapiAction(configuration.FailureActionPassthrough), prepare: noClient, wantOn: "a=pass,l=failure,l-r=no-connection"},
+		{name: "failure: no client, passthrough", change: lapiAction(configuration.FailureActionPassthrough), prepare: noClient, wantOn: "a=pass,l=failure,l-r=no-connection,rl=unsubscribed,as=unsubscribed,ms=unsubscribed"},
 		{name: "failure: no client, ban", prepare: noClient, wantStatus: forbidden, wantOn: "a=ban,r=lapi-failure,l=failure,l-r=no-connection", wantOff: "a=ban,r=lapi-failure"},
-		{name: "failure: lookup error, passthrough", change: lapiAction(configuration.FailureActionPassthrough), prepare: live(configuration.NoneMode, down), wantOn: "a=pass,l=failure,l-r=status-500"},
+		{name: "failure: lookup error, passthrough", change: lapiAction(configuration.FailureActionPassthrough), prepare: live(configuration.NoneMode, down), wantOn: "a=pass,l=failure,l-r=status-500,rl=unsubscribed,as=unsubscribed,ms=unsubscribed"},
 		{name: "failure: lookup error, ban", prepare: live(configuration.LiveMode, down), wantStatus: forbidden, wantOn: "a=ban,r=lapi-failure,l=failure,l-r=status-500", wantOff: "a=ban,r=lapi-failure"},
 		{name: "failure: LAPI hangs up", change: lapiAction(configuration.FailureActionPassthrough), prepare: live(configuration.NoneMode, func(http.ResponseWriter, *http.Request) {
 			panic(http.ErrAbortHandler)
-		}), wantOn: "a=pass,l=failure,l-r=unreachable"},
+		}), wantOn: "a=pass,l=failure,l-r=unreachable,rl=unsubscribed,as=unsubscribed,ms=unsubscribed"},
 		{name: "failure: LAPI rejects the key", change: lapiAction(configuration.FailureActionPassthrough), prepare: live(configuration.NoneMode, func(rw http.ResponseWriter, _ *http.Request) {
 			rw.WriteHeader(http.StatusForbidden)
-		}), wantOn: "a=pass,l=failure,l-r=status-403"},
-		{name: "failure: LAPI answers no JSON", change: lapiAction(configuration.FailureActionPassthrough), prepare: live(configuration.NoneMode, liveDecisions("<html>")), wantOn: "a=pass,l=failure,l-r=bad-response"},
+		}), wantOn: "a=pass,l=failure,l-r=status-403,rl=unsubscribed,as=unsubscribed,ms=unsubscribed"},
+		{name: "failure: LAPI answers no JSON", change: lapiAction(configuration.FailureActionPassthrough), prepare: live(configuration.NoneMode, liveDecisions("<html>")), wantOn: "a=pass,l=failure,l-r=bad-response,rl=unsubscribed,as=unsubscribed,ms=unsubscribed"},
 		{name: "failure: LAPI hangs up in its answer", change: lapiAction(configuration.FailureActionPassthrough), prepare: live(configuration.NoneMode, func(rw http.ResponseWriter, _ *http.Request) {
 			rw.Header().Set("Content-Length", "100")
 			_, _ = rw.Write([]byte("["))
-		}), wantOn: "a=pass,l=failure,l-r=bad-response"},
+		}), wantOn: "a=pass,l=failure,l-r=bad-response,rl=unsubscribed,as=unsubscribed,ms=unsubscribed"},
 		{name: "failure: scope query error, passthrough", change: func(cfg *configuration.Config) {
 			countryScope(cfg)
 			lapiAction(configuration.FailureActionPassthrough)(cfg)
-		}, request: countryRequest, prepare: live(configuration.LiveMode, liveDecisions("null")), wantOn: "a=pass,l=failure,l-r=status-500"},
-		{name: "failure: Redis read error, passthrough", change: lapiAction(configuration.FailureActionPassthrough), prepare: redisDown, wantOn: "a=pass,l=failure,l-r=redis-fail"},
+		}, request: countryRequest, prepare: live(configuration.LiveMode, liveDecisions("null")), wantOn: "a=pass,l=failure,l-r=status-500,rl=unsubscribed,as=unsubscribed,ms=unsubscribed"},
+		{name: "failure: Redis read error, passthrough", change: lapiAction(configuration.FailureActionPassthrough), prepare: redisDown, wantOn: "a=pass,l=failure,l-r=redis-fail,rl=unsubscribed,as=unsubscribed,ms=unsubscribed"},
 		{name: "failure: Redis read error, ban", prepare: redisDown, wantStatus: forbidden, wantOn: "a=ban,r=cache-fail,l=failure,l-r=redis-fail", wantOff: "a=ban,r=cache-fail"},
-		{name: "failure: unhealthy stream, passthrough", change: lapiAction(configuration.FailureActionPassthrough), prepare: unhealthy, wantOn: "a=pass,l=failure,l-r=stream-unhealthy"},
+		{name: "failure: unhealthy stream, passthrough", change: lapiAction(configuration.FailureActionPassthrough), prepare: unhealthy, wantOn: "a=pass,l=failure,l-r=stream-unhealthy,rl=unsubscribed,as=unsubscribed,ms=unsubscribed"},
 		{name: "failure: unhealthy stream, ban", prepare: unhealthy, wantStatus: forbidden, wantOn: "a=ban,r=stream-unhealthy,l=failure,l-r=stream-unhealthy", wantOff: "a=ban,r=stream-unhealthy"},
-		{name: "failure: captcha action let through by a cleared gate", captcha: true, change: lapiAction(configuration.FailureActionCaptcha), prepare: unhealthy, request: clearedGateRequest, wantOn: "a=pass,l=failure,l-r=stream-unhealthy"},
+		{name: "failure: captcha action let through by a cleared gate", captcha: true, change: lapiAction(configuration.FailureActionCaptcha), prepare: unhealthy, request: clearedGateRequest, wantOn: "a=pass,l=failure,l-r=stream-unhealthy,rl=unsubscribed,as=unsubscribed,ms=unsubscribed"},
 		{
 			name: "failure: miss before the first stream load, and the request passes",
 			prepare: func(_ *testing.T, fixture *legStatesFixture) {
@@ -266,14 +266,14 @@ func TestLegStates_lapi(t *testing.T) {
 				client.SetStreamHealthyForTest(true)
 				bindTestLAPI(fixture.b, client)
 			},
-			wantOn: "a=pass,l=failure,l-r=stream-not-loaded",
+			wantOn: "a=pass,l=failure,l-r=stream-not-loaded,rl=unsubscribed,as=unsubscribed,ms=unsubscribed",
 		},
 		// A gate skips the leg.
-		{name: "backoff: passthrough", change: lapiAction(configuration.FailureActionPassthrough), prepare: backingOff, wantOn: "a=pass,l=backoff"},
+		{name: "backoff: passthrough", change: lapiAction(configuration.FailureActionPassthrough), prepare: backingOff, wantOn: "a=pass,l=backoff,rl=unsubscribed,as=unsubscribed,ms=unsubscribed"},
 		{name: "backoff: ban", prepare: backingOff, wantStatus: forbidden, wantOn: "a=ban,r=lapi-backoff,l=backoff", wantOff: "a=ban,r=lapi-backoff"},
 		// Legs skipped on purpose.
-		{name: "bypass: rule", rules: matchAllRule("no-lapi", httprule.ActionBypassLapi), prepare: seedDecision(decisionscope.BannedValue, "crowdsec"), wantOn: "a=pass,rules=no-lapi,l=bypass"},
-		{name: "bypass: rule wins over a missing connection", rules: matchAllRule("no-lapi", httprule.ActionBypassLapi), prepare: noClient, wantOn: "a=pass,rules=no-lapi,l=bypass"},
+		{name: "bypass: rule", rules: matchAllRule("no-lapi", httprule.ActionBypassLapi), prepare: seedDecision(decisionscope.BannedValue, "crowdsec"), wantOn: "a=pass,rules=no-lapi,l=bypass,rl=unsubscribed,as=unsubscribed,ms=unsubscribed"},
+		{name: "bypass: rule wins over a missing connection", rules: matchAllRule("no-lapi", httprule.ActionBypassLapi), prepare: noClient, wantOn: "a=pass,rules=no-lapi,l=bypass,rl=unsubscribed,as=unsubscribed,ms=unsubscribed"},
 	} {
 		testCase.legs = onlyLapi
 		runLegStatesCase(t, testCase)
@@ -305,27 +305,27 @@ func TestLegStates_rateLimit(t *testing.T) {
 	}
 	const tooMany = http.StatusTooManyRequests
 	for _, testCase := range []legStatesCase{
-		{name: "ok: under the limit", wantOn: "a=pass,rl=ok"},
-		{name: "ok: no matching bucket", change: buckets(loginBucket), wantOn: "a=pass,rl=ok"},
-		{name: "ok: log bucket over its limit", change: buckets(logBucket), prepare: oneRequestBefore, wantOn: "a=pass,rl=ok"},
-		{name: "ok: buffered window without Redis", prepare: bindBufferedRateLimitWithoutRedis, wantOn: "a=pass,rl=ok"},
-		{name: "blocked: ratelimit bucket", change: buckets(loginBucket), prepare: oneRequestBefore, request: targetRequest(http.MethodGet, "/login"), wantStatus: tooMany, wantOn: "a=ban,r=ratelimit,b=login,rl=blocked", wantOff: "a=ban,r=ratelimit,b=login"},
-		{name: "blocked: captcha bucket", captcha: true, change: buckets(perIPSoftTestCaptchaBucket(1)), prepare: oneRequestBefore, wantStatus: http.StatusOK, wantOn: "a=captcha,r=ratelimit,b=per-ip-soft,rl=blocked", wantOff: "a=captcha,r=ratelimit,b=per-ip-soft"},
-		{name: "blocked: captcha bucket without a captcha", change: buckets(perIPSoftTestCaptchaBucket(1)), prepare: oneRequestBefore, wantStatus: tooMany, wantOn: "a=ban,r=ratelimit,b=per-ip-soft,rl=blocked", wantOff: "a=ban,r=ratelimit,b=per-ip-soft"},
-		{name: "failure: counter error, passthrough", change: rateLimitAction(configuration.FailureActionPassthrough), prepare: counterError(errors.New("redis down")), wantOn: "a=pass,rl=failure,rl-r=redis-fail"},
-		{name: "failure: counter error, ban", change: rateLimitAction(configuration.FailureActionBan), prepare: counterError(errors.New("redis down")), wantStatus: http.StatusForbidden, wantOn: "a=ban,r=ratelimit-failure,rl=failure,rl-r=redis-fail", wantOff: "a=ban,r=ratelimit-failure"},
+		{name: "ok: under the limit", wantOn: "a=pass,l=unsubscribed,rl=ok,as=unsubscribed,ms=unsubscribed"},
+		{name: "ok: no matching bucket", change: buckets(loginBucket), wantOn: "a=pass,l=unsubscribed,rl=ok,as=unsubscribed,ms=unsubscribed"},
+		{name: "ok: log bucket over its limit", change: buckets(logBucket), prepare: oneRequestBefore, wantOn: "a=pass,l=unsubscribed,rl=ok,as=unsubscribed,ms=unsubscribed"},
+		{name: "ok: buffered window without Redis", prepare: bindBufferedRateLimitWithoutRedis, wantOn: "a=pass,l=unsubscribed,rl=ok,as=unsubscribed,ms=unsubscribed"},
+		{name: "blocked: ratelimit bucket", change: buckets(loginBucket), prepare: oneRequestBefore, request: targetRequest(http.MethodGet, "/login"), wantStatus: tooMany, wantOn: "a=ban,r=ratelimit,b=login,l=unsubscribed,rl=blocked", wantOff: "a=ban,r=ratelimit,b=login"},
+		{name: "blocked: captcha bucket", captcha: true, change: buckets(perIPSoftTestCaptchaBucket(1)), prepare: oneRequestBefore, wantStatus: http.StatusOK, wantOn: "a=captcha,r=ratelimit,b=per-ip-soft,l=unsubscribed,rl=blocked", wantOff: "a=captcha,r=ratelimit,b=per-ip-soft"},
+		{name: "blocked: captcha bucket without a captcha", change: buckets(perIPSoftTestCaptchaBucket(1)), prepare: oneRequestBefore, wantStatus: tooMany, wantOn: "a=ban,r=ratelimit,b=per-ip-soft,l=unsubscribed,rl=blocked", wantOff: "a=ban,r=ratelimit,b=per-ip-soft"},
+		{name: "failure: counter error, passthrough", change: rateLimitAction(configuration.FailureActionPassthrough), prepare: counterError(errors.New("redis down")), wantOn: "a=pass,l=unsubscribed,rl=failure,rl-r=redis-fail,as=unsubscribed,ms=unsubscribed"},
+		{name: "failure: counter error, ban", change: rateLimitAction(configuration.FailureActionBan), prepare: counterError(errors.New("redis down")), wantStatus: http.StatusForbidden, wantOn: "a=ban,r=ratelimit-failure,l=unsubscribed,rl=failure,rl-r=redis-fail", wantOff: "a=ban,r=ratelimit-failure"},
 		{
 			name: "failure: missing owner",
 			prepare: func(_ *testing.T, fixture *legStatesFixture) {
 				fixture.b.ReceiveRateLimit(reclaim.Published{Value: (*ratelimit.Client)(nil)})
 			},
-			wantOn: "a=pass,rl=failure,rl-r=no-connection",
+			wantOn: "a=pass,l=unsubscribed,rl=failure,rl-r=no-connection,as=unsubscribed,ms=unsubscribed",
 		},
-		{name: "backoff: passthrough", change: rateLimitAction(configuration.FailureActionPassthrough), prepare: counterError(ratelimit.ErrGateSkip), wantOn: "a=pass,rl=backoff"},
-		{name: "backoff: ban", change: rateLimitAction(configuration.FailureActionBan), prepare: counterError(ratelimit.ErrGateSkip), wantStatus: http.StatusForbidden, wantOn: "a=ban,r=ratelimit-backoff,rl=backoff", wantOff: "a=ban,r=ratelimit-backoff"},
-		{name: "bypass: rule", rules: matchAllRule("no-rate-limit", httprule.ActionBypassRateLimit), wantOn: "a=pass,rules=no-rate-limit,rl=bypass"},
-		{name: "bypass: widget asset", captcha: true, request: targetRequest(http.MethodGet, testCaptchaWidgetAsset), wantOn: "a=pass,rl=bypass"},
-		{name: "bypass: challenge-form POST", captcha: true, change: buckets(perIPSoftTestCaptchaBucket(1)), request: captchaFormRequest(false), wantStatus: http.StatusFound, wantOn: "a=captcha,r=solved,rl=bypass", wantOff: "a=captcha,r=solved"},
+		{name: "backoff: passthrough", change: rateLimitAction(configuration.FailureActionPassthrough), prepare: counterError(ratelimit.ErrGateSkip), wantOn: "a=pass,l=unsubscribed,rl=backoff,as=unsubscribed,ms=unsubscribed"},
+		{name: "backoff: ban", change: rateLimitAction(configuration.FailureActionBan), prepare: counterError(ratelimit.ErrGateSkip), wantStatus: http.StatusForbidden, wantOn: "a=ban,r=ratelimit-backoff,l=unsubscribed,rl=backoff", wantOff: "a=ban,r=ratelimit-backoff"},
+		{name: "bypass: rule", rules: matchAllRule("no-rate-limit", httprule.ActionBypassRateLimit), wantOn: "a=pass,rules=no-rate-limit,l=unsubscribed,rl=bypass,as=unsubscribed,ms=unsubscribed"},
+		{name: "bypass: widget asset", captcha: true, request: targetRequest(http.MethodGet, testCaptchaWidgetAsset), wantOn: "a=pass,l=unsubscribed,rl=bypass,as=unsubscribed,ms=unsubscribed"},
+		{name: "bypass: challenge-form POST", captcha: true, change: buckets(perIPSoftTestCaptchaBucket(1)), request: captchaFormRequest(false), wantStatus: http.StatusFound, wantOn: "a=captcha,r=solved,l=unsubscribed,rl=bypass", wantOff: "a=captcha,r=solved"},
 	} {
 		testCase.legs = Subscriptions{RateLimit: true}
 		runLegStatesCase(t, testCase)
@@ -353,7 +353,7 @@ func TestLegStates_rateLimit(t *testing.T) {
 			})
 		}
 	}
-	runLegStatesCase(t, legStatesCase{name: "no key: router without the rate limit", legs: Subscriptions{LAPI: true, AppSec: true}, wantOn: "a=pass,l=ok,as=ok"})
+	runLegStatesCase(t, legStatesCase{name: "unsubscribed: router without the rate limit", legs: Subscriptions{LAPI: true, AppSec: true}, wantOn: "a=pass,l=ok,rl=unsubscribed,as=ok,ms=unsubscribed"})
 }
 
 // clientBodyErrorCase is one client-body error and the answer of the WAF leg that read the body.
@@ -417,27 +417,27 @@ func TestLegStates_appsec(t *testing.T) {
 	captchaRule := matchAllRule("gate", httprule.ActionCaptcha)
 	const forbidden = http.StatusForbidden
 	cases := []legStatesCase{
-		{name: "ok: 200", wantOn: "a=pass,as=ok"},
-		{name: "ok: 200 with no action", prepare: appsecVerdict(http.StatusOK, `{}`), wantOn: "a=pass,as=ok"},
-		{name: "ok: 200 that is not JSON", prepare: appsecVerdict(http.StatusOK, `hello`), wantOn: "a=pass,as=ok"},
-		{name: "ok: oversized 200", prepare: appsecVerdict(http.StatusOK, strings.Repeat("x", 1<<20+1)), wantOn: "a=pass,as=ok"},
-		{name: "blocked: ban", prepare: appsecVerdict(forbidden, `{"action":"ban","http_status":403}`), wantStatus: forbidden, wantOn: "a=ban,r=appsec,as=blocked", wantOff: "a=ban,r=appsec"},
-		{name: "blocked: captcha", captcha: true, prepare: appsecVerdict(forbidden, appsecCaptchaEnvelope), wantStatus: http.StatusOK, wantOn: "a=captcha,r=appsec,as=blocked", wantOff: "a=captcha,r=appsec"},
-		{name: "blocked: challenge", prepare: appsecVerdict(forbidden, `{"action":"challenge",`+page), wantStatus: forbidden, wantOn: "a=captcha,r=challenge,as=blocked", wantOff: "a=captcha,r=challenge"},
-		{name: "blocked: unknown action", prepare: appsecVerdict(forbidden, `{"action":"tarpit",`+page), wantStatus: forbidden, wantOn: "a=tarpit,r=appsec,as=blocked", wantOff: "a=tarpit,r=appsec"},
-		{name: "blocked: unknown action with no page", prepare: appsecVerdict(forbidden, `{"action":"tarpit"}`), wantStatus: forbidden, wantOn: "a=ban,r=appsec-action-empty,as=blocked", wantOff: "a=ban,r=appsec-action-empty"},
-		{name: "backoff: passthrough", prepare: backingOff, wantOn: "a=pass,as=backoff"},
-		{name: "backoff: ban", change: appsecAction(configuration.FailureActionBan), prepare: backingOff, wantStatus: forbidden, wantOn: "a=ban,r=appsec-backoff,as=backoff", wantOff: "a=ban,r=appsec-backoff"},
-		{name: "backoff: captcha let through by a cleared gate", captcha: true, change: appsecAction(configuration.FailureActionCaptcha), prepare: backingOff, request: clearedGateRequest, wantOn: "a=pass,as=backoff"},
-		{name: "failure: captcha", captcha: true, change: appsecAction(configuration.FailureActionCaptcha), prepare: bindUnreachableAppsec, wantStatus: http.StatusOK, wantOn: "a=captcha,r=appsec-failure,as=failure,as-r=unreachable", wantOff: "a=captcha,r=appsec-failure"},
-		{name: "bypass: rule", rules: matchAllRule("no-appsec", httprule.ActionBypassAppsec), wantOn: "a=pass,rules=no-appsec,as=bypass"},
-		{name: "bypass: rule wins over a missing connection", rules: matchAllRule("no-appsec", httprule.ActionBypassAppsec), prepare: noClient, wantOn: "a=pass,rules=no-appsec,as=bypass"},
+		{name: "ok: 200", wantOn: "a=pass,l=unsubscribed,rl=unsubscribed,as=ok,ms=unsubscribed"},
+		{name: "ok: 200 with no action", prepare: appsecVerdict(http.StatusOK, `{}`), wantOn: "a=pass,l=unsubscribed,rl=unsubscribed,as=ok,ms=unsubscribed"},
+		{name: "ok: 200 that is not JSON", prepare: appsecVerdict(http.StatusOK, `hello`), wantOn: "a=pass,l=unsubscribed,rl=unsubscribed,as=ok,ms=unsubscribed"},
+		{name: "ok: oversized 200", prepare: appsecVerdict(http.StatusOK, strings.Repeat("x", 1<<20+1)), wantOn: "a=pass,l=unsubscribed,rl=unsubscribed,as=ok,ms=unsubscribed"},
+		{name: "blocked: ban", prepare: appsecVerdict(forbidden, `{"action":"ban","http_status":403}`), wantStatus: forbidden, wantOn: "a=ban,r=appsec,l=unsubscribed,rl=unsubscribed,as=blocked", wantOff: "a=ban,r=appsec"},
+		{name: "blocked: captcha", captcha: true, prepare: appsecVerdict(forbidden, appsecCaptchaEnvelope), wantStatus: http.StatusOK, wantOn: "a=captcha,r=appsec,l=unsubscribed,rl=unsubscribed,as=blocked", wantOff: "a=captcha,r=appsec"},
+		{name: "blocked: challenge", prepare: appsecVerdict(forbidden, `{"action":"challenge",`+page), wantStatus: forbidden, wantOn: "a=captcha,r=challenge,l=unsubscribed,rl=unsubscribed,as=blocked", wantOff: "a=captcha,r=challenge"},
+		{name: "blocked: unknown action", prepare: appsecVerdict(forbidden, `{"action":"tarpit",`+page), wantStatus: forbidden, wantOn: "a=tarpit,r=appsec,l=unsubscribed,rl=unsubscribed,as=blocked", wantOff: "a=tarpit,r=appsec"},
+		{name: "blocked: unknown action with no page", prepare: appsecVerdict(forbidden, `{"action":"tarpit"}`), wantStatus: forbidden, wantOn: "a=ban,r=appsec-action-empty,l=unsubscribed,rl=unsubscribed,as=blocked", wantOff: "a=ban,r=appsec-action-empty"},
+		{name: "backoff: passthrough", prepare: backingOff, wantOn: "a=pass,l=unsubscribed,rl=unsubscribed,as=backoff,ms=unsubscribed"},
+		{name: "backoff: ban", change: appsecAction(configuration.FailureActionBan), prepare: backingOff, wantStatus: forbidden, wantOn: "a=ban,r=appsec-backoff,l=unsubscribed,rl=unsubscribed,as=backoff", wantOff: "a=ban,r=appsec-backoff"},
+		{name: "backoff: captcha let through by a cleared gate", captcha: true, change: appsecAction(configuration.FailureActionCaptcha), prepare: backingOff, request: clearedGateRequest, wantOn: "a=pass,l=unsubscribed,rl=unsubscribed,as=backoff,ms=unsubscribed"},
+		{name: "failure: captcha", captcha: true, change: appsecAction(configuration.FailureActionCaptcha), prepare: bindUnreachableAppsec, wantStatus: http.StatusOK, wantOn: "a=captcha,r=appsec-failure,l=unsubscribed,rl=unsubscribed,as=failure,as-r=unreachable", wantOff: "a=captcha,r=appsec-failure"},
+		{name: "bypass: rule", rules: matchAllRule("no-appsec", httprule.ActionBypassAppsec), wantOn: "a=pass,rules=no-appsec,l=unsubscribed,rl=unsubscribed,as=bypass,ms=unsubscribed"},
+		{name: "bypass: rule wins over a missing connection", rules: matchAllRule("no-appsec", httprule.ActionBypassAppsec), prepare: noClient, wantOn: "a=pass,rules=no-appsec,l=unsubscribed,rl=unsubscribed,as=bypass,ms=unsubscribed"},
 		// A captcha action rule: AppSec runs first and keeps its own state.
-		{name: "captcha rule: ok", captcha: true, rules: captchaRule, wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate,as=ok", wantOff: "a=captcha,r=rules"},
-		{name: "captcha rule: blocked by a captcha verdict", captcha: true, rules: captchaRule, prepare: appsecVerdict(forbidden, appsecCaptchaEnvelope), wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate,as=blocked", wantOff: "a=captcha,r=rules"},
-		{name: "captcha rule: failure", captcha: true, rules: captchaRule, prepare: bindUnreachableAppsec, wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate,as=failure,as-r=unreachable", wantOff: "a=captcha,r=rules"},
-		{name: "captcha rule: backoff", captcha: true, rules: captchaRule, prepare: backingOff, wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate,as=backoff", wantOff: "a=captcha,r=rules"},
-		{name: "captcha rule: bypass", captcha: true, rules: matchAllRule("gate", httprule.ActionCaptcha, httprule.ActionBypassAppsec), wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate,as=bypass", wantOff: "a=captcha,r=rules"},
+		{name: "captcha rule: ok", captcha: true, rules: captchaRule, wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate,l=unsubscribed,rl=unsubscribed,as=ok", wantOff: "a=captcha,r=rules"},
+		{name: "captcha rule: blocked by a captcha verdict", captcha: true, rules: captchaRule, prepare: appsecVerdict(forbidden, appsecCaptchaEnvelope), wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate,l=unsubscribed,rl=unsubscribed,as=blocked", wantOff: "a=captcha,r=rules"},
+		{name: "captcha rule: failure", captcha: true, rules: captchaRule, prepare: bindUnreachableAppsec, wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate,l=unsubscribed,rl=unsubscribed,as=failure,as-r=unreachable", wantOff: "a=captcha,r=rules"},
+		{name: "captcha rule: backoff", captcha: true, rules: captchaRule, prepare: backingOff, wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate,l=unsubscribed,rl=unsubscribed,as=backoff", wantOff: "a=captcha,r=rules"},
+		{name: "captcha rule: bypass", captcha: true, rules: matchAllRule("gate", httprule.ActionCaptcha, httprule.ActionBypassAppsec), wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate,l=unsubscribed,rl=unsubscribed,as=bypass", wantOff: "a=captcha,r=rules"},
 	}
 	// AppSec gives no verdict: passthrough and ban for each cause.
 	for cause, prepare := range map[string]func(*testing.T, *legStatesFixture){
@@ -449,12 +449,12 @@ func TestLegStates_appsec(t *testing.T) {
 		"bad-response":  cutAppsecAnswer,
 	} {
 		cases = append(cases,
-			legStatesCase{name: "failure: " + cause + ", passthrough", prepare: prepare, wantOn: "a=pass,as=failure,as-r=" + cause},
-			legStatesCase{name: "failure: " + cause + ", ban", change: appsecAction(configuration.FailureActionBan), prepare: prepare, wantStatus: forbidden, wantOn: "a=ban,r=appsec-failure,as=failure,as-r=" + cause, wantOff: "a=ban,r=appsec-failure"})
+			legStatesCase{name: "failure: " + cause + ", passthrough", prepare: prepare, wantOn: "a=pass,l=unsubscribed,rl=unsubscribed,as=failure,as-r=" + cause + ",ms=unsubscribed"},
+			legStatesCase{name: "failure: " + cause + ", ban", change: appsecAction(configuration.FailureActionBan), prepare: prepare, wantStatus: forbidden, wantOn: "a=ban,r=appsec-failure,l=unsubscribed,rl=unsubscribed,as=failure,as-r=" + cause, wantOff: "a=ban,r=appsec-failure"})
 	}
 	// A 403 with no readable action is a ban with either failure action.
 	for _, action := range []string{configuration.FailureActionPassthrough, configuration.FailureActionBan} {
-		cases = append(cases, legStatesCase{name: "failure: 403 with no action, " + action, change: appsecAction(action), prepare: appsecVerdict(forbidden, ""), wantStatus: forbidden, wantOn: "a=ban,r=appsec-failure,as=failure,as-r=bad-response", wantOff: "a=ban,r=appsec-failure"})
+		cases = append(cases, legStatesCase{name: "failure: 403 with no action, " + action, change: appsecAction(action), prepare: appsecVerdict(forbidden, ""), wantStatus: forbidden, wantOn: "a=ban,r=appsec-failure,l=unsubscribed,rl=unsubscribed,as=failure,as-r=bad-response", wantOff: "a=ban,r=appsec-failure"})
 	}
 	for _, bodyError := range clientBodyErrorCases() {
 		cases = append(cases, legStatesCase{
@@ -463,7 +463,7 @@ func TestLegStates_appsec(t *testing.T) {
 				t.Helper()
 				bindTestAppSec(fixture.b, oneSecondReadTimeoutAppsec(t, new(atomic.Int32)))
 			},
-			request: bodyError.request, wantStatus: bodyError.wantStatus, wantOn: bodyError.wantValue, wantOff: bodyError.wantValue,
+			request: bodyError.request, wantStatus: bodyError.wantStatus, wantOn: bodyError.wantValue + ",l=unsubscribed,rl=unsubscribed", wantOff: bodyError.wantValue,
 		})
 	}
 	for _, testCase := range cases {
@@ -491,23 +491,23 @@ func TestLegStates_modsec(t *testing.T) {
 	}
 	const forbidden = http.StatusForbidden
 	cases := []legStatesCase{
-		{name: "ok: 200", wantOn: "a=pass,ms=ok"},
-		{name: "ok: 204", prepare: modsecVerdict(http.StatusNoContent), wantOn: "a=pass,ms=ok"},
-		{name: "blocked: 302", prepare: modsecVerdict(http.StatusFound), wantStatus: http.StatusFound, wantOn: "a=ban,r=modsec,ms=blocked", wantOff: "a=ban,r=modsec"},
-		{name: "blocked: 403", prepare: modsecVerdict(forbidden), wantStatus: forbidden, wantOn: "a=ban,r=modsec,ms=blocked", wantOff: "a=ban,r=modsec"},
-		{name: "failure: no client, passthrough", prepare: noClient, wantOn: "a=pass,ms=failure,ms-r=no-connection"},
-		{name: "failure: no client, ban", change: modsecAction(configuration.FailureActionBan), prepare: noClient, wantStatus: forbidden, wantOn: "a=ban,r=modsec-failure,ms=failure,ms-r=no-connection", wantOff: "a=ban,r=modsec-failure"},
-		{name: "failure: 5xx, passthrough", prepare: bindFailingModsec, wantOn: "a=pass,ms=failure,ms-r=status-503"},
-		{name: "failure: 5xx, ban", change: modsecAction(configuration.FailureActionBan), prepare: bindFailingModsec, wantStatus: forbidden, wantOn: "a=ban,r=modsec-failure,ms=failure,ms-r=status-503", wantOff: "a=ban,r=modsec-failure"},
+		{name: "ok: 200", wantOn: "a=pass,l=unsubscribed,rl=unsubscribed,as=unsubscribed,ms=ok"},
+		{name: "ok: 204", prepare: modsecVerdict(http.StatusNoContent), wantOn: "a=pass,l=unsubscribed,rl=unsubscribed,as=unsubscribed,ms=ok"},
+		{name: "blocked: 302", prepare: modsecVerdict(http.StatusFound), wantStatus: http.StatusFound, wantOn: "a=ban,r=modsec,l=unsubscribed,rl=unsubscribed,as=unsubscribed,ms=blocked", wantOff: "a=ban,r=modsec"},
+		{name: "blocked: 403", prepare: modsecVerdict(forbidden), wantStatus: forbidden, wantOn: "a=ban,r=modsec,l=unsubscribed,rl=unsubscribed,as=unsubscribed,ms=blocked", wantOff: "a=ban,r=modsec"},
+		{name: "failure: no client, passthrough", prepare: noClient, wantOn: "a=pass,l=unsubscribed,rl=unsubscribed,as=unsubscribed,ms=failure,ms-r=no-connection"},
+		{name: "failure: no client, ban", change: modsecAction(configuration.FailureActionBan), prepare: noClient, wantStatus: forbidden, wantOn: "a=ban,r=modsec-failure,l=unsubscribed,rl=unsubscribed,as=unsubscribed,ms=failure,ms-r=no-connection", wantOff: "a=ban,r=modsec-failure"},
+		{name: "failure: 5xx, passthrough", prepare: bindFailingModsec, wantOn: "a=pass,l=unsubscribed,rl=unsubscribed,as=unsubscribed,ms=failure,ms-r=status-503"},
+		{name: "failure: 5xx, ban", change: modsecAction(configuration.FailureActionBan), prepare: bindFailingModsec, wantStatus: forbidden, wantOn: "a=ban,r=modsec-failure,l=unsubscribed,rl=unsubscribed,as=unsubscribed,ms=failure,ms-r=status-503", wantOff: "a=ban,r=modsec-failure"},
 		{name: "failure: sidecar hangs up", prepare: func(t *testing.T, fixture *legStatesFixture) {
 			t.Helper()
 			fixture.bindModsec(t, func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) })
-		}, wantOn: "a=pass,ms=failure,ms-r=unreachable"},
-		{name: "backoff: passthrough", prepare: backingOff, wantOn: "a=pass,ms=backoff"},
-		{name: "backoff: ban", change: modsecAction(configuration.FailureActionBan), prepare: backingOff, wantStatus: forbidden, wantOn: "a=ban,r=modsec-backoff,ms=backoff", wantOff: "a=ban,r=modsec-backoff"},
-		{name: "bypass: rule", rules: matchAllRule("no-modsec", httprule.ActionBypassModsec), wantOn: "a=pass,rules=no-modsec,ms=bypass"},
-		{name: "bypass: rule wins over a missing connection", rules: matchAllRule("no-modsec", httprule.ActionBypassModsec), prepare: noClient, wantOn: "a=pass,rules=no-modsec,ms=bypass"},
-		{name: "no key: 413", request: overLimitBodyRequest, wantStatus: http.StatusRequestEntityTooLarge, wantOn: "a=error,r=body-too-large"},
+		}, wantOn: "a=pass,l=unsubscribed,rl=unsubscribed,as=unsubscribed,ms=failure,ms-r=unreachable"},
+		{name: "backoff: passthrough", prepare: backingOff, wantOn: "a=pass,l=unsubscribed,rl=unsubscribed,as=unsubscribed,ms=backoff"},
+		{name: "backoff: ban", change: modsecAction(configuration.FailureActionBan), prepare: backingOff, wantStatus: forbidden, wantOn: "a=ban,r=modsec-backoff,l=unsubscribed,rl=unsubscribed,as=unsubscribed,ms=backoff", wantOff: "a=ban,r=modsec-backoff"},
+		{name: "bypass: rule", rules: matchAllRule("no-modsec", httprule.ActionBypassModsec), wantOn: "a=pass,rules=no-modsec,l=unsubscribed,rl=unsubscribed,as=unsubscribed,ms=bypass"},
+		{name: "bypass: rule wins over a missing connection", rules: matchAllRule("no-modsec", httprule.ActionBypassModsec), prepare: noClient, wantOn: "a=pass,rules=no-modsec,l=unsubscribed,rl=unsubscribed,as=unsubscribed,ms=bypass"},
+		{name: "no key: 413", request: overLimitBodyRequest, wantStatus: http.StatusRequestEntityTooLarge, wantOn: "a=error,r=body-too-large,l=unsubscribed,rl=unsubscribed,as=unsubscribed"},
 	}
 	for _, bodyError := range clientBodyErrorCases() {
 		cases = append(cases, legStatesCase{
@@ -516,7 +516,7 @@ func TestLegStates_modsec(t *testing.T) {
 				t.Helper()
 				bindTestModSec(fixture.b, oneSecondReadTimeoutModsec(t, new(atomic.Int32)))
 			},
-			request: bodyError.request, wantStatus: bodyError.wantStatus, wantOn: bodyError.wantValue, wantOff: bodyError.wantValue,
+			request: bodyError.request, wantStatus: bodyError.wantStatus, wantOn: bodyError.wantValue + ",l=unsubscribed,rl=unsubscribed,as=unsubscribed", wantOff: bodyError.wantValue,
 		})
 	}
 	for _, testCase := range cases {

@@ -19,6 +19,20 @@ type legBinding struct {
 	traceSeen         bool   // a bind or unbind was traced at least once
 }
 
+// skips reports whether this request does not run the leg, and records why: this route does not subscribe to
+// it, or an action rule bypasses it.
+func (binding *legBinding) skips(states *legStates, bypassed bool) bool {
+	if !binding.subscribed {
+		states.set(binding, legStateUnsubscribed)
+		return true
+	}
+	if bypassed {
+		states.set(binding, legStateBypass)
+		return true
+	}
+	return false
+}
+
 // receiveBinding stores published (a reclaim.Published) as binding's new Box when this route
 // subscribes to the leg, then traces the bind or unbind it caused.
 // loadIncarnation reads the stored Client back; onBind (nil skips) runs before a bound trace, and

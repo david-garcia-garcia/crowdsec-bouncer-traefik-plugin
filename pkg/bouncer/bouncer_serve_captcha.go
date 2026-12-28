@@ -36,7 +36,7 @@ func (b *Bouncer) isCaptchaFormAnswer(req clientrequest.Request) bool {
 // applyCaptchaRuleServeHTTP queries AppSec unless this rule skips it, then serves the captcha gate when AppSec did not write.
 // False means the gate did not write, and ServeHTTP calls next.
 func (b *Bouncer) applyCaptchaRuleServeHTTP(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
-	if !match.SkipAppsec && b.appsecLeg.subscribed && b.applyAppsecServeHTTP(rw, req, states, match) {
+	if !b.appsecLeg.skips(states, match.SkipAppsec) && b.applyAppsecServeHTTP(rw, req, states, match) {
 		return true
 	}
 	return b.handleRemediationServeHTTP(rw, req, states, decisionscope.CaptchaValue, lapi.OriginPluginRules(match.CaptchaName))

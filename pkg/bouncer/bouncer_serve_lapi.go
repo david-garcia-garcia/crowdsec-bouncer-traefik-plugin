@@ -17,8 +17,7 @@ import (
 // False means ServeHTTP continues with AppSec. A cleared captcha gate, a widget asset, and a captcha
 // on a request a bypassCaptcha rule matched do not write.
 func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
-	if match.SkipLapi || !b.lapiLeg.subscribed {
-		states.set(&b.lapiLeg, legStateBypass)
+	if b.lapiLeg.skips(states, match.SkipLapi) {
 		return false
 	}
 	lapiClient := b.loadedLAPI()

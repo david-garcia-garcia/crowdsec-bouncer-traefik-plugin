@@ -258,7 +258,10 @@ func matrixMembers(legs [4]matrixLeg, last int) string {
 		if leg.state == "bypass" {
 			rules = append(rules, "no-"+matrixLegs[i])
 		}
-		if leg.state != "" && i <= last {
+		if i <= last {
+			if leg.state == "" {
+				leg.state = "unsubscribed"
+			}
 			members.WriteString("," + matrixKeys[i] + "=" + leg.state)
 			// The matrix fails the rate limit with a counter error and the other legs with a missing connection.
 			if leg.state == "failure" {

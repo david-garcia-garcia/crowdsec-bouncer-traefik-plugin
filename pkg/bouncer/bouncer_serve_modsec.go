@@ -22,8 +22,7 @@ const originModsec = "modsec"
 // serveModSec runs the CRS sidecar inspect after LAPI and AppSec. True means the response was written.
 // False means allow, or a failure or backoff action that lets the request through: ServeHTTP calls next.
 func (b *Bouncer) serveModSec(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
-	if match.SkipModsec || !b.modsecLeg.subscribed {
-		states.set(&b.modsecLeg, legStateBypass)
+	if b.modsecLeg.skips(states, match.SkipModsec) {
 		return false
 	}
 	client := b.loadedModSec()

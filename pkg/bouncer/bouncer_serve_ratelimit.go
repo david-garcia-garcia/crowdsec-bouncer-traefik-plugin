@@ -41,13 +41,12 @@ const (
 // bypassRateLimit rule, a widget asset of this router's captcha page, no bucket that answers, a failure or
 // backoff action passthrough, or a captcha answer that a cleared gate or a bypassCaptcha rule let through.
 func (b *Bouncer) serveRateLimit(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
-	if match.SkipRateLimit {
-		states.set(&b.rateLimitLeg, legStateBypass)
+	if b.rateLimitLeg.skips(states, match.SkipRateLimit) {
 		return false
 	}
 	rateLimitClient := b.loadedRateLimit()
 	if rateLimitClient == nil {
-		// No subscription, or no owner behind it: only the second is a state of this leg.
+		// No owner behind the instance this route names.
 		states.setFailure(&b.rateLimitLeg, failurecause.NoConnection)
 		return false
 	}

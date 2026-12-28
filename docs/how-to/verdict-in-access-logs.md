@@ -86,15 +86,15 @@ bouncerRemediationHeadersCustomName: cs-remediation
 bouncerRemediationHeadersLegStates: true
 ```
 
-Every response of the router then carries the header, and the value ends with one key per check the router uses, in the order they run: `l` (LAPI), `rl` (rate limit), `as` (AppSec), `ms` (ModSec).
+Every response of the router then carries the header, and the value ends with one key per check, in the order they run: `l` (LAPI), `rl` (rate limit), `as` (AppSec), `ms` (ModSec).
 
-The state is `ok`, `blocked`, `failure`, `backoff`, or `bypass`. After a `failure`, the key with `-r` tells its cause: `as=failure,as-r=status-401`. [Reference: keys and values](#reference-keys-and-values) explains each one.
+The state is `ok`, `blocked`, `failure`, `backoff`, `bypass`, or `unsubscribed` (the router does not use the check). After a `failure`, the key with `-r` tells its cause: `as=failure,as-r=status-401`. [Reference: keys and values](#reference-keys-and-values) explains each one.
 
 When a [`bouncerActionRules`](../configuration.md#bounceractionrules) rule matches, `rules` comes before those keys with its name, whatever the rule does, a bypass included. Several matching rules are joined by `:` in the order of the configuration: `rules=no-appsec:health`. When a `ban` rule matches, `rules` has only that rule, because the others no longer apply. Characters outside printable ASCII are left out of the name, and a name with no other character gives `rules=unknown`.
 
 A client in `bouncerClientTrustedIps` skips the plugin as a whole, action rules included, so its value has no check and no `rules`: `a=pass,r=trusted`.
 
-A key is missing when the router does not use the check, when an earlier check answered first, and when the visitor disconnected, or the request body could not be read, before the check had a verdict (`a=error`).
+A key is missing when an earlier check answered first, and when the visitor disconnected, or the request body could not be read, before the check had a verdict (`a=error`).
 
 The state is what happened to the check, not what the plugin did about it. A failure answered with a ban is `failure`. Read `a` to know whether the request was stopped.
 
@@ -104,6 +104,7 @@ The state is what happened to the check, not what the plugin did about it. A fai
 | AppSec is backing off and ModSec is down, both with `passthrough` | `a=pass,l=ok,rl=ok,as=backoff,ms=failure,ms-r=unreachable` |
 | AppSec is down with `passthrough`, and ModSec blocks | `a=ban,r=modsec,l=ok,rl=ok,as=failure,as-r=unreachable,ms=blocked` |
 | ModSec is down, and its failure action is `ban` | `a=ban,r=modsec-failure,l=ok,rl=ok,as=ok,ms=failure,ms-r=unreachable` |
+| The router uses only LAPI, and LAPI allows the request | `a=pass,l=ok,rl=unsubscribed,as=unsubscribed,ms=unsubscribed` |
 | The `bypassAppsec` rule `no-appsec` matches | `a=pass,rules=no-appsec,l=ok,rl=ok,as=bypass,ms=ok` |
 | The client is in `bouncerClientTrustedIps` | `a=pass,r=trusted` |
 | The `ban` rule `deny-admin` matches | `a=ban,r=rules,rules=deny-admin` |
@@ -138,7 +139,7 @@ Some states need a second look:
 
 ### Limits
 
-- **The visitor receives the header.** It shows which protections the router has, which are down, and the names of the rules that matched. To keep it in the log only, see [Keep the header in the log and hide it from visitors](#keep-the-header-in-the-log-and-hide-it-from-visitors).
+- **The visitor receives the header.** It shows which protections the router has and lacks, which are down, and the names of the rules that matched. To keep it in the log only, see [Keep the header in the log and hide it from visitors](#keep-the-header-in-the-log-and-hide-it-from-visitors).
 - **Traefik's `headers` middleware cannot do that.** A `headers` middleware that removes the header removes it from the access log too. It does not remove it from a 101 (WebSocket) or 103 answer.
 - **103 Early Hints.** When the application sends a 103, the header goes out with the 103 and is missing from the final response and from the log. With the setup that hides the header, the log has it.
 - **Another sender of the same name.** An application that sends the same header name adds a second value next to the plugin's, and a block from the ModSecurity sidecar that carries the name replaces it. Choose a name nothing else sends.
@@ -160,10 +161,10 @@ The keys and values marked with ★ exist only with [`bouncerRemediationHeadersL
 | `o` | Origin of the CrowdSec decision | With `r=lapi`, when the decision has an origin | `crowdsec`, `cscli`, `CAPI`, `lists:<name>` for a blocklist |
 | `b` | Rate-limit bucket | With `r=ratelimit`, when a bucket answered | The bucket name |
 | `rules`★ | Action rules that matched | When a rule matched | `<name>`, or several joined by `:`; `unknown` when the name has no character the header can hold |
-| `l`★ | State of LAPI | When the check ran or was skipped | [States](#states) |
-| `rl`★ | State of the rate limit | When the check ran or was skipped | [States](#states) |
-| `as`★ | State of AppSec | When the check ran or was skipped | [States](#states) |
-| `ms`★ | State of ModSec | When the check ran or was skipped | [States](#states) |
+| `l`★ | State of LAPI | When the request got as far as the check | [States](#states) |
+| `rl`★ | State of the rate limit | When the request got as far as the check | [States](#states) |
+| `as`★ | State of AppSec | When the request got as far as the check | [States](#states) |
+| `ms`★ | State of ModSec | When the request got as far as the check | [States](#states) |
 | `l-r`★, `rl-r`★, `as-r`★, `ms-r`★ | Why that check failed | After `=failure`, always | [Failure causes](#failure-causes) |
 
 ### States
@@ -175,6 +176,7 @@ The keys and values marked with ★ exist only with [`bouncerRemediationHeadersL
 | `failure` | Was needed and gave no verdict. |
 | `backoff` | Was skipped by its backoff gate after repeated failures. |
 | `bypass` | Was skipped on purpose: an action rule or, for the rate limit, a request of the captcha page itself. |
+| `unsubscribed` | Is not in use on this router. |
 
 ### Failure causes
 

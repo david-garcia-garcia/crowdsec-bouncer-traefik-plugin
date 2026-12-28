@@ -979,7 +979,7 @@ When `bouncerTraceHeadersCustomName` is set, the bouncer SHALL derive one trace 
 - **AND** the AppSec request for that request carried `X-Crowdsec-Appsec-Transaction-Id: req-42`
 
 ### Requirement: The verdict header can report the state of every leg
-`bouncerRemediationHeadersLegStates` (boolean, default `false`) SHALL make every response of the router carry the `bouncerRemediationHeadersCustomName` header with one member per leg the router uses. The member keys SHALL be `lapi`, `ratelimit`, `appsec` and `modsec`, in that order, which is the order the legs run in. They SHALL follow `a`, `r`, the `o` or `b` member and the `rules` member, joined by `,` with no space. The value of a leg SHALL be one of the tokens in "Leg values in the verdict header".
+`bouncerRemediationHeadersLegStates` (boolean, default `false`) SHALL make every response of the router carry the `bouncerRemediationHeadersCustomName` header with one member per leg the request went past. The member keys SHALL be `l`, `rl`, `as` and `ms`, in that order, which is the order the legs run in. They SHALL follow `a`, `r`, the `o` or `b` member and the `rules` member, joined by `,` with no space. The value of a leg SHALL be one of the tokens in "Leg values in the verdict header".
 
 - `a` and `r` SHALL keep their meaning: what was done, and which check decided. A request the router hands to `next` SHALL carry `a=pass` and no `r`, because no check decided. The one exception is a trusted client: it skips the router as a whole, so its value SHALL be `a=pass,r=trusted`, with no leg member and no `rules`.
 - The members SHALL be added to every value of "Structured remediation header values", to the solved redirect, and to relayed AppSec answers. A spec that quotes a header value quotes it without the leg members.
@@ -1048,7 +1048,7 @@ When `bouncerTraceHeadersCustomName` is set, the bouncer SHALL derive one trace 
 - **THEN** the request reaches `next` with no header from the plugin
 
 ### Requirement: Leg values in the verdict header
-With `bouncerRemediationHeadersLegStates` on, each leg the router uses SHALL report exactly one value, or none, for a request:
+With `bouncerRemediationHeadersLegStates` on, each leg SHALL report exactly one value, or none, for a request:
 
 | Value | The leg |
 | ----- | ------- |
@@ -1057,6 +1057,7 @@ With `bouncerRemediationHeadersLegStates` on, each leg the router uses SHALL rep
 | `failure` | was needed and gave no verdict |
 | `backoff` | was skipped by its backoff gate |
 | `bypass` | was skipped on purpose: an action rule or, for the rate limit, a request of the captcha page itself |
+| `unsubscribed` | is not used by this router |
 
 The member keys SHALL be `l` (LAPI), `rl` (rate limit), `as` (AppSec), and `ms` (ModSec). A `failure` SHALL be followed by its cause in the member `<key>-r`, whatever the failure action, and no other value SHALL carry that member:
 
@@ -1070,7 +1071,7 @@ The member keys SHALL be `l` (LAPI), `rl` (rate limit), `as` (AppSec), and `ms` 
 | `stream-unhealthy` | the stream is unhealthy and holds no decision for the client | `l` |
 | `stream-not-loaded` | no stream load has finished and the store holds no decision for the client | `l` |
 
-The member SHALL be missing when the router does not use the leg, when an earlier check answered first, and when the client's connection failed before the rate limit, AppSec, or ModSec had a verdict, or its body failed before AppSec or ModSec had one (the answer is then `a=error`). A client that left SHALL NOT make the rate limit `failure` or `backoff`. A skip by an action rule SHALL win over a missing connection. A captcha that a cleared gate or a `bypassCaptcha` rule lets through SHALL NOT change the value: whether the request was stopped is read from `a`.
+The member SHALL be missing when an earlier check answered first, and when the client's connection failed before the rate limit, AppSec, or ModSec had a verdict, or its body failed before AppSec or ModSec had one (the answer is then `a=error`). A client that left SHALL NOT make the rate limit `failure` or `backoff`. A skip by an action rule SHALL win over a missing connection, and `unsubscribed` SHALL win over a skip by an action rule. A captcha that a cleared gate or a `bypassCaptcha` rule lets through SHALL NOT change the value: whether the request was stopped is read from `a`.
 
 In `stream` and `alone` mode, a request with no matching decision SHALL be `ok` only when at least one stream load has finished and the stream counts as healthy. Before the first load it SHALL be `failure` with `l-r=stream-not-loaded`, and the request SHALL still continue as "Live stream and alone lookup uses one Store entry" and the failure-action rules say.
 
@@ -1133,14 +1134,18 @@ In `stream` and `alone` mode, a request with no matching decision SHALL be `ok` 
 - **WHEN** an action rule skips a leg of a router that uses the four legs
 - **THEN** that leg is `bypass` while the other legs report their own value
 
+#### Scenario: Legs the router does not use
+- **WHEN** a router that uses only LAPI allows a request
+- **THEN** the header is `a=pass,l=ok,rl=unsubscribed,as=unsubscribed,ms=unsubscribed`
+
 #### Scenario: Trusted client
 - **GIVEN** a `ban` action rule and a CrowdSec ban that both match the client
 - **WHEN** the client address is in `bouncerClientTrustedIPs`
 - **THEN** the request reaches `next` with `a=pass,r=trusted`, and no leg member or `rules`
 
 #### Scenario: Legs with no value
-- **WHEN** a `ban` action rule matches, or the router uses only LAPI, or the client disconnects while its body is read for AppSec on a router that uses the four legs
-- **THEN** the header is `a=ban,r=rules,rules=<name>`, or has no other leg than `l`, or is `a=error,r=client-disconnected,l=ok,rl=ok`, in that order
+- **WHEN** a `ban` action rule matches, or the client disconnects while its body is read for AppSec on a router that uses the four legs
+- **THEN** the header is `a=ban,r=rules,rules=<name>`, or `a=error,r=client-disconnected,l=ok,rl=ok`, in that order
 
 ### Requirement: No response leaves with an unfinished verdict value
 With `bouncerRemediationHeadersLegStates` on and a header name set, every response the router writes, and every request it hands to `next`, SHALL carry one header of that name from the router. The value SHALL start with `a=`, SHALL hold each key at most once, and SHALL NOT be a list of leg members alone. This SHALL hold for every status and method, HEAD included.
@@ -1180,7 +1185,7 @@ With `bouncerRemediationHeadersLegStates` on and a header name set, every respon
 
 #### Scenario: Widget asset of the captcha page
 - **WHEN** the setting is on, the client has a captcha decision, and it requests a same-origin widget asset
-- **THEN** the request reaches `next` with `a=pass`, `l=blocked` and, when the router uses the rate limit, `rl=bypass`
+- **THEN** the request reaches `next` with `a=pass`, `l=blocked` and, when the router uses the rate limit, `rl=bypass` (`rl=unsubscribed` when it does not)
 
 #### Scenario: Captcha page, solved redirect, and downgrade
 - **WHEN** the setting is on, the router uses only LAPI, and the client has a captcha decision with origin `cscli`
@@ -1199,11 +1204,11 @@ With `bouncerRemediationHeadersLegStates` on and a header name set, every respon
 
 #### Scenario: AppSec relay with the same header name
 - **WHEN** the setting is on, the router uses LAPI and AppSec, and AppSec returns `challenge` with a page and `user_headers` that carry the configured header name in any casing
-- **THEN** the response has one header of that name, `a=captcha,r=challenge,l=ok,as=blocked`
+- **THEN** the response has one header of that name, `a=captcha,r=challenge,l=ok,rl=unsubscribed,as=blocked`
 
 #### Scenario: AppSec action with no usable character
 - **WHEN** the setting is on, the router uses only AppSec, and AppSec returns a page with an action made only of non-ASCII characters
-- **THEN** the header is `a=unknown,r=appsec,as=blocked`
+- **THEN** the header is `a=unknown,r=appsec,l=unsubscribed,rl=unsubscribed,as=blocked`
 - **AND** with the setting off the router sets no header for that answer
 
 #### Scenario: Sidecar sends the same header name

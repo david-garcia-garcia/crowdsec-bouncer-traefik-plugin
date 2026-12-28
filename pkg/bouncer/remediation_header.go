@@ -66,11 +66,12 @@ const (
 	headerKeyCauseSuffix = "-r"
 
 	// State of one leg for a request (bouncerRemediationHeadersLegStates). The member key is legBinding.headerKey.
-	legStateOK      = "ok"      // gave a verdict: allow
-	legStateBlocked = "blocked" // gave a verdict: block or challenge, whatever the router then did
-	legStateFailure = "failure" // was needed and gave no verdict, whatever the failure action
-	legStateBackoff = "backoff" // skipped by its backoff gate
-	legStateBypass  = "bypass"  // skipped on purpose: action rule, or the captcha page's own request
+	legStateOK           = "ok"           // gave a verdict: allow
+	legStateBlocked      = "blocked"      // gave a verdict: block or challenge, whatever the router then did
+	legStateFailure      = "failure"      // was needed and gave no verdict, whatever the failure action
+	legStateBackoff      = "backoff"      // skipped by its backoff gate
+	legStateBypass       = "bypass"       // skipped on purpose: action rule, or the captcha page's own request
+	legStateUnsubscribed = "unsubscribed" // this router does not use the leg
 
 )
 
@@ -148,10 +149,9 @@ func (s *legStates) setRules(names string) {
 	s.parts = append(s.parts, ","+headerKeyRules+"=", item)
 }
 
-// set records the state of one leg. It ignores a leg this router does not use. A leg sets its state once
-// per request, before it applies any action.
+// set records the state of one leg. A leg sets its state once per request, before it applies any action.
 func (s *legStates) set(leg *legBinding, state string) {
-	if s == nil || !leg.subscribed {
+	if s == nil {
 		return
 	}
 	s.parts = append(s.parts, ",", leg.headerKey, "=", state)
@@ -159,7 +159,7 @@ func (s *legStates) set(leg *legBinding, state string) {
 
 // setFailure records legStateFailure for one leg and its cause, a failurecause name: <key>=failure,<key>-r=<cause>.
 func (s *legStates) setFailure(leg *legBinding, cause string) {
-	if s == nil || !leg.subscribed {
+	if s == nil {
 		return
 	}
 	s.set(leg, legStateFailure)

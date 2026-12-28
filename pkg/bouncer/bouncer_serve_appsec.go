@@ -43,13 +43,10 @@ func (b *Bouncer) serveAppSec(rw http.ResponseWriter, req clientrequest.Request,
 
 // answerAppSec runs the captcha rule or AppSec for this request. True means the response was written.
 func (b *Bouncer) answerAppSec(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
-	if match.SkipAppsec {
-		states.set(&b.appsecLeg, legStateBypass)
-	}
 	if match.CaptchaName != "" {
 		return b.applyCaptchaRuleServeHTTP(rw, req, states, match)
 	}
-	if match.SkipAppsec || !b.appsecLeg.subscribed {
+	if b.appsecLeg.skips(states, match.SkipAppsec) {
 		return false
 	}
 	if b.applyAppsecServeHTTP(rw, req, states, match) {

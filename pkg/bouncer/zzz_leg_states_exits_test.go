@@ -59,11 +59,14 @@ func TestLegStates_everyExit(t *testing.T) {
 		{name: "challenge page", captcha: true, legs: onlyLapi, prepare: lapiCaptcha, wantStatus: http.StatusOK, wantOn: "a=captcha,r=lapi,o=cscli,l=blocked", wantOff: "a=captcha,r=lapi,o=cscli"},
 		{name: "first solve", captcha: true, legs: onlyLapi, prepare: lapiCaptcha, request: captchaFormRequest(false), wantStatus: http.StatusFound, wantOn: "a=captcha,r=solved,l=blocked", wantOff: "a=captcha,r=solved"},
 		{name: "second-tab POST", captcha: true, legs: onlyLapi, prepare: lapiCaptcha, request: captchaFormRequest(true), wantStatus: http.StatusFound, wantOn: "a=captcha,r=solved,l=blocked", wantOff: "a=captcha,r=solved"},
-		{name: "widget asset", captcha: true, legs: Subscriptions{LAPI: true, RateLimit: true}, prepare: lapiCaptcha, request: targetRequest(http.MethodGet, testCaptchaWidgetAsset), wantOn: "a=pass,l=blocked,rl=bypass"},
+		{name: "widget asset", captcha: true, legs: Subscriptions{LAPI: true, RateLimit: true}, prepare: lapiCaptcha, request: targetRequest(http.MethodGet, testCaptchaWidgetAsset), wantOn: "a=pass,l=blocked,rl=bypass,as=unsubscribed,ms=unsubscribed"},
 		{name: "cleared gate", captcha: true, prepare: lapiCaptcha, request: clearedGateRequest, wantOn: "a=pass,l=blocked,rl=ok,as=ok,ms=ok"},
 		{name: "bypassCaptcha", captcha: true, rules: matchAllRule("api", httprule.ActionBypassCaptcha), prepare: lapiCaptcha, wantOn: "a=pass,rules=api,l=blocked,rl=ok,as=ok,ms=ok"},
 		{name: "captcha rule, unsolved", captcha: true, rules: matchAllRule("gate", httprule.ActionCaptcha), wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate" + threeLegsOK, wantOff: "a=captcha,r=rules"},
 		{name: "captcha rule, solved", captcha: true, rules: matchAllRule("gate", httprule.ActionCaptcha), request: clearedGateRequest, wantOn: "a=pass,rules=gate" + allLegsOK},
+		{name: "captcha rule on a router without AppSec", captcha: true, legs: onlyLapi, rules: matchAllRule("gate", httprule.ActionCaptcha), wantStatus: http.StatusOK, wantOn: "a=captcha,r=rules,rules=gate,l=ok,rl=unsubscribed,as=unsubscribed", wantOff: "a=captcha,r=rules"},
+		// A rule that skips legs the router does not use.
+		{name: "bypass rule on unused legs", legs: onlyLapi, rules: matchAllRule("no-waf", httprule.ActionBypassRateLimit, httprule.ActionBypassAppsec, httprule.ActionBypassModsec), wantOn: "a=pass,rules=no-waf,l=ok,rl=unsubscribed,as=unsubscribed,ms=unsubscribed"},
 		// The rate limit.
 		{name: "rate-limit answer", change: func(cfg *configuration.Config) {
 			cfg.RateLimitBuckets = []ratelimit.BucketRule{perIPTestBucket("login", 1)}
@@ -79,9 +82,9 @@ func TestLegStates_everyExit(t *testing.T) {
 		{name: "AppSec relay by GET", prepare: appsecVerdict(forbidden, challengePage+`}`), wantStatus: http.StatusOK, wantOn: "a=captcha,r=challenge,l=ok,rl=ok,as=blocked", wantOff: "a=captcha,r=challenge"},
 		{name: "AppSec relay by HEAD", prepare: appsecVerdict(forbidden, challengePage+`}`), request: targetRequest(http.MethodHead, "/"), wantStatus: http.StatusOK, wantOn: "a=captcha,r=challenge,l=ok,rl=ok,as=blocked", wantOff: "a=captcha,r=challenge"},
 		{name: "AppSec relay of an unknown action", prepare: appsecVerdict(forbidden, `{"action":"tar pit","http_status":403,"user_body_content":"page"}`), wantStatus: forbidden, wantOn: `a="tar pit",r=appsec,l=ok,rl=ok,as=blocked`, wantOff: `a="tar pit",r=appsec`},
-		{name: "AppSec relay of an action with no usable character", legs: Subscriptions{AppSec: true}, prepare: appsecVerdict(forbidden, `{"action":"\u00e9","http_status":403,"user_body_content":"page"}`), wantStatus: forbidden, wantOn: "a=unknown,r=appsec,as=blocked"},
-		{name: "AppSec relay with the same header, canonical", legs: Subscriptions{LAPI: true, AppSec: true}, prepare: appsecVerdict(forbidden, challengePage+`,"user_headers":{"X-Remediation":["theirs","twice"]}}`), wantStatus: http.StatusOK, wantOn: "a=captcha,r=challenge,l=ok,as=blocked", wantOff: "a=captcha,r=challenge"},
-		{name: "AppSec relay with the same header, lower case", legs: Subscriptions{LAPI: true, AppSec: true}, prepare: appsecVerdict(forbidden, challengePage+`,"user_headers":{"x-remediation":["theirs"]}}`), wantStatus: http.StatusOK, wantOn: "a=captcha,r=challenge,l=ok,as=blocked", wantOff: "a=captcha,r=challenge"},
+		{name: "AppSec relay of an action with no usable character", legs: Subscriptions{AppSec: true}, prepare: appsecVerdict(forbidden, `{"action":"\u00e9","http_status":403,"user_body_content":"page"}`), wantStatus: forbidden, wantOn: "a=unknown,r=appsec,l=unsubscribed,rl=unsubscribed,as=blocked"},
+		{name: "AppSec relay with the same header, canonical", legs: Subscriptions{LAPI: true, AppSec: true}, prepare: appsecVerdict(forbidden, challengePage+`,"user_headers":{"X-Remediation":["theirs","twice"]}}`), wantStatus: http.StatusOK, wantOn: "a=captcha,r=challenge,l=ok,rl=unsubscribed,as=blocked", wantOff: "a=captcha,r=challenge"},
+		{name: "AppSec relay with the same header, lower case", legs: Subscriptions{LAPI: true, AppSec: true}, prepare: appsecVerdict(forbidden, challengePage+`,"user_headers":{"x-remediation":["theirs"]}}`), wantStatus: http.StatusOK, wantOn: "a=captcha,r=challenge,l=ok,rl=unsubscribed,as=blocked", wantOff: "a=captcha,r=challenge"},
 		{name: "404 unanswered challenge path", request: targetRequest(http.MethodGet, crowdsecChallengeCallbackPrefix+"script.js"), wantStatus: http.StatusNotFound, wantOn: "a=error,r=challenge-unanswered" + threeLegsOK},
 		{name: "404 unanswered challenge path, AppSec down", prepare: bindUnreachableAppsec, request: targetRequest(http.MethodPost, crowdsecChallengeCallbackPrefix+"submit"), wantStatus: http.StatusNotFound, wantOn: "a=error,r=challenge-unanswered,l=ok,rl=ok,as=failure,as-r=unreachable"},
 		// ModSec.
@@ -105,7 +108,7 @@ func TestLegStates_everyExit(t *testing.T) {
 			legStatesCase{name: "ModSec: " + bodyError.name, legs: Subscriptions{LAPI: true, RateLimit: true, ModSec: true}, prepare: func(t *testing.T, fixture *legStatesFixture) {
 				t.Helper()
 				bindTestModSec(fixture.b, oneSecondReadTimeoutModsec(t, new(atomic.Int32)))
-			}, request: bodyError.request, wantStatus: bodyError.wantStatus, wantOn: bodyError.wantValue + twoLegsOK, wantOff: bodyError.wantValue})
+			}, request: bodyError.request, wantStatus: bodyError.wantStatus, wantOn: bodyError.wantValue + twoLegsOK + ",as=unsubscribed", wantOff: bodyError.wantValue})
 	}
 	for _, testCase := range cases {
 		runLegStatesCase(t, testCase)
@@ -162,7 +165,7 @@ func TestLegStates_twoChainedBouncers(t *testing.T) {
 	outer.b.next = inner.b
 	rw := httptest.NewRecorder()
 	outer.b.ServeHTTP(rw, legStatesRequest(http.MethodGet, "/"))
-	assertFinishedVerdict(t, rw.Result().Header, "a=pass,ms=ok")
+	assertFinishedVerdict(t, rw.Result().Header, "a=pass,l=unsubscribed,rl=unsubscribed,as=unsubscribed,ms=ok")
 }
 
 // TestLegStates_requestsDoNotShareStates proves the states of one request never reach the next one.
@@ -227,7 +230,6 @@ func TestLegStates_writerFunctions(t *testing.T) {
 	}
 	states.set(&b.lapiLeg, legStateOK)
 	states.set(&b.rateLimitLeg, legStateBlocked)
-	states.set(&b.captchaLeg, legStateOK) // not subscribed: no member
 	const members = ",l=ok,rl=blocked"
 	for _, testCase := range []struct {
 		name  string
