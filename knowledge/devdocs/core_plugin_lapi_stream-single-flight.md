@@ -19,6 +19,7 @@ _Avoid_: ticker loop, `select` loop, stop channel
 - Put the in-flight CAS at the top of `handleStreamTicker`. Release on every path, including panic.
 - Do not add a second `go` around the poll `work()`, and do not start the first stream poll beside the timer: `startRetryPollTimer` runs it at once on the `time.AfterFunc` goroutine, so its result sets the next wait. `handleStreamTicker` returns whether the poll succeeded.
 - Publish `isCrowdsecStreamStartup`, `isCrowdsecStreamHealthy`, and `updateFailure` with `atomic.LoadInt64` / `StoreInt64` (and `AddInt64` for the failure count). Mirror `streamFetches`.
+- Ask `Client.StreamLoaded()` whether a poll of this store has finished successfully. `StreamHealthy()` does not say it: a new Client starts healthy, before its first poll. `StreamLoaded` stays true after a later failed poll, so it says nothing about the age of the list.
 - Do not hold `Client.mu` across `crowdsecQuery`. That mutex is lifecycle plus the live header-scope registry.
 - Do not use `atomic.Pointer[T]`, `atomic.Bool`, or `atomic.Int64` as a struct field (Yaegi v0.16.1).
 - Do not add a `select` anywhere in `pkg/lapi` non-test code (`Test_lapiHasNoSelectStatement`). Start and stop the stream loop with `startPollTimer` / `pollTimer.stop`. Yaegi `interp._select` can also lose a timer wake (`std_go_reclaim.md`).

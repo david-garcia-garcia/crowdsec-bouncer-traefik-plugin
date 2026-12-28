@@ -15,24 +15,30 @@ import (
 // True means the response was written. False means allow, a captcha or challenge verdict
 // that a matched captcha action rule answers instead, or a captcha verdict on a request
 // a bypassCaptcha rule matched, and the caller may continue.
-func (b *Bouncer) answerAppsecVerdict(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch, decision *appsec.Response) bool {
+func (b *Bouncer) answerAppsecVerdict(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, decision *appsec.Response) bool {
 	if decision == nil || decision.Action == "" || decision.Action == appsec.ActionAllow {
+		if decision != nil && decision.FailureCause != "" {
+			states.setFailure(&b.appsecLeg, decision.FailureCause)
+			return false
+		}
+		states.set(&b.appsecLeg, legStateOK)
 		return false
 	}
+	states.set(&b.appsecLeg, legStateBlock)
 	switch decision.Action {
 	case appsec.ActionBan:
 		b.warnCaptchaSuperseded(req, match)
-		b.handleBanStatusServeHTTP(rw, req, configuration.ReasonAPPSEC, headerReasonAppsec, originAppsec, b.appsecBanStatusCode(decision))
+		b.handleBanStatusServeHTTP(rw, req, states, configuration.ReasonAPPSEC, headerReasonAppsec, originAppsec, b.appsecBanStatusCode(decision))
 		return true
 	case appsec.ActionCaptcha:
 		// CrowdSec sends captcha without a page: the bouncer renders its own captcha.
 		if match.CaptchaName != "" {
 			return false
 		}
-		return b.serveAppsecCaptchaGate(rw, req, match)
+		return b.serveAppsecCaptchaGate(rw, req, states, match)
 	case appsec.ActionChallenge:
 		if decision.UserBodyContent == "" {
-			b.banAppsecVerdict(rw, req, match, headerReasonAppsecChallengeEmpty)
+			b.banAppsecVerdict(rw, req, states, match, headerReasonAppsecChallengeEmpty)
 			return true
 		}
 		if match.CaptchaName != "" {
@@ -41,19 +47,19 @@ func (b *Bouncer) answerAppsecVerdict(rw http.ResponseWriter, req clientrequest.
 	default:
 		// An action this bouncer cannot render, with no page to relay, must not become an empty page.
 		if decision.UserBodyContent == "" {
-			b.banAppsecVerdict(rw, req, match, headerReasonAppsecActionEmpty)
+			b.banAppsecVerdict(rw, req, states, match, headerReasonAppsecActionEmpty)
 			return true
 		}
 	}
 	// A challenge, or an unknown action, that carries a page: relay it.
-	b.handleAppsecResponseServeHTTP(rw, req, decision)
+	b.handleAppsecResponseServeHTTP(rw, req, states, decision)
 	return true
 }
 
 // banAppsecVerdict writes a ban an AppSec verdict decided, with bouncerRemediationStatusCode.
 // When a captcha action rule also matched, it warns that the rule lost.
-func (b *Bouncer) banAppsecVerdict(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch, headerReason string) {
-	b.banWarnCaptchaRule(rw, req, match, configuration.ReasonAPPSEC, headerReason, originAppsec)
+func (b *Bouncer) banAppsecVerdict(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, headerReason string) {
+	b.banWarnCaptchaRule(rw, req, states, match, configuration.ReasonAPPSEC, headerReason, originAppsec)
 }
 
 // appsecBanStatusCode is the client status for an AppSec ban.
@@ -68,10 +74,15 @@ func (b *Bouncer) appsecBanStatusCode(decision *appsec.Response) int {
 }
 
 // handleAppsecResponseServeHTTP writes a structured AppSec envelope (challenge HTML, cookies, headers) to the client.
-func (b *Bouncer) handleAppsecResponseServeHTTP(rw http.ResponseWriter, req clientrequest.Request, decision *appsec.Response) {
+func (b *Bouncer) handleAppsecResponseServeHTTP(rw http.ResponseWriter, req clientrequest.Request, states *legStates, decision *appsec.Response) {
 	// Challenge scripts and submit are the same solve as the page; do not count them as extra drops.
 	if !isCrowdsecChallengeCallbackPath(req.URL.Path) {
 		b.recordDropped(req, originAppsec, "")
+	}
+
+	remediationValue := ""
+	if b.remediationCustomHeader != "" {
+		remediationValue = appsecRelayHeaderValue(states, decision.Action)
 	}
 
 	// A relayed page is not cacheable by default; a Cache-Control in user_headers replaces this
@@ -89,10 +100,8 @@ func (b *Bouncer) handleAppsecResponseServeHTTP(rw http.ResponseWriter, req clie
 	for _, cookie := range decision.UserCookies {
 		rw.Header().Add("Set-Cookie", relayedAppsecCookie(cookie, secure))
 	}
-	if b.remediationCustomHeader != "" {
-		if value := formatAppsecRelayHeader(decision.Action); value != "" {
-			rw.Header().Set(b.remediationCustomHeader, value)
-		}
+	if remediationValue != "" {
+		rw.Header().Set(b.remediationCustomHeader, remediationValue)
 	}
 	if rw.Header().Get("Content-Type") == "" && b.banTemplateContentType != "" {
 		rw.Header().Set("Content-Type", b.banTemplateContentType)

@@ -1,0 +1,47 @@
+{
+  "issueKey": "2026-12-27-failed-open-legs-header",
+  "jobName": "2026-12-27-failed-open-legs-header",
+  "startedAt": "2026-12-27T11:40:39.481Z",
+  "phases": {
+    "prepare": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-27T11:42:51.240Z"
+    },
+    "explore": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-27T11:51:38.486Z"
+    },
+    "propose": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-27T11:58:06.149Z"
+    },
+    "implement": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-27T12:49:05.987Z"
+    },
+    "codereview": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-27T13:36:47.571Z"
+    },
+    "devdocsimpact": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-27T13:39:37.563Z"
+    },
+    "archive": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-27T13:42:12.695Z"
+    },
+    "pullrequest": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-27T14:02:42.665Z"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+issueKey: 2026-12-27-failed-open-legs-header
+jobName: 2026-12-27-failed-open-legs-header
+issueHost: local
+issueRef: none
+prHost: github
+ciHost: github
+repoSlug: crowdsec-bouncer-traefik-plugin
+destBranch: master
+qualify: qualified-with-gaps
+src: c0d02f06588a5372
+localTests: passed
+requirement: requirement.md
+comments: none
+explore: explore.md
+change: report-leg-states-in-verdict-header
+pr: { id: 307, url: https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/307 }

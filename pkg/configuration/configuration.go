@@ -157,6 +157,7 @@ type Config struct {
 	BouncerModsecFailureAction          string                       `json:"bouncerModsecFailureAction,omitempty"`
 	BouncerOriginBasedDecisionRemap     map[string]map[string]string `json:"bouncerOriginBasedDecisionRemap,omitempty"`
 	BouncerRemediationHeadersCustomName string                       `json:"bouncerRemediationHeadersCustomName,omitempty"`
+	BouncerRemediationHeadersLegStates  bool                         `json:"bouncerRemediationHeadersLegStates,omitempty"`
 	BouncerRemediationStatusCode        int                          `json:"bouncerRemediationStatusCode,omitempty"`
 	BouncerTraceHeadersCustomName       string                       `json:"bouncerTraceHeadersCustomName,omitempty"`
 	CaptchaCustomChallengeURL           string                       `json:"captchaCustomChallengeUrl,omitempty"`
@@ -442,6 +443,7 @@ func New() *Config {
 		BouncerModsecFailureAction:          FailureActionPassthrough,
 		BouncerOriginBasedDecisionRemap:     map[string]map[string]string{},
 		BouncerRemediationHeadersCustomName: "",
+		BouncerRemediationHeadersLegStates:  false,
 		BouncerRemediationStatusCode:        http.StatusForbidden,
 		BouncerTraceHeadersCustomName:       "",
 		CaptchaCustomChallengeURL:           "",

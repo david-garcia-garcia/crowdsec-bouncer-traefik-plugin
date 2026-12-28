@@ -36,10 +36,10 @@ func testClientRequest(req *http.Request, remoteIP string) clientrequest.Request
 // continueAfterLAPIForTest is the ServeHTTP tail these tests enter directly: AppSec, then ModSec, then next.
 func continueAfterLAPIForTest(b *Bouncer, rw http.ResponseWriter, req clientrequest.Request) {
 	match := b.foldActionRules(req)
-	if b.serveAppSec(rw, req, match) {
+	if b.serveAppSec(rw, req, nil, match) {
 		return
 	}
-	if b.serveModSec(rw, req, match) {
+	if b.serveModSec(rw, req, nil, match) {
 		return
 	}
 	b.next.ServeHTTP(rw, req.Request)
@@ -166,7 +166,7 @@ func TestHandleBanServeHTTPWithDifferentMethods(t *testing.T) {
 			}
 			rw := httptest.NewRecorder()
 			req := &http.Request{Method: tt.method}
-			b.handleBanServeHTTP(rw, testClientRequest(req, "0.0.0.0"), "TEST", headerReasonLAPI, "")
+			b.handleBanServeHTTP(rw, testClientRequest(req, "0.0.0.0"), nil, "TEST", headerReasonLAPI, "")
 			if rw.Code != http.StatusForbidden {
 				t.Errorf("Expected status code 403, got %d", rw.Code)
 			}
@@ -219,7 +219,7 @@ func TestHandleBanServeHTTPTrustedTraceID(t *testing.T) {
 			if tt.headerValue != "" {
 				req.Header.Set("X-Request-Id", tt.headerValue)
 			}
-			b.handleBanServeHTTP(rw, testClientRequest(req, "0.0.0.0"), "TEST", headerReasonLAPI, "")
+			b.handleBanServeHTTP(rw, testClientRequest(req, "0.0.0.0"), nil, "TEST", headerReasonLAPI, "")
 			body := rw.Body.String()
 			if body != tt.wantBody {
 				t.Errorf("body=%q want %q", body, tt.wantBody)
@@ -249,7 +249,7 @@ func TestHandleBanServeHTTPContentType(t *testing.T) {
 			}
 			rw := httptest.NewRecorder()
 			req := &http.Request{Method: http.MethodGet}
-			b.handleBanServeHTTP(rw, testClientRequest(req, "0.0.0.0"), "TEST", headerReasonLAPI, "")
+			b.handleBanServeHTTP(rw, testClientRequest(req, "0.0.0.0"), nil, "TEST", headerReasonLAPI, "")
 			if got := rw.Header().Get("Content-Type"); got != tt.banTemplateContentType {
 				t.Errorf("Expected Content-Type %q, got %q", tt.banTemplateContentType, got)
 			}
@@ -873,7 +873,7 @@ func TestTwoBouncersDistinctLapiFailureActions(t *testing.T) {
 		t.Fatal("both bouncers must share one Client")
 	}
 	passReq := testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/", nil), "192.0.2.10")
-	if passthrough.applyLapiFailureAction(httptest.NewRecorder(), passReq, httprule.ActionMatch{}, configuration.ReasonTECH, headerReasonStreamUnhealthy, lapi.OriginPluginTechStreamFail) {
+	if passthrough.applyLapiFailureAction(httptest.NewRecorder(), passReq, nil, httprule.ActionMatch{}, configuration.ReasonTECH, headerReasonStreamUnhealthy, lapi.OriginPluginTechStreamFail) {
 		t.Fatal("passthrough must leave the request unfinished")
 	}
 	passthrough.next.ServeHTTP(httptest.NewRecorder(), passReq.Request)
@@ -881,7 +881,7 @@ func TestTwoBouncersDistinctLapiFailureActions(t *testing.T) {
 		t.Fatal("passthrough bouncer must use the pass path")
 	}
 	recorder := httptest.NewRecorder()
-	if !ban.applyLapiFailureAction(recorder, testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/", nil), "192.0.2.10"), httprule.ActionMatch{}, configuration.ReasonLAPI, headerReasonLAPIFailure, lapi.OriginPluginLapiFailure) {
+	if !ban.applyLapiFailureAction(recorder, testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/", nil), "192.0.2.10"), nil, httprule.ActionMatch{}, configuration.ReasonLAPI, headerReasonLAPIFailure, lapi.OriginPluginLapiFailure) {
 		t.Fatal("ban must finish the request")
 	}
 	if recorder.Code != http.StatusForbidden {
@@ -900,7 +900,7 @@ func TestApplyLapiFailureAction(t *testing.T) {
 			lapiFailureAction: configuration.FailureActionPassthrough,
 		}
 		passReq := testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/", nil), "192.0.2.10")
-		if b.applyLapiFailureAction(httptest.NewRecorder(), passReq, httprule.ActionMatch{}, configuration.ReasonTECH, headerReasonStreamUnhealthy, lapi.OriginPluginTechStreamFail) {
+		if b.applyLapiFailureAction(httptest.NewRecorder(), passReq, nil, httprule.ActionMatch{}, configuration.ReasonTECH, headerReasonStreamUnhealthy, lapi.OriginPluginTechStreamFail) {
 			t.Fatal("passthrough must leave the request unfinished")
 		}
 		b.next.ServeHTTP(httptest.NewRecorder(), passReq.Request)
@@ -918,7 +918,7 @@ func TestApplyLapiFailureAction(t *testing.T) {
 			lapiFailureAction:     configuration.FailureActionBan,
 		}
 		recorder := httptest.NewRecorder()
-		if !b.applyLapiFailureAction(recorder, testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/", nil), "192.0.2.10"), httprule.ActionMatch{}, configuration.ReasonLAPI, headerReasonLAPIFailure, lapi.OriginPluginLapiFailure) {
+		if !b.applyLapiFailureAction(recorder, testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/", nil), "192.0.2.10"), nil, httprule.ActionMatch{}, configuration.ReasonLAPI, headerReasonLAPIFailure, lapi.OriginPluginLapiFailure) {
 			t.Fatal("ban must finish the request")
 		}
 		if recorder.Code != http.StatusForbidden {

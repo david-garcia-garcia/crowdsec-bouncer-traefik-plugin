@@ -72,7 +72,7 @@ func testCaptchaRoutingBouncer(t *testing.T, client *captcha.Client) (*Bouncer, 
 
 // continueCaptchaForTest calls next when the captcha kind did not write.
 func continueCaptchaForTest(b *Bouncer, rw http.ResponseWriter, req clientrequest.Request, remediation string) {
-	if b.handleRemediationServeHTTP(rw, req, remediation, "cscli") {
+	if b.handleRemediationServeHTTP(rw, req, nil, remediation, "cscli") {
 		return
 	}
 	b.next.ServeHTTP(rw, req.Request)
@@ -88,7 +88,7 @@ func solveTestGateCookie(t *testing.T, client *captcha.Client) string {
 	req := httptest.NewRequest(http.MethodPost, "http://example.com/protected", strings.NewReader(form.Encode()))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	rw := httptest.NewRecorder()
-	client.ServeHTTP(rw, testClientRequest(req, testCaptchaRemoteIP), "", "")
+	client.ServeHTTP(rw, testClientRequest(req, testCaptchaRemoteIP), "", "", "")
 	if rw.Code != http.StatusFound {
 		body, _ := io.ReadAll(rw.Result().Body)
 		t.Fatalf("solve want 302, got %d %s", rw.Code, body)

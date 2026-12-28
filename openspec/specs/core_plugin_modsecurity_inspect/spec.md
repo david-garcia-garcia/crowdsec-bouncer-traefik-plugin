@@ -74,7 +74,7 @@ Per-router `bouncerModsecFailureAction` SHALL be `passthrough` (default, call `n
 #### Scenario: Default passthrough on sidecar 5xx
 - **WHEN** `bouncerModsecFailureAction` is omitted and the sidecar returns HTTP 500
 - **THEN** the request proceeds to `next`
-- **AND** no remediation header is set
+- **AND** no remediation header is set while `bouncerRemediationHeadersLegStates` is off
 
 #### Scenario: Ban on sidecar 5xx
 - **WHEN** `bouncerModsecFailureAction` is `ban` and the sidecar returns HTTP 500
@@ -142,7 +142,7 @@ When the Client holds a Gate, `Inspect` SHALL `Admit` after the body is read and
 - **WHEN** `bouncerModsecFailureAction` is `ban` and the sidecar fails 5 times in a row
 - **AND** `bouncerModsecBackOffAction` is omitted
 - **THEN** those 5 requests answer `a=ban,r=modsec-failure`
-- **AND** the next request does not call the sidecar and reaches `next` with no remediation header
+- **AND** the next request does not call the sidecar and reaches `next`, with no remediation header while `bouncerRemediationHeadersLegStates` is off
 
 #### Scenario: Body limit still applies after the trip
 - **WHEN** the Gate is skipping
@@ -164,7 +164,7 @@ On `ErrGateSkip` the router SHALL apply its own `bouncerModsecBackOffAction` and
 
 #### Scenario: Failure action does not decide a skip
 - **WHEN** the ModSec Gate denies admission, `bouncerModsecFailureAction` is `ban`, and `bouncerModsecBackOffAction` is `passthrough`
-- **THEN** the request reaches `next` with no remediation header
+- **THEN** the request reaches `next`, with no remediation header while `bouncerRemediationHeadersLegStates` is off
 
 ### Requirement: Copied block defaults to no-store
 `modsecurity.WriteBlock` SHALL set `Cache-Control: no-cache, no-store` on the client response before it copies the sidecar headers. A `Cache-Control` the sidecar sends SHALL replace that value. It MUST NOT add other cache directives (`private`, `max-age`, `must-revalidate`, `Pragma`).
