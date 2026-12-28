@@ -200,20 +200,20 @@ func (s *Store) bindLifecycle(log *slog.Logger, reclaimKey string) {
 	s.log.Info("crowdsec decision store started", "storeKey", s.reclaimKey, "engine", s.engineName, "reason", "started")
 }
 
-// Sleep logs that the last reclaim holder is gone. Does not drain Redis or drop maps.
+// Sleep logs at DEBUG that the last reclaim holder is gone: every Traefik reload does this. Does not drain Redis or drop maps.
 func (s *Store) Sleep() {
 	if s.reclaimKey == "" {
 		return
 	}
-	s.log.Info("crowdsec decision store sleeping", "storeKey", s.reclaimKey, "engine", s.engineName, "reason", "sleeping")
+	s.log.Debug("crowdsec decision store sleeping", "storeKey", s.reclaimKey, "engine", s.engineName, "reason", "sleeping")
 }
 
-// Wake logs that a later Open reused this incarnation during grace. Maps and Redis stay live.
+// Wake logs at DEBUG that a later Open reused this incarnation during grace. Maps and Redis stay live.
 func (s *Store) Wake() {
 	if s.reclaimKey == "" {
 		return
 	}
-	s.log.Info("crowdsec decision store waking", "storeKey", s.reclaimKey, "engine", s.engineName, "reason", "waking")
+	s.log.Debug("crowdsec decision store waking", "storeKey", s.reclaimKey, "engine", s.engineName, "reason", "waking")
 }
 
 // Close logs closed, then drains the Redis pool. Memory drain is a no-op. Reclaim last-holder hook.

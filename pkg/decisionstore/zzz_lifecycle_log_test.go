@@ -11,36 +11,38 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/reclaim"
 )
 
-// TestStoreLifecycleLogs proves create/sleep/wake/close are INFO with storeKey, engine, and reason.
+// TestStoreLifecycleLogs proves started and closed are INFO, sleeping and waking are DEBUG,
+// and each line carries storeKey, engine, and reason.
 func TestStoreLifecycleLogs(t *testing.T) {
 	var buf bytes.Buffer
-	log := slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	log := slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	store := NewMemory(log)
 	store.bindLifecycle(log, "decisionstore:test")
 	store.Sleep()
 	store.Wake()
 	store.Close()
-	logged := buf.String()
-	for _, msg := range []string{
-		"crowdsec decision store started",
-		"crowdsec decision store sleeping",
-		"crowdsec decision store waking",
-		"crowdsec decision store closed",
-	} {
-		if !strings.Contains(logged, msg) {
-			t.Fatalf("missing %q in %s", msg, logged)
-		}
+
+	lines := strings.Split(strings.TrimSpace(buf.String()), "\n")
+	wants := []struct{ level, reason string }{
+		{"INFO", "started"},
+		{"DEBUG", "sleeping"},
+		{"DEBUG", "waking"},
+		{"INFO", "closed"},
 	}
-	for _, field := range []string{
-		`"storeKey":"decisionstore:test"`,
-		`"engine":"memory"`,
-		`"reason":"started"`,
-		`"reason":"sleeping"`,
-		`"reason":"waking"`,
-		`"reason":"closed"`,
-	} {
-		if !strings.Contains(logged, field) {
-			t.Fatalf("missing %q in %s", field, logged)
+	if len(lines) != len(wants) {
+		t.Fatalf("want %d lines, got %d:\n%s", len(wants), len(lines), buf.String())
+	}
+	for i, want := range wants {
+		for _, field := range []string{
+			`"level":"` + want.level + `"`,
+			`"msg":"crowdsec decision store ` + want.reason + `"`,
+			`"storeKey":"decisionstore:test"`,
+			`"engine":"memory"`,
+			`"reason":"` + want.reason + `"`,
+		} {
+			if !strings.Contains(lines[i], field) {
+				t.Fatalf("missing %q in %s", field, lines[i])
+			}
 		}
 	}
 }
