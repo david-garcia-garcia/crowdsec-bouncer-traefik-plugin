@@ -23,7 +23,7 @@ type legBinding struct {
 // it, or an action rule bypasses it.
 func (binding *legBinding) skips(states *legStates, bypassed bool) bool {
 	if !binding.subscribed {
-		states.set(binding, legStateUnsubscribed)
+		states.set(binding, legStateOff)
 		return true
 	}
 	if bypassed {

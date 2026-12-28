@@ -52,7 +52,7 @@ func (leg matrixLeg) String() string {
 func matrixPassing() []matrixLeg {
 	return []matrixLeg{
 		{}, {state: "ok"}, {state: "bypass"},
-		{state: "failure", action: configuration.FailureActionPassthrough},
+		{state: "fail", action: configuration.FailureActionPassthrough},
 		{state: "backoff", action: configuration.FailureActionPassthrough},
 	}
 }
@@ -60,9 +60,9 @@ func matrixPassing() []matrixLeg {
 // matrixAnswering are the conditions in which the leg answers the request.
 func matrixAnswering() []matrixLeg {
 	return []matrixLeg{
-		{state: "blocked"},
-		{state: "failure", action: configuration.FailureActionBan},
-		{state: "failure", action: configuration.FailureActionCaptcha},
+		{state: "block"},
+		{state: "fail", action: configuration.FailureActionBan},
+		{state: "fail", action: configuration.FailureActionCaptcha},
 		{state: "backoff", action: configuration.FailureActionBan},
 		{state: "backoff", action: configuration.FailureActionCaptcha},
 	}
@@ -107,7 +107,7 @@ func newMatrixBackends(t *testing.T) *matrixBackends {
 	banningStore.MarkStreamReady()
 	lapi.SeedLiveSnapshotForTest(banningStore, testCaptchaRemoteIP, decisionscope.BannedValue, "crowdsec", hour)
 	skippedLapi, _ := trippedLiveLAPI(t)
-	backends.lapi = map[string]*lapi.Client{"ok": healthyLapi, "blocked": banningLapi, "backoff": skippedLapi}
+	backends.lapi = map[string]*lapi.Client{"ok": healthyLapi, "block": banningLapi, "backoff": skippedLapi}
 
 	appsecClient := func(status int, body string) *appsec.Client {
 		server := httptest.NewServer(appsecAnswers(status, body))
@@ -130,7 +130,7 @@ func newMatrixBackends(t *testing.T) *matrixBackends {
 	}
 	backends.appsec = map[string]*appsec.Client{
 		"ok":      appsecClient(http.StatusOK, `{"action":"allow"}`),
-		"blocked": appsecClient(http.StatusForbidden, `{"action":"ban","http_status":403}`),
+		"block":   appsecClient(http.StatusForbidden, `{"action":"ban","http_status":403}`),
 		"backoff": appsecClient(http.StatusInternalServerError, ""),
 	}
 	answer := func(status int) http.HandlerFunc {
@@ -138,7 +138,7 @@ func newMatrixBackends(t *testing.T) *matrixBackends {
 	}
 	backends.modsec = map[string]*modsecurity.Client{
 		"ok":      modsecWithSidecar(t, answer(http.StatusOK), 0),
-		"blocked": modsecWithSidecar(t, answer(http.StatusForbidden), 0),
+		"block":   modsecWithSidecar(t, answer(http.StatusForbidden), 0),
 		"backoff": modsecWithSidecar(t, answer(http.StatusServiceUnavailable), hour),
 	}
 	for range admission.TripFailures {
@@ -203,9 +203,9 @@ func (backends *matrixBackends) serve(t *testing.T, mode legStatesMode, legs [4]
 		b.lapiLeg.bound.Store(backends.lapi[legs[0].state])
 	}
 	if used.RateLimit {
-		counter := fixedTestCounter{allowed: legs[1].state != "blocked"}
+		counter := fixedTestCounter{allowed: legs[1].state != "block"}
 		switch legs[1].state {
-		case "failure":
+		case "fail":
 			counter.err = errors.New("redis down")
 		case "backoff":
 			counter.err = ratelimit.ErrGateSkip
@@ -234,11 +234,14 @@ func (backends *matrixBackends) serve(t *testing.T, mode legStatesMode, legs [4]
 	return rw.Code, rw.Header().Values(legStatesHeader)
 }
 
+// matrixReasonSuffix ends the reason of an answer by a failure or backoff action. The reasons keep their long names.
+var matrixReasonSuffix = map[string]string{"fail": "-failure", "backoff": "-backoff"} //nolint:gochecknoglobals // test table
+
 // matrixAnswer is the status and the verdict, without leg states, of a leg that answers under condition leg.
 // It is written from the documentation (docs/how-to/verdict-in-access-logs.md), not from the code.
 func matrixAnswer(position int, leg matrixLeg) (int, string) {
 	name := matrixLegs[position]
-	if leg.state == "blocked" {
+	if leg.state == "block" {
 		return [4]int{http.StatusForbidden, http.StatusTooManyRequests, http.StatusForbidden, http.StatusForbidden}[position],
 			[4]string{"a=ban,r=lapi,o=crowdsec", "a=ban,r=ratelimit,b=login", "a=ban,r=appsec", "a=ban,r=modsec"}[position]
 	}
@@ -246,7 +249,7 @@ func matrixAnswer(position int, leg matrixLeg) (int, string) {
 	if leg.action == configuration.FailureActionCaptcha {
 		status = http.StatusOK
 	}
-	return status, "a=" + leg.action + ",r=" + name + "-" + leg.state
+	return status, "a=" + leg.action + ",r=" + name + matrixReasonSuffix[leg.state]
 }
 
 // matrixMembers is the rest of the value: the rules that skip a leg, whichever leg answers, then the state of
@@ -260,12 +263,12 @@ func matrixMembers(legs [4]matrixLeg, last int) string {
 		}
 		if i <= last {
 			if leg.state == "" {
-				leg.state = "unsubscribed"
+				leg.state = "off"
 			}
 			members.WriteString("," + matrixKeys[i] + "=" + leg.state)
 			// The matrix fails the rate limit with a counter error and the other legs with a missing connection.
-			if leg.state == "failure" {
-				members.WriteString("," + matrixKeys[i] + "-r=" + [4]string{"no-connection", "redis-fail", "no-connection", "no-connection"}[i])
+			if leg.state == "fail" {
+				members.WriteString("," + matrixKeys[i] + "-r=" + [4]string{"no-instance", "redis", "no-instance", "no-instance"}[i])
 			}
 		}
 	}
@@ -307,7 +310,7 @@ func TestLegStates_matrix(t *testing.T) {
 			answered := legs
 			answered[position] = leg
 			for later := position + 1; later < len(legs); later++ {
-				answered[later] = matrixLeg{state: "blocked"}
+				answered[later] = matrixLeg{state: "block"}
 			}
 			cases++
 			status, verdict := matrixAnswer(position, leg)
@@ -330,7 +333,7 @@ func TestLegStates_matrix(t *testing.T) {
 func TestLegStates_captchaActionMatrix(t *testing.T) {
 	backends := newMatrixBackends(t)
 	for position, name := range matrixLegs {
-		for _, state := range []string{"failure", "backoff"} {
+		for _, state := range []string{"fail", "backoff"} {
 			legs := [4]matrixLeg{{state: "ok"}, {state: "ok"}, {state: "ok"}, {state: "ok"}}
 			legs[position] = matrixLeg{state: state, action: configuration.FailureActionCaptcha}
 			reached, all := matrixMembers(legs, position), matrixMembers(legs, len(legs))
@@ -342,7 +345,7 @@ func TestLegStates_captchaActionMatrix(t *testing.T) {
 				wantOn     string
 				wantOff    string
 			}{
-				{"unsolved", matrixRouter{withCaptcha: true}, "", http.StatusOK, "a=captcha,r=" + name + "-" + state + reached, "a=captcha,r=" + name + "-" + state},
+				{"unsolved", matrixRouter{withCaptcha: true}, "", http.StatusOK, "a=captcha,r=" + name + matrixReasonSuffix[state] + reached, "a=captcha,r=" + name + matrixReasonSuffix[state]},
 				{"solved", matrixRouter{withCaptcha: true}, backends.captchaCookie, 0, "a=pass" + all, ""},
 				{"bypassCaptcha rule", matrixRouter{withCaptcha: true, rules: matchAllRule("api", httprule.ActionBypassCaptcha)}, "", 0, "a=pass,rules=api" + all, ""},
 				{"router without a captcha", matrixRouter{}, "", http.StatusForbidden, "a=ban,r=captcha-downgrade" + reached, "a=ban,r=captcha-downgrade"},

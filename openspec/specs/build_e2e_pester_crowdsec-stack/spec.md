@@ -383,7 +383,7 @@ The real-stack Pester suite SHALL run a subscriber that also subscribes to the s
 
 #### Scenario: Cause of a LAPI failure that passes
 - **WHEN** `bouncerRemediationHeadersLegStates` is on, `bouncerLapiFailureAction` is `passthrough`, and the router names an instance nobody shares, its `none` connection points to a closed port, or its key is not registered
-- **THEN** the request reaches the origin with `a=pass,l=failure` and `l-r=no-connection`, `l-r=unreachable`, or `l-r=status-403`, in that order, followed by `rl=unsubscribed,as=unsubscribed,ms=unsubscribed`
+- **THEN** the request reaches the origin with `a=pass,l=fail` and `l-r=no-instance`, `l-r=down`, or `l-r=http-403`, in that order, followed by `rl=off,as=off,ms=off`
 
 ### Requirement: Real stack covers the leg states in the verdict header
 `waf_backoff.Tests.ps1` SHALL cover `bouncerRemediationHeadersLegStates` on one route of `dynamic/waf-backoff.yml` that uses the four legs on its own connections: LAPI on `crowdsec`, the rate limit on `dragonfly`, AppSec through `appsec-flaky`, and ModSec through `waf-flaky`. Every failure and backoff action of the two WAF legs SHALL be the default `passthrough`, with a 10 s cooldown. The routes that leave the setting off SHALL keep their assertions unchanged.
@@ -401,11 +401,11 @@ The real-stack Pester suite SHALL run a subscriber that also subscribes to the s
 
 #### Scenario: AppSec outage
 - **WHEN** `appsec-flaky-test` is stopped
-- **THEN** a clean request reaches the origin with `a=pass,l=ok,rl=ok,as=failure,as-r=unreachable,ms=ok`
-- **AND** a CRS payload is blocked with `a=ban,r=modsec,l=ok,rl=ok,as=failure,as-r=unreachable,ms=blocked`
+- **THEN** a clean request reaches the origin with `a=pass,l=ok,rl=ok,as=fail,as-r=down,ms=ok`
+- **AND** a CRS payload is blocked with `a=ban,r=modsec,l=ok,rl=ok,as=fail,as-r=down,ms=block`
 - **AND** once the gate has tripped, a clean request reaches the origin with `a=pass,l=ok,rl=ok,as=backoff,ms=ok`
 
 #### Scenario: ModSec outage
 - **WHEN** `waf-flaky-test` is stopped
-- **THEN** a clean request reaches the origin with `a=pass,l=ok,rl=ok,as=ok,ms=failure,ms-r=unreachable`
+- **THEN** a clean request reaches the origin with `a=pass,l=ok,rl=ok,as=ok,ms=fail,ms-r=down`
 - **AND** once the gate has tripped, a clean request reaches the origin with `a=pass,l=ok,rl=ok,as=ok,ms=backoff`

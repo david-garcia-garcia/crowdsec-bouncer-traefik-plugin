@@ -4,7 +4,7 @@
 #   own bouncer key, a 10 s cooldown, a 2 s LAPI timeout, and the default actions
 #   (bouncerLapiFailureAction ban, bouncerLapiBackOffAction ban). lapi_backoff.Tests.ps1 stops
 #   and starts lapi-flaky-test. Metrics reporting is off so only lookups reach LAPI.
-# lapi-no-connection, lapi-unreachable, lapi-wrong-key: LAPI failures that pass, with the cause in the verdict header.
+# lapi-no-instance, lapi-down, lapi-wrong-key: LAPI failures that pass, with the cause in the verdict header.
 #   The first names an instance nobody shares. The others are none connections: to a closed port, and with a key LAPI rejects.
 http:
   routers:
@@ -13,15 +13,15 @@ http:
       entryPoints: [web]
       middlewares: [bouncer-lapi-cycle]
       service: whoami@docker
-    lapi-no-connection:
-      rule: PathPrefix(`/lapi-no-connection`)
+    lapi-no-instance:
+      rule: PathPrefix(`/lapi-no-instance`)
       entryPoints: [web]
-      middlewares: [bouncer-lapi-no-connection]
+      middlewares: [bouncer-lapi-no-instance]
       service: whoami@docker
-    lapi-unreachable:
-      rule: PathPrefix(`/lapi-unreachable`)
+    lapi-down:
+      rule: PathPrefix(`/lapi-down`)
       entryPoints: [web]
-      middlewares: [bouncer-lapi-unreachable]
+      middlewares: [bouncer-lapi-down]
       service: whoami@docker
     lapi-wrong-key:
       rule: PathPrefix(`/lapi-wrong-key`)
@@ -29,7 +29,7 @@ http:
       middlewares: [bouncer-lapi-wrong-key]
       service: whoami@docker
   middlewares:
-    bouncer-lapi-no-connection:
+    bouncer-lapi-no-instance:
       plugin:
         bouncer:
           bouncerEnabled: "true"
@@ -43,7 +43,7 @@ http:
           logFormat: json
           logLevel: DEBUG
           reclaimGraceSeconds: "2"
-    bouncer-lapi-unreachable:
+    bouncer-lapi-down:
       plugin:
         bouncer:
           bouncerEnabled: "true"

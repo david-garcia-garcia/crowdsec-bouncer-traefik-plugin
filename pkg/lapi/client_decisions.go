@@ -229,9 +229,9 @@ func FailureCause(err error) string {
 		return failurecause.Status(status.code)
 	}
 	if errors.Is(err, errBadResponse) {
-		return failurecause.BadResponse
+		return failurecause.BadReply
 	}
-	return failurecause.Unreachable
+	return failurecause.Down
 }
 
 // liveResult is one live/none LAPI query: kind, metrics origin, raw scenario, and decision TTL.

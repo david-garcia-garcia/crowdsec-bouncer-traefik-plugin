@@ -997,17 +997,17 @@ When `bouncerTraceHeadersCustomName` is set, the bouncer SHALL derive one trace 
 #### Scenario: AppSec backing off, ModSec down, both passthrough
 - **GIVEN** a router that uses the four legs, with a header name and `bouncerRemediationHeadersLegStates` on
 - **WHEN** the AppSec gate is backing off, the ModSec sidecar is unreachable, and both answers are `passthrough`
-- **THEN** the header is `a=pass,l=ok,rl=ok,as=backoff,ms=failure,ms-r=unreachable`
+- **THEN** the header is `a=pass,l=ok,rl=ok,as=backoff,ms=fail,ms-r=down`
 
 #### Scenario: AppSec down (passthrough), ModSec blocks
 - **GIVEN** a router that uses the four legs, with a header name and `bouncerRemediationHeadersLegStates` on
 - **WHEN** AppSec is unreachable with failure action `passthrough` and the sidecar answers HTTP 403
-- **THEN** the header is `a=ban,r=modsec,l=ok,rl=ok,as=failure,as-r=unreachable,ms=blocked`
+- **THEN** the header is `a=ban,r=modsec,l=ok,rl=ok,as=fail,as-r=down,ms=block`
 
 #### Scenario: ModSec down, failure action ban
 - **GIVEN** a router that uses the four legs, with a header name and `bouncerRemediationHeadersLegStates` on
 - **WHEN** the sidecar is unreachable and `bouncerModsecFailureAction` is `ban`
-- **THEN** the header is `a=ban,r=modsec-failure,l=ok,rl=ok,as=ok,ms=failure,ms-r=unreachable`
+- **THEN** the header is `a=ban,r=modsec-failure,l=ok,rl=ok,as=ok,ms=fail,ms-r=down`
 
 #### Scenario: Rule skips AppSec
 - **GIVEN** a router that uses the four legs, with a header name and `bouncerRemediationHeadersLegStates` on
@@ -1026,11 +1026,11 @@ When `bouncerTraceHeadersCustomName` is set, the bouncer SHALL derive one trace 
 #### Scenario: LAPI bans
 - **GIVEN** a router that uses the four legs, with a header name and `bouncerRemediationHeadersLegStates` on
 - **WHEN** the client has a CrowdSec ban with origin `CAPI`
-- **THEN** the header is `a=ban,r=lapi,o=CAPI,l=blocked`
+- **THEN** the header is `a=ban,r=lapi,o=CAPI,l=block`
 
 #### Scenario: Leg members follow the bucket name
 - **WHEN** the setting is on, the router uses LAPI and the rate limit, and bucket `login` with `action: ratelimit` is over its limit
-- **THEN** the header is `a=ban,r=ratelimit,b=login,l=ok,rl=blocked`
+- **THEN** the header is `a=ban,r=ratelimit,b=login,l=ok,rl=block`
 
 #### Scenario: Setting off changes nothing
 - **WHEN** `bouncerRemediationHeadersCustomName` is set and `bouncerRemediationHeadersLegStates` is omitted
@@ -1053,27 +1053,27 @@ With `bouncerRemediationHeadersLegStates` on, each leg SHALL report exactly one 
 | Value | The leg |
 | ----- | ------- |
 | `ok` | gave a verdict, and it was to allow |
-| `blocked` | gave a verdict, and it was to block or challenge |
-| `failure` | was needed and gave no verdict |
+| `block` | gave a verdict, and it was to block or challenge |
+| `fail` | was needed and gave no verdict |
 | `backoff` | was skipped by its backoff gate |
 | `bypass` | was skipped on purpose: an action rule or, for the rate limit, a request of the captcha page itself |
-| `unsubscribed` | is not used by this router |
+| `off` | is not used by this router |
 
-The member keys SHALL be `l` (LAPI), `rl` (rate limit), `as` (AppSec), and `ms` (ModSec). A `failure` SHALL be followed by its cause in the member `<key>-r`, whatever the failure action, and no other value SHALL carry that member:
+The member keys SHALL be `l` (LAPI), `rl` (rate limit), `as` (AppSec), and `ms` (ModSec). A `fail` SHALL be followed by its cause in the member `<key>-r`, whatever the failure action, and no other value SHALL carry that member:
 
 | Cause | Meaning | Legs |
 | ----- | ------- | ---- |
-| `no-connection` | no Client is published for the instance the router names | all |
-| `unreachable` | the backend did not answer, or not in time | `l`, `as`, `ms` |
-| `status-<code>` | the backend answered with an HTTP status that is no verdict | `l`, `as`, `ms` |
-| `bad-response` | the backend answered, and the answer was cut or could not be read | `l`, `as` |
-| `redis-fail` | the Redis cache read of LAPI, or the rate-limit counter, failed | `l`, `rl` |
-| `stream-unhealthy` | the stream is unhealthy and holds no decision for the client | `l` |
-| `stream-not-loaded` | no stream load has finished and the store holds no decision for the client | `l` |
+| `no-instance` | no Client is published for the instance the router names | all |
+| `down` | the backend did not answer, or not in time | `l`, `as`, `ms` |
+| `http-<code>` | the backend answered with an HTTP status that is no verdict | `l`, `as`, `ms` |
+| `bad-reply` | the backend answered, and the answer was cut or could not be read | `l`, `as` |
+| `redis` | the Redis cache read of LAPI, or the rate-limit counter, failed | `l`, `rl` |
+| `stale` | the stream is unhealthy and holds no decision for the client | `l` |
+| `loading` | no stream load has finished and the store holds no decision for the client | `l` |
 
-The member SHALL be missing when an earlier check answered first, and when the client's connection failed before the rate limit, AppSec, or ModSec had a verdict, or its body failed before AppSec or ModSec had one (the answer is then `a=error`). A client that left SHALL NOT make the rate limit `failure` or `backoff`. A skip by an action rule SHALL win over a missing connection, and `unsubscribed` SHALL win over a skip by an action rule. A captcha that a cleared gate or a `bypassCaptcha` rule lets through SHALL NOT change the value: whether the request was stopped is read from `a`.
+The member SHALL be missing when an earlier check answered first, and when the client's connection failed before the rate limit, AppSec, or ModSec had a verdict, or its body failed before AppSec or ModSec had one (the answer is then `a=error`). A client that left SHALL NOT make the rate limit `fail` or `backoff`. A skip by an action rule SHALL win over a missing connection, and `off` SHALL win over a skip by an action rule. A captcha that a cleared gate or a `bypassCaptcha` rule lets through SHALL NOT change the value: whether the request was stopped is read from `a`.
 
-In `stream` and `alone` mode, a request with no matching decision SHALL be `ok` only when at least one stream load has finished and the stream counts as healthy. Before the first load it SHALL be `failure` with `l-r=stream-not-loaded`, and the request SHALL still continue as "Live stream and alone lookup uses one Store entry" and the failure-action rules say.
+In `stream` and `alone` mode, a request with no matching decision SHALL be `ok` only when at least one stream load has finished and the stream counts as healthy. Before the first load it SHALL be `fail` with `l-r=loading`, and the request SHALL still continue as "Live stream and alone lookup uses one Store entry" and the failure-action rules say.
 
 #### Scenario: LAPI allows
 - **WHEN** the client has no decision in the cache or in a live LAPI answer, or `bouncerOriginBasedDecisionRemap` turns its decision into a pass
@@ -1081,12 +1081,12 @@ In `stream` and `alone` mode, a request with no matching decision SHALL be `ok` 
 
 #### Scenario: LAPI has a decision
 - **WHEN** the client has a ban or captcha decision, also when a solved captcha or a `bypassCaptcha` rule lets the request pass, and also when another query of the same lookup failed
-- **THEN** the header has `l=blocked`
+- **THEN** the header has `l=block`
 - **AND** a captcha decision that was let through reports `a=pass`
 
 #### Scenario: LAPI gives no verdict
 - **WHEN** the LAPI connection is not published, LAPI does not answer the live lookup, LAPI answers it with HTTP 403, LAPI answers it with no JSON, the Redis cache read fails, the stream is unhealthy and holds no decision for the client, or no stream load has finished and the store holds no decision for the client
-- **THEN** the header has `l=failure` followed by `l-r=no-connection`, `l-r=unreachable`, `l-r=status-403`, `l-r=bad-response`, `l-r=redis-fail`, `l-r=stream-unhealthy`, or `l-r=stream-not-loaded`, in that order, whatever the failure action
+- **THEN** the header has `l=fail` followed by `l-r=no-instance`, `l-r=down`, `l-r=http-403`, `l-r=bad-reply`, `l-r=redis`, `l-r=stale`, or `l-r=loading`, in that order, whatever the failure action
 
 #### Scenario: A gate skips the leg
 - **WHEN** the LAPI, rate-limit, AppSec, or ModSec gate is backing off
@@ -1098,11 +1098,11 @@ In `stream` and `alone` mode, a request with no matching decision SHALL be `ok` 
 
 #### Scenario: Rate limit blocks
 - **WHEN** a `ratelimit` or `captcha` bucket is over its limit
-- **THEN** the header has `rl=blocked`
+- **THEN** the header has `rl=block`
 
 #### Scenario: Rate limit gives no verdict
 - **WHEN** the counter returns an error while the client is still connected, or the rate-limit instance the router names has no owner
-- **THEN** the header has `rl=failure` followed by `rl-r=redis-fail` or `rl-r=no-connection`, in that order
+- **THEN** the header has `rl=fail` followed by `rl-r=redis` or `rl-r=no-instance`, in that order
 - **AND** with a missing owner the request still continues and nothing is charged
 
 #### Scenario: Client leaves before the rate limit answers
@@ -1119,16 +1119,16 @@ In `stream` and `alone` mode, a request with no matching decision SHALL be `ok` 
 
 #### Scenario: AppSec blocks
 - **WHEN** AppSec returns the action `ban`, `captcha`, `challenge`, or one the plugin does not know
-- **THEN** the header has `as=blocked`
+- **THEN** the header has `as=block`
 
 #### Scenario: AppSec gives no verdict
 - **WHEN** the AppSec connection is not published, or AppSec is unreachable, answers 401, 500 or an unexpected status, or answers 403 with no readable action
-- **THEN** the header has `as=failure` followed by `as-r=no-connection`, `as-r=unreachable`, `as-r=status-<code>`, or `as-r=bad-response`, in that order, also when the failure action is `passthrough`
+- **THEN** the header has `as=fail` followed by `as-r=no-instance`, `as-r=down`, `as-r=http-<code>`, or `as-r=bad-reply`, in that order, also when the failure action is `passthrough`
 
 #### Scenario: ModSec verdicts
 - **WHEN** the sidecar answers 2xx, answers 3xx or 4xx, or its connection is not published or gives no verdict
-- **THEN** the header has `ms=ok`, `ms=blocked`, or `ms=failure`, in that order
-- **AND** `ms=failure` is followed by `ms-r=no-connection`, `ms-r=unreachable`, or `ms-r=status-<code>`
+- **THEN** the header has `ms=ok`, `ms=block`, or `ms=fail`, in that order
+- **AND** `ms=fail` is followed by `ms-r=no-instance`, `ms-r=down`, or `ms-r=http-<code>`
 
 #### Scenario: Legs skipped on purpose
 - **WHEN** an action rule skips a leg of a router that uses the four legs
@@ -1136,7 +1136,7 @@ In `stream` and `alone` mode, a request with no matching decision SHALL be `ok` 
 
 #### Scenario: Legs the router does not use
 - **WHEN** a router that uses only LAPI allows a request
-- **THEN** the header is `a=pass,l=ok,rl=unsubscribed,as=unsubscribed,ms=unsubscribed`
+- **THEN** the header is `a=pass,l=ok,rl=off,as=off,ms=off`
 
 #### Scenario: Trusted client
 - **GIVEN** a `ban` action rule and a CrowdSec ban that both match the client
@@ -1185,17 +1185,17 @@ With `bouncerRemediationHeadersLegStates` on and a header name set, every respon
 
 #### Scenario: Widget asset of the captcha page
 - **WHEN** the setting is on, the client has a captcha decision, and it requests a same-origin widget asset
-- **THEN** the request reaches `next` with `a=pass`, `l=blocked` and, when the router uses the rate limit, `rl=bypass` (`rl=unsubscribed` when it does not)
+- **THEN** the request reaches `next` with `a=pass`, `l=block` and, when the router uses the rate limit, `rl=bypass` (`rl=off` when it does not)
 
 #### Scenario: Captcha page, solved redirect, and downgrade
 - **WHEN** the setting is on, the router uses only LAPI, and the client has a captcha decision with origin `cscli`
-- **THEN** the challenge page has `a=captcha,r=lapi,o=cscli,l=blocked`
-- **AND** the 302 after a solve, and the 302 of a second-tab form POST, have `a=captcha,r=solved,l=blocked`
-- **AND** a router without a usable captcha answers with `a=ban,r=captcha-downgrade,l=blocked`
+- **THEN** the challenge page has `a=captcha,r=lapi,o=cscli,l=block`
+- **AND** the 302 after a solve, and the 302 of a second-tab form POST, have `a=captcha,r=solved,l=block`
+- **AND** a router without a usable captcha answers with `a=ban,r=captcha-downgrade,l=block`
 
 #### Scenario: Captcha let through
 - **WHEN** the setting is on and a cleared gate or a `bypassCaptcha` rule lets the request continue after a leg asked for a captcha
-- **THEN** the request reaches `next` with `a=pass` and that leg's own value: `blocked`, `failure`, or `backoff`
+- **THEN** the request reaches `next` with `a=pass` and that leg's own value: `block`, `fail`, or `backoff`
 
 #### Scenario: Captcha action rule
 - **WHEN** the setting is on, the router uses the four legs, a `captcha` action rule matches, AppSec allows, and the client has not solved the captcha
@@ -1204,11 +1204,11 @@ With `bouncerRemediationHeadersLegStates` on and a header name set, every respon
 
 #### Scenario: AppSec relay with the same header name
 - **WHEN** the setting is on, the router uses LAPI and AppSec, and AppSec returns `challenge` with a page and `user_headers` that carry the configured header name in any casing
-- **THEN** the response has one header of that name, `a=captcha,r=challenge,l=ok,rl=unsubscribed,as=blocked`
+- **THEN** the response has one header of that name, `a=captcha,r=challenge,l=ok,rl=off,as=block`
 
 #### Scenario: AppSec action with no usable character
 - **WHEN** the setting is on, the router uses only AppSec, and AppSec returns a page with an action made only of non-ASCII characters
-- **THEN** the header is `a=unknown,r=appsec,l=unsubscribed,rl=unsubscribed,as=blocked`
+- **THEN** the header is `a=unknown,r=appsec,l=off,rl=off,as=block`
 - **AND** with the setting off the router sets no header for that answer
 
 #### Scenario: Sidecar sends the same header name

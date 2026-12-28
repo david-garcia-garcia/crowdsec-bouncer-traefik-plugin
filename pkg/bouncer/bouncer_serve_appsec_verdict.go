@@ -24,7 +24,7 @@ func (b *Bouncer) answerAppsecVerdict(rw http.ResponseWriter, req clientrequest.
 		states.set(&b.appsecLeg, legStateOK)
 		return false
 	}
-	states.set(&b.appsecLeg, legStateBlocked)
+	states.set(&b.appsecLeg, legStateBlock)
 	switch decision.Action {
 	case appsec.ActionBan:
 		b.warnCaptchaSuperseded(req, match)

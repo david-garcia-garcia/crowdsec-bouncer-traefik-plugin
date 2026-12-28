@@ -55,7 +55,7 @@ func FailureCause(err error) string {
 	if status, ok := err.(*statusError); ok { //nolint:errorlint // see above
 		return failurecause.Status(status.code)
 	}
-	return failurecause.Unreachable
+	return failurecause.Down
 }
 
 // Inspect copies req to the CRS sidecar and classifies its status. It never writes the client response.

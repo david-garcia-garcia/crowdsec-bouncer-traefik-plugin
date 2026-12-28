@@ -66,5 +66,5 @@ b.next.ServeHTTP(rw, req.Request)
 - Trusted `bouncerClientTrustedIPs` never hit these rules.
 - A bypass rule never skips AppSec on `/crowdsec-internal/challenge/*`, even when written for that prefix.
 - `[bypassCaptcha]` comes before the captcha downgrade: a router with no usable captcha client lets the request through instead of banning it, and does not log `crowdsec bouncer captcha unsubscribed`.
-- `[bypassCaptcha]` logs TRACE `bypassCaptcha` with `ip` and `name` only. A bypassed captcha sets no remediation header (with leg states on, `a=pass` with `<key>=blocked` for the leg that asked for it) and is not counted as dropped.
+- `[bypassCaptcha]` logs TRACE `bypassCaptcha` with `ip` and `name` only. A bypassed captcha sets no remediation header (with leg states on, `a=pass` with `<key>=block` for the leg that asked for it) and is not counted as dropped.
 - A bypass path rule does not skip on `..;`, `\`, `%xx`, `;`, `*`, empty or dot segments. A `bypassCaptcha` path rule still applies there (`core_plugin_httprule.md`). Ban and captcha path rules still only see the decoded path: `/x/..;/admin` does not match `^/admin` (follow-up).

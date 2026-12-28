@@ -66,13 +66,12 @@ const (
 	headerKeyCauseSuffix = "-r"
 
 	// State of one leg for a request (bouncerRemediationHeadersLegStates). The member key is legBinding.headerKey.
-	legStateOK           = "ok"           // gave a verdict: allow
-	legStateBlocked      = "blocked"      // gave a verdict: block or challenge, whatever the router then did
-	legStateFailure      = "failure"      // was needed and gave no verdict, whatever the failure action
-	legStateBackoff      = "backoff"      // skipped by its backoff gate
-	legStateBypass       = "bypass"       // skipped on purpose: action rule, or the captcha page's own request
-	legStateUnsubscribed = "unsubscribed" // this router does not use the leg
-
+	legStateOK      = "ok"      // gave a verdict: allow
+	legStateBlock   = "block"   // gave a verdict: block or challenge, whatever the router then did
+	legStateFail    = "fail"    // was needed and gave no verdict, whatever the failure action
+	legStateBackoff = "backoff" // skipped by its backoff gate
+	legStateBypass  = "bypass"  // skipped on purpose: action rule, or the captcha page's own request
+	legStateOff     = "off"     // this router does not use the leg
 )
 
 // headerValueCaptchaSolved is the formatted value of the redirect after a solve. A constant, so the captcha
@@ -157,12 +156,12 @@ func (s *legStates) set(leg *legBinding, state string) {
 	s.parts = append(s.parts, ",", leg.headerKey, "=", state)
 }
 
-// setFailure records legStateFailure for one leg and its cause, a failurecause name: <key>=failure,<key>-r=<cause>.
+// setFailure records legStateFail for one leg and its cause, a failurecause name: <key>=fail,<key>-r=<cause>.
 func (s *legStates) setFailure(leg *legBinding, cause string) {
 	if s == nil {
 		return
 	}
-	s.set(leg, legStateFailure)
+	s.set(leg, legStateFail)
 	s.parts = append(s.parts, ",", leg.headerKey, headerKeyCauseSuffix, "=", cause)
 }
 

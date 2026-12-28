@@ -47,7 +47,7 @@ func (b *Bouncer) serveRateLimit(rw http.ResponseWriter, req clientrequest.Reque
 	rateLimitClient := b.loadedRateLimit()
 	if rateLimitClient == nil {
 		// No owner behind the instance this route names.
-		states.setFailure(&b.rateLimitLeg, failurecause.NoConnection)
+		states.setFailure(&b.rateLimitLeg, failurecause.NoInstance)
 		return false
 	}
 	// The captcha page's own requests are not charged: widget assets continue, and a challenge-form POST
@@ -94,18 +94,18 @@ func (b *Bouncer) serveRateLimit(rw http.ResponseWriter, req clientrequest.Reque
 	}
 	if verdict.Err != nil {
 		b.log.Debug("serveRateLimit", "ip", req.IPAddrString(), "error", verdict.Err)
-		states.setFailure(&b.rateLimitLeg, failurecause.RedisFail)
+		states.setFailure(&b.rateLimitLeg, failurecause.Redis)
 		return b.applyRateLimitAction(rw, req, states, match, policy.FailureAction, headerReasonRateLimitFailure, captchaClient)
 	}
 	if verdict.RateLimit.Name != "" {
 		logger.Trace(b.log, "serveRateLimit", "ip", req.IPAddrString(), "bucket", verdict.RateLimit.Name)
-		states.set(&b.rateLimitLeg, legStateBlocked)
+		states.set(&b.rateLimitLeg, legStateBlock)
 		b.answerRateLimit(rw, req, states, match, verdict.RateLimit, policy)
 		return true
 	}
 	if verdict.Captcha.Name != "" {
 		logger.Trace(b.log, "serveRateLimit", "ip", req.IPAddrString(), "captchaBucket", verdict.Captcha.Name)
-		states.set(&b.rateLimitLeg, legStateBlocked)
+		states.set(&b.rateLimitLeg, legStateBlock)
 		return b.answerCaptchaBucket(rw, req, states, match, verdict.Captcha, policy, captchaClient)
 	}
 	states.set(&b.rateLimitLeg, legStateOK)

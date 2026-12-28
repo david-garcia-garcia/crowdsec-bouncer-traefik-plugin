@@ -20,10 +20,10 @@ func TestQuery_failureCauseMarksOnlyAFailure(t *testing.T) {
 		closed bool
 		want   string
 	}{
-		{name: "unreachable", status: http.StatusOK, closed: true, want: "unreachable"},
-		{name: "401", status: http.StatusUnauthorized, want: "status-401"},
-		{name: "500", status: http.StatusInternalServerError, want: "status-500"},
-		{name: "unexpected status", status: http.StatusTeapot, want: "status-418"},
+		{name: "unreachable", status: http.StatusOK, closed: true, want: "down"},
+		{name: "401", status: http.StatusUnauthorized, want: "http-401"},
+		{name: "500", status: http.StatusInternalServerError, want: "http-500"},
+		{name: "unexpected status", status: http.StatusTeapot, want: "http-418"},
 		{name: "200", status: http.StatusOK, body: `{"action":"allow"}`},
 		{name: "oversized 200", status: http.StatusOK, body: strings.Repeat("x", appsecResponseBodyLimit+1)},
 		{name: "200 with no action", status: http.StatusOK, body: `{}`},

@@ -22,7 +22,7 @@ func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, s
 	}
 	lapiClient := b.loadedLAPI()
 	if lapiClient == nil {
-		states.setFailure(&b.lapiLeg, failurecause.NoConnection)
+		states.setFailure(&b.lapiLeg, failurecause.NoInstance)
 		return b.applyLapiFailureAction(rw, req, states, match, configuration.ReasonLAPI, headerReasonLAPIFailure, lapi.OriginPluginLapiFailure)
 	}
 	crowdsecMode := lapiClient.Mode()
@@ -37,14 +37,14 @@ func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, s
 			// Only the Redis engine fails a lookup. Any failure (down, timeout, auth, TLS) gets this router's
 			// Redis failure action; passthrough skips the LAPI leg and does not fall through to LiveLookup.
 			b.log.Error("serveLAPI:Get", "ip", req.IPAddrString(), "failureAction", b.lapiRedisFailureAction, "error", lookupErr)
-			states.setFailure(&b.lapiLeg, failurecause.RedisFail)
+			states.setFailure(&b.lapiLeg, failurecause.Redis)
 			return b.applyFailureAction(rw, req, states, match, b.lapiRedisFailureAction, configuration.ReasonTECH, headerReasonCacheFail, lapi.OriginPluginTechCacheFail)
 		}
 		kind, origin = b.appliedLAPIRemediation(match, kind, origin, originID)
 		switch {
 		case decisionscope.IsActiveRemediation(kind):
 			logger.Trace(b.log, "serveLAPI", appendScopesGroup([]any{"ip", req.IPAddrString(), "remediation", kind}, scopes)...)
-			states.set(&b.lapiLeg, legStateBlocked)
+			states.set(&b.lapiLeg, legStateBlock)
 			return b.remediateUnderActionRules(rw, req, states, match, kind, b.resolveDroppedOrigin(origin, originID))
 		case kind == decisionscope.NoBannedValue:
 			states.set(&b.lapiLeg, legStateOK)
@@ -59,7 +59,7 @@ func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, s
 			return false
 		}
 		logger.Trace(b.log, "serveLAPI", "isCrowdsecStreamHealthy", false, "ip", req.IPAddrString())
-		states.setFailure(&b.lapiLeg, failurecause.StreamUnhealthy)
+		states.setFailure(&b.lapiLeg, failurecause.Stale)
 		// Stream/alone never query LAPI per request. Miss is allow or failure action.
 		return b.applyLapiFailureAction(rw, req, states, match, configuration.ReasonTECH, headerReasonStreamUnhealthy, lapi.OriginPluginTechStreamFail)
 	}
@@ -79,7 +79,7 @@ func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, s
 			return false
 		}
 		logger.Trace(b.log, "serveLAPI:LiveLookup", appendScopesGroup([]any{"ip", req.IPAddrString(), "isBanned", kind}, scopes)...)
-		states.set(&b.lapiLeg, legStateBlocked)
+		states.set(&b.lapiLeg, legStateBlock)
 		return b.remediateUnderActionRules(rw, req, states, match, kind, origin)
 	}
 	return true
@@ -92,7 +92,7 @@ func (b *Bouncer) noteStreamMiss(states *legStates, lapiClient *lapi.Client) {
 		return
 	}
 	if !lapiClient.StreamLoaded() {
-		states.setFailure(&b.lapiLeg, failurecause.StreamNotLoaded)
+		states.setFailure(&b.lapiLeg, failurecause.Loading)
 		return
 	}
 	states.set(&b.lapiLeg, legStateOK)

@@ -288,10 +288,10 @@ Describe "WAF admission gates" {
             # Before the trip: a block by ModSec still says that AppSec gave no verdict.
             $crs = Invoke-Cycle -Endpoint "/leg-states/crs$($script:SqlInjection)" -IP $script:IP
             $crs.StatusCode | Should -Be 403
-            Get-ResponseHeader $crs $script:Header | Should -Be "a=ban,r=modsec,l=ok,rl=ok,as=failure,as-r=unreachable,ms=blocked"
+            Get-ResponseHeader $crs $script:Header | Should -Be "a=ban,r=modsec,l=ok,rl=ok,as=fail,as-r=down,ms=block"
 
             Assert-FailureThenBackoff -SpentFailures 1 `
-                -Failure "a=pass,l=ok,rl=ok,as=failure,as-r=unreachable,ms=ok" `
+                -Failure "a=pass,l=ok,rl=ok,as=fail,as-r=down,ms=ok" `
                 -Backoff "a=pass,l=ok,rl=ok,as=backoff,ms=ok"
         }
 
@@ -299,7 +299,7 @@ Describe "WAF admission gates" {
             Stop-Container $script:ModsecContainer
 
             Assert-FailureThenBackoff -SpentFailures 0 `
-                -Failure "a=pass,l=ok,rl=ok,as=ok,ms=failure,ms-r=unreachable" `
+                -Failure "a=pass,l=ok,rl=ok,as=ok,ms=fail,ms-r=down" `
                 -Backoff "a=pass,l=ok,rl=ok,as=ok,ms=backoff"
         }
     }

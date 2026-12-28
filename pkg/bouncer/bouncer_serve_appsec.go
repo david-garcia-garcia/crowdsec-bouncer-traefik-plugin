@@ -63,7 +63,7 @@ func (b *Bouncer) answerAppSec(rw http.ResponseWriter, req clientrequest.Request
 func (b *Bouncer) applyAppsecServeHTTP(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
 	appsecClient := b.loadedAppSec()
 	if appsecClient == nil {
-		states.setFailure(&b.appsecLeg, failurecause.NoConnection)
+		states.setFailure(&b.appsecLeg, failurecause.NoInstance)
 		return b.applyAppsecFailureAction(rw, req, states, match)
 	}
 	decision, err := appsecClient.Query(req, appsec.Policy{FailureAction: b.appsecFailureAction, TransactionID: b.traceID(req)}, http.NewResponseController(rw))
@@ -126,7 +126,7 @@ func (b *Bouncer) answerAppsecQueryError(rw http.ResponseWriter, req clientreque
 // verdict has one; the fallback only keeps an error without it from leaving an empty member.
 func appsecFailureCause(decision *appsec.Response) string {
 	if decision == nil || decision.FailureCause == "" {
-		return failurecause.Unreachable
+		return failurecause.Down
 	}
 	return decision.FailureCause
 }

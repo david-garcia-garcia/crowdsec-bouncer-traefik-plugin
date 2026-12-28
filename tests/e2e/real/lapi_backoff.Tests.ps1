@@ -13,7 +13,7 @@
 # Live mode caches a clean answer for lapiDefaultDecisionSeconds, so every request uses a client
 # address it has not seen. Only this route uses lapi-flaky, and AfterAll always starts it again.
 #
-# /lapi-no-connection, /lapi-unreachable, and /lapi-wrong-key pass on a LAPI failure and read its cause in the verdict
+# /lapi-no-instance, /lapi-down, and /lapi-wrong-key pass on a LAPI failure and read its cause in the verdict
 # header (bouncerRemediationHeadersLegStates).
 
 BeforeAll {
@@ -121,13 +121,13 @@ Describe "LAPI live admission gate" {
 
     Context "Cause of a LAPI failure that passes" -Tag "lapi" {
         It "Should report <Cause> on a request that passes" -ForEach @(
-            @{ Path = "/lapi-no-connection"; Cause = "no-connection" }
-            @{ Path = "/lapi-unreachable"; Cause = "unreachable" }
-            @{ Path = "/lapi-wrong-key"; Cause = "status-403" }
+            @{ Path = "/lapi-no-instance"; Cause = "no-instance" }
+            @{ Path = "/lapi-down"; Cause = "down" }
+            @{ Path = "/lapi-wrong-key"; Cause = "http-403" }
         ) {
             $response = Test-HttpRequest -Endpoint $Path -IP "10.83.200.1" -TraefikUrl $script:TraefikUrl -TimeoutSec 8
             $response.StatusCode | Should -Be 200 -Because "bouncerLapiFailureAction is passthrough"
-            Get-ResponseHeader $response $script:Header | Should -Be "a=pass,l=failure,l-r=$Cause,rl=unsubscribed,as=unsubscribed,ms=unsubscribed"
+            Get-ResponseHeader $response $script:Header | Should -Be "a=pass,l=fail,l-r=$Cause,rl=off,as=off,ms=off"
         }
     }
 }

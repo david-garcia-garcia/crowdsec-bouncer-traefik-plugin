@@ -151,7 +151,7 @@ func (c *Client) Query(req clientrequest.Request, pol Policy, ctrl *http.Respons
 		return nil, admitErr
 	}
 	if admitErr != nil {
-		return resultForFailureAction(pol.FailureAction, failurecause.Unreachable, "appsecQuery:admission")
+		return resultForFailureAction(pol.FailureAction, failurecause.Down, "appsecQuery:admission")
 	}
 	if !ticket.Admitted {
 		return nil, ErrGateSkip
@@ -161,7 +161,7 @@ func (c *Client) Query(req clientrequest.Request, pol Policy, ctrl *http.Respons
 	if current == nil || current.httpClient == nil {
 		c.log.Error("appsecQuery:unreachable")
 		c.gate.Record(ticket, false)
-		return resultForFailureAction(pol.FailureAction, failurecause.Unreachable, "appsecQuery:unreachable")
+		return resultForFailureAction(pol.FailureAction, failurecause.Down, "appsecQuery:unreachable")
 	}
 	res, err := current.queue.Do(ticket.QueueContext(req.Context()), current.httpClient, appsecReq)
 	if err != nil {
@@ -170,7 +170,7 @@ func (c *Client) Query(req clientrequest.Request, pol Policy, ctrl *http.Respons
 		}
 		c.log.Error("appsecQuery:unreachable", "error", err)
 		c.gate.Record(ticket, false)
-		return resultForFailureAction(pol.FailureAction, failurecause.Unreachable, "appsecQuery:unreachable: "+err.Error())
+		return resultForFailureAction(pol.FailureAction, failurecause.Down, "appsecQuery:unreachable: "+err.Error())
 	}
 	// Drain every live response, including unexpected statuses, so keep-alive can reuse the slot.
 	defer c.drainResponse(res)
@@ -213,15 +213,15 @@ func (c *Client) Query(req clientrequest.Request, pol Policy, ctrl *http.Respons
 		if errors.Is(err, errAppsecReadBody) {
 			c.log.Info("appsecQuery:failure", "error", err)
 			c.gate.Record(ticket, false)
-			return resultForFailureAction(pol.FailureAction, failurecause.BadResponse, err.Error())
+			return resultForFailureAction(pol.FailureAction, failurecause.BadReply, err.Error())
 		}
-		return failedResponse(failurecause.BadResponse), err
+		return failedResponse(failurecause.BadReply), err
 	}
 	c.gate.Record(ticket, true)
 	// Only 200 and 403 reach here. interpretAppsecBody turns a missing action into allow or a ban.
 	decision, err := interpretAppsecBody(res.StatusCode, body, c.log)
 	if err != nil {
-		return failedResponse(failurecause.BadResponse), err
+		return failedResponse(failurecause.BadReply), err
 	}
 	return decision, nil
 }

@@ -88,7 +88,7 @@ bouncerRemediationHeadersLegStates: true
 
 Every response of the router then carries the header, and the value ends with one key per check, in the order they run: `l` (LAPI), `rl` (rate limit), `as` (AppSec), `ms` (ModSec).
 
-The state is `ok`, `blocked`, `failure`, `backoff`, `bypass`, or `unsubscribed` (the router does not use the check). After a `failure`, the key with `-r` tells its cause: `as=failure,as-r=status-401`. [Reference: keys and values](#reference-keys-and-values) explains each one.
+The state is `ok`, `block`, `fail`, `backoff`, `bypass`, or `off` (the router does not use the check). After a `fail`, the key with `-r` tells its cause: `as=fail,as-r=http-401`. [Reference: keys and values](#reference-keys-and-values) explains each one.
 
 When a [`bouncerActionRules`](../configuration.md#bounceractionrules) rule matches, `rules` comes before those keys with its name, whatever the rule does, a bypass included. Several matching rules are joined by `:` in the order of the configuration: `rules=no-appsec:health`. When a `ban` rule matches, `rules` has only that rule, because the others no longer apply. Characters outside printable ASCII are left out of the name, and a name with no other character gives `rules=unknown`.
 
@@ -96,20 +96,20 @@ A client in `bouncerClientTrustedIps` skips the plugin as a whole, action rules 
 
 A key is missing when an earlier check answered first, and when the visitor disconnected, or the request body could not be read, before the check had a verdict (`a=error`).
 
-The state is what happened to the check, not what the plugin did about it. A failure answered with a ban is `failure`. Read `a` to know whether the request was stopped.
+The state is what happened to the check, not what the plugin did about it. A failure answered with a ban is `fail`. Read `a` to know whether the request was stopped.
 
 | Situation | Header |
 | --------- | ------ |
 | Every check allows the request | `a=pass,l=ok,rl=ok,as=ok,ms=ok` |
-| AppSec is backing off and ModSec is down, both with `passthrough` | `a=pass,l=ok,rl=ok,as=backoff,ms=failure,ms-r=unreachable` |
-| AppSec is down with `passthrough`, and ModSec blocks | `a=ban,r=modsec,l=ok,rl=ok,as=failure,as-r=unreachable,ms=blocked` |
-| ModSec is down, and its failure action is `ban` | `a=ban,r=modsec-failure,l=ok,rl=ok,as=ok,ms=failure,ms-r=unreachable` |
-| The router uses only LAPI, and LAPI allows the request | `a=pass,l=ok,rl=unsubscribed,as=unsubscribed,ms=unsubscribed` |
+| AppSec is backing off and ModSec is down, both with `passthrough` | `a=pass,l=ok,rl=ok,as=backoff,ms=fail,ms-r=down` |
+| AppSec is down with `passthrough`, and ModSec blocks | `a=ban,r=modsec,l=ok,rl=ok,as=fail,as-r=down,ms=block` |
+| ModSec is down, and its failure action is `ban` | `a=ban,r=modsec-failure,l=ok,rl=ok,as=ok,ms=fail,ms-r=down` |
+| The router uses only LAPI, and LAPI allows the request | `a=pass,l=ok,rl=off,as=off,ms=off` |
 | The `bypassAppsec` rule `no-appsec` matches | `a=pass,rules=no-appsec,l=ok,rl=ok,as=bypass,ms=ok` |
 | The client is in `bouncerClientTrustedIps` | `a=pass,r=trusted` |
 | The `ban` rule `deny-admin` matches | `a=ban,r=rules,rules=deny-admin` |
-| The rate-limit bucket `login` is over its limit | `a=ban,r=ratelimit,b=login,l=ok,rl=blocked` |
-| CrowdSec bans the address | `a=ban,r=lapi,o=CAPI,l=blocked` |
+| The rate-limit bucket `login` is over its limit | `a=ban,r=ratelimit,b=login,l=ok,rl=block` |
+| CrowdSec bans the address | `a=ban,r=lapi,o=CAPI,l=block` |
 
 These values exist only with the leg states on:
 
@@ -123,16 +123,16 @@ These values exist only with the leg states on:
 | `a=error,r=unfinished` | The plugin stopped before it had an answer, which is a defect in the plugin. The Traefik log has the panic. |
 | `a=unknown,r=appsec` | AppSec returned a page with an action that has no character the header can hold. |
 
-To find the requests that passed while a check was down, look for `a=pass` together with `=failure` or `=backoff`.
+To find the requests that passed while a check was down, look for `a=pass` together with `=fail` or `=backoff`.
 
 Some states need a second look:
 
-- `l-r=status-403` is a LAPI that is up and rejects the key. In `stream` and `alone`, a rejected key shows as `l-r=stream-unhealthy` or `l-r=stream-not-loaded`, because the request does not call LAPI; the Traefik log has the status ([How you notice an outage](../failure-modes.md#how-you-notice-an-outage)).
+- `l-r=http-403` is a LAPI that is up and rejects the key. In `stream` and `alone`, a rejected key shows as `l-r=stale` or `l-r=loading`, because the request does not call LAPI; the Traefik log has the status ([How you notice an outage](../failure-modes.md#how-you-notice-an-outage)).
 - `l=ok` in `stream` and `alone` means that the list in memory has no decision for the address. With `lapiUpdateMaxFailure: -1` the stream never counts as unhealthy, so that list can be old.
 - `rl=ok` with the default buffered sliding window also covers a Redis outage, because each replica then counts on its own. ERROR `crowdsec ratelimit redis unavailable` in the Traefik log reports it.
 - `as=ok` also covers an HTTP 200 without an action the plugin can read. An `appsecHost` that points to another web server can therefore look healthy.
-- `as=failure` does not always mean that AppSec is down: `as-r=status-401` is a wrong key. With `as-r=bad-response`, AppSec answered 403 without an action the plugin can read, which is always a ban, whatever the failure action, or its answer was cut.
-- `blocked` with `a=pass` is a captcha that was let through: the visitor already solved it, or a `bypassCaptcha` rule matched. With the rule, its name is in `rules`.
+- `as=fail` does not always mean that AppSec is down: `as-r=http-401` is a wrong key. With `as-r=bad-reply`, AppSec answered 403 without an action the plugin can read, which is always a ban, whatever the failure action, or its answer was cut.
+- `block` with `a=pass` is a captcha that was let through: the visitor already solved it, or a `bypassCaptcha` rule matched. With the rule, its name is in `rules`.
 - `rl=bypass` without `rules` is a request of the captcha page itself.
 - `rules` with `ok` on the check the rule skips means that the plugin did not apply the skip: the request path can be read in more than one way, or the request belongs to the AppSec challenge.
 - `a=pass,r=appsec` is not a passed request. It is a page AppSec served with a custom action named `pass`.
@@ -165,32 +165,32 @@ The keys and values marked with ★ exist only with [`bouncerRemediationHeadersL
 | `rl`★ | State of the rate limit | When the request got as far as the check | [States](#states) |
 | `as`★ | State of AppSec | When the request got as far as the check | [States](#states) |
 | `ms`★ | State of ModSec | When the request got as far as the check | [States](#states) |
-| `l-r`★, `rl-r`★, `as-r`★, `ms-r`★ | Why that check failed | After `=failure`, always | [Failure causes](#failure-causes) |
+| `l-r`★, `rl-r`★, `as-r`★, `ms-r`★ | Why that check failed | After `=fail`, always | [Failure causes](#failure-causes) |
 
 ### States
 
 | `l`, `rl`, `as`, `ms` | The check |
 | --------------------- | --------- |
 | `ok` | Gave a verdict: allow. |
-| `blocked` | Gave a verdict: block or challenge. |
-| `failure` | Was needed and gave no verdict. |
+| `block` | Gave a verdict: block or challenge. |
+| `fail` | Was needed and gave no verdict. |
 | `backoff` | Was skipped by its backoff gate after repeated failures. |
 | `bypass` | Was skipped on purpose: an action rule or, for the rate limit, a request of the captcha page itself. |
-| `unsubscribed` | Is not in use on this router. |
+| `off` | Is not in use on this router. |
 
 ### Failure causes
 
 | Cause | Meaning | `l-r` | `rl-r` | `as-r` | `ms-r` |
 | ----- | ------- | :---: | :----: | :----: | :----: |
-| `no-connection` | The router names an instance that no loaded middleware shares ([The connection is not there](../failure-modes.md#the-connection-is-not-there)). | Yes | Yes | Yes | Yes |
-| `unreachable` | The backend did not answer, or not in time. | Yes | | Yes | Yes |
-| `status-<code>` | The backend answered with an HTTP status that is no verdict, for example `status-401`. | Yes | | Yes | Yes, 5xx |
-| `bad-response` | The backend answered, and the answer was cut or could not be read. | Yes | | Yes | |
-| `redis-fail` | Redis did not answer: the LAPI cache (`lapiRedisEnabled`) for `l-r`, the counters for `rl-r`. | Yes | Yes | | |
-| `stream-unhealthy` | The list of decisions has none for the address, and its refreshes are failing (`stream` and `alone`). | Yes | | | |
-| `stream-not-loaded` | The first list of decisions is not loaded yet (`stream` and `alone`). The request passes, whatever the failure action. | Yes | | | |
+| `no-instance` | The router names an instance that no loaded middleware shares ([The connection is not there](../failure-modes.md#the-connection-is-not-there)). | Yes | Yes | Yes | Yes |
+| `down` | The backend did not answer, or not in time. | Yes | | Yes | Yes |
+| `http-<code>` | The backend answered with an HTTP status that is no verdict, for example `http-401`. | Yes | | Yes | Yes, 5xx |
+| `bad-reply` | The backend answered, and the answer was cut or could not be read. | Yes | | Yes | |
+| `redis` | Redis did not answer: the LAPI cache (`lapiRedisEnabled`) for `l-r`, the counters for `rl-r`. | Yes | Yes | | |
+| `stale` | The list of decisions has none for the address, and its refreshes are failing (`stream` and `alone`). | Yes | | | |
+| `loading` | The first list of decisions is not loaded yet (`stream` and `alone`). The request passes, whatever the failure action. | Yes | | | |
 
-LAPI gives `unreachable`, `status-<code>` and `bad-response` only in `live` and `none`, where the request itself asks LAPI.
+LAPI gives `down`, `http-<code>` and `bad-reply` only in `live` and `none`, where the request itself asks LAPI.
 
 ### Reasons
 

@@ -27,7 +27,7 @@ func (b *Bouncer) serveModSec(rw http.ResponseWriter, req clientrequest.Request,
 	}
 	client := b.loadedModSec()
 	if client == nil {
-		states.setFailure(&b.modsecLeg, failurecause.NoConnection)
+		states.setFailure(&b.modsecLeg, failurecause.NoInstance)
 		return b.applyModsecFailureAction(rw, req, states, match)
 	}
 	blocked, err := client.Inspect(req, http.NewResponseController(rw))
@@ -36,7 +36,7 @@ func (b *Bouncer) serveModSec(rw http.ResponseWriter, req clientrequest.Request,
 		states.set(&b.modsecLeg, legStateOK)
 		return false
 	case err == nil:
-		states.set(&b.modsecLeg, legStateBlocked)
+		states.set(&b.modsecLeg, legStateBlock)
 		b.recordDropped(req, originModsec, "ban")
 		b.setRemediationHeader(rw, states, headerKindBan, headerReasonModsec, "")
 		modsecurity.WriteBlock(rw, blocked)
