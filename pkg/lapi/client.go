@@ -377,6 +377,12 @@ func (c *Client) StreamHealthy() bool {
 	return atomic.LoadInt64(&c.isCrowdsecStreamHealthy) != 0
 }
 
+// StreamLoaded reports whether at least one stream poll of this connection's store has finished successfully.
+// StreamHealthy alone does not say it: a new client counts as healthy before its first poll.
+func (c *Client) StreamLoaded() bool {
+	return c.decisionStore != nil && c.decisionStore.StreamReady() != 0
+}
+
 // StreamFetches is how many times this connection actually called the stream endpoint.
 func (c *Client) StreamFetches() int64 {
 	return atomic.LoadInt64(&c.streamFetches)

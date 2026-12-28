@@ -98,6 +98,7 @@ if err != nil {
 
 - Challenge always arrives as AppSec listener 403 plus JSON `action: challenge`. Browser status is `http_status` (often 200, sometimes 307).
 - A matched captcha action rule wins over a non-empty AppSec challenge envelope. Empty challenge body still fail-closed bans (`headerReasonAppsecChallengeEmpty`) and WARNs `warnCaptchaSuperseded`.
+- Leg state (`core_plugin_middleware.md`): a passthrough of the failure action comes back from `Query` as an allow, so `Response.FailureCause` tells it from a real allow; read that field for `as=fail`, never the action. With an error, `Query` returns a `Response` with only `FailureCause`, or nil when the client or the gate ended the call. It is not part of the JSON envelope. The state is noted before the verdict is applied.
 - Empty-challenge fail-closed runs in `answerAppsecVerdict` before `handleAppsecResponseServeHTTP` and before `WriteHeader`. Do not commit status first.
 - The relay's `Cache-Control: no-cache, no-store` is a default set before `user_headers`: setting it after the copy would make CrowdSec's cacheable challenge scripts uncacheable.
 - Relay replaces same-name `user_headers` (assign, do not `Add`) and `Add`s each `user_cookies` string as its own `Set-Cookie`, with `; Secure` appended under https when the entry lacks the attribute (`relayedAppsecCookie`).

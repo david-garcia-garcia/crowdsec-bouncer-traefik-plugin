@@ -17,26 +17,26 @@ import (
 // Captcha kind serves a challenge only when this router subscribed and the
 // client is usable (every method, HEAD included). Unsubscribed captcha kind
 // WARNs crowdsec bouncer captcha unsubscribed then handleBanServeHTTP.
-func (b *Bouncer) handleRemediationServeHTTP(rw http.ResponseWriter, req clientrequest.Request, remediation, origin string) bool {
+func (b *Bouncer) handleRemediationServeHTTP(rw http.ResponseWriter, req clientrequest.Request, states *legStates, remediation, origin string) bool {
 	kind := decisionscope.RemediationKind(remediation)
 	logger.Trace(b.log, "handleRemediationServeHTTP", "ip", req.IPAddrString(), "remediation", kind)
 	if kind == decisionscope.CaptchaValue {
-		return b.handleCaptchaKindServeHTTP(rw, req, configuration.ReasonLAPI, headerReasonFromOrigin(origin), origin)
+		return b.handleCaptchaKindServeHTTP(rw, req, states, configuration.ReasonLAPI, headerReasonFromOrigin(origin), origin)
 	}
-	b.handleBanServeHTTP(rw, req, configuration.ReasonLAPI, headerReasonFromOrigin(origin), origin)
+	b.handleBanServeHTTP(rw, req, states, configuration.ReasonLAPI, headerReasonFromOrigin(origin), origin)
 	return true
 }
 
 // handleBanServeHTTP writes the operator ban template for this client with bouncerRemediationStatusCode.
-func (b *Bouncer) handleBanServeHTTP(rw http.ResponseWriter, req clientrequest.Request, reason, headerReason, origin string) {
-	b.handleBanStatusServeHTTP(rw, req, reason, headerReason, origin, b.remediationStatusCode)
+func (b *Bouncer) handleBanServeHTTP(rw http.ResponseWriter, req clientrequest.Request, states *legStates, reason, headerReason, origin string) {
+	b.handleBanStatusServeHTTP(rw, req, states, reason, headerReason, origin, b.remediationStatusCode)
 }
 
 // handleBanStatusServeHTTP writes the operator ban template for this client with statusCode, or 499 when the client left.
-func (b *Bouncer) handleBanStatusServeHTTP(rw http.ResponseWriter, req clientrequest.Request, reason, headerReason, origin string, statusCode int) {
+func (b *Bouncer) handleBanStatusServeHTTP(rw http.ResponseWriter, req clientrequest.Request, states *legStates, reason, headerReason, origin string, statusCode int) {
 	b.recordDropped(req, origin, "ban")
 
-	b.setRemediationHeader(rw, headerKindBan, headerReason, origin)
+	b.setRemediationHeader(rw, states, headerKindBan, headerReason, origin)
 	if answerPageClientGone(rw, req) {
 		return
 	}

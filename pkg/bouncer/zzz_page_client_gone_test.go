@@ -57,10 +57,10 @@ func pageWriters() []pageWriter {
 	return []pageWriter{
 		{"ban", "a=ban,r=lapi", http.StatusForbidden, func(b *Bouncer, rw http.ResponseWriter, req *http.Request, page string) {
 			b.banTemplate = template.Must(template.New("ban").Parse(page))
-			b.handleBanServeHTTP(rw, testClientRequest(req, "192.0.2.1"), "TEST", headerReasonLAPI, "")
+			b.handleBanServeHTTP(rw, testClientRequest(req, "192.0.2.1"), nil, "TEST", headerReasonLAPI, "")
 		}},
 		{"challenge", "a=captcha,r=challenge", http.StatusOK, func(b *Bouncer, rw http.ResponseWriter, req *http.Request, page string) {
-			b.handleAppsecResponseServeHTTP(rw, testClientRequest(req, "192.0.2.1"), &appsec.Response{
+			b.handleAppsecResponseServeHTTP(rw, testClientRequest(req, "192.0.2.1"), nil, &appsec.Response{
 				Action: appsec.ActionChallenge, HTTPStatus: http.StatusOK, UserBodyContent: page, UserCookies: []string{"c=1"},
 			})
 		}},

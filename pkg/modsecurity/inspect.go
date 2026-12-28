@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/failurecause"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/wafhop"
 )
@@ -32,6 +33,30 @@ var (
 	// ErrBodyTooLarge means the body is over modsecBodyLimit. The bouncer answers 413.
 	ErrBodyTooLarge = wafhop.ErrBodyTooLarge
 )
+
+// statusError is ErrUnavailable for a sidecar that answered HTTP 5xx.
+type statusError struct {
+	code int
+}
+
+// Error returns the ErrUnavailable text with the status.
+func (e *statusError) Error() string {
+	return fmt.Sprintf("%s: sidecar status %d", ErrUnavailable.Error(), e.code)
+}
+
+// Unwrap returns ErrUnavailable.
+func (e *statusError) Unwrap() error {
+	return ErrUnavailable
+}
+
+// FailureCause is the failurecause name of an ErrUnavailable that Inspect returned.
+func FailureCause(err error) string {
+	// Inspect returns statusError unwrapped. errors.As panics on an interpreted type under Yaegi v0.16.
+	if status, ok := err.(*statusError); ok { //nolint:errorlint // see above
+		return failurecause.Status(status.code)
+	}
+	return failurecause.Down
+}
 
 // Inspect copies req to the CRS sidecar and classifies its status. It never writes the client response.
 //
@@ -96,7 +121,7 @@ func (c *Client) Inspect(req clientrequest.Request, ctrl *http.ResponseControlle
 		c.closeSidecarBody(resp.Body)
 		c.gate.Record(ticket, false)
 		logger.Debounced(c.log, slog.LevelError, 5*time.Second, MsgUnavailable, "host", sidecarLogHost(c.modsecURL), "reason", "status", "statusCode", resp.StatusCode)
-		return nil, fmt.Errorf("%w: sidecar status %d", ErrUnavailable, resp.StatusCode)
+		return nil, &statusError{code: resp.StatusCode}
 	default:
 		c.closeSidecarBody(resp.Body)
 		c.gate.Record(ticket, true)

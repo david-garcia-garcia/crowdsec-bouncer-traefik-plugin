@@ -175,14 +175,14 @@ func Test_appsecQuery_emptyForbiddenErrors(t *testing.T) {
 	if err == nil {
 		t.Fatal("Query() expected error for empty 403")
 	}
-	if decision != nil {
+	if decision == nil || decision.Action != "" || decision.FailureCause == "" {
 		t.Fatalf("Query() returned decision: %#v", decision)
 	}
 	decision, err = client.Query(buildTestRequest(), Policy{FailureAction: configuration.FailureActionPassthrough}, nil)
 	if err == nil {
 		t.Fatal("passthrough must not allow empty 403")
 	}
-	if decision != nil {
+	if decision == nil || decision.Action != "" || decision.FailureCause == "" {
 		t.Fatalf("passthrough empty 403 returned decision: %#v", decision)
 	}
 }
@@ -454,7 +454,7 @@ func Test_appsecQuery_oversizedForbiddenResponseBlocks(t *testing.T) {
 	if err == nil {
 		t.Fatal("Query() expected error, got nil")
 	}
-	if decision != nil {
+	if decision == nil || decision.Action != "" || decision.FailureCause == "" {
 		t.Fatalf("Query() returned decision: %#v", decision)
 	}
 }

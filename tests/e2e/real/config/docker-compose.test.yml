@@ -761,6 +761,7 @@ services:
       BOUNCER_KEY_LAPI_BACKOFF: "c51a1c7000000000000000000000001f"
       BOUNCER_KEY_DECISION_FILTER_STREAM: "c51a1c70000000000000000000000020"
       BOUNCER_KEY_DECISION_FILTER_LIVE: "c51a1c70000000000000000000000021"
+      BOUNCER_KEY_LEG_STATES: "c51a1c70000000000000000000000022"
       # Disable aggressive collections that cause 150k decision issue
       DISABLE_COLLECTIONS: "crowdsecurity/iptables crowdsecurity/linux crowdsecurity/sshd"
       # Enable debugging
