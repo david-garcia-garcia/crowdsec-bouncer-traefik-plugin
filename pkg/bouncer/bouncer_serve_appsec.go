@@ -9,6 +9,7 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/appsec"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	configuration "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/failurecause"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
 )
@@ -65,12 +66,12 @@ func (b *Bouncer) answerAppSec(rw http.ResponseWriter, req clientrequest.Request
 func (b *Bouncer) applyAppsecServeHTTP(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
 	appsecClient := b.loadedAppSec()
 	if appsecClient == nil {
-		states.set(&b.appsecLeg, legStateFailure)
+		states.setFailure(&b.appsecLeg, failurecause.NoConnection)
 		return b.applyAppsecFailureAction(rw, req, states, match)
 	}
 	decision, err := appsecClient.Query(req, appsec.Policy{FailureAction: b.appsecFailureAction, TransactionID: b.traceID(req)}, http.NewResponseController(rw))
 	if err != nil {
-		return b.answerAppsecQueryError(rw, req, states, match, err, appsecClient.BodyReadTimeout())
+		return b.answerAppsecQueryError(rw, req, states, match, decision, err, appsecClient.BodyReadTimeout())
 	}
 	return b.answerAppsecVerdict(rw, req, states, match, decision)
 }
@@ -95,7 +96,7 @@ func (b *Bouncer) applyAppsecFailureAction(rw http.ResponseWriter, req clientreq
 // and every other error is a ban. A gate skip uses this router's backoff action instead.
 // A client that left, sent a broken body, or did not send its body within
 // appsecBodyReadTimeout is not a ban. False means nothing was written.
-func (b *Bouncer) answerAppsecQueryError(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, err error, bodyReadTimeout time.Duration) bool {
+func (b *Bouncer) answerAppsecQueryError(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, decision *appsec.Response, err error, bodyReadTimeout time.Duration) bool {
 	switch {
 	case errors.Is(err, appsec.ErrGateSkip):
 		// The admission gate is backing off: AppSec was not called and FailureAction does not apply.
@@ -114,14 +115,23 @@ func (b *Bouncer) answerAppsecQueryError(rw http.ResponseWriter, req clientreque
 		b.handleClientBodyReadServeHTTP(rw, req, states, legAppsec, err)
 		return true
 	case errors.Is(err, appsec.ErrFailureCaptcha):
-		states.set(&b.appsecLeg, legStateFailure)
+		states.setFailure(&b.appsecLeg, appsecFailureCause(decision))
 		return b.captchaAppsecFailure(rw, req, states, match)
 	default:
 		b.log.Debug("applyAppsecServeHTTP", "ip", req.IPAddrString(), "isWaf", true, "error", err)
-		states.set(&b.appsecLeg, legStateFailure)
+		states.setFailure(&b.appsecLeg, appsecFailureCause(decision))
 		b.banAppsecFailure(rw, req, states, match)
 		return true
 	}
+}
+
+// appsecFailureCause is the cause that came with an error from Query. Every error of a listener that gave no
+// verdict has one; the fallback only keeps an error without it from leaving an empty member.
+func appsecFailureCause(decision *appsec.Response) string {
+	if decision == nil || decision.FailureCause == "" {
+		return failurecause.Unreachable
+	}
+	return decision.FailureCause
 }
 
 // captchaAppsecFailure serves the captcha gate for the AppSec failure action.

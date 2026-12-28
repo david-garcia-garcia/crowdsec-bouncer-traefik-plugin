@@ -17,11 +17,11 @@ import (
 // a bypassCaptcha rule matched, and the caller may continue.
 func (b *Bouncer) answerAppsecVerdict(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, decision *appsec.Response) bool {
 	if decision == nil || decision.Action == "" || decision.Action == appsec.ActionAllow {
-		state := legStateOK
-		if decision != nil && decision.FailurePassthrough {
-			state = legStateFailure
+		if decision != nil && decision.FailureCause != "" {
+			states.setFailure(&b.appsecLeg, decision.FailureCause)
+			return false
 		}
-		states.set(&b.appsecLeg, state)
+		states.set(&b.appsecLeg, legStateOK)
 		return false
 	}
 	states.set(&b.appsecLeg, legStateBlocked)

@@ -14,6 +14,7 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionscope"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionstore"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/failurecause"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 )
 
@@ -180,7 +181,7 @@ func (c *Client) queryLiveDecisions(rawQuery string) (liveResult, error) {
 	var items []Decision
 	err = json.Unmarshal(body, &items)
 	if err != nil {
-		return liveResult{}, fmt.Errorf("handleNoStreamCache:parseBody %w", err)
+		return liveResult{}, fmt.Errorf("handleNoStreamCache:parseBody %w: %w", errBadResponse, err)
 	}
 	if len(items) == 0 {
 		return liveResult{kind: decisionscope.NoBannedValue}, nil
@@ -191,7 +192,7 @@ func (c *Client) queryLiveDecisions(rawQuery string) (liveResult, error) {
 	}
 	parsedDuration, err := time.ParseDuration(picked.Duration)
 	if err != nil {
-		return liveResult{}, fmt.Errorf("handleNoStreamCache:parseDuration %w", err)
+		return liveResult{}, fmt.Errorf("handleNoStreamCache:parseDuration %w: %w", errBadResponse, err)
 	}
 	origin := MetricsOrigin(picked.Origin, picked.Scenario)
 	return liveResult{
@@ -216,6 +217,21 @@ func liveQueryHealthy(err error) bool {
 		return false
 	}
 	return status.code >= http.StatusBadRequest && status.code < http.StatusInternalServerError && status.code != http.StatusTooManyRequests
+}
+
+// errBadResponse marks a LAPI answer that could not be read.
+var errBadResponse = errors.New("bad response")
+
+// FailureCause is the failurecause name of an error LiveLookup returned with no active remediation.
+func FailureCause(err error) string {
+	// A direct assertion, as in liveQueryHealthy.
+	if status, ok := err.(*statusError); ok { //nolint:errorlint // see liveQueryHealthy
+		return failurecause.Status(status.code)
+	}
+	if errors.Is(err, errBadResponse) {
+		return failurecause.BadResponse
+	}
+	return failurecause.Unreachable
 }
 
 // liveResult is one live/none LAPI query: kind, metrics origin, raw scenario, and decision TTL.

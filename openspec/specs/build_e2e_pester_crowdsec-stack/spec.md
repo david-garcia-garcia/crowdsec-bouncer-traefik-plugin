@@ -382,30 +382,30 @@ The real-stack Pester suite SHALL run a subscriber that also subscribes to the s
 - **AND** Traefik logs exactly one `crowdsec lapi backoff started` and one `crowdsec lapi backoff ended` line for that outage
 
 #### Scenario: Cause of a LAPI failure that passes
-- **WHEN** `bouncerRemediationHeadersLegStates` is on, `bouncerLapiFailureAction` is `passthrough`, and the router names an instance nobody shares, or its `none` connection points to a closed port
-- **THEN** the request reaches the origin with `a=pass,lapi=failure,lapi-reason=no-connection` or `a=pass,lapi=failure,lapi-reason=query-fail`, in that order
+- **WHEN** `bouncerRemediationHeadersLegStates` is on, `bouncerLapiFailureAction` is `passthrough`, and the router names an instance nobody shares, its `none` connection points to a closed port, or its key is not registered
+- **THEN** the request reaches the origin with `a=pass,l=failure` and `l-r=no-connection`, `l-r=unreachable`, or `l-r=status-403`, in that order
 
 ### Requirement: Real stack covers the leg states in the verdict header
 `waf_backoff.Tests.ps1` SHALL cover `bouncerRemediationHeadersLegStates` on one route of `dynamic/waf-backoff.yml` that uses the four legs on its own connections: LAPI on `crowdsec`, the rate limit on `dragonfly`, AppSec through `appsec-flaky`, and ModSec through `waf-flaky`. Every failure and backoff action of the two WAF legs SHALL be the default `passthrough`, with a 10 s cooldown. The routes that leave the setting off SHALL keep their assertions unchanged.
 
 #### Scenario: Healthy request
 - **WHEN** a clean request hits the route with every container up
-- **THEN** the origin answers with header `a=pass,lapi=ok,ratelimit=ok,appsec=ok,modsec=ok`
+- **THEN** the origin answers with header `a=pass,l=ok,rl=ok,as=ok,ms=ok`
 - **AND** Traefik's JSON access log carries that value for the request
 
 #### Scenario: Action rules are named
 - **WHEN** a clean request matches the `bypassModsec` rule `e2e-no-modsec` of the route
-- **THEN** the origin answers with header `a=pass,rules=e2e-no-modsec,lapi=ok,ratelimit=ok,appsec=ok,modsec=bypass`, and the access log carries that value
+- **THEN** the origin answers with header `a=pass,rules=e2e-no-modsec,l=ok,rl=ok,as=ok,ms=bypass`, and the access log carries that value
 - **AND** a request that matches the `ban` rule `e2e-deny` gets `a=ban,r=rules,rules=e2e-deny`
 - **AND** a client in `bouncerClientTrustedIps` that requests the path of that `ban` rule reaches the origin with `a=pass,r=trusted`
 
 #### Scenario: AppSec outage
 - **WHEN** `appsec-flaky-test` is stopped
-- **THEN** a clean request reaches the origin with `a=pass,lapi=ok,ratelimit=ok,appsec=failure,modsec=ok`
-- **AND** a CRS payload is blocked with `a=ban,r=modsec,lapi=ok,ratelimit=ok,appsec=failure,modsec=blocked`
-- **AND** once the gate has tripped, a clean request reaches the origin with `a=pass,lapi=ok,ratelimit=ok,appsec=backoff,modsec=ok`
+- **THEN** a clean request reaches the origin with `a=pass,l=ok,rl=ok,as=failure,as-r=unreachable,ms=ok`
+- **AND** a CRS payload is blocked with `a=ban,r=modsec,l=ok,rl=ok,as=failure,as-r=unreachable,ms=blocked`
+- **AND** once the gate has tripped, a clean request reaches the origin with `a=pass,l=ok,rl=ok,as=backoff,ms=ok`
 
 #### Scenario: ModSec outage
 - **WHEN** `waf-flaky-test` is stopped
-- **THEN** a clean request reaches the origin with `a=pass,lapi=ok,ratelimit=ok,appsec=ok,modsec=failure`
-- **AND** once the gate has tripped, a clean request reaches the origin with `a=pass,lapi=ok,ratelimit=ok,appsec=ok,modsec=backoff`
+- **THEN** a clean request reaches the origin with `a=pass,l=ok,rl=ok,as=ok,ms=failure,ms-r=unreachable`
+- **AND** once the gate has tripped, a clean request reaches the origin with `a=pass,l=ok,rl=ok,as=ok,ms=backoff`

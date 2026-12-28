@@ -51,7 +51,7 @@ func Test_appsecQuery_failureActionOnServerError(t *testing.T) {
 			if err == nil {
 				t.Fatalf("ban on %d expected an error", status)
 			}
-			if decision != nil {
+			if decision == nil || decision.Action != "" || decision.FailureCause == "" {
 				t.Fatalf("ban on %d returned decision %#v", status, decision)
 			}
 
@@ -92,7 +92,7 @@ func Test_appsecQuery_failureActionOnUnauthorized(t *testing.T) {
 			if !strings.Contains(err.Error(), want) {
 				t.Fatalf("ban on %d error %q want %s", status, err, want)
 			}
-			if decision != nil {
+			if decision == nil || decision.Action != "" || decision.FailureCause == "" {
 				t.Fatalf("ban on %d returned decision %#v", status, decision)
 			}
 
@@ -147,7 +147,7 @@ func Test_appsecQuery_failureActionOnResponseBodyReadError(t *testing.T) {
 	if !strings.Contains(err.Error(), "appsecQuery:readBody") {
 		t.Fatalf("ban error %q want appsecQuery:readBody", err)
 	}
-	if decision != nil {
+	if decision == nil || decision.Action != "" || decision.FailureCause == "" {
 		t.Fatalf("ban on response-body read error returned decision %#v", decision)
 	}
 
@@ -194,7 +194,7 @@ func Test_appsecQuery_unparseable403Bans(t *testing.T) {
 	if err == nil {
 		t.Fatal("unparseable 403 with passthrough expected an error")
 	}
-	if decision != nil {
+	if decision == nil || decision.Action != "" || decision.FailureCause == "" {
 		t.Fatalf("unparseable 403 returned decision %#v", decision)
 	}
 }

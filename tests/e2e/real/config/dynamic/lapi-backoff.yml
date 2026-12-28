@@ -4,8 +4,8 @@
 #   own bouncer key, a 10 s cooldown, a 2 s LAPI timeout, and the default actions
 #   (bouncerLapiFailureAction ban, bouncerLapiBackOffAction ban). lapi_backoff.Tests.ps1 stops
 #   and starts lapi-flaky-test. Metrics reporting is off so only lookups reach LAPI.
-# lapi-no-connection, lapi-query-fail: LAPI failures that pass, with the cause in the verdict header.
-#   The first names an instance nobody shares. The second is a none connection to a closed port.
+# lapi-no-connection, lapi-unreachable, lapi-wrong-key: LAPI failures that pass, with the cause in the verdict header.
+#   The first names an instance nobody shares. The others are none connections: to a closed port, and with a key LAPI rejects.
 http:
   routers:
     lapi-cycle:
@@ -18,10 +18,15 @@ http:
       entryPoints: [web]
       middlewares: [bouncer-lapi-no-connection]
       service: whoami@docker
-    lapi-query-fail:
-      rule: PathPrefix(`/lapi-query-fail`)
+    lapi-unreachable:
+      rule: PathPrefix(`/lapi-unreachable`)
       entryPoints: [web]
-      middlewares: [bouncer-lapi-query-fail]
+      middlewares: [bouncer-lapi-unreachable]
+      service: whoami@docker
+    lapi-wrong-key:
+      rule: PathPrefix(`/lapi-wrong-key`)
+      entryPoints: [web]
+      middlewares: [bouncer-lapi-wrong-key]
       service: whoami@docker
   middlewares:
     bouncer-lapi-no-connection:
@@ -38,7 +43,7 @@ http:
           logFormat: json
           logLevel: DEBUG
           reclaimGraceSeconds: "2"
-    bouncer-lapi-query-fail:
+    bouncer-lapi-unreachable:
       plugin:
         bouncer:
           bouncerEnabled: "true"
@@ -53,6 +58,26 @@ http:
           lapiHost: 127.0.0.1:9
           lapiHttpTimeout: "2s"
           lapiKey: c51a1c7000000000000000000000001f
+          lapiMetricsUpdateIntervalSeconds: "0"
+          lapiMode: none
+          logFormat: json
+          logLevel: DEBUG
+          reclaimGraceSeconds: "2"
+    bouncer-lapi-wrong-key:
+      plugin:
+        bouncer:
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerLapiBackOffAction: passthrough
+          bouncerLapiFailureAction: passthrough
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          bouncerRemediationHeadersLegStates: "true"
+          lapiEnabled: "true"
+          lapiHost: crowdsec:8080
+          lapiHttpTimeout: "2s"
+          lapiKey: not-a-registered-key
           lapiMetricsUpdateIntervalSeconds: "0"
           lapiMode: none
           logFormat: json

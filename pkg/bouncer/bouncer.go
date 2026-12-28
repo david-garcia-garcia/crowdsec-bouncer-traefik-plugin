@@ -97,11 +97,11 @@ func New(next http.Handler, name string, config *configuration.Config, trusted c
 
 	routeHandler := &Bouncer{
 		// One binding per published leg; leg is the plugin's reclaim group name and the verdict header key.
-		lapiLeg:                  legBinding{leg: "lapi", instanceName: config.LapiInstanceName, subscribed: subscriptions.LAPI},
-		appsecLeg:                legBinding{leg: "appsec", instanceName: config.AppsecInstanceName, subscribed: subscriptions.AppSec},
+		lapiLeg:                  legBinding{leg: "lapi", headerKey: headerKeyLAPI, instanceName: config.LapiInstanceName, subscribed: subscriptions.LAPI},
+		appsecLeg:                legBinding{leg: "appsec", headerKey: headerKeyAppSec, instanceName: config.AppsecInstanceName, subscribed: subscriptions.AppSec},
 		captchaLeg:               legBinding{leg: "captcha", instanceName: config.CaptchaInstanceName, subscribed: subscriptions.Captcha},
-		modsecLeg:                legBinding{leg: "modsec", instanceName: config.ModsecInstanceName, subscribed: subscriptions.ModSec},
-		rateLimitLeg:             legBinding{leg: "ratelimit", instanceName: config.RateLimitInstanceName, subscribed: subscriptions.RateLimit},
+		modsecLeg:                legBinding{leg: "modsec", headerKey: headerKeyModSec, instanceName: config.ModsecInstanceName, subscribed: subscriptions.ModSec},
+		rateLimitLeg:             legBinding{leg: "ratelimit", headerKey: headerKeyRateLimit, instanceName: config.RateLimitInstanceName, subscribed: subscriptions.RateLimit},
 		appsecFailureAction:      configuration.EffectiveAppsecFailureAction(config.BouncerAppsecFailureAction),
 		appsecBackOffAction:      configuration.EffectiveAppsecBackOffAction(config.BouncerAppsecBackOffAction),
 		actionRules:              actionRules,

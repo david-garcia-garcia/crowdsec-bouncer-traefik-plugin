@@ -206,7 +206,7 @@ Describe "WAF admission gates" {
             $script:AppsecContainer = "appsec-flaky-test"
             $script:ModsecContainer = "waf-flaky-test"
             $script:IP = "10.82.0.40"
-            $script:Healthy = "a=pass,lapi=ok,ratelimit=ok,appsec=ok,modsec=ok"
+            $script:Healthy = "a=pass,l=ok,rl=ok,as=ok,ms=ok"
 
             function script:Start-LegContainersAndWaitHealthy {
                 Start-Container $script:AppsecContainer
@@ -258,7 +258,7 @@ Describe "WAF admission gates" {
         }
 
         It "Should name the action rule that matched, on a bypass and on a ban" {
-            $value = "a=pass,rules=e2e-no-modsec,lapi=ok,ratelimit=ok,appsec=ok,modsec=bypass"
+            $value = "a=pass,rules=e2e-no-modsec,l=ok,rl=ok,as=ok,ms=bypass"
             $path = "/leg-states/no-modsec-$([guid]::NewGuid().ToString('N'))"
             $bypassed = Invoke-Cycle -Endpoint $path -IP $script:IP
             $bypassed.StatusCode | Should -Be 200
@@ -288,19 +288,19 @@ Describe "WAF admission gates" {
             # Before the trip: a block by ModSec still says that AppSec gave no verdict.
             $crs = Invoke-Cycle -Endpoint "/leg-states/crs$($script:SqlInjection)" -IP $script:IP
             $crs.StatusCode | Should -Be 403
-            Get-ResponseHeader $crs $script:Header | Should -Be "a=ban,r=modsec,lapi=ok,ratelimit=ok,appsec=failure,modsec=blocked"
+            Get-ResponseHeader $crs $script:Header | Should -Be "a=ban,r=modsec,l=ok,rl=ok,as=failure,as-r=unreachable,ms=blocked"
 
             Assert-FailureThenBackoff -SpentFailures 1 `
-                -Failure "a=pass,lapi=ok,ratelimit=ok,appsec=failure,modsec=ok" `
-                -Backoff "a=pass,lapi=ok,ratelimit=ok,appsec=backoff,modsec=ok"
+                -Failure "a=pass,l=ok,rl=ok,as=failure,as-r=unreachable,ms=ok" `
+                -Backoff "a=pass,l=ok,rl=ok,as=backoff,ms=ok"
         }
 
         It "Should report a ModSec outage as failure and then backoff" {
             Stop-Container $script:ModsecContainer
 
             Assert-FailureThenBackoff -SpentFailures 0 `
-                -Failure "a=pass,lapi=ok,ratelimit=ok,appsec=ok,modsec=failure" `
-                -Backoff "a=pass,lapi=ok,ratelimit=ok,appsec=ok,modsec=backoff"
+                -Failure "a=pass,l=ok,rl=ok,as=ok,ms=failure,ms-r=unreachable" `
+                -Backoff "a=pass,l=ok,rl=ok,as=ok,ms=backoff"
         }
     }
 }

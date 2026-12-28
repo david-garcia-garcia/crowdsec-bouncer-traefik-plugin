@@ -11,6 +11,7 @@ import (
 	captcha "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/captcha"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	configuration "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/failurecause"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
@@ -47,7 +48,7 @@ func (b *Bouncer) serveRateLimit(rw http.ResponseWriter, req clientrequest.Reque
 	rateLimitClient := b.loadedRateLimit()
 	if rateLimitClient == nil {
 		// No subscription, or no owner behind it: only the second is a state of this leg.
-		states.set(&b.rateLimitLeg, legStateFailure)
+		states.setFailure(&b.rateLimitLeg, failurecause.NoConnection)
 		return false
 	}
 	// The captcha page's own requests are not charged: widget assets continue, and a challenge-form POST
@@ -94,7 +95,7 @@ func (b *Bouncer) serveRateLimit(rw http.ResponseWriter, req clientrequest.Reque
 	}
 	if verdict.Err != nil {
 		b.log.Debug("serveRateLimit", "ip", req.IPAddrString(), "error", verdict.Err)
-		states.set(&b.rateLimitLeg, legStateFailure)
+		states.setFailure(&b.rateLimitLeg, failurecause.RedisFail)
 		return b.applyRateLimitAction(rw, req, states, match, policy.FailureAction, headerReasonRateLimitFailure, captchaClient)
 	}
 	if verdict.RateLimit.Name != "" {

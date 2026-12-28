@@ -23,8 +23,10 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/ratelimit"
 )
 
-// matrixLegs are the keys of the verdict header, in the order the legs run.
+// matrixLegs are the names of the legs, in the order they run, and matrixKeys their keys in the verdict header.
 var matrixLegs = [4]string{"lapi", "ratelimit", "appsec", "modsec"} //nolint:gochecknoglobals // test table
+
+var matrixKeys = [4]string{"l", "rl", "as", "ms"} //nolint:gochecknoglobals // test table
 
 // matrixBypassRules is the action rule that skips each leg of matrixLegs.
 var matrixBypassRules = [4]string{ //nolint:gochecknoglobals // test table
@@ -257,9 +259,10 @@ func matrixMembers(legs [4]matrixLeg, last int) string {
 			rules = append(rules, "no-"+matrixLegs[i])
 		}
 		if leg.state != "" && i <= last {
-			members.WriteString("," + matrixLegs[i] + "=" + leg.state)
-			if i == 0 && leg.state == "failure" {
-				members.WriteString(",lapi-reason=no-connection")
+			members.WriteString("," + matrixKeys[i] + "=" + leg.state)
+			// The matrix fails the rate limit with a counter error and the other legs with a missing connection.
+			if leg.state == "failure" {
+				members.WriteString("," + matrixKeys[i] + "-r=" + [4]string{"no-connection", "redis-fail", "no-connection", "no-connection"}[i])
 			}
 		}
 	}

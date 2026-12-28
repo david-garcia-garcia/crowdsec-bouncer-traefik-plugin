@@ -57,19 +57,21 @@ const (
 	headerKeyBucket = "b"
 	headerKeyRules  = "rules" // names of the action rules that matched. Leg states only.
 
-	// State of one leg for a request (bouncerRemediationHeadersLegStates). The member key is legBinding.leg.
+	// Keys of the legs (legBinding.headerKey). Leg states only.
+	headerKeyLAPI      = "l"
+	headerKeyRateLimit = "rl"
+	headerKeyAppSec    = "as"
+	headerKeyModSec    = "ms"
+	// headerKeyCauseSuffix after the key of a leg is the key of its failure cause: l-r. Leg states only.
+	headerKeyCauseSuffix = "-r"
+
+	// State of one leg for a request (bouncerRemediationHeadersLegStates). The member key is legBinding.headerKey.
 	legStateOK      = "ok"      // gave a verdict: allow
 	legStateBlocked = "blocked" // gave a verdict: block or challenge, whatever the router then did
 	legStateFailure = "failure" // was needed and gave no verdict, whatever the failure action
 	legStateBackoff = "backoff" // skipped by its backoff gate
 	legStateBypass  = "bypass"  // skipped on purpose: action rule, or the captcha page's own request
 
-	// Reason of a LAPI leg in legStateFailure (lapi-reason): a passed request has no r that tells it.
-	legReasonNoConnection    = "no-connection"             // no LAPI client is published
-	legReasonQueryFail       = "query-fail"                // a live or none lookup got no answer
-	legReasonCacheFail       = headerReasonCacheFail       // the Redis cache read failed
-	legReasonStreamUnhealthy = headerReasonStreamUnhealthy // no decision, and the stream is unhealthy
-	legReasonStreamNotLoaded = "stream-not-loaded"         // no decision, and no stream load has finished
 )
 
 // headerValueCaptchaSolved is the formatted value of the redirect after a solve. A constant, so the captcha
@@ -115,12 +117,12 @@ func headerThirdField(reason, origin string) (key, value string) {
 // (bouncerRemediationHeadersLegStates).
 // It is nil with leg states off; every method accepts nil.
 type legStates struct {
-	// parts are the pieces of the ",rules=<names>" and ",<leg>=<state>" members, joined once: under Yaegi each + costs an allocation.
+	// parts are the pieces of the ",rules=<names>", ",<key>=<state>", and ",<key>-r=<cause>" members, joined once: under Yaegi each + costs an allocation.
 	parts []string
 }
 
-// legStatesParts is the room for the rules (two pieces), four legs of four pieces each, and one reason (four pieces).
-const legStatesParts = 22
+// legStatesParts is the room for the rules (two pieces), four legs of four pieces each, and one failure cause (five pieces).
+const legStatesParts = 23
 
 // newLegStates starts the leg states of one request, or returns nil with leg states off. The header says
 // a=error,r=unfinished until the writer of the response replaces it, so a panic or an exit that sets no
@@ -152,16 +154,16 @@ func (s *legStates) set(leg *legBinding, state string) {
 	if s == nil || !leg.subscribed {
 		return
 	}
-	s.parts = append(s.parts, ",", leg.leg, "=", state)
+	s.parts = append(s.parts, ",", leg.headerKey, "=", state)
 }
 
-// setFailure records legStateFailure for one leg and why: <leg>=failure,<leg>-reason=<reason>.
-func (s *legStates) setFailure(leg *legBinding, reason string) {
+// setFailure records legStateFailure for one leg and its cause, a failurecause name: <key>=failure,<key>-r=<cause>.
+func (s *legStates) setFailure(leg *legBinding, cause string) {
 	if s == nil || !leg.subscribed {
 		return
 	}
 	s.set(leg, legStateFailure)
-	s.parts = append(s.parts, ",", leg.leg, "-reason=", reason)
+	s.parts = append(s.parts, ",", leg.headerKey, headerKeyCauseSuffix, "=", cause)
 }
 
 // appendTo returns value followed by the states recorded so far.

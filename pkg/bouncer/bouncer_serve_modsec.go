@@ -6,6 +6,7 @@ import (
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	configuration "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/failurecause"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/modsecurity"
@@ -27,7 +28,7 @@ func (b *Bouncer) serveModSec(rw http.ResponseWriter, req clientrequest.Request,
 	}
 	client := b.loadedModSec()
 	if client == nil {
-		states.set(&b.modsecLeg, legStateFailure)
+		states.setFailure(&b.modsecLeg, failurecause.NoConnection)
 		return b.applyModsecFailureAction(rw, req, states, match)
 	}
 	blocked, err := client.Inspect(req, http.NewResponseController(rw))
@@ -64,7 +65,7 @@ func (b *Bouncer) serveModSec(rw http.ResponseWriter, req clientrequest.Request,
 		return true
 	default:
 		b.log.Debug("serveModSec: no sidecar verdict", "ip", req.IPAddrString(), "error", err)
-		states.set(&b.modsecLeg, legStateFailure)
+		states.setFailure(&b.modsecLeg, modsecurity.FailureCause(err))
 		return b.applyModsecFailureAction(rw, req, states, match)
 	}
 }

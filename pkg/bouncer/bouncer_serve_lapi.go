@@ -7,6 +7,7 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	configuration "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionscope"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/failurecause"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
@@ -22,7 +23,7 @@ func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, s
 	}
 	lapiClient := b.loadedLAPI()
 	if lapiClient == nil {
-		states.setFailure(&b.lapiLeg, legReasonNoConnection)
+		states.setFailure(&b.lapiLeg, failurecause.NoConnection)
 		return b.applyLapiFailureAction(rw, req, states, match, configuration.ReasonLAPI, headerReasonLAPIFailure, lapi.OriginPluginLapiFailure)
 	}
 	crowdsecMode := lapiClient.Mode()
@@ -37,7 +38,7 @@ func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, s
 			// Only the Redis engine fails a lookup. Any failure (down, timeout, auth, TLS) gets this router's
 			// Redis failure action; passthrough skips the LAPI leg and does not fall through to LiveLookup.
 			b.log.Error("serveLAPI:Get", "ip", req.IPAddrString(), "failureAction", b.lapiRedisFailureAction, "error", lookupErr)
-			states.setFailure(&b.lapiLeg, legReasonCacheFail)
+			states.setFailure(&b.lapiLeg, failurecause.RedisFail)
 			return b.applyFailureAction(rw, req, states, match, b.lapiRedisFailureAction, configuration.ReasonTECH, headerReasonCacheFail, lapi.OriginPluginTechCacheFail)
 		}
 		kind, origin = b.appliedLAPIRemediation(match, kind, origin, originID)
@@ -59,7 +60,7 @@ func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, s
 			return false
 		}
 		logger.Trace(b.log, "serveLAPI", "isCrowdsecStreamHealthy", false, "ip", req.IPAddrString())
-		states.setFailure(&b.lapiLeg, legReasonStreamUnhealthy)
+		states.setFailure(&b.lapiLeg, failurecause.StreamUnhealthy)
 		// Stream/alone never query LAPI per request. Miss is allow or failure action.
 		return b.applyLapiFailureAction(rw, req, states, match, configuration.ReasonTECH, headerReasonStreamUnhealthy, lapi.OriginPluginTechStreamFail)
 	}
@@ -92,7 +93,7 @@ func (b *Bouncer) noteStreamMiss(states *legStates, lapiClient *lapi.Client) {
 		return
 	}
 	if !lapiClient.StreamLoaded() {
-		states.setFailure(&b.lapiLeg, legReasonStreamNotLoaded)
+		states.setFailure(&b.lapiLeg, failurecause.StreamNotLoaded)
 		return
 	}
 	states.set(&b.lapiLeg, legStateOK)
@@ -107,7 +108,7 @@ func (b *Bouncer) answerLiveLookupError(rw http.ResponseWriter, req clientreques
 		states.set(&b.lapiLeg, legStateBackoff)
 		return b.applyBackOffAction(rw, req, states, match, b.lapiBackOffAction, configuration.ReasonLAPI, headerReasonLAPIBackoff, lapi.OriginPluginLapiFailure)
 	}
-	states.setFailure(&b.lapiLeg, legReasonQueryFail)
+	states.setFailure(&b.lapiLeg, lapi.FailureCause(lookupErr))
 	return b.applyLapiFailureAction(rw, req, states, match, configuration.ReasonLAPI, headerReasonLAPIFailure, lapi.OriginPluginLapiFailure)
 }
 

@@ -12,7 +12,8 @@ import (
 type legBinding struct {
 	bound             atomic.Value // *reclaim.Box holding the leg's Client, or its typed nil
 	subscribed        bool         // bouncerEnabled plus the leg's instance name
-	leg               string       // trace "leg" attr, the plugin's reclaim group, and the leg's public key in the verdict header (legStates.set)
+	leg               string       // trace "leg" attr and the plugin's reclaim group
+	headerKey         string       // public key of the leg in the verdict header (legStates.set); empty for the captcha
 	instanceName      string
 	tracedIncarnation string // incarnation of the last traced Client; empty when that Client was nil
 	traceSeen         bool   // a bind or unbind was traced at least once

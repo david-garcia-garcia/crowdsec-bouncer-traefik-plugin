@@ -10,8 +10,8 @@ import (
 // Pass 302 and WriteSolvedRedirect carry solvedValue, each exactly as the caller formatted it.
 func TestRemediationHeaderValues_areTheCallersUnchanged(t *testing.T) {
 	const (
-		challengeValue = "a=captcha,r=lapi,o=cscli,lapi=blocked"
-		solvedValue    = "a=captcha,r=solved,lapi=blocked"
+		challengeValue = "a=captcha,r=lapi,o=cscli,l=blocked"
+		solvedValue    = "a=captcha,r=solved,l=blocked"
 	)
 	provider := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
 		rw.Header().Set("Content-Type", "application/json")
