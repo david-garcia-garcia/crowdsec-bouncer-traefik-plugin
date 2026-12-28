@@ -383,7 +383,7 @@ The real-stack Pester suite SHALL run a subscriber that also subscribes to the s
 
 #### Scenario: Cause of a LAPI failure that passes
 - **WHEN** `bouncerRemediationHeadersLegStates` is on, `bouncerLapiFailureAction` is `passthrough`, and the router names an instance nobody shares, or its `none` connection points to a closed port
-- **THEN** the request reaches the origin with `a=pass,lapi=failure:no-connection` or `a=pass,lapi=failure:query-fail`, in that order
+- **THEN** the request reaches the origin with `a=pass,lapi=failure,lapi-reason=no-connection` or `a=pass,lapi=failure,lapi-reason=query-fail`, in that order
 
 ### Requirement: Real stack covers the leg states in the verdict header
 `waf_backoff.Tests.ps1` SHALL cover `bouncerRemediationHeadersLegStates` on one route of `dynamic/waf-backoff.yml` that uses the four legs on its own connections: LAPI on `crowdsec`, the rate limit on `dragonfly`, AppSec through `appsec-flaky`, and ModSec through `waf-flaky`. Every failure and backoff action of the two WAF legs SHALL be the default `passthrough`, with a 10 s cooldown. The routes that leave the setting off SHALL keep their assertions unchanged.

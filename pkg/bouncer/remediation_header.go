@@ -64,12 +64,12 @@ const (
 	legStateBackoff = "backoff" // skipped by its backoff gate
 	legStateBypass  = "bypass"  // skipped on purpose: action rule, or the captcha page's own request
 
-	// legStateFailure of the LAPI leg, with its cause: a passed request has no reason that tells it.
-	legStateLapiNoConnection    = legStateFailure + ":no-connection"                  // no LAPI client is published
-	legStateLapiQueryFail       = legStateFailure + ":query-fail"                     // a live or none lookup got no answer
-	legStateLapiCacheFail       = legStateFailure + ":" + headerReasonCacheFail       // the Redis cache read failed
-	legStateLapiStreamUnhealthy = legStateFailure + ":" + headerReasonStreamUnhealthy // no decision, and the stream is unhealthy
-	legStateLapiStreamNotLoaded = legStateFailure + ":stream-not-loaded"              // no decision, and no stream load has finished
+	// Reason of a LAPI leg in legStateFailure (lapi-reason): a passed request has no r that tells it.
+	legReasonNoConnection    = "no-connection"             // no LAPI client is published
+	legReasonQueryFail       = "query-fail"                // a live or none lookup got no answer
+	legReasonCacheFail       = headerReasonCacheFail       // the Redis cache read failed
+	legReasonStreamUnhealthy = headerReasonStreamUnhealthy // no decision, and the stream is unhealthy
+	legReasonStreamNotLoaded = "stream-not-loaded"         // no decision, and no stream load has finished
 )
 
 // headerValueCaptchaSolved is the formatted value of the redirect after a solve. A constant, so the captcha
@@ -119,8 +119,8 @@ type legStates struct {
 	parts []string
 }
 
-// legStatesParts is the room for the rules (two pieces) and four legs of four pieces each.
-const legStatesParts = 18
+// legStatesParts is the room for the rules (two pieces), four legs of four pieces each, and one reason (four pieces).
+const legStatesParts = 22
 
 // newLegStates starts the leg states of one request, or returns nil with leg states off. The header says
 // a=error,r=unfinished until the writer of the response replaces it, so a panic or an exit that sets no
@@ -153,6 +153,15 @@ func (s *legStates) set(leg *legBinding, state string) {
 		return
 	}
 	s.parts = append(s.parts, ",", leg.leg, "=", state)
+}
+
+// setFailure records legStateFailure for one leg and why: <leg>=failure,<leg>-reason=<reason>.
+func (s *legStates) setFailure(leg *legBinding, reason string) {
+	if s == nil || !leg.subscribed {
+		return
+	}
+	s.set(leg, legStateFailure)
+	s.parts = append(s.parts, ",", leg.leg, "-reason=", reason)
 }
 
 // appendTo returns value followed by the states recorded so far.

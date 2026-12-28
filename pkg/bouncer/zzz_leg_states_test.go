@@ -235,19 +235,19 @@ func TestLegStates_lapi(t *testing.T) {
 		{name: "blocked: captcha let through by bypassCaptcha", captcha: true, rules: matchAllRule("api", httprule.ActionBypassCaptcha), prepare: seedDecision(decisionscope.CaptchaValue, "cscli"), wantOn: "a=pass,rules=api,lapi=blocked"},
 		{name: "blocked: live decision while another query fails", change: countryScope, request: countryRequest, prepare: live(configuration.LiveMode, liveDecisions(liveBanDecision)), wantStatus: forbidden, wantOn: "a=ban,r=lapi,o=cscli,lapi=blocked", wantOff: "a=ban,r=lapi,o=cscli"},
 		// LAPI gives no verdict, whatever the action.
-		{name: "failure: no client, passthrough", change: lapiAction(configuration.FailureActionPassthrough), prepare: noClient, wantOn: "a=pass,lapi=failure:no-connection"},
-		{name: "failure: no client, ban", prepare: noClient, wantStatus: forbidden, wantOn: "a=ban,r=lapi-failure,lapi=failure:no-connection", wantOff: "a=ban,r=lapi-failure"},
-		{name: "failure: lookup error, passthrough", change: lapiAction(configuration.FailureActionPassthrough), prepare: live(configuration.NoneMode, down), wantOn: "a=pass,lapi=failure:query-fail"},
-		{name: "failure: lookup error, ban", prepare: live(configuration.LiveMode, down), wantStatus: forbidden, wantOn: "a=ban,r=lapi-failure,lapi=failure:query-fail", wantOff: "a=ban,r=lapi-failure"},
+		{name: "failure: no client, passthrough", change: lapiAction(configuration.FailureActionPassthrough), prepare: noClient, wantOn: "a=pass,lapi=failure,lapi-reason=no-connection"},
+		{name: "failure: no client, ban", prepare: noClient, wantStatus: forbidden, wantOn: "a=ban,r=lapi-failure,lapi=failure,lapi-reason=no-connection", wantOff: "a=ban,r=lapi-failure"},
+		{name: "failure: lookup error, passthrough", change: lapiAction(configuration.FailureActionPassthrough), prepare: live(configuration.NoneMode, down), wantOn: "a=pass,lapi=failure,lapi-reason=query-fail"},
+		{name: "failure: lookup error, ban", prepare: live(configuration.LiveMode, down), wantStatus: forbidden, wantOn: "a=ban,r=lapi-failure,lapi=failure,lapi-reason=query-fail", wantOff: "a=ban,r=lapi-failure"},
 		{name: "failure: scope query error, passthrough", change: func(cfg *configuration.Config) {
 			countryScope(cfg)
 			lapiAction(configuration.FailureActionPassthrough)(cfg)
-		}, request: countryRequest, prepare: live(configuration.LiveMode, liveDecisions("null")), wantOn: "a=pass,lapi=failure:query-fail"},
-		{name: "failure: Redis read error, passthrough", change: lapiAction(configuration.FailureActionPassthrough), prepare: redisDown, wantOn: "a=pass,lapi=failure:cache-fail"},
-		{name: "failure: Redis read error, ban", prepare: redisDown, wantStatus: forbidden, wantOn: "a=ban,r=cache-fail,lapi=failure:cache-fail", wantOff: "a=ban,r=cache-fail"},
-		{name: "failure: unhealthy stream, passthrough", change: lapiAction(configuration.FailureActionPassthrough), prepare: unhealthy, wantOn: "a=pass,lapi=failure:stream-unhealthy"},
-		{name: "failure: unhealthy stream, ban", prepare: unhealthy, wantStatus: forbidden, wantOn: "a=ban,r=stream-unhealthy,lapi=failure:stream-unhealthy", wantOff: "a=ban,r=stream-unhealthy"},
-		{name: "failure: captcha action let through by a cleared gate", captcha: true, change: lapiAction(configuration.FailureActionCaptcha), prepare: unhealthy, request: clearedGateRequest, wantOn: "a=pass,lapi=failure:stream-unhealthy"},
+		}, request: countryRequest, prepare: live(configuration.LiveMode, liveDecisions("null")), wantOn: "a=pass,lapi=failure,lapi-reason=query-fail"},
+		{name: "failure: Redis read error, passthrough", change: lapiAction(configuration.FailureActionPassthrough), prepare: redisDown, wantOn: "a=pass,lapi=failure,lapi-reason=cache-fail"},
+		{name: "failure: Redis read error, ban", prepare: redisDown, wantStatus: forbidden, wantOn: "a=ban,r=cache-fail,lapi=failure,lapi-reason=cache-fail", wantOff: "a=ban,r=cache-fail"},
+		{name: "failure: unhealthy stream, passthrough", change: lapiAction(configuration.FailureActionPassthrough), prepare: unhealthy, wantOn: "a=pass,lapi=failure,lapi-reason=stream-unhealthy"},
+		{name: "failure: unhealthy stream, ban", prepare: unhealthy, wantStatus: forbidden, wantOn: "a=ban,r=stream-unhealthy,lapi=failure,lapi-reason=stream-unhealthy", wantOff: "a=ban,r=stream-unhealthy"},
+		{name: "failure: captcha action let through by a cleared gate", captcha: true, change: lapiAction(configuration.FailureActionCaptcha), prepare: unhealthy, request: clearedGateRequest, wantOn: "a=pass,lapi=failure,lapi-reason=stream-unhealthy"},
 		{
 			name: "failure: miss before the first stream load, and the request passes",
 			prepare: func(_ *testing.T, fixture *legStatesFixture) {
@@ -255,7 +255,7 @@ func TestLegStates_lapi(t *testing.T) {
 				client.SetStreamHealthyForTest(true)
 				bindTestLAPI(fixture.b, client)
 			},
-			wantOn: "a=pass,lapi=failure:stream-not-loaded",
+			wantOn: "a=pass,lapi=failure,lapi-reason=stream-not-loaded",
 		},
 		// A gate skips the leg.
 		{name: "backoff: passthrough", change: lapiAction(configuration.FailureActionPassthrough), prepare: backingOff, wantOn: "a=pass,lapi=backoff"},

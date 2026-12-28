@@ -126,7 +126,7 @@ Describe "LAPI live admission gate" {
         ) {
             $response = Test-HttpRequest -Endpoint $Path -IP "10.83.200.1" -TraefikUrl $script:TraefikUrl -TimeoutSec 8
             $response.StatusCode | Should -Be 200 -Because "bouncerLapiFailureAction is passthrough"
-            Get-ResponseHeader $response $script:Header | Should -Be "a=pass,lapi=failure:$Cause"
+            Get-ResponseHeader $response $script:Header | Should -Be "a=pass,lapi=failure,lapi-reason=$Cause"
         }
     }
 }

@@ -259,7 +259,7 @@ func matrixMembers(legs [4]matrixLeg, last int) string {
 		if leg.state != "" && i <= last {
 			members.WriteString("," + matrixLegs[i] + "=" + leg.state)
 			if i == 0 && leg.state == "failure" {
-				members.WriteString(":no-connection")
+				members.WriteString(",lapi-reason=no-connection")
 			}
 		}
 	}
