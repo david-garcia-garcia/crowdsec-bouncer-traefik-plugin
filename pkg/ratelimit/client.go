@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/admission"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/reclaim"
 	"github.com/david-garcia-garcia/traefik-middleware-utilities/simpleredis"
@@ -168,6 +169,9 @@ func Open(ctx context.Context, middlewareName string, settings Settings, log *sl
 			return nil, reclaim.Hooks{}, err
 		}
 		client.policy = settings.Policy
+		for _, bucket := range settings.Buckets {
+			httprule.WarnMatchesMissingValue(clientLog, "rateLimitBuckets", bucket.Name, bucket.Rule)
+		}
 		warnBufferedFailureAction(clientLog, settings)
 		warnBackOffActionRank(clientLog, settings, client.gate != nil)
 		return client, reclaim.Hooks{Sleep: client.Sleep, Wake: client.Wake, Close: client.Close}, nil

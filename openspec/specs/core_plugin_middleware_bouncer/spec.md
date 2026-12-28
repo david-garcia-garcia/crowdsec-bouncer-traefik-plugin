@@ -514,7 +514,11 @@ Path SHALL be Go RE2, unanchored `MatchString` against `req.URL.Path` (percent-d
 
 Host SHALL be optional Go RE2, unanchored `MatchString` against the hostname of `req.Host`. When `net.SplitHostPort(req.Host)` succeeds, the match text SHALL be that host (`example.com:443` → `example.com`, `[::1]:443` → `::1`). When it fails, the match text SHALL be `req.Host` unchanged. The plugin MUST NOT insert `^` or `$`. The plugin MUST NOT read the Host header map. The plugin MUST NOT include scheme, port, or path in the match text. Omit or empty after trim SHALL match any host. There is no leading `!` negation on host. A host-only rule SHALL be valid.
 
-Method SHALL be Go RE2, unanchored `MatchString` against `req.Method`. The plugin MUST NOT insert `^` or `$`, MUST NOT lowercase the method, and MUST NOT force `(?i)`. Omit or empty after trim SHALL match any method. An optional single leading `!` outside the pattern, stripped before compile, SHALL negate the match (`!POST`, `!^POST$`). Go RE2 only (no lookahead).
+Method SHALL be Go RE2, unanchored `MatchString` against `req.Method`. The plugin MUST NOT insert `^` or `$`, MUST NOT lowercase the method, and MUST NOT force `(?i)`. Omit or empty after trim SHALL match any method. Go RE2 only (no lookahead).
+
+On `method`, `path`, `host`, and each `headers` and `cookies` pattern, an optional single leading `!` outside the pattern, stripped before compile, SHALL negate the match (`!POST`, `!^/public/`). `!` with an empty pattern and `!!` SHALL fail `New`.
+
+A missing header or cookie SHALL be matched as one empty value, with or without `!`. An empty pattern is the exception: it SHALL match only when the name is present. When a name has several values, a negated pattern SHALL match only when no value matches the expression. At construct, each `headers` or `cookies` pattern without `!`, other than `^$`, that matches the empty string SHALL log WARN `crowdsec bouncer rule matches a missing value` with attributes `setting`, `name`, `predicate`, `key`, and `pattern`.
 
 Headers SHALL treat names case-insensitively via `textproto.CanonicalMIMEHeaderKey`. Several names SHALL be AND. An empty pattern SHALL mean that header is present with any value. A non-empty pattern SHALL be RE2 against each value of `req.Header[canonical]`; one matching value SHALL be enough.
 
@@ -620,6 +624,16 @@ Cookies SHALL use the same predicate shape as headers against that cookie's valu
 - **AND** the request has `X-Crowdsec-Decision: b`
 - **THEN** the response is the ban page
 - **AND** origin is `plugin:rules:decision-ban`
+
+#### Scenario: Negated header matches other values and a missing header
+- **WHEN** `bouncerActionRules` contains `{name: geo, headers: {X-Country: "!^(ES|PT)$"}, action: [ban]}`
+- **THEN** a request with `X-Country: CN` gets the ban page
+- **AND** a request without `X-Country` gets the ban page
+- **AND** a request with `X-Country: ES` does not match the rule
+
+#### Scenario: Negated header with an empty alternative
+- **WHEN** `bouncerActionRules` contains `{name: geo, headers: {X-Country: "!^(ES|PT|)$"}, action: [ban]}`
+- **THEN** a request without `X-Country` does not match the rule
 
 #### Scenario: Bare b pattern is not exact
 - **WHEN** `bouncerActionRules` contains `{name: loose, headers: {X-Crowdsec-Decision: "b"}, action: [ban]}`

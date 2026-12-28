@@ -7,6 +7,7 @@ Not every ban or captcha comes from CrowdSec. [`bouncerActionRules`](configurati
 A rule can also skip checks: see [Rules that skip a check](#rules-that-skip-a-check). Every field and action is in [BouncerActionRules](configuration.md#bounceractionrules).
 
 - [A captcha by country](#a-captcha-by-country)
+- [Allow only some countries](#allow-only-some-countries)
 - [A rule or a CrowdSec decision](#a-rule-or-a-crowdsec-decision)
 - [Rules that skip a check](#rules-that-skip-a-check)
 
@@ -30,6 +31,22 @@ It needs two pieces:
 The other checks still run. The CrowdSec decision, the rate limit and AppSec come first, so an attack is blocked and not challenged. ModSecurity comes after, once the captcha is solved. The rule's captcha replaces the captcha or the [bot-detection challenge](appsec.md#bot-detection) AppSec would ask for on those requests; an AppSec ban still applies. After solving the captcha, the visitor is not asked again for [`captchaGracePeriodSeconds`](configuration.md#captchagraceperiodseconds). With `action: [ban]`, the rule answers at once and no other check runs.
 
 *Check:* open the site from one of those countries, or [force a captcha with a test header](how-to/test-ban-or-captcha.md). The verdict header says `a=captcha,r=rules`.
+
+## Allow only some countries
+
+A leading `!` negates a condition. This rule bans every visitor whose country is not on the list:
+
+```yaml
+bouncerActionRules:
+  - name: allowed-countries
+    headers:
+      CF-IPCountry: "!^(ES|PT|FR)$"
+    action: [ban]
+```
+
+A request without the header is banned too, because a missing header is matched as an empty value. If the country lookup fails, that is every visitor. To let those requests through, add an empty alternative: `"!^(ES|PT|FR|)$"`. Addresses in [`bouncerClientTrustedIps`](configuration.md#bouncerclienttrustedips) never reach the rules.
+
+The CDN or the middleware that adds the header must replace the one sent by the visitor, not add a second one: with `CN` and `ES` both present, the rule does not match.
 
 ## A rule or a CrowdSec decision
 
