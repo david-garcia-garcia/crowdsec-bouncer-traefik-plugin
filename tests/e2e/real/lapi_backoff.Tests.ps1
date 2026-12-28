@@ -12,6 +12,9 @@
 #
 # Live mode caches a clean answer for lapiDefaultDecisionSeconds, so every request uses a client
 # address it has not seen. Only this route uses lapi-flaky, and AfterAll always starts it again.
+#
+# /lapi-no-connection and /lapi-query-fail pass on a LAPI failure and read its cause in the verdict
+# header (bouncerRemediationHeadersLegStates).
 
 BeforeAll {
     . "$PSScriptRoot/TestUtils.ps1"
@@ -113,6 +116,17 @@ Describe "LAPI live admission gate" {
             $ended.Success | Should -Be $true
             @(Get-GateLines -Since $since -Message "crowdsec lapi backoff started").Count | Should -Be 1
             @(Get-GateLines -Since $since -Message "crowdsec lapi backoff ended").Count | Should -Be 1
+        }
+    }
+
+    Context "Cause of a LAPI failure that passes" -Tag "lapi" {
+        It "Should report <Cause> on a request that passes" -ForEach @(
+            @{ Path = "/lapi-no-connection"; Cause = "no-connection" }
+            @{ Path = "/lapi-query-fail"; Cause = "query-fail" }
+        ) {
+            $response = Test-HttpRequest -Endpoint $Path -IP "10.83.200.1" -TraefikUrl $script:TraefikUrl -TimeoutSec 8
+            $response.StatusCode | Should -Be 200 -Because "bouncerLapiFailureAction is passthrough"
+            Get-ResponseHeader $response $script:Header | Should -Be "a=pass,lapi=failure:$Cause"
         }
     }
 }

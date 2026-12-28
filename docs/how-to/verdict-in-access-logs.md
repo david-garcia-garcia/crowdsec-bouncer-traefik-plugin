@@ -100,13 +100,23 @@ Every response of the router then carries the header, and the value ends with on
 | ----- | --------- |
 | `ok` | Gave a verdict: allow. |
 | `blocked` | Gave a verdict: block or challenge. |
-| `failure` | Was needed and gave no verdict: its backend is down or answers with an error, or the connection is not there. |
+| `failure` | Was needed and gave no verdict: its backend is down or answers with an error, or the connection is not there. `lapi` adds the cause: `failure:<cause>`. |
 | `backoff` | Was skipped by its backoff gate after repeated failures. |
 | `bypass` | Was skipped on purpose: an action rule or, for the rate limit, a request of the captcha page itself. |
 
 When a [`bouncerActionRules`](../configuration.md#bounceractionrules) rule matches, `rules` comes before those keys with its name, whatever the rule does, a bypass included. Several matching rules are joined by `:` in the order of the configuration: `rules=no-appsec:health`. When a `ban` rule matches, `rules` has only that rule, because the others no longer apply. Characters outside printable ASCII are left out of the name, and a name with no other character gives `rules=unknown`.
 
 A client in `bouncerClientTrustedIps` skips the plugin as a whole, action rules included, so its value has no check and no `rules`: `a=pass,r=trusted`.
+
+`lapi=failure` always carries one of these causes, on passed and on stopped requests:
+
+| Value | Cause |
+| ----- | ----- |
+| `lapi=failure:no-connection` | The router names a LAPI instance that no loaded middleware shares ([The connection is not there](../failure-modes.md#the-connection-is-not-there)). |
+| `lapi=failure:query-fail` | LAPI did not answer the lookup of this request, or answered with an error (`live` and `none`). |
+| `lapi=failure:cache-fail` | The Redis cache of LAPI could not be read (`lapiRedisEnabled`). |
+| `lapi=failure:stream-unhealthy` | The list of decisions has none for the address, and its refreshes are failing (`stream` and `alone`). |
+| `lapi=failure:stream-not-loaded` | The first list of decisions is not loaded yet (`stream` and `alone`). The request passes, whatever the failure action. |
 
 A key is missing when the router does not use the check, when an earlier check answered first, and when the visitor disconnected, or the request body could not be read, before the check had a verdict (`a=error`).
 
@@ -136,11 +146,11 @@ These values exist only with the leg states on:
 | `a=error,r=unfinished` | The plugin stopped before it had an answer, which is a defect in the plugin. The Traefik log has the panic. |
 | `a=unknown,r=appsec` | AppSec returned a page with an action that has no character the header can hold. |
 
-To find the requests that passed while a check was down, look for `a=pass` together with `=failure` or `=backoff`.
+To find the requests that passed while a check was down, look for `a=pass` together with `=failure` or `=backoff`. Search for `lapi=failure` without the cause to match all of them.
 
 Some states need a second look:
 
-- `lapi=failure` covers an unreachable LAPI, an unhealthy stream, a failed Redis cache read, and a request that arrives before the first list of decisions is loaded. On a blocked request `r` tells which one; on a passed request, the Traefik log does ([How you notice an outage](../failure-modes.md#how-you-notice-an-outage)).
+- `lapi=failure:query-fail` does not tell a LAPI that is down from one that rejects the key. The Traefik log does ([How you notice an outage](../failure-modes.md#how-you-notice-an-outage)).
 - `lapi=ok` in `stream` and `alone` means that the list in memory has no decision for the address. With `lapiUpdateMaxFailure: -1` the stream never counts as unhealthy, so that list can be old.
 - `ratelimit=ok` with the default buffered sliding window also covers a Redis outage, because each replica then counts on its own. ERROR `crowdsec ratelimit redis unavailable` in the Traefik log reports it.
 - `appsec=ok` also covers an HTTP 200 without an action the plugin can read. An `appsecHost` that points to another web server can therefore look healthy.

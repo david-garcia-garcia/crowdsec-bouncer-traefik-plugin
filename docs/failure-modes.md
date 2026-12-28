@@ -209,7 +209,7 @@ A router that names an instance no loaded middleware shares runs that leg withou
 
 | Leg | What the request gets | Verdict header (`r=`) | [Leg state](how-to/verdict-in-access-logs.md#report-the-state-of-every-check) | Log |
 | --- | --------------------- | --------------------- | --------- | --- |
-| LAPI | `bouncerLapiFailureAction` (default ban) | `lapi-failure`, or none when the action is `passthrough` | `lapi=failure` | None per request |
+| LAPI | `bouncerLapiFailureAction` (default ban) | `lapi-failure`, or none when the action is `passthrough` | `lapi=failure:no-connection` | None per request |
 | AppSec | `bouncerAppsecFailureAction` (default pass) | `appsec-failure`, or none when the action is `passthrough` | `appsec=failure` | None per request |
 | ModSec | `bouncerModsecFailureAction` (default pass) | `modsec-failure`, or none when the action is `passthrough` | `modsec=failure` | None per request |
 | Captcha | Any captcha this router should serve becomes a ban | `captcha-downgrade` | None of its own: the check that asked for the captcha keeps its state | None per request; ERROR `crowdsec bouncer rate limit captcha unavailable` at most every 5 seconds when the rate limit asks for the captcha |

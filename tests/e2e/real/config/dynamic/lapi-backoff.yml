@@ -4,6 +4,8 @@
 #   own bouncer key, a 10 s cooldown, a 2 s LAPI timeout, and the default actions
 #   (bouncerLapiFailureAction ban, bouncerLapiBackOffAction ban). lapi_backoff.Tests.ps1 stops
 #   and starts lapi-flaky-test. Metrics reporting is off so only lookups reach LAPI.
+# lapi-no-connection, lapi-query-fail: LAPI failures that pass, with the cause in the verdict header.
+#   The first names an instance nobody shares. The second is a none connection to a closed port.
 http:
   routers:
     lapi-cycle:
@@ -11,7 +13,51 @@ http:
       entryPoints: [web]
       middlewares: [bouncer-lapi-cycle]
       service: whoami@docker
+    lapi-no-connection:
+      rule: PathPrefix(`/lapi-no-connection`)
+      entryPoints: [web]
+      middlewares: [bouncer-lapi-no-connection]
+      service: whoami@docker
+    lapi-query-fail:
+      rule: PathPrefix(`/lapi-query-fail`)
+      entryPoints: [web]
+      middlewares: [bouncer-lapi-query-fail]
+      service: whoami@docker
   middlewares:
+    bouncer-lapi-no-connection:
+      plugin:
+        bouncer:
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerLapiFailureAction: passthrough
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          bouncerRemediationHeadersLegStates: "true"
+          lapiInstanceName: nobody-shares-this
+          logFormat: json
+          logLevel: DEBUG
+          reclaimGraceSeconds: "2"
+    bouncer-lapi-query-fail:
+      plugin:
+        bouncer:
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerLapiBackOffAction: passthrough
+          bouncerLapiFailureAction: passthrough
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          bouncerRemediationHeadersLegStates: "true"
+          lapiEnabled: "true"
+          lapiHost: 127.0.0.1:9
+          lapiHttpTimeout: "2s"
+          lapiKey: c51a1c7000000000000000000000001f
+          lapiMetricsUpdateIntervalSeconds: "0"
+          lapiMode: none
+          logFormat: json
+          logLevel: DEBUG
+          reclaimGraceSeconds: "2"
     bouncer-lapi-cycle:
       plugin:
         bouncer:

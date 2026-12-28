@@ -22,7 +22,7 @@ func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, s
 	}
 	lapiClient := b.loadedLAPI()
 	if lapiClient == nil {
-		states.set(&b.lapiLeg, legStateFailure)
+		states.set(&b.lapiLeg, legStateLapiNoConnection)
 		return b.applyLapiFailureAction(rw, req, states, match, configuration.ReasonLAPI, headerReasonLAPIFailure, lapi.OriginPluginLapiFailure)
 	}
 	crowdsecMode := lapiClient.Mode()
@@ -37,7 +37,7 @@ func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, s
 			// Only the Redis engine fails a lookup. Any failure (down, timeout, auth, TLS) gets this router's
 			// Redis failure action; passthrough skips the LAPI leg and does not fall through to LiveLookup.
 			b.log.Error("serveLAPI:Get", "ip", req.IPAddrString(), "failureAction", b.lapiRedisFailureAction, "error", lookupErr)
-			states.set(&b.lapiLeg, legStateFailure)
+			states.set(&b.lapiLeg, legStateLapiCacheFail)
 			return b.applyFailureAction(rw, req, states, match, b.lapiRedisFailureAction, configuration.ReasonTECH, headerReasonCacheFail, lapi.OriginPluginTechCacheFail)
 		}
 		kind, origin = b.appliedLAPIRemediation(match, kind, origin, originID)
@@ -59,7 +59,7 @@ func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, s
 			return false
 		}
 		logger.Trace(b.log, "serveLAPI", "isCrowdsecStreamHealthy", false, "ip", req.IPAddrString())
-		states.set(&b.lapiLeg, legStateFailure)
+		states.set(&b.lapiLeg, legStateLapiStreamUnhealthy)
 		// Stream/alone never query LAPI per request. Miss is allow or failure action.
 		return b.applyLapiFailureAction(rw, req, states, match, configuration.ReasonTECH, headerReasonStreamUnhealthy, lapi.OriginPluginTechStreamFail)
 	}
@@ -91,7 +91,7 @@ func (b *Bouncer) noteStreamMiss(states *legStates, lapiClient *lapi.Client) {
 	if states == nil {
 		return
 	}
-	state := legStateFailure
+	state := legStateLapiStreamNotLoaded
 	if lapiClient.StreamLoaded() {
 		state = legStateOK
 	}
@@ -107,7 +107,7 @@ func (b *Bouncer) answerLiveLookupError(rw http.ResponseWriter, req clientreques
 		states.set(&b.lapiLeg, legStateBackoff)
 		return b.applyBackOffAction(rw, req, states, match, b.lapiBackOffAction, configuration.ReasonLAPI, headerReasonLAPIBackoff, lapi.OriginPluginLapiFailure)
 	}
-	states.set(&b.lapiLeg, legStateFailure)
+	states.set(&b.lapiLeg, legStateLapiQueryFail)
 	return b.applyLapiFailureAction(rw, req, states, match, configuration.ReasonLAPI, headerReasonLAPIFailure, lapi.OriginPluginLapiFailure)
 }
 

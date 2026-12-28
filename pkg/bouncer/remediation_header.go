@@ -63,6 +63,13 @@ const (
 	legStateFailure = "failure" // was needed and gave no verdict, whatever the failure action
 	legStateBackoff = "backoff" // skipped by its backoff gate
 	legStateBypass  = "bypass"  // skipped on purpose: action rule, or the captcha page's own request
+
+	// legStateFailure of the LAPI leg, with its cause: a passed request has no reason that tells it.
+	legStateLapiNoConnection    = legStateFailure + ":no-connection"                  // no LAPI client is published
+	legStateLapiQueryFail       = legStateFailure + ":query-fail"                     // a live or none lookup got no answer
+	legStateLapiCacheFail       = legStateFailure + ":" + headerReasonCacheFail       // the Redis cache read failed
+	legStateLapiStreamUnhealthy = legStateFailure + ":" + headerReasonStreamUnhealthy // no decision, and the stream is unhealthy
+	legStateLapiStreamNotLoaded = legStateFailure + ":stream-not-loaded"              // no decision, and no stream load has finished
 )
 
 // headerValueCaptchaSolved is the formatted value of the redirect after a solve. A constant, so the captcha

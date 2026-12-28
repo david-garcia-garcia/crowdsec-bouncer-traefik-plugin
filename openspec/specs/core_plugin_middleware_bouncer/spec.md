@@ -1054,13 +1054,13 @@ With `bouncerRemediationHeadersLegStates` on, each leg the router uses SHALL rep
 | ----- | ------- |
 | `ok` | gave a verdict, and it was to allow |
 | `blocked` | gave a verdict, and it was to block or challenge |
-| `failure` | was needed and gave no verdict |
+| `failure` | was needed and gave no verdict. LAPI adds the cause: `failure:<cause>` |
 | `backoff` | was skipped by its backoff gate |
 | `bypass` | was skipped on purpose: an action rule or, for the rate limit, a request of the captcha page itself |
 
 The member SHALL be missing when the router does not use the leg, when an earlier check answered first, and when the client's connection failed before the rate limit, AppSec, or ModSec had a verdict, or its body failed before AppSec or ModSec had one (the answer is then `a=error`). A client that left SHALL NOT make the rate limit `failure` or `backoff`. A skip by an action rule SHALL win over a missing connection. A captcha that a cleared gate or a `bypassCaptcha` rule lets through SHALL NOT change the value: whether the request was stopped is read from `a`.
 
-In `stream` and `alone` mode, a request with no matching decision SHALL be `ok` only when at least one stream load has finished and the stream counts as healthy. Before the first load it SHALL be `failure`, and the request SHALL still continue as "Live stream and alone lookup uses one Store entry" and the failure-action rules say.
+In `stream` and `alone` mode, a request with no matching decision SHALL be `ok` only when at least one stream load has finished and the stream counts as healthy. Before the first load it SHALL be `failure:stream-not-loaded`, and the request SHALL still continue as "Live stream and alone lookup uses one Store entry" and the failure-action rules say.
 
 #### Scenario: LAPI allows
 - **WHEN** the client has no decision in the cache or in a live LAPI answer, or `bouncerOriginBasedDecisionRemap` turns its decision into a pass
@@ -1073,7 +1073,7 @@ In `stream` and `alone` mode, a request with no matching decision SHALL be `ok` 
 
 #### Scenario: LAPI gives no verdict
 - **WHEN** the LAPI connection is not published, the live lookup returns an error, the Redis cache read fails, the stream is unhealthy and holds no decision for the client, or no stream load has finished and the store holds no decision for the client
-- **THEN** the header has `lapi=failure`, whatever the failure action
+- **THEN** the header has `lapi=failure:no-connection`, `lapi=failure:query-fail`, `lapi=failure:cache-fail`, `lapi=failure:stream-unhealthy`, or `lapi=failure:stream-not-loaded`, in that order, whatever the failure action
 
 #### Scenario: A gate skips the leg
 - **WHEN** the LAPI, rate-limit, AppSec, or ModSec gate is backing off
