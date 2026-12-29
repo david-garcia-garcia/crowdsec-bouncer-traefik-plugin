@@ -46,7 +46,7 @@ func (b *Bouncer) warnStricterBackOffActions(config *configuration.Config, subsc
 
 // warnStricterBackOffAction logs the stricter-than WARN for one leg when backOffAction outranks failureAction.
 func (b *Bouncer) warnStricterBackOffAction(leg, failureAction, backOffAction string) {
-	if actionSeverity(backOffAction) <= actionSeverity(failureAction) {
+	if configuration.ActionSeverity(backOffAction) <= configuration.ActionSeverity(failureAction) {
 		return
 	}
 	b.log.Warn(msgBackOffStricterThanFailure, "leg", leg, "failureAction", failureAction, "backOffAction", backOffAction)
@@ -55,16 +55,4 @@ func (b *Bouncer) warnStricterBackOffAction(leg, failureAction, backOffAction st
 // opensPolledLAPI reports whether this router opens LAPI itself in stream or alone mode.
 func opensPolledLAPI(config *configuration.Config) bool {
 	return config.LapiEnabled && (config.LapiMode == configuration.StreamMode || config.LapiMode == configuration.AloneMode)
-}
-
-// actionSeverity ranks a failure or backoff action: passthrough 0, captcha 1, ban 2.
-func actionSeverity(action string) int {
-	switch action {
-	case configuration.FailureActionBan:
-		return 2
-	case configuration.FailureActionCaptcha:
-		return 1
-	default:
-		return 0
-	}
 }

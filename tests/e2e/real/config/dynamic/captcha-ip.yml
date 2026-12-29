@@ -1,0 +1,182 @@
+# captchaGateMode ip on the Dragonfly of this stack. Every route forces the captcha with an action rule and
+# runs no other check. /captcha-ip and /captcha-ip-second are two captcha owners with the same site key, so
+# they share solves. The -down routes point at a closed port, one per captchaRedisFailureAction.
+http:
+  routers:
+    captcha-ip:
+      rule: PathPrefix(`/captcha-ip`)
+      entryPoints: [web]
+      middlewares: [bouncer-captcha-ip]
+      service: whoami@docker
+    captcha-ip-second:
+      rule: PathPrefix(`/captcha-ip-second`)
+      entryPoints: [web]
+      middlewares: [bouncer-captcha-ip-second]
+      service: whoami@docker
+    captcha-ip-down-captcha:
+      rule: PathPrefix(`/captcha-ip-down-captcha`)
+      entryPoints: [web]
+      middlewares: [bouncer-captcha-ip-down-captcha]
+      service: whoami@docker
+    captcha-ip-down-passthrough:
+      rule: PathPrefix(`/captcha-ip-down-passthrough`)
+      entryPoints: [web]
+      middlewares: [bouncer-captcha-ip-down-passthrough]
+      service: whoami@docker
+    captcha-ip-down-ban:
+      rule: PathPrefix(`/captcha-ip-down-ban`)
+      entryPoints: [web]
+      middlewares: [bouncer-captcha-ip-down-ban]
+      service: whoami@docker
+  middlewares:
+    bouncer-captcha-ip:
+      plugin:
+        bouncer:
+          bouncerActionRules:
+            - name: always-captcha
+              path: ^/captcha-ip
+              action:
+                - captcha
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          captchaCustomJsUrl: http://widget.example/captcha-ip/widget.js
+          captchaCustomKey: dummy-captcha
+          captchaCustomResponse: dummy-captcha-response
+          captchaCustomValidateUrl: http://dummy-captcha/siteverify
+          captchaEnabled: "true"
+          captchaFilePath: /e2e-captcha.html
+          captchaGateMode: ip
+          captchaGracePeriodSeconds: "5"
+          captchaProvider: custom
+          captchaRedisHost: dragonfly:6379
+          captchaSecretKey: e2e-dummy-secret
+          captchaSiteKey: e2e-captcha-ip
+          lapiEnabled: "false"
+          logFormat: json
+          logLevel: DEBUG
+          reclaimGraceSeconds: "2"
+    bouncer-captcha-ip-second:
+      plugin:
+        bouncer:
+          bouncerActionRules:
+            - name: always-captcha
+              path: ^/captcha-ip-second
+              action:
+                - captcha
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          captchaCustomJsUrl: http://widget.example/captcha-ip-second/widget.js
+          captchaCustomKey: dummy-captcha
+          captchaCustomResponse: dummy-captcha-response
+          captchaCustomValidateUrl: http://dummy-captcha/siteverify
+          captchaEnabled: "true"
+          captchaFilePath: /e2e-captcha.html
+          captchaGateMode: ip
+          captchaGracePeriodSeconds: "5"
+          captchaProvider: custom
+          captchaRedisHost: dragonfly:6379
+          captchaSecretKey: e2e-dummy-secret
+          captchaSiteKey: e2e-captcha-ip
+          lapiEnabled: "false"
+          logFormat: json
+          logLevel: DEBUG
+          reclaimGraceSeconds: "2"
+    bouncer-captcha-ip-down-captcha:
+      plugin:
+        bouncer:
+          bouncerActionRules:
+            - name: always-captcha
+              path: ^/captcha-ip-down-captcha
+              action:
+                - captcha
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          captchaCustomJsUrl: http://widget.example/captcha-ip-down-captcha/widget.js
+          captchaCustomKey: dummy-captcha
+          captchaCustomResponse: dummy-captcha-response
+          captchaCustomValidateUrl: http://dummy-captcha/siteverify
+          captchaEnabled: "true"
+          captchaFilePath: /e2e-captcha.html
+          captchaGateMode: ip
+          captchaGracePeriodSeconds: "5"
+          captchaProvider: custom
+          captchaRedisBackOffAction: captcha
+          captchaRedisFailureAction: captcha
+          captchaRedisHost: 127.0.0.1:9
+          captchaSecretKey: e2e-dummy-secret
+          captchaSiteKey: e2e-captcha-ip
+          lapiEnabled: "false"
+          logFormat: json
+          logLevel: DEBUG
+          reclaimGraceSeconds: "2"
+    bouncer-captcha-ip-down-passthrough:
+      plugin:
+        bouncer:
+          bouncerActionRules:
+            - name: always-captcha
+              path: ^/captcha-ip-down-passthrough
+              action:
+                - captcha
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          captchaCustomJsUrl: http://widget.example/captcha-ip-down-passthrough/widget.js
+          captchaCustomKey: dummy-captcha
+          captchaCustomResponse: dummy-captcha-response
+          captchaCustomValidateUrl: http://dummy-captcha/siteverify
+          captchaEnabled: "true"
+          captchaFilePath: /e2e-captcha.html
+          captchaGateMode: ip
+          captchaGracePeriodSeconds: "5"
+          captchaProvider: custom
+          captchaRedisBackOffAction: passthrough
+          captchaRedisFailureAction: passthrough
+          captchaRedisHost: 127.0.0.1:9
+          captchaSecretKey: e2e-dummy-secret
+          captchaSiteKey: e2e-captcha-ip
+          lapiEnabled: "false"
+          logFormat: json
+          logLevel: DEBUG
+          reclaimGraceSeconds: "2"
+    bouncer-captcha-ip-down-ban:
+      plugin:
+        bouncer:
+          bouncerActionRules:
+            - name: always-captcha
+              path: ^/captcha-ip-down-ban
+              action:
+                - captcha
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          captchaCustomJsUrl: http://widget.example/captcha-ip-down-ban/widget.js
+          captchaCustomKey: dummy-captcha
+          captchaCustomResponse: dummy-captcha-response
+          captchaCustomValidateUrl: http://dummy-captcha/siteverify
+          captchaEnabled: "true"
+          captchaFilePath: /e2e-captcha.html
+          captchaGateMode: ip
+          captchaGracePeriodSeconds: "5"
+          captchaProvider: custom
+          captchaRedisBackOffAction: ban
+          captchaRedisFailureAction: ban
+          captchaRedisHost: 127.0.0.1:9
+          captchaSecretKey: e2e-dummy-secret
+          captchaSiteKey: e2e-captcha-ip
+          lapiEnabled: "false"
+          logFormat: json
+          logLevel: DEBUG
+          reclaimGraceSeconds: "2"

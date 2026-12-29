@@ -29,7 +29,7 @@ e2e_pester:
 # DecisionStore and rate-limit go test against Dragonfly (same image as Pester). Untagged go test stays docker-free.
 test_realredis:
 	docker compose -f tests/e2e/go/docker-compose.yml up -d
-	go test -tags realredis -count=1 ./pkg/decisionstore ./pkg/ratelimit ; status=$$? ; \
+	go test -tags realredis -count=1 ./pkg/captcha ./pkg/decisionstore ./pkg/ratelimit ; status=$$? ; \
 	docker compose -f tests/e2e/go/docker-compose.yml down -v --remove-orphans ; \
 	exit $$status
 

@@ -25,7 +25,7 @@ A log line written once per request belongs at TRACE (`logger.Trace`). These cal
 | `pkg/captcha/captcha.go` | `captcha:Validate` |
 | `pkg/lapi/client_http.go` | `crowdsecQuery:drainBody` (also runs outside requests, for example in stream polls) |
 
-`pkg/ratelimit/library_log.go` also caps the Redis library logs at DEBUG, and that library logs per failed dial or command. Decide its level together with `serveRateLimit`.
+`logger.CappedAtDebug` (`pkg/logger/debug_cap.go`) also caps the Redis library logs at DEBUG, and that library logs per failed dial or command. Decide its level together with `serveRateLimit`.
 
 DEBUG logs for startup, instance lifecycle (sleeping, waking) and background polling are not per request and stay as they are.
 

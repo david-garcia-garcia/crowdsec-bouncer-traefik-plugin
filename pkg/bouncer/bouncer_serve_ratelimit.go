@@ -66,8 +66,9 @@ func (b *Bouncer) serveRateLimit(rw http.ResponseWriter, req clientrequest.Reque
 	}
 	buckets := rateLimitClient.Buckets()
 	policy := rateLimitClient.Policy()
-	// A client holding this router's valid captcha gate is not counted by captcha buckets.
-	gateCleared := captchaClient != nil && buckets.HasCaptchaBucket() && captchaClient.Check(req)
+	// A client holding this router's valid gate cookie is not counted by captcha buckets. A solve remembered by
+	// IP is in Redis: it is read only when a captcha bucket answers, not on every request.
+	gateCleared := captchaClient != nil && buckets.HasCaptchaBucket() && captchaClient.CheckCookie(req)
 
 	// One budget for every bucket and every Redis command of this request.
 	ctx, cancel := context.WithTimeout(req.Context(), ratelimit.StepBudget)
@@ -116,7 +117,7 @@ func (b *Bouncer) serveRateLimit(rw http.ResponseWriter, req clientrequest.Reque
 // gate answers for the rate-limit step, so no bucket charges it: captchaClient (the usable captcha) is set,
 // rateLimitClient's policy can answer with a captcha (a captcha bucket or failure action captcha), no
 // bypassCaptcha rule matched, and the body carries the marker. The gate then validates the POST as AppSec
-// does for a form it let through: the solved redirect with the gate cookie, or the challenge page again
+// does for a form it let through: the solved redirect, or the challenge page again
 // with header a=captcha,r=ratelimit and drop origin plugin:ratelimit (no bucket answered).
 // The body is read for the marker only after the other checks pass.
 func (b *Bouncer) isRateLimitChallengeFormAnswer(req clientrequest.Request, match httprule.ActionMatch, captchaClient *captcha.Client, rateLimitClient *ratelimit.Client) bool {

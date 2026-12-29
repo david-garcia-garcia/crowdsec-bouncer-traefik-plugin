@@ -6,6 +6,7 @@ A captcha lets a doubtful visitor prove they are a person, instead of being bann
 
 - [What can ask for a captcha](#what-can-ask-for-a-captcha)
 - [How a captcha works](#how-a-captcha-works)
+- [Cookie or IP](#cookie-or-ip)
 - [Providers](#providers)
 - [Set it up](#set-it-up)
 - [Related pages](#related-pages)
@@ -20,14 +21,44 @@ A captcha lets a doubtful visitor prove they are a person, instead of being bann
 
 ## How a captcha works
 
-The visitor gets a challenge page. After the provider accepts the answer, the plugin sets a signed cookie, `crowdsec_captcha_gate`, and redirects the visitor to the same URL. That browser is not challenged again for `captchaGracePeriodSeconds` (default 24 hours). By default the cookie only works from the IP that solved the captcha (`captchaGateBindIp`). Nothing is stored in the decision cache.
+The visitor gets a challenge page. After the provider accepts the answer, the plugin sets a signed cookie, `crowdsec_captcha_gate`, and redirects the visitor to the same URL. That browser is not challenged again for `captchaGracePeriodSeconds` (default 24 hours). By default the cookie only works from the IP that solved the captcha (`captchaGateBindIp`). A solved captcha can be remembered by IP instead: see [Cookie or IP](#cookie-or-ip).
 
-- The cookie is valid for one host name: a visitor who solved the captcha on `www.example.com` is asked again on `shop.example.com`. It is marked `Secure` only over HTTPS.
+- With `captchaGateMode: cookie`, the cookie is valid for one host name: a visitor who solved the captcha on `www.example.com` is asked again on `shop.example.com`. It is marked `Secure` only over HTTPS.
 - A form or API call that a captcha interrupts is not sent again: after the captcha, the visitor lands on the same URL with a GET and has to repeat the action.
 - The plugin sends the visitor's IP to the provider with the answer, and the `User-Agent` too with EU CAPTCHA.
 - Traefik needs direct outbound access to the provider: `HTTP_PROXY` and `HTTPS_PROXY` are ignored.
 
 ![Animated diagram. A captcha decision shows the captcha page. The visitor solves it, the plugin checks the answer with the provider, sets a signed cookie and redirects to the same URL. With a valid cookie the request goes on, although the captcha decision is still there. A ban decision answers 403 and cannot be solved.](../.assets/diagrams/captcha.svg)
+
+## Cookie or IP
+
+[`captchaGateMode`](configuration.md#captchagatemode) chooses how a solved captcha is remembered, for `captchaGracePeriodSeconds` in both modes:
+
+| | `cookie` (default) | `ip` |
+| --- | --- | --- |
+| **Who passes** | The browser that solved it | Every client with the same IP |
+| **Where it counts** | The host name where it was solved | Every host name and router with the same `captchaProvider` and `captchaSiteKey`, on the same Redis |
+| **Client without cookies** | Challenged on every request | Passes once its IP solved it |
+| **The visitor's IP changes** | Challenged again (by default) | Challenged again |
+| **Several Traefik replicas** | The same `captchaGateSecret` on all of them | The same Redis for all of them |
+| **Needs** | Nothing else | Redis, asked each time a captcha is due |
+| **Redis down** | Not affected | [`captchaRedisFailureAction`](configuration.md#captcharedisfailureaction): by default, everyone who is due a captcha gets it, even after solving it |
+
+```yaml
+captchaEnabled: true
+captchaProvider: turnstile
+captchaSiteKey: FIXME
+captchaSecretKey: FIXME
+captchaGateMode: ip
+captchaRedisHost: redis:6379
+```
+
+**With `ip`, one solve lets in everyone behind that address.** An office, a VPN, or a mobile network can share one public IP between many people, and a bot among them passes too. Use `cookie` unless clients without cookies have to pass. Bans, the rate limit and the WAF still apply in both modes.
+
+- The plugin must see the visitor's IP, not the address of a proxy in front of Traefik: otherwise one solve lets everyone in. See [Remediate the visitor, not the proxy](how-to/behind-proxy.md).
+- An IPv6 visitor passes with the exact address that solved the captcha, and many devices change it every few hours or days.
+- To let visitors through while Redis is down, set `captchaRedisFailureAction` and `captchaRedisBackOffAction` to `passthrough`: see [The captcha Redis](failure-modes.md#the-captcha-redis).
+- To forget a solve before it expires, delete its Redis key, which ends in the IP: `captcha:pass:<provider>:<hash of the site key>:<IP>`.
 
 ## Providers
 

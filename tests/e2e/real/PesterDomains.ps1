@@ -28,6 +28,7 @@ $script:PesterDomainFiles = @{
     appsec = @(
         'appsec.Tests.ps1'
         'captcha.Tests.ps1'
+        'captcha_ip.Tests.ps1'
         'bypass_captcha.Tests.ps1'
         'rate_limit.Tests.ps1'
         'rate_limit_shared.Tests.ps1'

@@ -86,7 +86,7 @@ func Test_Check_readsCookie(t *testing.T) {
 	value := mintGateValue(secret, true, "10.0.0.2", now)
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.AddCookie(&http.Cookie{Name: gateCookieName, Value: value})
-	if !client.Check(testCaptchaRequest(req, "10.0.0.2")) {
+	if !client.Check(testCaptchaRequest(req, "10.0.0.2")).Passed {
 		t.Fatal("Check should accept valid cookie")
 	}
 }

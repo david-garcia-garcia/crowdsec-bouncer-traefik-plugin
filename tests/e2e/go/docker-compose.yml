@@ -13,3 +13,16 @@ services:
       memlock: -1
     labels:
       - "traefik.enable=false"
+
+  # The same server with a password, for the cases that need AUTH. The password is a fixture.
+  dragonfly-auth:
+    image: docker.dragonflydb.io/dragonflydb/dragonfly:v2.2.1
+    container_name: dragonfly-go-auth-test
+    command: ["dragonfly", "--logtostderr", "--requirepass", "e2e-redis-password"]
+    restart: unless-stopped
+    ports:
+      - "6380:6379"
+    ulimits:
+      memlock: -1
+    labels:
+      - "traefik.enable=false"

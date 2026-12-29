@@ -339,6 +339,8 @@ Only two reasons carry an extra member: `lapi` takes `o` (the metrics origin) an
 | `a=ban,r=ratelimit-failure` | Rate-limit counter could not answer, failure action `ban` |
 | `a=ban,r=ratelimit-backoff` | Rate-limit Redis gate backing off, backoff action `ban` |
 | `a=ban,r=captcha-downgrade` | Kind was captcha; this router served a ban page (unsubscribed / unpublished / invalid captcha client) |
+| `a=ban,r=captcha-failure` | Kind was captcha, the captcha Redis could not answer, failure action `ban` |
+| `a=ban,r=captcha-backoff` | Kind was captcha, captcha Redis gate backing off, backoff action `ban` |
 | `a=captcha,r=rules` | Matching action rule applied captcha |
 | `a=captcha,r=lapi` / `a=captcha,r=lapi,o=<origin>` | CrowdSec decision type captcha (same origin encoding) |
 | `a=captcha,r=lapi-failure` | LAPI fail-closed captcha |

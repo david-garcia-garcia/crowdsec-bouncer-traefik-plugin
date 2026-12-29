@@ -47,7 +47,7 @@ The original had two checks: CrowdSec decisions and AppSec.
 ## Captcha
 
 - **More providers.** [reCAPTCHA Enterprise](recaptcha-enterprise.md), with checkbox and score keys, and EU CAPTCHA.
-- **A solved captcha belongs to the browser, not to the IP.** It is kept in a signed cookie, optionally tied to the IP. The original remembered the IP on the server: one solve let in everyone behind that address, and several Traefik replicas needed Redis to share it.
+- **A solved captcha belongs to the browser by default, not to the IP.** It is kept in a signed cookie, optionally tied to the IP. [`captchaGateMode: ip`](captcha.md#cookie-or-ip) remembers the IP in Redis instead. The original remembered the IP on the server: one solve let in everyone behind that address, and several Traefik replicas needed Redis to share it.
 - **Self-hosted captchas behind the protected router.** Visitors waiting for a captcha can load its script and challenge. The answer can also be checked with a JSON body, as [Cap](https://capjs.js.org/) expects. See [Captcha settings](configuration.md#captcha).
 - **The visitor sees why a captcha failed**, with a code and a **Try again** button.
 - **No captcha on API routes.** With a `bypassCaptcha` rule, a request that would get a captcha goes through. Bans still apply. See [Keep captchas off API routes](how-to/captcha-off-api-routes.md).

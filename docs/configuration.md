@@ -145,10 +145,18 @@ http:
           captchaEnterpriseScoreDelayMilliseconds: 1000
           captchaFilePath: /captcha.html
           captchaGateBindIp: true
+          captchaGateMode: cookie
           captchaGateSecret: FIXME
           captchaGracePeriodSeconds: 86400
           captchaInstanceName: ""
           captchaProvider: hcaptcha
+          # captchaRedis*: only read with captchaGateMode: ip
+          captchaRedisBackOffAction: captcha
+          captchaRedisDatabase: ""
+          captchaRedisFailureAction: captcha
+          captchaRedisHost: "redis-primary:6379"
+          captchaRedisPassword: password
+          captchaRedisUnhealthyBackOffPeriodSecs: 10
           captchaSecretKey: FIXME
           captchaSiteKey: FIXME
           captchaSiteverifyHttpTimeout: 10s
@@ -994,17 +1002,70 @@ Site key from the captcha provider.
 
 Secret key from the captcha provider. Required for every provider except `recaptcha-enterprise`.
 
+#### `captchaGateMode`
+
+`string` · default `cookie`
+
+How a solved captcha is remembered. It is one or the other:
+
+- `cookie`: in a signed cookie, so it counts for the browser that solved it. Uses `captchaGateSecret` and `captchaGateBindIp`.
+- `ip`: by client IP, in Redis. No cookie is sent or read. Uses `captchaRedisHost`, `captchaRedisPassword`, and `captchaRedisDatabase`.
+
+Any other value stops the middleware at startup. To choose, see [Cookie or IP](captcha.md#cookie-or-ip).
+
+#### `captchaRedisHost`
+
+`string` · default `redis:6379`
+
+`captchaGateMode: ip` only. Redis (or Dragonfly) `host:port` that holds the solved captchas. It can be the server of the rate limit or of the decision cache, but it does not fall back to them. The connection is plain TCP; there is no setting for TLS.
+
+#### `captchaRedisPassword`
+
+`string` · default `""`
+
+`captchaGateMode: ip` only. Password for that Redis. `captchaRedisPasswordFile` reads it from a file.
+
+#### `captchaRedisDatabase`
+
+`string` · default `""`
+
+`captchaGateMode: ip` only. Redis database number for the solved captchas.
+
+#### `captchaRedisFailureAction`
+
+`string` · default `captcha`
+
+`captchaGateMode: ip` only. What a visitor who is due a captcha gets when that Redis cannot answer (an error, no free connection, or more than 250 ms), so the plugin does not know whether they already solved it:
+
+- `captcha`: the captcha, also right after solving it, until Redis answers.
+- `passthrough`: the request continues as if the captcha were solved. During an outage nobody has to solve one.
+- `ban`: the ban page, with the verdict header `a=ban,r=captcha-failure`.
+
+It applies to every router that uses this captcha. Bans and the other checks are not affected. See [Failure modes › The captcha Redis](failure-modes.md#the-captcha-redis).
+
+#### `captchaRedisBackOffAction`
+
+`string` · default `captcha`
+
+`captchaGateMode: ip` only. The same choice while the backoff gate skips Redis ([`captchaRedisUnhealthyBackOffPeriodSecs`](#captcharedisunhealthybackoffperiodsecs)). With `ban` the verdict header is `a=ban,r=captcha-backoff`. Set it to the same value as `captchaRedisFailureAction` to get one answer for the whole outage; when they differ, the plugin logs one WARN at load.
+
+#### `captchaRedisUnhealthyBackOffPeriodSecs`
+
+`int64` · default `10`
+
+`captchaGateMode: ip` only. Cooldown in seconds of the captcha Redis backoff gate, same rule as [`appsecUnhealthyBackOffPeriodSecs`](#appsecunhealthybackoffperiodsecs): after 5 failures in a row Redis is not called for this long and `captchaRedisBackOffAction` applies; then one request probes Redis. `0` turns the gate off. A wait for a free connection or a rejected password does not trip it: Redis is up, and `captchaRedisFailureAction` keeps answering.
+
 #### `captchaGateSecret`
 
 `string` · no default
 
-Secret used to sign the cookie that remembers a solved captcha. Required when captcha is enabled. Use a long random value; it is not the provider's secret key.
+Secret used to sign the cookie that remembers a solved captcha. Required with `captchaGateMode: cookie`; not used with `ip`. Use a long random value; it is not the provider's secret key.
 
 #### `captchaGateBindIp`
 
 `bool` · default `true`
 
-Tie a solved captcha to the visitor's IP. When `false`, the cookie alone is enough, even if the visitor's IP changes.
+`captchaGateMode: cookie` only. Tie a solved captcha to the visitor's IP. When `false`, the cookie alone is enough, even if the visitor's IP changes.
 
 #### `captchaGracePeriodSeconds`
 
@@ -1206,3 +1267,4 @@ These settings accept either the value itself or, with the `File` variant, a pat
 | `captchaSecretKey` | `captchaSecretKeyFile` |
 | `captchaEnterpriseApiKey` | `captchaEnterpriseApiKeyFile` |
 | `captchaGateSecret` | `captchaGateSecretFile` |
+| `captchaRedisPassword` | `captchaRedisPasswordFile` |

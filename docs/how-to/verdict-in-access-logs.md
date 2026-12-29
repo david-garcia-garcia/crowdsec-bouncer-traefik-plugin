@@ -52,6 +52,8 @@ a=ban,r=appsec-failure
 | `a=ban,r=ratelimit-failure` | The rate-limit Redis could not answer (see [When Redis is down](../rate-limit.md)), and `rateLimitFailureAction` is `ban`. |
 | `a=ban,r=ratelimit-backoff` | The rate-limit backoff gate skipped Redis after repeated failures, and `rateLimitBackOffAction` is `ban`. |
 | `a=ban,r=captcha-downgrade` | A captcha was due, but this router has no captcha configured, or its captcha page could not be loaded, so a ban was served. |
+| `a=ban,r=captcha-failure` | A captcha was due, the captcha Redis (`captchaGateMode: ip`) could not say whether the visitor solved it, and `captchaRedisFailureAction` is `ban`. |
+| `a=ban,r=captcha-backoff` | The same, while the backoff gate skipped that Redis and `captchaRedisBackOffAction` is `ban`. |
 | `a=captcha,r=rules` | Captcha from a `bouncerActionRules` rule. |
 | `a=captcha,r=lapi` / `a=captcha,r=lapi,o=<origin>` | Captcha from a CrowdSec decision. |
 | `a=captcha,r=lapi-failure` | LAPI was unreachable, and the failure action is `captcha`. |
@@ -199,7 +201,7 @@ LAPI gives `down`, `http-<code>` and `bad-reply` only in `live` and `none`, wher
 | With `a=` | `r=` |
 | --------- | ---- |
 | `ban` or `captcha` | `lapi`, `rules`, `ratelimit`, `appsec`, `lapi-failure`, `lapi-backoff`, `stream-unhealthy`, `cache-fail`, `ratelimit-failure`, `ratelimit-backoff`, `appsec-failure`, `appsec-backoff`, `modsec-failure`, `modsec-backoff` |
-| `ban` | `modsec`, `captcha-downgrade`, `appsec-challenge-empty`, `appsec-action-empty` |
+| `ban` | `modsec`, `captcha-downgrade`, `captcha-failure`, `captcha-backoff`, `appsec-challenge-empty`, `appsec-action-empty` |
 | `captcha` | `challenge`, `solved` |
 | `error` | `client-disconnected`, `client-body-read`, `body-read-timeout`, `server-read-timeout`, `body-too-large`★, `challenge-unanswered`★, `client-address`★, `unfinished`★ |
 | `pass`★ | `trusted`★ |
