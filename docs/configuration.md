@@ -1008,8 +1008,8 @@ Secret key from the captcha provider. Required for every provider except `recapt
 
 How a solved captcha is remembered. It is one or the other:
 
-- `cookie`: in a signed cookie, so it counts for the browser that solved it. Uses `captchaGateSecret` and `captchaGateBindIp`.
-- `ip`: by client IP, in Redis. No cookie is sent or read. Uses `captchaRedisHost`, `captchaRedisPassword`, and `captchaRedisDatabase`.
+- `cookie`: in a signed cookie, so it counts for the browser that solved it. Each Traefik replica checks the cookie on its own: no Redis or other storage is needed, only the same `captchaGateSecret` on every replica. Uses `captchaGateSecret` and `captchaGateBindIp`.
+- `ip`: by client IP, in Redis, which is required and must be the same for every replica. No cookie is sent or read. Uses `captchaRedisHost`, `captchaRedisPassword`, and `captchaRedisDatabase`.
 
 Any other value stops the middleware at startup. To choose, see [Cookie or IP](captcha.md#cookie-or-ip).
 
@@ -1059,7 +1059,7 @@ It applies to every router that uses this captcha. Bans and the other checks are
 
 `string` · no default
 
-Secret used to sign the cookie that remembers a solved captcha. Required with `captchaGateMode: cookie`; not used with `ip`. Use a long random value; it is not the provider's secret key.
+Secret used to sign the cookie that remembers a solved captcha. Required with `captchaGateMode: cookie`; not used with `ip`. Set the same value on every Traefik replica, or visitors have to solve the captcha again. Use a long random value; it is not the provider's secret key.
 
 #### `captchaGateBindIp`
 

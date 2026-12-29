@@ -34,6 +34,11 @@ The visitor gets a challenge page. After the provider accepts the answer, the pl
 
 [`captchaGateMode`](configuration.md#captchagatemode) chooses how a solved captcha is remembered, for `captchaGracePeriodSeconds` in both modes:
 
+- **`cookie` (default): self-contained and distributed.** The proof travels in a signed cookie in the visitor's browser. Each Traefik replica checks it on its own, with no Redis, no shared storage and no network call. The replicas only need the same `captchaGateSecret`.
+- **`ip`: needs Redis.** The proof is stored in Redis under the visitor's IP, and Traefik asks Redis each time a captcha is due. All replicas must use the same Redis.
+
+In both modes, Traefik calls the captcha provider only to check an answer, not to recognize a visitor who already solved it.
+
 | | `cookie` (default) | `ip` |
 | --- | --- | --- |
 | **Who passes** | The browser that solved it | Every client with the same IP |
@@ -41,7 +46,7 @@ The visitor gets a challenge page. After the provider accepts the answer, the pl
 | **Client without cookies** | Challenged on every request | Passes once its IP solved it |
 | **The visitor's IP changes** | Challenged again (by default) | Challenged again |
 | **Several Traefik replicas** | The same `captchaGateSecret` on all of them | The same Redis for all of them |
-| **Needs** | Nothing else | Redis, asked each time a captcha is due |
+| **Needs** | `captchaGateSecret`; no Redis or other storage | Redis, asked each time a captcha is due |
 | **Redis down** | Not affected | [`captchaRedisFailureAction`](configuration.md#captcharedisfailureaction): by default, everyone who is due a captcha gets it, even after solving it |
 
 ```yaml
