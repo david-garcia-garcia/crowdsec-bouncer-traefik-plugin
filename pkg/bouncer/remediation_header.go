@@ -36,6 +36,8 @@ const (
 	headerReasonModsecFailure        = "modsec-failure"
 	headerReasonModsecBackoff        = "modsec-backoff"
 	headerReasonCaptchaDowngrade     = "captcha-downgrade"
+	headerReasonCaptchaFailure       = "captcha-failure"
+	headerReasonCaptchaBackoff       = "captcha-backoff"
 	headerReasonChallenge            = "challenge"
 	headerReasonClientDisconnected   = "client-disconnected"
 	headerReasonClientBodyRead       = "client-body-read"

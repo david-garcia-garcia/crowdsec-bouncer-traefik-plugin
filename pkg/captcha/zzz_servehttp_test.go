@@ -91,10 +91,10 @@ func Test_ServeHTTP_dummyProviderSolveIssuesGateCookie(t *testing.T) {
 
 	follow := httptest.NewRequest(http.MethodGet, "/foo", nil)
 	follow.Header.Set("Cookie", cookie)
-	if !client.Check(testCaptchaRequest(follow, "1.2.3.4")) {
+	if !client.Check(testCaptchaRequest(follow, "1.2.3.4")).Passed {
 		t.Fatal("Check same IP should pass after solve")
 	}
-	if client.Check(testCaptchaRequest(follow, "5.6.7.8")) {
+	if client.Check(testCaptchaRequest(follow, "5.6.7.8")).Passed {
 		t.Fatal("Check other IP should fail when bind-IP is on")
 	}
 }

@@ -9,3 +9,5 @@ client IP, in the memory of each Traefik process. No upstream issue or PR of
 maxlerebourg/crowdsec-bouncer-traefik-plugin asks for this; its own captcha grace is a cache entry by IP.
 
 Correction by the owner (chat, 2026-12-29): it must be a knob. Whoever configures a captcha chooses the cookie or the IP with Redis.
+
+Owner (chat, 2026-12-29), on what happens when that Redis is down: it needs knobs that govern it, as the other legs have.

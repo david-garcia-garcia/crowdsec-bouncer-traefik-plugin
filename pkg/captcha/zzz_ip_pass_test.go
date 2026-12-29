@@ -67,7 +67,7 @@ func solve(client *Client) *httptest.ResponseRecorder {
 
 // passes reports whether a request without cookies from remoteIP passes the captcha.
 func passes(client *Client, remoteIP string) bool {
-	return client.Check(testCaptchaRequest(httptest.NewRequest(http.MethodGet, "/", nil), remoteIP))
+	return client.Check(testCaptchaRequest(httptest.NewRequest(http.MethodGet, "/", nil), remoteIP)).Passed
 }
 
 // TestIPGate_solvePassesTheIPOnEveryReplica proves the mode: a solve sets no cookie, passes that IP only, and
@@ -132,10 +132,10 @@ func TestIPGate_storedValue(t *testing.T) {
 	client := openTestIPGate(t, cfg, slog.Default(), "edge")
 	now := time.Now()
 	client.ipPasses.remember(testSolverIP, now)
-	if !client.ipPasses.has(context.Background(), testSolverIP, now.Add(59*time.Second)) {
+	if !client.ipPasses.check(context.Background(), testSolverIP, now.Add(59*time.Second)).Passed {
 		t.Fatal("a solve must count within the grace period")
 	}
-	if client.ipPasses.has(context.Background(), testSolverIP, now.Add(62*time.Second)) {
+	if client.ipPasses.check(context.Background(), testSolverIP, now.Add(62*time.Second)).Passed {
 		t.Fatal("a solve older than the grace period must not count")
 	}
 	if err := client.ipPasses.redis.Set(context.Background(), client.ipPasses.keyPrefix+testSolverIP, []byte("garbage"), 60); err != nil {
@@ -181,12 +181,12 @@ func TestIPGate_clientThatLeftIsNotAnOutage(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	for range admission.TripFailures + 1 {
-		answered := client.ipPasses.runRedisCommand(ctx, func(callCtx context.Context) error {
+		outcome := client.ipPasses.runRedisCommand(ctx, func(callCtx context.Context) error {
 			cancel()
 			return callCtx.Err()
 		})
-		if answered {
-			t.Fatal("a canceled call has no answer")
+		if outcome != redisClientLeft {
+			t.Fatalf("a canceled call: outcome %d", outcome)
 		}
 	}
 	if !passes(client, testSolverIP) || strings.Contains(sink.String(), msgRedisUnavailable) {
@@ -203,7 +203,7 @@ func TestIPGate_ignoresTheCookie(t *testing.T) {
 	client := openTestIPGate(t, cfg, slog.Default(), "edge")
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	req.AddCookie(&http.Cookie{Name: gateCookieName, Value: mintGateValue([]byte("gate-secret"), true, testSolverIP, time.Now())})
-	if client.Check(testCaptchaRequest(req, testSolverIP)) || client.CheckCookie(testCaptchaRequest(req, testSolverIP)) {
+	if client.Check(testCaptchaRequest(req, testSolverIP)).Passed || client.CheckCookie(testCaptchaRequest(req, testSolverIP)) {
 		t.Fatal("gate mode ip must not read the cookie")
 	}
 
@@ -215,7 +215,7 @@ func TestIPGate_ignoresTheCookie(t *testing.T) {
 		t.Fatal("mode cookie must not key on captchaRedis* settings")
 	}
 	client = openTestIPGate(t, &cookieMode, slog.Default(), "edge")
-	if client.ipPasses != nil || !client.Check(testCaptchaRequest(req, testSolverIP)) {
+	if client.ipPasses != nil || !client.Check(testCaptchaRequest(req, testSolverIP)).Passed {
 		t.Fatal("mode cookie must read the cookie and build no Redis client")
 	}
 
@@ -287,7 +287,7 @@ func TestIPGate_busyPoolIsNotAnOutage(t *testing.T) {
 	client := openTestIPGate(t, testIPGateConfig(t, connectiontest.NewRedis(t).Addr()), slog.Default(), "edge")
 	solve(client)
 	for range admission.TripFailures + 1 {
-		if client.ipPasses.runRedisCommand(context.Background(), func(context.Context) error { return simpleredis.ErrPoolWait }) {
+		if client.ipPasses.runRedisCommand(context.Background(), func(context.Context) error { return simpleredis.ErrPoolWait }) != redisFailed {
 			t.Fatal("a command without a connection has no answer")
 		}
 	}
@@ -307,5 +307,60 @@ func TestIPGate_passwordStaysOutOfTheLog(t *testing.T) {
 	})
 	if logs := sink.String(); !strings.Contains(logs, "unknown command") || strings.Contains(logs, "redis-password") {
 		t.Fatalf("want the reply without the password:\n%s", logs)
+	}
+}
+
+// TestIPGate_outageActions proves which configured action an outage reports: the failure action while Redis is
+// called, the backoff action while it is skipped, and captcha when both are empty. A gate that is off never skips.
+func TestIPGate_outageActions(t *testing.T) {
+	for _, testCase := range []struct {
+		name, failure, backOff string
+		periodSecs             int64
+		wantFailure            GateCheck
+		wantAfterTrip          GateCheck
+		wantWarn               string
+	}{
+		{"defaults", "", "", 10, GateCheck{OutageAction: "captcha"}, GateCheck{OutageAction: "captcha", BackingOff: true}, ""},
+		{"laxer backoff", "ban", "passthrough", 10, GateCheck{OutageAction: "ban"}, GateCheck{OutageAction: "passthrough", BackingOff: true}, msgBackOffLaxerThanFailure},
+		{"stricter backoff", "passthrough", "captcha", 10, GateCheck{OutageAction: "passthrough"}, GateCheck{OutageAction: "captcha", BackingOff: true}, msgBackOffStricterThanFailure},
+		{"gate off", "ban", "passthrough", 0, GateCheck{OutageAction: "ban"}, GateCheck{OutageAction: "ban"}, ""},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			redis := connectiontest.NewRedis(t)
+			cfg := testIPGateConfig(t, redis.Addr())
+			cfg.CaptchaRedisFailureAction = testCase.failure
+			cfg.CaptchaRedisBackOffAction = testCase.backOff
+			cfg.CaptchaRedisUnhealthyBackOffPeriodSecs = testCase.periodSecs
+			log, sink := newTestLogSink(slog.LevelInfo)
+			client := openTestIPGate(t, cfg, log, "edge")
+			visit := testCaptchaRequest(httptest.NewRequest(http.MethodGet, "/", nil), testSolverIP)
+			if got := client.Check(visit); got != (GateCheck{}) {
+				t.Fatalf("a healthy Redis without a pass: %+v", got)
+			}
+			redis.SetFailing(true)
+			if got := client.Check(visit); got != testCase.wantFailure {
+				t.Fatalf("first failure: %+v, want %+v", got, testCase.wantFailure)
+			}
+			for range admission.TripFailures {
+				client.Check(visit)
+			}
+			if got := client.Check(visit); got != testCase.wantAfterTrip {
+				t.Fatalf("after repeated failures: %+v, want %+v", got, testCase.wantAfterTrip)
+			}
+			logs := sink.String()
+			if got := strings.Contains(logs, "than failure action"); got != (testCase.wantWarn != "") || !strings.Contains(logs, testCase.wantWarn) {
+				t.Fatalf("want WARN %q:\n%s", testCase.wantWarn, logs)
+			}
+		})
+	}
+}
+
+// TestIPGate_rejectedPasswordKeepsTheFailureAction proves that a wrong password does not start a backoff.
+func TestIPGate_rejectedPasswordKeepsTheFailureAction(t *testing.T) {
+	client := openTestIPGate(t, testIPGateConfig(t, connectiontest.NewRedis(t).Addr()), slog.Default(), "edge")
+	for range admission.TripFailures + 1 {
+		if got := client.ipPasses.runRedisCommand(context.Background(), func(context.Context) error { return simpleredis.ErrNoAuth }); got != redisFailed {
+			t.Fatalf("outcome %d, want redisFailed", got)
+		}
 	}
 }

@@ -93,16 +93,26 @@ In mode `ip`, a solve SHALL be stored in the Redis of `captchaRedisHost` under t
 - **WHEN** the stored time is older than `captchaGracePeriodSeconds`, or is not a time
 - **THEN** `Check` returns false
 
-### Requirement: A captcha Redis failure serves the captcha
-In mode `ip`, a Redis command SHALL take at most 250 ms. When Redis gives no answer, `Check` SHALL return false and a right answer SHALL still get the solved 302. The failure SHALL log ERROR `crowdsec captcha redis unavailable`, at most once every 5 seconds. After 5 failures in a row Redis SHALL NOT be called for 10 seconds. A client that left, or a wait for a free connection, MUST NOT count as a failure. The log MUST NOT contain the Redis password.
+### Requirement: A captcha Redis outage applies the owner's action
+In mode `ip`, a Redis command SHALL take at most 250 ms. When Redis gives no answer, `Check` SHALL report the owner's `captchaRedisFailureAction`; while the backoff gate skips Redis, `captchaRedisBackOffAction`. Both SHALL be `captcha` (default, also when empty), `passthrough`, or `ban`. `captcha` SHALL serve the challenge. `passthrough` SHALL let the request continue, except a challenge-form POST, which the captcha answers. `ban` SHALL write the ban page with header `a=ban,r=captcha-failure`, or `a=ban,r=captcha-backoff` for a skip, under the origin of the check that asked for the captcha. A right answer whose solve cannot be stored SHALL still get the solved 302.
 
-#### Scenario: Redis is down
+After 5 failures in a row Redis SHALL NOT be called for `captchaRedisUnhealthyBackOffPeriodSecs` (default 10; 0 turns the gate off). A client that left MUST NOT count as a failure and gets no action. A wait for a free connection or a rejected password gets the failure action and MUST NOT trip the gate. The failure SHALL log ERROR `crowdsec captcha redis unavailable`, at most once every 5 seconds, without the Redis password. With the gate on, two actions that differ SHALL log one WARN at Open.
+
+#### Scenario: Default action
 - **WHEN** an IP solved the captcha and Redis then fails
-- **THEN** `Check` returns false
+- **THEN** a request that is due a captcha gets the challenge
+
+#### Scenario: Passthrough
+- **WHEN** both actions are `passthrough`, Redis fails, and a request without the challenge form is due a captcha
+- **THEN** the request continues
+
+#### Scenario: Ban
+- **WHEN** both actions are `ban`, Redis fails, and a request is due a captcha
+- **THEN** the response is a ban with `a=ban,r=captcha-failure`, and `a=ban,r=captcha-backoff` once the gate skips Redis
 
 #### Scenario: Repeated failures
 - **WHEN** 5 commands in a row failed
-- **THEN** the next `Check` returns false without calling Redis
+- **THEN** the next `Check` reports the backoff action without calling Redis
 
 #### Scenario: Busy connections
 - **WHEN** more than 5 commands in a row found no free connection

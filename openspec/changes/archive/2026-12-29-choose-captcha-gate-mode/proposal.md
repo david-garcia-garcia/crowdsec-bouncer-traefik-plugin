@@ -12,7 +12,7 @@ Prior art: libops/captcha-protect remembers the solve by IP, in the memory of ea
 - Mode `ip` stores a solve by client IP in Redis for `captchaGracePeriodSeconds`. It sets and reads no cookie.
 - New settings `captchaRedisHost`, `captchaRedisPassword`, `captchaRedisPasswordFile`, `captchaRedisDatabase`, read only in mode `ip`.
 - `captchaGateSecret` is required only in mode `cookie`.
-- When Redis cannot answer in mode `ip`, the captcha is served.
+- `captchaRedisFailureAction`, `captchaRedisBackOffAction` (`captcha` by default, `passthrough`, `ban`) and `captchaRedisUnhealthyBackOffPeriodSecs` decide what a visitor gets when Redis cannot answer.
 
 ## Capabilities
 
@@ -24,6 +24,7 @@ None.
 
 - `core_plugin_middleware_captcha-gate`: the gate has two modes.
 - `core_plugin_middleware_config-validation`: startup validation of the mode and its settings.
+- `core_plugin_middleware_bouncer`: header reasons `captcha-failure` and `captcha-backoff`.
 - `core_plugin_middleware_captcha-siteverify`, `core_plugin_middleware_captcha-widget`: a solve sets the cookie only in mode `cookie`.
 
 ## Impact
@@ -35,4 +36,4 @@ None.
 ## Out of scope
 
 - Both modes at once, and an in-memory store by IP.
-- Prefix matching for IPv6, TLS to Redis, and a failure action for this Redis.
+- Prefix matching for IPv6, and TLS to Redis.

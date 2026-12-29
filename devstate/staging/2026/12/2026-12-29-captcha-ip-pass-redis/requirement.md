@@ -16,6 +16,7 @@ A solved captcha is remembered only in a signed cookie, on the host where it was
 ## Desired
 - One setting of the captcha chooses how a solved captcha is remembered: the signed cookie, or the client IP in Redis. One or the other, never both.
 - With the IP choice, a request from the same IP passes the captcha without a cookie for the grace period, on every Traefik replica that uses the same Redis.
+- Settings decide what a visitor gets when that Redis is down, as on the other legs.
 - The default is the cookie, with unchanged behavior.
 
 ## Affected

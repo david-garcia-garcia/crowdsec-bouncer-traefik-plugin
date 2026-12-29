@@ -53,7 +53,7 @@ _Avoid_: `GetVariable` as a feature-flag check
 - When `captchaEnabled` is true, reject an empty `CaptchaProvider` in `validateCaptcha` before the allowlist: `CaptchaProvider: cannot be empty when CaptchaEnabled is true`. An empty provider is valid when `captchaEnabled` is false.
 - When `captchaEnabled` is true, resolve `CaptchaSiteKey` and `CaptchaSecretKey` with file-then-field lookup (`GetVariable`). Keep lookup errors. Ignore leftover owner-read `captcha*` on a subscriber.
 - After a successful lookup, reject `""` for the site key. Reject an empty secret only when the provider is not `recaptcha-enterprise`. `eucaptcha` stays on the secret-required list. Site first.
-- `validateCaptchaGate` checks `captchaGateMode` and only what that mode reads: the gate secret for `cookie`, `captchaRedisHost` and `captchaRedisPassword` for `ip`.
+- `validateCaptchaGate` checks `captchaGateMode` and only what that mode reads: the gate secret for `cookie`, `captchaRedisHost`, `captchaRedisPassword`, the two actions and the backoff period for `ip`.
 - Use the same trigger as `CaptchaGateMode`: `captchaEnabled`, not "failure action is captcha" and not a leftover provider.
 - Error text: `CaptchaSiteKey: cannot be empty when CaptchaProvider is set` and the secret twin.
 - When `captchaEnabled` is true, keep site, secret, and (mode `cookie`) gate secret required. Do not fail `ValidateParams` because `CaptchaFilePath` is empty or `GetTemplate` fails, or because `BouncerBanFilePath` is unloadable. Empty ban path stays accepted at validation.

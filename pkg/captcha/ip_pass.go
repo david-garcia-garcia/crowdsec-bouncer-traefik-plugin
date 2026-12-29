@@ -20,8 +20,6 @@ const (
 	ipPassKeyPrefix = "captcha:pass:" //nolint:gosec // G101: a key prefix, not a credential
 	// ipPassBudget bounds one Redis lookup or write, dial included.
 	ipPassBudget = 250 * time.Millisecond
-	// ipPassBackOffSecs is how long Redis is skipped after repeated failures.
-	ipPassBackOffSecs = 10
 	// ipPassMaxConnections is the most connections open to Redis at once. Requests that are due a captcha come
 	// in bursts during an attack; past this they wait for a connection.
 	ipPassMaxConnections = 64
@@ -34,14 +32,34 @@ const (
 	msgRedisUnavailable    = "crowdsec captcha redis unavailable"
 	msgRedisBackoffStarted = "crowdsec captcha redis backoff started"
 	msgRedisBackoffEnded   = "crowdsec captcha redis backoff ended"
+	// The two WARN lines are those of the other legs with a gate.
+	msgBackOffLaxerThanFailure    = "crowdsec bouncer backoff action laxer than failure action"
+	msgBackOffStricterThanFailure = "crowdsec bouncer backoff action stricter than failure action"
 )
 
-// redisSettings are the Redis server, database and resolved password of gate mode ip.
+// redisSettings are the resolved captchaRedis* settings of gate mode ip.
 type redisSettings struct {
-	Database string `json:"database"`
-	Host     string `json:"host"`
-	Password string `json:"password"`
+	BackOffAction     string `json:"backOffAction"`
+	BackOffPeriodSecs int64  `json:"backOffPeriodSecs"`
+	Database          string `json:"database"`
+	FailureAction     string `json:"failureAction"`
+	Host              string `json:"host"`
+	Password          string `json:"password"`
 }
+
+// redisOutcome is how one Redis command ended.
+type redisOutcome int
+
+const (
+	// redisAnswered means that Redis answered the command.
+	redisAnswered redisOutcome = iota
+	// redisFailed means no answer: an error, the budget, or no free connection.
+	redisFailed
+	// redisSkipped means that the gate is backing off and Redis was not called.
+	redisSkipped
+	// redisClientLeft means that the client ended the request first.
+	redisClientLeft
+)
 
 // redisSettingsFrom reads the captchaRedis* settings in gate mode ip, and returns nil in mode cookie.
 func redisSettingsFrom(cfg *configuration.Config) *redisSettings {
@@ -50,16 +68,21 @@ func redisSettingsFrom(cfg *configuration.Config) *redisSettings {
 	}
 	password, _ := configuration.GetVariable(cfg, "CaptchaRedisPassword")
 	return &redisSettings{
-		Database: cfg.CaptchaRedisDatabase,
-		Host:     strings.TrimSpace(cfg.CaptchaRedisHost),
-		Password: password,
+		BackOffAction:     configuration.EffectiveCaptchaRedisAction(cfg.CaptchaRedisBackOffAction),
+		BackOffPeriodSecs: cfg.CaptchaRedisUnhealthyBackOffPeriodSecs,
+		Database:          cfg.CaptchaRedisDatabase,
+		FailureAction:     configuration.EffectiveCaptchaRedisAction(cfg.CaptchaRedisFailureAction),
+		Host:              strings.TrimSpace(cfg.CaptchaRedisHost),
+		Password:          password,
 	}
 }
 
-// ipPassStore remembers in Redis which client IPs solved the captcha. When Redis cannot answer, no IP has a
-// pass, so the visitor gets the captcha.
+// ipPassStore remembers in Redis which client IPs solved the captcha. When Redis cannot answer, the
+// failure or backoff action says what the visitor gets.
 type ipPassStore struct {
-	gate               *admission.Gate // skips Redis for a cooldown after repeated failures
+	backOffAction      string          // answer while the gate skips Redis
+	failureAction      string          // answer when Redis fails
+	gate               *admission.Gate // skips Redis for a cooldown after repeated failures; nil when off
 	gracePeriodSeconds int64
 	host               string
 	keyPrefix          string
@@ -74,7 +97,7 @@ type ipPassStore struct {
 func newIPPassStore(settings redisSettings, provider, siteKey string, gracePeriodSeconds int64, log *slog.Logger) (*ipPassStore, error) {
 	gate, err := admission.New(admission.Config{
 		Leg:        "captcha-redis",
-		PeriodSecs: ipPassBackOffSecs,
+		PeriodSecs: settings.BackOffPeriodSecs,
 		MsgStarted: msgRedisBackoffStarted,
 		MsgEnded:   msgRedisBackoffEnded,
 	}, log)
@@ -94,7 +117,10 @@ func newIPPassStore(settings redisSettings, provider, siteKey string, gracePerio
 		gate.Close()
 		return nil, fmt.Errorf("captcha: redis: %w", err)
 	}
+	warnBackOffActionRank(log, settings)
 	return &ipPassStore{
+		backOffAction:      settings.BackOffAction,
+		failureAction:      settings.FailureAction,
 		gate:               gate,
 		gracePeriodSeconds: gracePeriodSeconds,
 		host:               settings.Host,
@@ -105,14 +131,42 @@ func newIPPassStore(settings redisSettings, provider, siteKey string, gracePerio
 	}, nil
 }
 
-// has reports whether remoteIP solved the captcha within the grace period. The stored value is the time of
+// warnBackOffActionRank logs one WARN when the gate is on and the backoff action differs from the failure
+// action: after the first failures the outage gets the other answer. The configuration is accepted.
+func warnBackOffActionRank(log *slog.Logger, settings redisSettings) {
+	failure, backOff := configuration.ActionSeverity(settings.FailureAction), configuration.ActionSeverity(settings.BackOffAction)
+	if settings.BackOffPeriodSecs <= 0 || failure == backOff {
+		return
+	}
+	message := msgBackOffStricterThanFailure
+	if backOff < failure {
+		message = msgBackOffLaxerThanFailure
+	}
+	log.Warn(message, "leg", "captcha-redis", "failureAction", settings.FailureAction, "backOffAction", settings.BackOffAction,
+		"hint", "set captchaRedisBackOffAction to "+settings.FailureAction+" to keep one answer for the whole outage")
+}
+
+// check reports whether remoteIP holds a pass, and the configured action when Redis could not say.
+func (s *ipPassStore) check(ctx context.Context, remoteIP string, now time.Time) GateCheck {
+	passed, outcome := s.has(ctx, remoteIP, now)
+	switch outcome {
+	case redisFailed:
+		return GateCheck{OutageAction: s.failureAction}
+	case redisSkipped:
+		return GateCheck{OutageAction: s.backOffAction, BackingOff: true}
+	default:
+		return GateCheck{Passed: passed}
+	}
+}
+
+// has reports whether remoteIP solved the captcha within the grace period, and how the lookup ended. The stored value is the time of
 // the solve, so a shorter captchaGracePeriodSeconds also applies to solves already stored.
-func (s *ipPassStore) has(ctx context.Context, remoteIP string, now time.Time) bool {
+func (s *ipPassStore) has(ctx context.Context, remoteIP string, now time.Time) (bool, redisOutcome) {
 	if remoteIP == "" {
-		return false
+		return false, redisAnswered
 	}
 	var value []byte
-	answered := s.runRedisCommand(ctx, func(callCtx context.Context) error {
+	outcome := s.runRedisCommand(ctx, func(callCtx context.Context) error {
 		stored, err := s.redis.Get(callCtx, s.keyPrefix+remoteIP)
 		if simpleredis.IsMiss(err) {
 			return nil
@@ -120,11 +174,11 @@ func (s *ipPassStore) has(ctx context.Context, remoteIP string, now time.Time) b
 		value = stored
 		return err
 	})
-	if !answered {
-		return false
+	if outcome != redisAnswered {
+		return false, outcome
 	}
 	issuedUnix, err := strconv.ParseInt(string(value), 10, 64)
-	return err == nil && withinGrace(issuedUnix, now, s.gracePeriodSeconds)
+	return err == nil && withinGrace(issuedUnix, now, s.gracePeriodSeconds), redisAnswered
 }
 
 // remember stores the solve of remoteIP for the grace period. It does not follow the request: the provider
@@ -138,34 +192,35 @@ func (s *ipPassStore) remember(remoteIP string, now time.Time) {
 	})
 }
 
-// runRedisCommand runs command within ipPassBudget, unless the gate is backing off, and reports whether Redis
-// answered. A failure goes to the gate and to a debounced ERROR; a client that left is neither. A wait for a
-// free connection is logged but not a failure of Redis: a burst of requests must not start a backoff.
-func (s *ipPassStore) runRedisCommand(ctx context.Context, command func(context.Context) error) bool {
+// runRedisCommand runs command within ipPassBudget, unless the gate is backing off, and reports how it ended.
+// A failure goes to the gate and to a debounced ERROR; a client that left is neither. Two failures do not
+// start a backoff, because Redis is up: a wait for a free connection, and a rejected password.
+func (s *ipPassStore) runRedisCommand(ctx context.Context, command func(context.Context) error) redisOutcome {
 	ticket, err := s.gate.Admit(ctx)
 	if err != nil {
-		if ctx.Err() == nil {
-			s.log.Error("fail to admit captcha redis command", "error", err)
+		if ctx.Err() != nil {
+			return redisClientLeft
 		}
-		return false
+		s.log.Error("fail to admit captcha redis command", "error", err)
+		return redisFailed
 	}
 	if !ticket.Admitted {
-		return false
+		return redisSkipped
 	}
 	callCtx, cancel := context.WithTimeout(ctx, ipPassBudget)
 	defer cancel()
 	err = command(callCtx)
 	if err != nil && errors.Is(ctx.Err(), context.Canceled) {
-		return false
+		return redisClientLeft
 	}
 	if !simpleredis.IsPoolWait(err) {
-		s.gate.Record(ticket, err == nil)
+		s.gate.Record(ticket, err == nil || errors.Is(err, simpleredis.ErrNoAuth))
 	}
 	if err != nil {
 		logger.Debounced(s.log, slog.LevelError, ipPassUnavailableInterval, msgRedisUnavailable, "host", s.host, "error", s.withoutPassword(err))
-		return false
+		return redisFailed
 	}
-	return true
+	return redisAnswered
 }
 
 // withoutPassword is the text of err without the Redis password: a server that does not know AUTH repeats its

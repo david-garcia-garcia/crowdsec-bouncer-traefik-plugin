@@ -16,10 +16,9 @@ Key `captcha:pass:<provider>:<hash of the site key>:<ip>`, value the Unix time o
 
 ### Failure
 
-A lookup or write has 250 ms. An error means no pass, so the captcha is served. After 5 failures in a row the shared admission gate skips Redis for 10 seconds. A visitor who solves the captcha meanwhile gets it again. The pool holds 64 connections, and a wait for a free one is not a failure: otherwise a burst of requests would start the backoff while Redis is healthy.
+A lookup or write has 250 ms. Without an answer the owner's failure action applies, and the backoff action while the gate skips Redis, with the names and values of the other legs. The default is `captcha`: `passthrough` would open every captcha during an outage unless the operator asks for it. The actions are on the owner, as for the rate limit, because the captcha is shared.
 
-- Letting requests through was rejected: an outage would open every captcha.
-- A cookie as fallback was rejected: the owner asked for one or the other.
+The pool holds 64 connections. A wait for a free one does not trip the gate: otherwise a burst of requests would start the backoff while Redis is healthy. A cookie as fallback was rejected: the owner asked for one or the other.
 
 ### Rate limit
 

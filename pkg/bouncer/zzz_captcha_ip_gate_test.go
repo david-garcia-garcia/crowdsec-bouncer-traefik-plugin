@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/admission"
 	captcha "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/captcha"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
@@ -16,7 +17,8 @@ import (
 )
 
 // testIPGateCaptcha opens a captcha in gate mode ip on redis, whose provider accepts every answer.
-func testIPGateCaptcha(t *testing.T, redis *connectiontest.Redis) *captcha.Client {
+// outageAction is both its failure and its backoff action; empty keeps the default.
+func testIPGateCaptcha(t *testing.T, redis *connectiontest.Redis, outageAction string) *captcha.Client {
 	t.Helper()
 	siteverify := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -39,6 +41,8 @@ func testIPGateCaptcha(t *testing.T, redis *connectiontest.Redis) *captcha.Clien
 	cfg.CaptchaCustomValidateURL = siteverify.URL
 	cfg.CaptchaGateMode = configuration.CaptchaGateModeIP
 	cfg.CaptchaRedisHost = redis.Addr()
+	cfg.CaptchaRedisFailureAction = outageAction
+	cfg.CaptchaRedisBackOffAction = outageAction
 	client, err := captcha.Open(context.Background(), cfg, logger.New("ERROR"), t.Name(), "test")
 	if err != nil {
 		t.Fatal(err)
@@ -53,7 +57,7 @@ func testIPGateCaptcha(t *testing.T, redis *connectiontest.Redis) *captcha.Clien
 func TestRateLimit_captchaBucketInIPGateMode(t *testing.T) {
 	redis := connectiontest.NewRedis(t)
 	fixture := newTestRateLimitFixture(t, []ratelimit.BucketRule{perIPSoftTestCaptchaBucket(1), perIPTestBucket("per-ip-hard", 4)}, nil)
-	bindTestCaptcha(fixture.b, testIPGateCaptcha(t, redis))
+	bindTestCaptcha(fixture.b, testIPGateCaptcha(t, redis, ""))
 
 	if fixture.serve(http.MethodGet, "/", testCaptchaRemoteIP); !fixture.next.called || len(redis.Commands()) != 0 {
 		t.Fatalf("under the limit: next=%v, Redis commands %q, want none", fixture.next.called, redis.Commands())
@@ -73,4 +77,52 @@ func TestRateLimit_captchaBucketInIPGateMode(t *testing.T) {
 	if rw := fixture.serve(http.MethodGet, "/", testCaptchaRemoteIP); rw.Code != http.StatusTooManyRequests {
 		t.Fatalf("over the hard limit: status %d, want 429", rw.Code)
 	}
+}
+
+// TestCaptchaRedisOutage_action proves what a visitor who is due a captcha gets while the captcha Redis is
+// down, before and after the gate trips. With passthrough a posted form is still answered by the captcha.
+func TestCaptchaRedisOutage_action(t *testing.T) {
+	for _, testCase := range []struct {
+		action              string
+		wantCode            int
+		wantNext            bool
+		wantHeader          string
+		wantHeaderAfterTrip string
+		wantPostCode        int
+	}{
+		{"", http.StatusOK, false, "a=captcha,r=appsec", "a=captcha,r=appsec", http.StatusFound},
+		{configuration.FailureActionPassthrough, http.StatusOK, true, "", "", http.StatusFound},
+		{configuration.FailureActionBan, http.StatusForbidden, false, "a=ban,r=captcha-failure", "a=ban,r=captcha-backoff", http.StatusForbidden},
+	} {
+		t.Run("action="+testCase.action, func(t *testing.T) {
+			redis := connectiontest.NewRedis(t)
+			b, next, _ := testAppsecVerdictBouncer(t, appsecAnswers(http.StatusForbidden, appsecCaptchaEnvelope), testIPGateCaptcha(t, redis, testCase.action))
+			redis.SetFailing(true)
+			visit := func(wantHeader string) {
+				t.Helper()
+				next.called = false
+				rw := httptest.NewRecorder()
+				continueAfterLAPIForTest(b, rw, testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/protected", nil), testCaptchaRemoteIP))
+				if rw.Code != testCase.wantCode || next.called != testCase.wantNext || rw.Header().Get("X-Remediation") != wantHeader {
+					t.Fatalf("status %d, next %v, header %q; want %d, %v, %q", rw.Code, next.called, rw.Header().Get("X-Remediation"), testCase.wantCode, testCase.wantNext, wantHeader)
+				}
+			}
+			visit(testCase.wantHeader)
+			for range admission.TripFailures {
+				visitDiscard(b)
+			}
+			visit(testCase.wantHeaderAfterTrip)
+			next.called = false
+			rw := httptest.NewRecorder()
+			continueAfterLAPIForTest(b, rw, testClientRequest(solvedChallengeFormPost(), testCaptchaRemoteIP))
+			if rw.Code != testCase.wantPostCode || next.called {
+				t.Fatalf("posted form: status %d, next %v; want %d from the captcha", rw.Code, next.called, testCase.wantPostCode)
+			}
+		})
+	}
+}
+
+// visitDiscard sends one request that is due a captcha and ignores the answer.
+func visitDiscard(b *Bouncer) {
+	continueAfterLAPIForTest(b, httptest.NewRecorder(), testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/protected", nil), testCaptchaRemoteIP))
 }

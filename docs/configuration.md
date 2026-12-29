@@ -151,9 +151,12 @@ http:
           captchaInstanceName: ""
           captchaProvider: hcaptcha
           # captchaRedis*: only read with captchaGateMode: ip
+          captchaRedisBackOffAction: captcha
           captchaRedisDatabase: ""
+          captchaRedisFailureAction: captcha
           captchaRedisHost: "redis-primary:6379"
           captchaRedisPassword: password
+          captchaRedisUnhealthyBackOffPeriodSecs: 10
           captchaSecretKey: FIXME
           captchaSiteKey: FIXME
           captchaSiteverifyHttpTimeout: 10s
@@ -1027,6 +1030,30 @@ Any other value stops the middleware at startup. To choose, see [Cookie or IP](c
 `string` · default `""`
 
 `captchaGateMode: ip` only. Redis database number for the solved captchas.
+
+#### `captchaRedisFailureAction`
+
+`string` · default `captcha`
+
+`captchaGateMode: ip` only. What a visitor who is due a captcha gets when that Redis cannot answer (an error, no free connection, or more than 250 ms), so the plugin does not know whether they already solved it:
+
+- `captcha`: the captcha, also right after solving it, until Redis answers.
+- `passthrough`: the request continues as if the captcha were solved. During an outage nobody has to solve one.
+- `ban`: the ban page, with the verdict header `a=ban,r=captcha-failure`.
+
+It applies to every router that uses this captcha. Bans and the other checks are not affected. See [Failure modes › The captcha Redis](failure-modes.md#the-captcha-redis).
+
+#### `captchaRedisBackOffAction`
+
+`string` · default `captcha`
+
+`captchaGateMode: ip` only. The same choice while the backoff gate skips Redis ([`captchaRedisUnhealthyBackOffPeriodSecs`](#captcharedisunhealthybackoffperiodsecs)). With `ban` the verdict header is `a=ban,r=captcha-backoff`. Set it to the same value as `captchaRedisFailureAction` to get one answer for the whole outage; when they differ, the plugin logs one WARN at load.
+
+#### `captchaRedisUnhealthyBackOffPeriodSecs`
+
+`int64` · default `10`
+
+`captchaGateMode: ip` only. Cooldown in seconds of the captcha Redis backoff gate, same rule as [`appsecUnhealthyBackOffPeriodSecs`](#appsecunhealthybackoffperiodsecs): after 5 failures in a row Redis is not called for this long and `captchaRedisBackOffAction` applies; then one request probes Redis. `0` turns the gate off. A wait for a free connection or a rejected password does not trip it: Redis is up, and `captchaRedisFailureAction` keeps answering.
 
 #### `captchaGateSecret`
 

@@ -675,7 +675,7 @@ When `captchaEnabled` is true, `ValidateParams` SHALL reject an empty `captchaPr
 - **THEN** `ValidateParams` returns no error from the captcha checks
 
 ### Requirement: Captcha gate mode validates only its own settings
-When `captchaEnabled` is true, `ValidateParams` SHALL reject a `captchaGateMode` other than `cookie` or `ip` with an error that names `CaptchaGateMode`. In mode `ip` it SHALL reject a blank `captchaRedisHost` and an unreadable `captchaRedisPasswordFile`, and SHALL accept an empty password. In mode `cookie` it MUST NOT check `captchaRedis*`. An empty `captchaGateMode` SHALL mean `cookie`. The defaults SHALL be `cookie` and `redis:6379`.
+When `captchaEnabled` is true, `ValidateParams` SHALL reject a `captchaGateMode` other than `cookie` or `ip` with an error that names `CaptchaGateMode`. In mode `ip` it SHALL reject a blank `captchaRedisHost`, an unreadable `captchaRedisPasswordFile`, a `captchaRedisFailureAction` or `captchaRedisBackOffAction` other than `captcha`, `passthrough` or `ban`, and a negative `captchaRedisUnhealthyBackOffPeriodSecs`, and SHALL accept an empty password. In mode `cookie` it MUST NOT check `captchaRedis*`. An empty `captchaGateMode` SHALL mean `cookie`. The defaults SHALL be `cookie`, `redis:6379`, `captcha` for both actions, and 10 seconds.
 
 #### Scenario: Unknown mode
 - **WHEN** `captchaEnabled` is true and `captchaGateMode` is `redis`

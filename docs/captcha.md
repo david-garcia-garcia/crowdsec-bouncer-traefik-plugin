@@ -42,7 +42,7 @@ The visitor gets a challenge page. After the provider accepts the answer, the pl
 | **The visitor's IP changes** | Challenged again (by default) | Challenged again |
 | **Several Traefik replicas** | The same `captchaGateSecret` on all of them | The same Redis for all of them |
 | **Needs** | Nothing else | Redis, asked each time a captcha is due |
-| **Redis down** | Not affected | Nobody passes the captcha, not even after solving it |
+| **Redis down** | Not affected | [`captchaRedisFailureAction`](configuration.md#captcharedisfailureaction): by default, everyone who is due a captcha gets it, even after solving it |
 
 ```yaml
 captchaEnabled: true
@@ -57,7 +57,7 @@ captchaRedisHost: redis:6379
 
 - The plugin must see the visitor's IP, not the address of a proxy in front of Traefik: otherwise one solve lets everyone in. See [Remediate the visitor, not the proxy](how-to/behind-proxy.md).
 - An IPv6 visitor passes with the exact address that solved the captcha, and many devices change it every few hours or days.
-- While Redis does not answer, the plugin logs ERROR `crowdsec captcha redis unavailable`. After 5 failures in a row it stops calling Redis for 10 seconds.
+- To let visitors through while Redis is down, set `captchaRedisFailureAction` and `captchaRedisBackOffAction` to `passthrough`: see [The captcha Redis](failure-modes.md#the-captcha-redis).
 - To forget a solve before it expires, delete its Redis key, which ends in the IP: `captcha:pass:<provider>:<hash of the site key>:<IP>`.
 
 ## Providers

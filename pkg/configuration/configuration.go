@@ -77,6 +77,8 @@ const (
 	DefaultModsecUnhealthyBackOffPeriodSecs int64 = 10
 	// DefaultLapiUnhealthyBackOffPeriodSecs is the LAPI live/none gate cooldown when omitted.
 	DefaultLapiUnhealthyBackOffPeriodSecs int64 = 10
+	// DefaultCaptchaRedisUnhealthyBackOffPeriodSecs is the captcha Redis gate cooldown when omitted.
+	DefaultCaptchaRedisUnhealthyBackOffPeriodSecs int64 = 10
 	// DefaultRateLimitUnhealthyBackOffPeriodSecs is the rate-limit Redis gate cooldown when omitted.
 	DefaultRateLimitUnhealthyBackOffPeriodSecs int64 = 10
 	// DefaultAppsecMaxConnections is the most connections open to AppSec at once when omitted.
@@ -124,143 +126,146 @@ const (
 // Config the plugin configuration. Fields are alphabetical by json tag so
 // appsec / bouncer / captcha / lapi / log / reclaim form one visible block each.
 type Config struct {
-	AppsecBodyLimit                     int64                        `json:"appsecBodyLimit,omitempty"`
-	AppsecBodyReadTimeout               string                       `json:"appsecBodyReadTimeout,omitempty"`
-	AppsecEnabled                       bool                         `json:"appsecEnabled,omitempty"`
-	AppsecHost                          string                       `json:"appsecHost,omitempty"`
-	AppsecHTTPTimeout                   string                       `json:"appsecHttpTimeout,omitempty"`
-	AppsecInstanceName                  string                       `json:"appsecInstanceName,omitempty"`
-	AppsecKey                           string                       `json:"appsecKey,omitempty"`
-	AppsecKeyFile                       string                       `json:"appsecKeyFile,omitempty"`
-	AppsecMaxConnections                int64                        `json:"appsecMaxConnections,omitempty"`
-	AppsecPath                          string                       `json:"appsecPath,omitempty"`
-	AppsecQueueEnabled                  bool                         `json:"appsecQueueEnabled,omitempty"`
-	AppsecScheme                        string                       `json:"appsecScheme,omitempty"`
-	AppsecTLSCertificateAuthority       string                       `json:"appsecTlsCertificateAuthority,omitempty"`
-	AppsecTLSCertificateAuthorityFile   string                       `json:"appsecTlsCertificateAuthorityFile,omitempty"`
-	AppsecTLSClientCertificate          string                       `json:"appsecTlsClientCertificate,omitempty"`
-	AppsecTLSClientCertificateFile      string                       `json:"appsecTlsClientCertificateFile,omitempty"`
-	AppsecTLSClientKey                  string                       `json:"appsecTlsClientKey,omitempty"`
-	AppsecTLSClientKeyFile              string                       `json:"appsecTlsClientKeyFile,omitempty"`
-	AppsecTLSInsecureVerify             bool                         `json:"appsecTlsInsecureVerify,omitempty"`
-	AppsecUnhealthyBackOffPeriodSecs    int64                        `json:"appsecUnhealthyBackOffPeriodSecs,omitempty"`
-	BouncerActionRules                  []httprule.ActionRule        `json:"bouncerActionRules,omitempty"`
-	BouncerAppsecBackOffAction          string                       `json:"bouncerAppsecBackOffAction,omitempty"`
-	BouncerAppsecFailureAction          string                       `json:"bouncerAppsecFailureAction,omitempty"`
-	BouncerBanFilePath                  string                       `json:"bouncerBanFilePath,omitempty"`
-	BouncerClientTrustedIPs             []string                     `json:"bouncerClientTrustedIps,omitempty"`
-	BouncerDecisionScopeHeaders         map[string]string            `json:"bouncerDecisionScopeHeaders,omitempty"`
-	BouncerEnabled                      bool                         `json:"bouncerEnabled,omitempty"`
-	BouncerForwardedHeadersCustomName   string                       `json:"bouncerForwardedHeadersCustomName,omitempty"`
-	BouncerForwardedHeadersInsecure     bool                         `json:"bouncerForwardedHeadersInsecure,omitempty"`
-	BouncerForwardedHeadersTrustedIPs   []string                     `json:"bouncerForwardedHeadersTrustedIps,omitempty"`
-	BouncerLapiBackOffAction            string                       `json:"bouncerLapiBackOffAction,omitempty"`
-	BouncerLapiFailureAction            string                       `json:"bouncerLapiFailureAction,omitempty"`
-	BouncerLapiRedisFailureAction       string                       `json:"bouncerLapiRedisFailureAction,omitempty"`
-	BouncerModsecBackOffAction          string                       `json:"bouncerModsecBackOffAction,omitempty"`
-	BouncerModsecFailureAction          string                       `json:"bouncerModsecFailureAction,omitempty"`
-	BouncerOriginBasedDecisionRemap     map[string]map[string]string `json:"bouncerOriginBasedDecisionRemap,omitempty"`
-	BouncerRemediationHeadersCustomName string                       `json:"bouncerRemediationHeadersCustomName,omitempty"`
-	BouncerRemediationHeadersLegStates  bool                         `json:"bouncerRemediationHeadersLegStates,omitempty"`
-	BouncerRemediationStatusCode        int                          `json:"bouncerRemediationStatusCode,omitempty"`
-	BouncerTraceHeadersCustomName       string                       `json:"bouncerTraceHeadersCustomName,omitempty"`
-	CaptchaCustomChallengeURL           string                       `json:"captchaCustomChallengeUrl,omitempty"`
-	CaptchaCustomJsURL                  string                       `json:"captchaCustomJsUrl,omitempty"`
-	CaptchaCustomKey                    string                       `json:"captchaCustomKey,omitempty"`
-	CaptchaCustomResponse               string                       `json:"captchaCustomResponse,omitempty"`
-	CaptchaCustomValidateBody           string                       `json:"captchaCustomValidateBody,omitempty"`
-	CaptchaCustomValidateURL            string                       `json:"captchaCustomValidateUrl,omitempty"`
-	CaptchaEnabled                      bool                         `json:"captchaEnabled,omitempty"`
-	CaptchaEnterpriseAction             string                       `json:"captchaEnterpriseAction,omitempty"`
-	CaptchaEnterpriseAPIKey             string                       `json:"captchaEnterpriseApiKey,omitempty"`
-	CaptchaEnterpriseAPIKeyFile         string                       `json:"captchaEnterpriseApiKeyFile,omitempty"`
-	CaptchaEnterpriseKeyType            string                       `json:"captchaEnterpriseKeyType,omitempty"`
-	CaptchaEnterpriseMinScore           string                       `json:"captchaEnterpriseMinScore,omitempty"`
-	CaptchaEnterpriseProjectID          string                       `json:"captchaEnterpriseProjectId,omitempty"`
-	CaptchaFilePath                     string                       `json:"captchaFilePath,omitempty"`
-	CaptchaGateBindIP                   bool                         `json:"captchaGateBindIp,omitempty"`
-	CaptchaGateMode                     string                       `json:"captchaGateMode,omitempty"`
-	CaptchaGateSecret                   string                       `json:"captchaGateSecret,omitempty"`
-	CaptchaGateSecretFile               string                       `json:"captchaGateSecretFile,omitempty"`
-	CaptchaGracePeriodSeconds           int64                        `json:"captchaGracePeriodSeconds,omitempty"`
-	CaptchaInstanceName                 string                       `json:"captchaInstanceName,omitempty"`
-	CaptchaProvider                     string                       `json:"captchaProvider,omitempty"`
-	CaptchaRedisDatabase                string                       `json:"captchaRedisDatabase,omitempty"`
-	CaptchaRedisHost                    string                       `json:"captchaRedisHost,omitempty"`
-	CaptchaRedisPassword                string                       `json:"captchaRedisPassword,omitempty"`
-	CaptchaRedisPasswordFile            string                       `json:"captchaRedisPasswordFile,omitempty"`
-	CaptchaSecretKey                    string                       `json:"captchaSecretKey,omitempty"`
-	CaptchaSecretKeyFile                string                       `json:"captchaSecretKeyFile,omitempty"`
-	CaptchaSiteKey                      string                       `json:"captchaSiteKey,omitempty"`
-	CaptchaSiteKeyFile                  string                       `json:"captchaSiteKeyFile,omitempty"`
-	CaptchaSiteverifyHTTPTimeout        string                       `json:"captchaSiteverifyHttpTimeout,omitempty"`
-	LapiCapiMachineID                   string                       `json:"lapiCapiMachineId,omitempty"`
-	LapiCapiMachineIDFile               string                       `json:"lapiCapiMachineIdFile,omitempty"`
-	LapiCapiPassword                    string                       `json:"lapiCapiPassword,omitempty"`
-	LapiCapiPasswordFile                string                       `json:"lapiCapiPasswordFile,omitempty"`
-	LapiCapiScenarios                   []string                     `json:"lapiCapiScenarios,omitempty"`
-	LapiDefaultDecisionSeconds          int64                        `json:"lapiDefaultDecisionSeconds,omitempty"`
-	LapiEnabled                         bool                         `json:"lapiEnabled,omitempty"`
-	LapiHost                            string                       `json:"lapiHost,omitempty"`
-	LapiHTTPTimeout                     string                       `json:"lapiHttpTimeout,omitempty"`
-	LapiInstanceName                    string                       `json:"lapiInstanceName,omitempty"`
-	LapiKey                             string                       `json:"lapiKey,omitempty"`
-	LapiKeyFile                         string                       `json:"lapiKeyFile,omitempty"`
-	LapiMaxConnections                  int64                        `json:"lapiMaxConnections,omitempty"`
-	LapiMetricsUpdateIntervalSeconds    int64                        `json:"lapiMetricsUpdateIntervalSeconds,omitempty"`
-	LapiMode                            string                       `json:"lapiMode,omitempty"`
-	LapiOrigins                         []string                     `json:"lapiOrigins,omitempty"`
-	LapiPath                            string                       `json:"lapiPath,omitempty"`
-	LapiRedisDatabase                   string                       `json:"lapiRedisDatabase,omitempty"`
-	LapiRedisEnabled                    bool                         `json:"lapiRedisEnabled,omitempty"`
-	LapiRedisHost                       string                       `json:"lapiRedisHost,omitempty"`
-	LapiRedisPassword                   string                       `json:"lapiRedisPassword,omitempty"`
-	LapiRedisPasswordFile               string                       `json:"lapiRedisPasswordFile,omitempty"`
-	LapiRedisReadHosts                  []string                     `json:"lapiRedisReadHosts,omitempty"`
-	LapiRemediationFallback             string                       `json:"lapiRemediationFallback,omitempty"`
-	LapiScenariosContaining             []string                     `json:"lapiScenariosContaining,omitempty"`
-	LapiScenariosNotContaining          []string                     `json:"lapiScenariosNotContaining,omitempty"`
-	LapiScheme                          string                       `json:"lapiScheme,omitempty"`
-	LapiStreamScopes                    []string                     `json:"lapiStreamScopes,omitempty"`
-	LapiStreamTimeout                   string                       `json:"lapiStreamTimeout,omitempty"`
-	LapiTLSCertificateAuthority         string                       `json:"lapiTlsCertificateAuthority,omitempty"`
-	LapiTLSCertificateAuthorityFile     string                       `json:"lapiTlsCertificateAuthorityFile,omitempty"`
-	LapiTLSClientCertificate            string                       `json:"lapiTlsClientCertificate,omitempty"`
-	LapiTLSClientCertificateFile        string                       `json:"lapiTlsClientCertificateFile,omitempty"`
-	LapiTLSClientKey                    string                       `json:"lapiTlsClientKey,omitempty"`
-	LapiTLSClientKeyFile                string                       `json:"lapiTlsClientKeyFile,omitempty"`
-	LapiTLSInsecureVerify               bool                         `json:"lapiTlsInsecureVerify,omitempty"`
-	LapiUnhealthyBackOffPeriodSecs      int64                        `json:"lapiUnhealthyBackOffPeriodSecs,omitempty"`
-	LapiUpdateIntervalSeconds           int64                        `json:"lapiUpdateIntervalSeconds,omitempty"`
-	LapiUpdateMaxFailure                int64                        `json:"lapiUpdateMaxFailure,omitempty"`
-	LogFormat                           string                       `json:"logFormat,omitempty"`
-	LogLevel                            string                       `json:"logLevel,omitempty"`
-	ModsecBodyLimit                     int64                        `json:"modsecBodyLimit,omitempty"`
-	ModsecBodyReadTimeout               string                       `json:"modsecBodyReadTimeout,omitempty"`
-	ModsecEnabled                       bool                         `json:"modsecEnabled,omitempty"`
-	ModsecHTTPTimeout                   string                       `json:"modsecHttpTimeout,omitempty"`
-	ModsecInstanceName                  string                       `json:"modsecInstanceName,omitempty"`
-	ModsecMaxConnections                int64                        `json:"modsecMaxConnections,omitempty"`
-	ModsecQueueEnabled                  bool                         `json:"modsecQueueEnabled,omitempty"`
-	ModsecUnhealthyBackOffPeriodSecs    int64                        `json:"modsecUnhealthyBackOffPeriodSecs,omitempty"`
-	ModsecURL                           string                       `json:"modsecUrl,omitempty"`
-	RateLimitAlgorithm                  string                       `json:"rateLimitAlgorithm,omitempty"`
-	RateLimitBackOffAction              string                       `json:"rateLimitBackOffAction,omitempty"`
-	RateLimitBuckets                    []ratelimit.BucketRule       `json:"rateLimitBuckets,omitempty"`
-	RateLimitEnabled                    bool                         `json:"rateLimitEnabled,omitempty"`
-	RateLimitFailureAction              string                       `json:"rateLimitFailureAction,omitempty"`
-	RateLimitInstanceName               string                       `json:"rateLimitInstanceName,omitempty"`
-	RateLimitRedisDatabase              string                       `json:"rateLimitRedisDatabase,omitempty"`
-	RateLimitRedisHost                  string                       `json:"rateLimitRedisHost,omitempty"`
-	RateLimitRedisMaxConnections        int64                        `json:"rateLimitRedisMaxConnections,omitempty"`
-	RateLimitRedisPassword              string                       `json:"rateLimitRedisPassword,omitempty"`
-	RateLimitRedisPasswordFile          string                       `json:"rateLimitRedisPasswordFile,omitempty"`
-	RateLimitResponseHeaders            bool                         `json:"rateLimitResponseHeaders,omitempty"`
-	RateLimitStatusCode                 int                          `json:"rateLimitStatusCode,omitempty"`
-	RateLimitStore                      string                       `json:"rateLimitStore,omitempty"`
-	RateLimitSyncRate                   string                       `json:"rateLimitSyncRate,omitempty"`
-	RateLimitUnhealthyBackOffPeriodSecs int64                        `json:"rateLimitUnhealthyBackOffPeriodSecs,omitempty"`
-	ReclaimGraceSeconds                 int64                        `json:"reclaimGraceSeconds,omitempty"`
+	AppsecBodyLimit                        int64                        `json:"appsecBodyLimit,omitempty"`
+	AppsecBodyReadTimeout                  string                       `json:"appsecBodyReadTimeout,omitempty"`
+	AppsecEnabled                          bool                         `json:"appsecEnabled,omitempty"`
+	AppsecHost                             string                       `json:"appsecHost,omitempty"`
+	AppsecHTTPTimeout                      string                       `json:"appsecHttpTimeout,omitempty"`
+	AppsecInstanceName                     string                       `json:"appsecInstanceName,omitempty"`
+	AppsecKey                              string                       `json:"appsecKey,omitempty"`
+	AppsecKeyFile                          string                       `json:"appsecKeyFile,omitempty"`
+	AppsecMaxConnections                   int64                        `json:"appsecMaxConnections,omitempty"`
+	AppsecPath                             string                       `json:"appsecPath,omitempty"`
+	AppsecQueueEnabled                     bool                         `json:"appsecQueueEnabled,omitempty"`
+	AppsecScheme                           string                       `json:"appsecScheme,omitempty"`
+	AppsecTLSCertificateAuthority          string                       `json:"appsecTlsCertificateAuthority,omitempty"`
+	AppsecTLSCertificateAuthorityFile      string                       `json:"appsecTlsCertificateAuthorityFile,omitempty"`
+	AppsecTLSClientCertificate             string                       `json:"appsecTlsClientCertificate,omitempty"`
+	AppsecTLSClientCertificateFile         string                       `json:"appsecTlsClientCertificateFile,omitempty"`
+	AppsecTLSClientKey                     string                       `json:"appsecTlsClientKey,omitempty"`
+	AppsecTLSClientKeyFile                 string                       `json:"appsecTlsClientKeyFile,omitempty"`
+	AppsecTLSInsecureVerify                bool                         `json:"appsecTlsInsecureVerify,omitempty"`
+	AppsecUnhealthyBackOffPeriodSecs       int64                        `json:"appsecUnhealthyBackOffPeriodSecs,omitempty"`
+	BouncerActionRules                     []httprule.ActionRule        `json:"bouncerActionRules,omitempty"`
+	BouncerAppsecBackOffAction             string                       `json:"bouncerAppsecBackOffAction,omitempty"`
+	BouncerAppsecFailureAction             string                       `json:"bouncerAppsecFailureAction,omitempty"`
+	BouncerBanFilePath                     string                       `json:"bouncerBanFilePath,omitempty"`
+	BouncerClientTrustedIPs                []string                     `json:"bouncerClientTrustedIps,omitempty"`
+	BouncerDecisionScopeHeaders            map[string]string            `json:"bouncerDecisionScopeHeaders,omitempty"`
+	BouncerEnabled                         bool                         `json:"bouncerEnabled,omitempty"`
+	BouncerForwardedHeadersCustomName      string                       `json:"bouncerForwardedHeadersCustomName,omitempty"`
+	BouncerForwardedHeadersInsecure        bool                         `json:"bouncerForwardedHeadersInsecure,omitempty"`
+	BouncerForwardedHeadersTrustedIPs      []string                     `json:"bouncerForwardedHeadersTrustedIps,omitempty"`
+	BouncerLapiBackOffAction               string                       `json:"bouncerLapiBackOffAction,omitempty"`
+	BouncerLapiFailureAction               string                       `json:"bouncerLapiFailureAction,omitempty"`
+	BouncerLapiRedisFailureAction          string                       `json:"bouncerLapiRedisFailureAction,omitempty"`
+	BouncerModsecBackOffAction             string                       `json:"bouncerModsecBackOffAction,omitempty"`
+	BouncerModsecFailureAction             string                       `json:"bouncerModsecFailureAction,omitempty"`
+	BouncerOriginBasedDecisionRemap        map[string]map[string]string `json:"bouncerOriginBasedDecisionRemap,omitempty"`
+	BouncerRemediationHeadersCustomName    string                       `json:"bouncerRemediationHeadersCustomName,omitempty"`
+	BouncerRemediationHeadersLegStates     bool                         `json:"bouncerRemediationHeadersLegStates,omitempty"`
+	BouncerRemediationStatusCode           int                          `json:"bouncerRemediationStatusCode,omitempty"`
+	BouncerTraceHeadersCustomName          string                       `json:"bouncerTraceHeadersCustomName,omitempty"`
+	CaptchaCustomChallengeURL              string                       `json:"captchaCustomChallengeUrl,omitempty"`
+	CaptchaCustomJsURL                     string                       `json:"captchaCustomJsUrl,omitempty"`
+	CaptchaCustomKey                       string                       `json:"captchaCustomKey,omitempty"`
+	CaptchaCustomResponse                  string                       `json:"captchaCustomResponse,omitempty"`
+	CaptchaCustomValidateBody              string                       `json:"captchaCustomValidateBody,omitempty"`
+	CaptchaCustomValidateURL               string                       `json:"captchaCustomValidateUrl,omitempty"`
+	CaptchaEnabled                         bool                         `json:"captchaEnabled,omitempty"`
+	CaptchaEnterpriseAction                string                       `json:"captchaEnterpriseAction,omitempty"`
+	CaptchaEnterpriseAPIKey                string                       `json:"captchaEnterpriseApiKey,omitempty"`
+	CaptchaEnterpriseAPIKeyFile            string                       `json:"captchaEnterpriseApiKeyFile,omitempty"`
+	CaptchaEnterpriseKeyType               string                       `json:"captchaEnterpriseKeyType,omitempty"`
+	CaptchaEnterpriseMinScore              string                       `json:"captchaEnterpriseMinScore,omitempty"`
+	CaptchaEnterpriseProjectID             string                       `json:"captchaEnterpriseProjectId,omitempty"`
+	CaptchaFilePath                        string                       `json:"captchaFilePath,omitempty"`
+	CaptchaGateBindIP                      bool                         `json:"captchaGateBindIp,omitempty"`
+	CaptchaGateMode                        string                       `json:"captchaGateMode,omitempty"`
+	CaptchaGateSecret                      string                       `json:"captchaGateSecret,omitempty"`
+	CaptchaGateSecretFile                  string                       `json:"captchaGateSecretFile,omitempty"`
+	CaptchaGracePeriodSeconds              int64                        `json:"captchaGracePeriodSeconds,omitempty"`
+	CaptchaInstanceName                    string                       `json:"captchaInstanceName,omitempty"`
+	CaptchaProvider                        string                       `json:"captchaProvider,omitempty"`
+	CaptchaRedisBackOffAction              string                       `json:"captchaRedisBackOffAction,omitempty"`
+	CaptchaRedisDatabase                   string                       `json:"captchaRedisDatabase,omitempty"`
+	CaptchaRedisFailureAction              string                       `json:"captchaRedisFailureAction,omitempty"`
+	CaptchaRedisHost                       string                       `json:"captchaRedisHost,omitempty"`
+	CaptchaRedisPassword                   string                       `json:"captchaRedisPassword,omitempty"`
+	CaptchaRedisPasswordFile               string                       `json:"captchaRedisPasswordFile,omitempty"`
+	CaptchaRedisUnhealthyBackOffPeriodSecs int64                        `json:"captchaRedisUnhealthyBackOffPeriodSecs,omitempty"`
+	CaptchaSecretKey                       string                       `json:"captchaSecretKey,omitempty"`
+	CaptchaSecretKeyFile                   string                       `json:"captchaSecretKeyFile,omitempty"`
+	CaptchaSiteKey                         string                       `json:"captchaSiteKey,omitempty"`
+	CaptchaSiteKeyFile                     string                       `json:"captchaSiteKeyFile,omitempty"`
+	CaptchaSiteverifyHTTPTimeout           string                       `json:"captchaSiteverifyHttpTimeout,omitempty"`
+	LapiCapiMachineID                      string                       `json:"lapiCapiMachineId,omitempty"`
+	LapiCapiMachineIDFile                  string                       `json:"lapiCapiMachineIdFile,omitempty"`
+	LapiCapiPassword                       string                       `json:"lapiCapiPassword,omitempty"`
+	LapiCapiPasswordFile                   string                       `json:"lapiCapiPasswordFile,omitempty"`
+	LapiCapiScenarios                      []string                     `json:"lapiCapiScenarios,omitempty"`
+	LapiDefaultDecisionSeconds             int64                        `json:"lapiDefaultDecisionSeconds,omitempty"`
+	LapiEnabled                            bool                         `json:"lapiEnabled,omitempty"`
+	LapiHost                               string                       `json:"lapiHost,omitempty"`
+	LapiHTTPTimeout                        string                       `json:"lapiHttpTimeout,omitempty"`
+	LapiInstanceName                       string                       `json:"lapiInstanceName,omitempty"`
+	LapiKey                                string                       `json:"lapiKey,omitempty"`
+	LapiKeyFile                            string                       `json:"lapiKeyFile,omitempty"`
+	LapiMaxConnections                     int64                        `json:"lapiMaxConnections,omitempty"`
+	LapiMetricsUpdateIntervalSeconds       int64                        `json:"lapiMetricsUpdateIntervalSeconds,omitempty"`
+	LapiMode                               string                       `json:"lapiMode,omitempty"`
+	LapiOrigins                            []string                     `json:"lapiOrigins,omitempty"`
+	LapiPath                               string                       `json:"lapiPath,omitempty"`
+	LapiRedisDatabase                      string                       `json:"lapiRedisDatabase,omitempty"`
+	LapiRedisEnabled                       bool                         `json:"lapiRedisEnabled,omitempty"`
+	LapiRedisHost                          string                       `json:"lapiRedisHost,omitempty"`
+	LapiRedisPassword                      string                       `json:"lapiRedisPassword,omitempty"`
+	LapiRedisPasswordFile                  string                       `json:"lapiRedisPasswordFile,omitempty"`
+	LapiRedisReadHosts                     []string                     `json:"lapiRedisReadHosts,omitempty"`
+	LapiRemediationFallback                string                       `json:"lapiRemediationFallback,omitempty"`
+	LapiScenariosContaining                []string                     `json:"lapiScenariosContaining,omitempty"`
+	LapiScenariosNotContaining             []string                     `json:"lapiScenariosNotContaining,omitempty"`
+	LapiScheme                             string                       `json:"lapiScheme,omitempty"`
+	LapiStreamScopes                       []string                     `json:"lapiStreamScopes,omitempty"`
+	LapiStreamTimeout                      string                       `json:"lapiStreamTimeout,omitempty"`
+	LapiTLSCertificateAuthority            string                       `json:"lapiTlsCertificateAuthority,omitempty"`
+	LapiTLSCertificateAuthorityFile        string                       `json:"lapiTlsCertificateAuthorityFile,omitempty"`
+	LapiTLSClientCertificate               string                       `json:"lapiTlsClientCertificate,omitempty"`
+	LapiTLSClientCertificateFile           string                       `json:"lapiTlsClientCertificateFile,omitempty"`
+	LapiTLSClientKey                       string                       `json:"lapiTlsClientKey,omitempty"`
+	LapiTLSClientKeyFile                   string                       `json:"lapiTlsClientKeyFile,omitempty"`
+	LapiTLSInsecureVerify                  bool                         `json:"lapiTlsInsecureVerify,omitempty"`
+	LapiUnhealthyBackOffPeriodSecs         int64                        `json:"lapiUnhealthyBackOffPeriodSecs,omitempty"`
+	LapiUpdateIntervalSeconds              int64                        `json:"lapiUpdateIntervalSeconds,omitempty"`
+	LapiUpdateMaxFailure                   int64                        `json:"lapiUpdateMaxFailure,omitempty"`
+	LogFormat                              string                       `json:"logFormat,omitempty"`
+	LogLevel                               string                       `json:"logLevel,omitempty"`
+	ModsecBodyLimit                        int64                        `json:"modsecBodyLimit,omitempty"`
+	ModsecBodyReadTimeout                  string                       `json:"modsecBodyReadTimeout,omitempty"`
+	ModsecEnabled                          bool                         `json:"modsecEnabled,omitempty"`
+	ModsecHTTPTimeout                      string                       `json:"modsecHttpTimeout,omitempty"`
+	ModsecInstanceName                     string                       `json:"modsecInstanceName,omitempty"`
+	ModsecMaxConnections                   int64                        `json:"modsecMaxConnections,omitempty"`
+	ModsecQueueEnabled                     bool                         `json:"modsecQueueEnabled,omitempty"`
+	ModsecUnhealthyBackOffPeriodSecs       int64                        `json:"modsecUnhealthyBackOffPeriodSecs,omitempty"`
+	ModsecURL                              string                       `json:"modsecUrl,omitempty"`
+	RateLimitAlgorithm                     string                       `json:"rateLimitAlgorithm,omitempty"`
+	RateLimitBackOffAction                 string                       `json:"rateLimitBackOffAction,omitempty"`
+	RateLimitBuckets                       []ratelimit.BucketRule       `json:"rateLimitBuckets,omitempty"`
+	RateLimitEnabled                       bool                         `json:"rateLimitEnabled,omitempty"`
+	RateLimitFailureAction                 string                       `json:"rateLimitFailureAction,omitempty"`
+	RateLimitInstanceName                  string                       `json:"rateLimitInstanceName,omitempty"`
+	RateLimitRedisDatabase                 string                       `json:"rateLimitRedisDatabase,omitempty"`
+	RateLimitRedisHost                     string                       `json:"rateLimitRedisHost,omitempty"`
+	RateLimitRedisMaxConnections           int64                        `json:"rateLimitRedisMaxConnections,omitempty"`
+	RateLimitRedisPassword                 string                       `json:"rateLimitRedisPassword,omitempty"`
+	RateLimitRedisPasswordFile             string                       `json:"rateLimitRedisPasswordFile,omitempty"`
+	RateLimitResponseHeaders               bool                         `json:"rateLimitResponseHeaders,omitempty"`
+	RateLimitStatusCode                    int                          `json:"rateLimitStatusCode,omitempty"`
+	RateLimitStore                         string                       `json:"rateLimitStore,omitempty"`
+	RateLimitSyncRate                      string                       `json:"rateLimitSyncRate,omitempty"`
+	RateLimitUnhealthyBackOffPeriodSecs    int64                        `json:"rateLimitUnhealthyBackOffPeriodSecs,omitempty"`
+	ReclaimGraceSeconds                    int64                        `json:"reclaimGraceSeconds,omitempty"`
 
 	// CaptchaEnterpriseScoreDelayMilliseconds is the score page's wait, once Google's script is ready, before execute.
 	CaptchaEnterpriseScoreDelayMilliseconds int64 `json:"captchaEnterpriseScoreDelayMilliseconds,omitempty"`
@@ -420,6 +425,27 @@ func EffectiveRateLimitBackOffAction(action string) string {
 	return action
 }
 
+// EffectiveCaptchaRedisAction maps an empty captchaRedisFailureAction or captchaRedisBackOffAction to captcha,
+// the CreateConfig default: a visitor whose solve cannot be read solves the captcha again.
+func EffectiveCaptchaRedisAction(action string) string {
+	if action == "" {
+		return FailureActionCaptcha
+	}
+	return action
+}
+
+// ActionSeverity ranks a failure or backoff action: passthrough 0, captcha 1, ban 2.
+func ActionSeverity(action string) int {
+	switch action {
+	case FailureActionBan:
+		return 2
+	case FailureActionCaptcha:
+		return 1
+	default:
+		return 0
+	}
+}
+
 // New creates the default plugin configuration.
 func New() *Config {
 	return &Config{
@@ -470,65 +496,68 @@ func New() *Config {
 
 		CaptchaEnterpriseScoreDelayMilliseconds: DefaultCaptchaEnterpriseScoreDelayMilliseconds,
 
-		CaptchaFilePath:                     "/captcha.html",
-		CaptchaGateBindIP:                   true,
-		CaptchaGateMode:                     CaptchaGateModeCookie,
-		CaptchaGracePeriodSeconds:           86400,
-		CaptchaRedisHost:                    "redis:6379",
-		CaptchaInstanceName:                 "",
-		CaptchaProvider:                     "",
-		CaptchaSecretKey:                    "",
-		CaptchaSiteKey:                      "",
-		CaptchaSiteverifyHTTPTimeout:        DefaultCaptchaSiteverifyHTTPTimeout,
-		LapiDefaultDecisionSeconds:          60,
-		LapiHost:                            "crowdsec:8080",
-		LapiHTTPTimeout:                     DefaultLapiHTTPTimeout,
-		LapiKey:                             "",
-		LapiMaxConnections:                  DefaultLapiMaxConnections,
-		LapiMetricsUpdateIntervalSeconds:    600,
-		LapiMode:                            LiveMode,
-		LapiOrigins:                         []string{},
-		LapiPath:                            "/",
-		LapiRedisDatabase:                   "",
-		LapiRedisEnabled:                    false,
-		LapiRedisHost:                       "redis:6379",
-		LapiRedisPassword:                   "",
-		LapiRedisReadHosts:                  []string{},
-		LapiRemediationFallback:             LapiRemediationFallbackBan,
-		LapiScenariosContaining:             []string{},
-		LapiScenariosNotContaining:          []string{},
-		LapiScheme:                          HTTP,
-		LapiStreamScopes:                    []string{},
-		LapiStreamTimeout:                   DefaultLapiStreamTimeout,
-		LapiTLSInsecureVerify:               false,
-		LapiUnhealthyBackOffPeriodSecs:      DefaultLapiUnhealthyBackOffPeriodSecs,
-		LapiUpdateIntervalSeconds:           60,
-		LapiUpdateMaxFailure:                0,
-		LogFormat:                           "common",
-		LogLevel:                            LogINFO,
-		ModsecBodyLimit:                     DefaultModsecBodyLimit,
-		ModsecBodyReadTimeout:               DefaultBodyReadTimeoutString,
-		ModsecEnabled:                       false,
-		ModsecHTTPTimeout:                   DefaultModsecHTTPTimeout,
-		ModsecMaxConnections:                DefaultModsecMaxConnections,
-		ModsecQueueEnabled:                  false,
-		ModsecUnhealthyBackOffPeriodSecs:    DefaultModsecUnhealthyBackOffPeriodSecs,
-		RateLimitAlgorithm:                  ratelimit.AlgorithmSlidingWindow,
-		RateLimitBackOffAction:              FailureActionPassthrough,
-		RateLimitBuckets:                    []ratelimit.BucketRule{},
-		RateLimitEnabled:                    false,
-		RateLimitFailureAction:              FailureActionPassthrough,
-		RateLimitInstanceName:               "",
-		RateLimitRedisDatabase:              "",
-		RateLimitRedisHost:                  "redis:6379",
-		RateLimitRedisMaxConnections:        DefaultRateLimitRedisMaxConnections,
-		RateLimitRedisPassword:              "",
-		RateLimitResponseHeaders:            true,
-		RateLimitStatusCode:                 http.StatusTooManyRequests,
-		RateLimitStore:                      RateLimitStoreRedis,
-		RateLimitSyncRate:                   "200ms",
-		RateLimitUnhealthyBackOffPeriodSecs: DefaultRateLimitUnhealthyBackOffPeriodSecs,
-		ReclaimGraceSeconds:                 30,
+		CaptchaFilePath:                        "/captcha.html",
+		CaptchaGateBindIP:                      true,
+		CaptchaGateMode:                        CaptchaGateModeCookie,
+		CaptchaGracePeriodSeconds:              86400,
+		CaptchaRedisBackOffAction:              FailureActionCaptcha,
+		CaptchaRedisFailureAction:              FailureActionCaptcha,
+		CaptchaRedisHost:                       "redis:6379",
+		CaptchaRedisUnhealthyBackOffPeriodSecs: DefaultCaptchaRedisUnhealthyBackOffPeriodSecs,
+		CaptchaInstanceName:                    "",
+		CaptchaProvider:                        "",
+		CaptchaSecretKey:                       "",
+		CaptchaSiteKey:                         "",
+		CaptchaSiteverifyHTTPTimeout:           DefaultCaptchaSiteverifyHTTPTimeout,
+		LapiDefaultDecisionSeconds:             60,
+		LapiHost:                               "crowdsec:8080",
+		LapiHTTPTimeout:                        DefaultLapiHTTPTimeout,
+		LapiKey:                                "",
+		LapiMaxConnections:                     DefaultLapiMaxConnections,
+		LapiMetricsUpdateIntervalSeconds:       600,
+		LapiMode:                               LiveMode,
+		LapiOrigins:                            []string{},
+		LapiPath:                               "/",
+		LapiRedisDatabase:                      "",
+		LapiRedisEnabled:                       false,
+		LapiRedisHost:                          "redis:6379",
+		LapiRedisPassword:                      "",
+		LapiRedisReadHosts:                     []string{},
+		LapiRemediationFallback:                LapiRemediationFallbackBan,
+		LapiScenariosContaining:                []string{},
+		LapiScenariosNotContaining:             []string{},
+		LapiScheme:                             HTTP,
+		LapiStreamScopes:                       []string{},
+		LapiStreamTimeout:                      DefaultLapiStreamTimeout,
+		LapiTLSInsecureVerify:                  false,
+		LapiUnhealthyBackOffPeriodSecs:         DefaultLapiUnhealthyBackOffPeriodSecs,
+		LapiUpdateIntervalSeconds:              60,
+		LapiUpdateMaxFailure:                   0,
+		LogFormat:                              "common",
+		LogLevel:                               LogINFO,
+		ModsecBodyLimit:                        DefaultModsecBodyLimit,
+		ModsecBodyReadTimeout:                  DefaultBodyReadTimeoutString,
+		ModsecEnabled:                          false,
+		ModsecHTTPTimeout:                      DefaultModsecHTTPTimeout,
+		ModsecMaxConnections:                   DefaultModsecMaxConnections,
+		ModsecQueueEnabled:                     false,
+		ModsecUnhealthyBackOffPeriodSecs:       DefaultModsecUnhealthyBackOffPeriodSecs,
+		RateLimitAlgorithm:                     ratelimit.AlgorithmSlidingWindow,
+		RateLimitBackOffAction:                 FailureActionPassthrough,
+		RateLimitBuckets:                       []ratelimit.BucketRule{},
+		RateLimitEnabled:                       false,
+		RateLimitFailureAction:                 FailureActionPassthrough,
+		RateLimitInstanceName:                  "",
+		RateLimitRedisDatabase:                 "",
+		RateLimitRedisHost:                     "redis:6379",
+		RateLimitRedisMaxConnections:           DefaultRateLimitRedisMaxConnections,
+		RateLimitRedisPassword:                 "",
+		RateLimitResponseHeaders:               true,
+		RateLimitStatusCode:                    http.StatusTooManyRequests,
+		RateLimitStore:                         RateLimitStoreRedis,
+		RateLimitSyncRate:                      "200ms",
+		RateLimitUnhealthyBackOffPeriodSecs:    DefaultRateLimitUnhealthyBackOffPeriodSecs,
+		ReclaimGraceSeconds:                    30,
 	}
 }
 
@@ -946,7 +975,7 @@ func validateEnabledCaptchaSettings(config *Config) error {
 }
 
 // validateCaptchaGate checks captchaGateMode (empty means cookie) and only the settings that mode reads: the cookie secret, or
-// the Redis host and password.
+// the Redis settings.
 func validateCaptchaGate(config *Config) error {
 	switch config.CaptchaGateMode {
 	case CaptchaGateModeCookie, "":
@@ -961,6 +990,15 @@ func validateCaptchaGate(config *Config) error {
 	case CaptchaGateModeIP:
 		if strings.TrimSpace(config.CaptchaRedisHost) == "" {
 			return fmt.Errorf("CaptchaRedisHost: cannot be empty when CaptchaGateMode is %q", CaptchaGateModeIP)
+		}
+		if err := validateFailureAction("CaptchaRedisFailureAction", config.CaptchaRedisFailureAction, true); err != nil {
+			return err
+		}
+		if err := validateFailureAction("CaptchaRedisBackOffAction", config.CaptchaRedisBackOffAction, true); err != nil {
+			return err
+		}
+		if config.CaptchaRedisUnhealthyBackOffPeriodSecs < 0 {
+			return errors.New("CaptchaRedisUnhealthyBackOffPeriodSecs: cannot be less than 0")
 		}
 		_, err := GetVariable(config, "CaptchaRedisPassword")
 		return err

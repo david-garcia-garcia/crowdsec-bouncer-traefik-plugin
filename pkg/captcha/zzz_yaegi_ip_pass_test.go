@@ -52,7 +52,7 @@ func main() {
 		fail(err.Error())
 	}
 	visit := clientrequest.New(httptest.NewRequest("GET", "/", nil), "203.0.113.5", nil)
-	if client.Check(visit) {
+	if client.Check(visit).Passed {
 		fail("passed before the solve")
 	}
 	solve := httptest.NewRequest("POST", "/", strings.NewReader("token=ok"))
@@ -62,7 +62,7 @@ func main() {
 	if rw.Code != http.StatusFound {
 		fail(fmt.Sprint("solve status ", rw.Code))
 	}
-	if !client.Check(visit) {
+	if !client.Check(visit).Passed {
 		fail("did not pass after the solve")
 	}
 }

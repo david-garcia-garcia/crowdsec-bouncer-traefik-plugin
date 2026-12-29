@@ -29,9 +29,9 @@ captcha due -> gate mode cookie: valid gate cookie?  -yes-> continue
 ## Open questions
 
 - Q: What does a visitor get in mode `ip` when Redis cannot answer?
-  Rank: additive asked — new mode this change creates; Desired line 1
-  Decision: assumed — the captcha, also right after solving it, until Redis answers. Never a ban and never a free pass; there is no failure-action setting. After 5 failures in a row Redis is skipped for 10 seconds, so challenged requests do not each wait for the timeout.
-  By: explore
+  Rank: additive asked — new settings this change creates; Desired line 3
+  Decision: resolved — the owner asked for settings as on the other legs: `captchaRedisFailureAction`, `captchaRedisBackOffAction` and `captchaRedisUnhealthyBackOffPeriodSecs`. The default action is `captcha`.
+  By: requester
 - Q: Which Redis settings does mode `ip` use?
   Rank: additive asked — new config keys; Desired line 1
   Decision: assumed — its own `captchaRedisHost`, `captchaRedisPassword`, `captchaRedisPasswordFile` and `captchaRedisDatabase`. They may point to the server of the rate limit or of LAPI.

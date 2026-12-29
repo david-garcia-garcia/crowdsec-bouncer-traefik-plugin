@@ -74,7 +74,8 @@ func (b *Bouncer) serveAppsecCaptchaGate(rw http.ResponseWriter, req clientreque
 
 // handleCaptchaKindServeHTTP writes a challenge, a solved-form redirect, or a downgrade ban.
 // Parameters follow handleBanServeHTTP: banReason is the ban template reason on a downgrade, headerReason names the challenge page.
-// False means a widget asset or a cleared gate, and the caller continues.
+// When the captcha Redis cannot answer, the captcha owner's action decides: the challenge, a ban, or false.
+// False means a widget asset, a cleared gate, or that passthrough, and the caller continues.
 func (b *Bouncer) handleCaptchaKindServeHTTP(rw http.ResponseWriter, req clientrequest.Request, states *legStates, banReason, headerReason, origin string) bool {
 	if !b.captchaLeg.subscribed {
 		b.log.Warn(msgCaptchaUnsubscribed, "leg", "captcha", "instanceName", b.captchaLeg.instanceName)
@@ -93,12 +94,29 @@ func (b *Bouncer) handleCaptchaKindServeHTTP(rw http.ResponseWriter, req clientr
 	}
 
 	// A solved client that posts the challenge marker is a second-tab submit, not origin traffic.
-	if captchaClient.Check(req) {
+	gateCheck := captchaClient.Check(req)
+	if gateCheck.Passed {
 		if captchaClient.HasChallengeMarker(req.Request) {
 			captchaClient.WriteSolvedRedirect(rw, req, b.remediationCustomHeader, states.appendTo(headerValueCaptchaSolved))
 			return true
 		}
 		return false
+	}
+
+	// The captcha Redis could not say whether this client solved it. A posted form still gets its answer from
+	// the captcha: it is not origin traffic.
+	switch gateCheck.OutageAction {
+	case configuration.FailureActionPassthrough:
+		if !captchaClient.HasChallengeMarker(req.Request) {
+			return false
+		}
+	case configuration.FailureActionBan:
+		outageReason := headerReasonCaptchaFailure
+		if gateCheck.BackingOff {
+			outageReason = headerReasonCaptchaBackoff
+		}
+		b.handleBanServeHTTP(rw, req, states, banReason, outageReason, origin)
+		return true
 	}
 
 	b.recordDropped(req, origin, "captcha")

@@ -196,15 +196,27 @@ func (c *Client) rememberSolve(rw http.ResponseWriter, req clientrequest.Request
 	setGateCookie(rw, req, value, c.gracePeriodSeconds)
 }
 
+// GateCheck is what Check knows about a client.
+type GateCheck struct {
+	// Passed means that the client solved the captcha within the grace period.
+	Passed bool
+	// OutageAction is the configured answer (configuration.FailureAction*) when Redis could not say whether the
+	// client solved the captcha. Empty when it could, and always in gate mode cookie.
+	OutageAction string
+	// BackingOff means that OutageAction is the backoff action: Redis was not called.
+	BackingOff bool
+}
+
 // Check reports whether this client already solved the captcha. In gate mode ip it calls Redis, so a caller
-// asks only when a captcha is due.
-func (c *Client) Check(req clientrequest.Request) bool {
+// asks only when a captcha is due, and applies OutageAction when Redis could not answer.
+func (c *Client) Check(req clientrequest.Request) GateCheck {
 	if c.ipPasses != nil {
-		passed := c.ipPasses.has(req.Context(), req.IPAddrString(), time.Now())
-		logger.Trace(c.log, "captcha:Check", "ip", req.IPAddrString(), "gateMode", configuration.CaptchaGateModeIP, "pass", passed)
-		return passed
+		check := c.ipPasses.check(req.Context(), req.IPAddrString(), time.Now())
+		logger.Trace(c.log, "captcha:Check", "ip", req.IPAddrString(), "gateMode", configuration.CaptchaGateModeIP,
+			"pass", check.Passed, "outageAction", check.OutageAction)
+		return check
 	}
-	return c.CheckCookie(req)
+	return GateCheck{Passed: c.CheckCookie(req)}
 }
 
 // CheckCookie reports whether the request carries a valid gate cookie. It never leaves the process: gate

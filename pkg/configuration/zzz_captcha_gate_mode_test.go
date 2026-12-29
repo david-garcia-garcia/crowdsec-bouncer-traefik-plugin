@@ -37,6 +37,18 @@ func TestValidateCaptchaGate(t *testing.T) {
 			cfg.CaptchaGateMode = "ip"
 			cfg.CaptchaRedisPasswordFile = "/does/not/exist"
 		}, wantError: "CaptchaRedisPassword"},
+		{name: "ip with an unknown failure action", change: func(cfg *Config) {
+			cfg.CaptchaGateMode = "ip"
+			cfg.CaptchaRedisFailureAction = "allow"
+		}, wantError: "CaptchaRedisFailureAction"},
+		{name: "ip with an unknown backoff action", change: func(cfg *Config) {
+			cfg.CaptchaGateMode = "ip"
+			cfg.CaptchaRedisBackOffAction = "allow"
+		}, wantError: "CaptchaRedisBackOffAction"},
+		{name: "ip with a negative backoff period", change: func(cfg *Config) {
+			cfg.CaptchaGateMode = "ip"
+			cfg.CaptchaRedisUnhealthyBackOffPeriodSecs = -1
+		}, wantError: "CaptchaRedisUnhealthyBackOffPeriodSecs"},
 		{name: "unknown mode", change: func(cfg *Config) { cfg.CaptchaGateMode = "redis" }, wantError: "CaptchaGateMode"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
