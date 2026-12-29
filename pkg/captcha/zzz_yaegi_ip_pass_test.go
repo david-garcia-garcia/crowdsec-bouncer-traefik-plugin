@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/yaegitest"
 )
@@ -12,7 +13,16 @@ import (
 // proves the IP then passes without a cookie.
 func TestYaegi_IPGate_solveThenPass(t *testing.T) {
 	redis := connectiontest.NewRedis(t)
-	cfg := testIPGateConfig(t, redis.Addr())
+	runYaegiIPGateSolve(t, testIPGateConfig(t, redis.Addr()))
+	if len(redis.Entries()) != 1 {
+		t.Fatalf("want one stored solve, got %v", redis.Entries())
+	}
+}
+
+// runYaegiIPGateSolve runs an interpreted program that opens the captcha of cfg, solves it from one IP, and
+// fails unless that IP passes only after the solve.
+func runYaegiIPGateSolve(t *testing.T, cfg *configuration.Config) {
+	t.Helper()
 	yaegitest.Run(t, yaegitest.GoPath(t), fmt.Sprintf(`package main
 
 import (
@@ -38,7 +48,7 @@ func main() {
 	cfg := configuration.New()
 	cfg.CaptchaEnabled = true
 	cfg.CaptchaProvider = "custom"
-	cfg.CaptchaSiteKey = "site"
+	cfg.CaptchaSiteKey = %q
 	cfg.CaptchaSecretKey = "secret"
 	cfg.CaptchaFilePath = %q
 	cfg.CaptchaCustomJsURL = "/fast.js"
@@ -68,8 +78,5 @@ func main() {
 }
 `, yaegitest.ModulePath+"/pkg/captcha", yaegitest.ModulePath+"/pkg/clientrequest",
 		yaegitest.ModulePath+"/pkg/configuration", yaegitest.ModulePath+"/pkg/logger",
-		cfg.CaptchaFilePath, cfg.CaptchaCustomValidateURL, redis.Addr()))
-	if len(redis.Entries()) != 1 {
-		t.Fatalf("want one stored solve, got %v", redis.Entries())
-	}
+		cfg.CaptchaSiteKey, cfg.CaptchaFilePath, cfg.CaptchaCustomValidateURL, cfg.CaptchaRedisHost))
 }

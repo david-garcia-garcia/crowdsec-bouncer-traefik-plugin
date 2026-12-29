@@ -10,9 +10,10 @@ This compose file publishes `6379` so the Go process on the host can dial it. Tr
 make test_realredis
 # or
 docker compose -f tests/e2e/go/docker-compose.yml up -d
-go test -tags realredis -count=1 ./pkg/decisionstore
+go test -tags realredis -count=1 ./pkg/captcha ./pkg/decisionstore ./pkg/ratelimit
 ```
 
-Override the address with `REALREDIS_ADDR` (default `127.0.0.1:6379`).
+Override the address with `REALREDIS_ADDR` (default `127.0.0.1:6379`), and that of the server
+with a password with `REALREDIS_AUTH_ADDR` (default `127.0.0.1:6380`).
 
 `make test` does not set `-tags realredis`, so ordinary unit tests stay docker-free.
