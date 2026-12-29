@@ -1,0 +1,16 @@
+issueKey: 2026-12-29-captcha-ip-pass-redis
+jobName: 2026-12-29-captcha-ip-pass-redis
+issueHost: local
+issueRef: none
+prHost: github
+ciHost: github
+repoSlug: crowdsec-bouncer-traefik-plugin
+destBranch: master
+localTests: none
+requirement: requirement.md
+comments: none
+explore: explore.md
+change: none
+pr: none
+qualify: qualified
+src: 21a0d190fcdc
