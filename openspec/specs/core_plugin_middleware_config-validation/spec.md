@@ -169,7 +169,7 @@ When `appsecEnabled` is true, `ValidateParams` SHALL validate AppSec URL (effect
 - **THEN** `ValidateParams` returns an error that names `AppsecKey` and an invalid path
 
 ### Requirement: Provider set requires a loadable captcha template
-When `captchaEnabled` is true, `ValidateParams` MUST NOT fail `New` because `CaptchaFilePath` is empty or `GetTemplate` fails for that path. Site key, secret, and gate secret stay required when a captcha provider is set. The captcha owner SHALL emit one WARN `crowdsec captcha template unavailable` when the captcha file is empty (`reason` `empty`) or not loadable (`reason` `unloadable`), succeed, and leave the client not valid so a captcha remediation uses the ban path. The plugin MUST NOT invent a bundled default captcha template. Bounce-only (`captchaEnabled` false) MUST NOT read unused default `/captcha.html` and MUST NOT emit this WARN.
+When `captchaEnabled` is true, `ValidateParams` MUST NOT fail `New` because `CaptchaFilePath` is empty or `GetTemplate` fails for that path. Site key and secret, and in `captchaGateMode` `cookie` the gate secret, stay required when a captcha provider is set. The captcha owner SHALL emit one WARN `crowdsec captcha template unavailable` when the captcha file is empty (`reason` `empty`) or not loadable (`reason` `unloadable`), succeed, and leave the client not valid so a captcha remediation uses the ban path. The plugin MUST NOT invent a bundled default captcha template. Bounce-only (`captchaEnabled` false) MUST NOT read unused default `/captcha.html` and MUST NOT emit this WARN.
 
 #### Scenario: Provider set with empty captcha path
 - **WHEN** `captchaEnabled` is true, `captchaProvider` is set, site, secret, and gate resolve non-empty, and `CaptchaFilePath` is empty
@@ -673,3 +673,18 @@ When `captchaEnabled` is true, `ValidateParams` SHALL reject an empty `captchaPr
 #### Scenario: Disabled captcha without a provider passes
 - **WHEN** `captchaEnabled` is false and `captchaProvider` is empty
 - **THEN** `ValidateParams` returns no error from the captcha checks
+
+### Requirement: Captcha gate mode validates only its own settings
+When `captchaEnabled` is true, `ValidateParams` SHALL reject a `captchaGateMode` other than `cookie` or `ip` with an error that names `CaptchaGateMode`. In mode `ip` it SHALL reject a blank `captchaRedisHost` and an unreadable `captchaRedisPasswordFile`, and SHALL accept an empty password. In mode `cookie` it MUST NOT check `captchaRedis*`. An empty `captchaGateMode` SHALL mean `cookie`. The defaults SHALL be `cookie` and `redis:6379`.
+
+#### Scenario: Unknown mode
+- **WHEN** `captchaEnabled` is true and `captchaGateMode` is `redis`
+- **THEN** `ValidateParams` returns an error that names `CaptchaGateMode`
+
+#### Scenario: Mode ip without a host
+- **WHEN** `captchaGateMode` is `ip` and `captchaRedisHost` is blank
+- **THEN** `ValidateParams` returns an error that names `CaptchaRedisHost`
+
+#### Scenario: Mode cookie with Redis leftovers
+- **WHEN** `captchaGateMode` is `cookie` and `captchaRedisPasswordFile` names a path that does not exist
+- **THEN** `ValidateParams` returns no error from this rule
