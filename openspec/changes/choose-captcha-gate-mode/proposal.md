@@ -24,6 +24,7 @@ None.
 
 - `core_plugin_middleware_captcha-gate`: the gate has two modes.
 - `core_plugin_middleware_config-validation`: startup validation of the mode and its settings.
+- `core_plugin_middleware_captcha-siteverify`, `core_plugin_middleware_captcha-widget`: a solve sets the cookie only in mode `cookie`.
 
 ## Impact
 

@@ -2,9 +2,11 @@ package captcha
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -15,6 +17,7 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/connectiontest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/reclaim"
+	simpleredis "github.com/david-garcia-garcia/traefik-middleware-utilities/simpleredis"
 )
 
 const testSolverIP = "203.0.113.5"
@@ -156,11 +159,11 @@ func TestIPGate_redisFailureServesTheCaptcha(t *testing.T) {
 			t.Fatal("no IP may pass while Redis cannot answer")
 		}
 	}
-	callsAtTrip := redis.Commands()
+	callsAtTrip := len(redis.Commands())
 	if passes(client, testSolverIP) || solve(client).Code != http.StatusFound {
 		t.Fatal("while Redis is skipped nobody passes, and a right answer still redirects")
 	}
-	if calls := redis.Commands(); calls != callsAtTrip {
+	if calls := len(redis.Commands()); calls != callsAtTrip {
 		t.Fatalf("the gate must skip Redis: %d calls after the trip", calls-callsAtTrip)
 	}
 	logs := sink.String()
@@ -178,7 +181,7 @@ func TestIPGate_clientThatLeftIsNotAnOutage(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	for range admission.TripFailures + 1 {
-		answered := client.ipPasses.call(ctx, func(callCtx context.Context) error {
+		answered := client.ipPasses.runRedisCommand(ctx, func(callCtx context.Context) error {
 			cancel()
 			return callCtx.Err()
 		})
@@ -220,5 +223,89 @@ func TestIPGate_ignoresTheCookie(t *testing.T) {
 	otherRedis.CaptchaRedisDatabase = strconv.Itoa(3)
 	if OwnershipKey(cfg, "edge") == OwnershipKey(&otherRedis, "edge") {
 		t.Fatal("mode ip must key on captchaRedis* settings")
+	}
+	otherSecret := *cfg
+	otherSecret.CaptchaGateSecret = "other-secret"
+	otherSecret.CaptchaGateBindIP = !cfg.CaptchaGateBindIP
+	if OwnershipKey(cfg, "edge") != OwnershipKey(&otherSecret, "edge") {
+		t.Fatal("mode ip must not key on the cookie settings")
+	}
+}
+
+// TestIPGate_silentRedisIsBounded proves that a Redis that accepts and never answers holds a request for the
+// budget only, both on the check and on the solve.
+func TestIPGate_silentRedisIsBounded(t *testing.T) {
+	redis := connectiontest.NewRedis(t)
+	client := openTestIPGate(t, testIPGateConfig(t, redis.Addr()), slog.Default(), "edge")
+	redis.SetSilent()
+	const bound = 2 * ipPassBudget
+	started := time.Now()
+	if passes(client, testSolverIP) || time.Since(started) > bound {
+		t.Fatalf("a check must fail within %v, took %v", bound, time.Since(started))
+	}
+	started = time.Now()
+	if code := solve(client).Code; code != http.StatusFound || time.Since(started) > bound {
+		t.Fatalf("a solve must answer 302 within %v, got %d in %v", bound, code, time.Since(started))
+	}
+}
+
+// TestIPGate_connectsWithTheSettings proves that the password and the database reach Redis before the first
+// lookup, and that Close releases the connection.
+func TestIPGate_connectsWithTheSettings(t *testing.T) {
+	redis := connectiontest.NewRedis(t)
+	cfg := testIPGateConfig(t, redis.Addr())
+	cfg.CaptchaRedisPassword = "redis-password"
+	cfg.CaptchaRedisDatabase = "3"
+	client := openTestIPGate(t, cfg, slog.Default(), "edge")
+	passes(client, testSolverIP)
+	commands := redis.Commands()
+	if len(commands) != 3 || !slices.Equal(commands[:2], []string{"AUTH redis-password", "SELECT 3"}) || !strings.HasPrefix(commands[2], "GET ") {
+		t.Fatalf("got commands %q", commands)
+	}
+	client.Close()
+	for deadline := time.Now().Add(2 * time.Second); redis.OpenConnections() != 0; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("Close must release the Redis connection")
+		}
+	}
+}
+
+// TestIPGate_solveOutlivesTheRequest proves that a visitor who leaves after the provider accepted keeps the pass.
+func TestIPGate_solveOutlivesTheRequest(t *testing.T) {
+	client := openTestIPGate(t, testIPGateConfig(t, connectiontest.NewRedis(t).Addr()), slog.Default(), "edge")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	client.rememberSolve(httptest.NewRecorder(), testCaptchaRequest(httptest.NewRequest(http.MethodPost, "/", nil).WithContext(ctx), testSolverIP))
+	if !passes(client, testSolverIP) {
+		t.Fatal("the solve must be stored although the visitor left")
+	}
+}
+
+// TestIPGate_busyPoolIsNotAnOutage proves that waits for a free connection do not start a backoff, which would
+// challenge every solved IP while Redis is healthy.
+func TestIPGate_busyPoolIsNotAnOutage(t *testing.T) {
+	client := openTestIPGate(t, testIPGateConfig(t, connectiontest.NewRedis(t).Addr()), slog.Default(), "edge")
+	solve(client)
+	for range admission.TripFailures + 1 {
+		if client.ipPasses.runRedisCommand(context.Background(), func(context.Context) error { return simpleredis.ErrPoolWait }) {
+			t.Fatal("a command without a connection has no answer")
+		}
+	}
+	if !passes(client, testSolverIP) {
+		t.Fatal("a solved IP must still pass after waits for a connection")
+	}
+}
+
+// TestIPGate_passwordStaysOutOfTheLog proves that a reply that repeats the AUTH arguments is logged without them.
+func TestIPGate_passwordStaysOutOfTheLog(t *testing.T) {
+	log, sink := newTestLogSink(slog.LevelInfo)
+	cfg := testIPGateConfig(t, connectiontest.NewRedis(t).Addr())
+	cfg.CaptchaRedisPassword = "redis-password"
+	client := openTestIPGate(t, cfg, log, "edge")
+	client.ipPasses.runRedisCommand(context.Background(), func(context.Context) error {
+		return errors.New("ERR unknown command 'AUTH', with args beginning with: 'redis-password'")
+	})
+	if logs := sink.String(); !strings.Contains(logs, "unknown command") || strings.Contains(logs, "redis-password") {
+		t.Fatalf("want the reply without the password:\n%s", logs)
 	}
 }

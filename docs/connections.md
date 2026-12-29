@@ -136,4 +136,4 @@ A token bucket with too few connections does not only slow down. With 8 connecti
 | Requests over a rate limit go through, with the log line `crowdsec ratelimit redis unavailable`, and Redis has free CPU | Requests are not counted in time. Raise `rateLimitRedisMaxConnections`. |
 | Log line with `cannot assign requested address` | Traefik has no free local ports. Look for another client on the same host that opens many connections. |
 
-The [decision cache in Redis](configuration.md#redis-cache) (`lapiRedis*`) has no setting: it uses 8 connections per Redis host. Neither have the [solved captchas by IP](configuration.md#captchagatemode) (`captchaRedis*`), with 8 connections.
+The [decision cache in Redis](configuration.md#redis-cache) (`lapiRedis*`) has no setting: it uses 8 connections per Redis host. Neither have the [solved captchas by IP](configuration.md#captchagatemode) (`captchaRedis*`), with up to 64.

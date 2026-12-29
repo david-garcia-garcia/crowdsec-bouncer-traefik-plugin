@@ -23,7 +23,7 @@ In mode `cookie`, configure `captchaGateSecret` (or file) when `captchaEnabled` 
 - Validation: `pkg/captcha.Client.Check(req)` reads the cookie, or in mode `ip` the IP pass in Redis. Call it only when a captcha is due.
 - On every request (the rate-limit step) call `CheckCookie`: it never leaves the process, and is false in mode `ip`.
 - After solve: `ServeHTTP` calls `rememberSolve`, which sets the gate cookie or writes the IP pass, then 302.
-- Redis failure in mode `ip`: no pass, so the captcha is served. `admission.Gate` skips Redis for 10 seconds after 5 failures in a row.
+- Redis failure in mode `ip`: no pass, so the captcha is served. `admission.Gate` skips Redis for 10 seconds after 5 failures in a row. A wait for a free connection is not a failure.
 - Cookie-only mode: set `captchaGateBindIp` false; payload uses bind flag `0` and empty IP segment.
 - Set `Secure` iff `req.Scheme()` is `https`. Captcha MUST NOT read `X-Forwarded-Proto` or `Request.TLS`. Do not copy `GetRemoteIP` hop trust into captcha. Scheme owner: `core_plugin_clientrequest_inbound-request.md`.
 

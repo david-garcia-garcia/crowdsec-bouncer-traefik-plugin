@@ -955,7 +955,7 @@ func validateCaptchaGate(config *Config) error {
 			return err
 		}
 		if gateSecret == "" {
-			return errors.New("CaptchaGateSecret: cannot be empty when CaptchaProvider is set")
+			return fmt.Errorf("CaptchaGateSecret: cannot be empty when CaptchaGateMode is %q", CaptchaGateModeCookie)
 		}
 		return nil
 	case CaptchaGateModeIP:

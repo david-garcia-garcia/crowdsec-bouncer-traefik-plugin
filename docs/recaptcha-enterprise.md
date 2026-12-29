@@ -65,7 +65,7 @@ captchaEnterpriseMinScore: "0.5"
 | [`captchaEnterpriseMinScore`](configuration.md#captchaenterpriseminscore) | optional; when empty, the score is not checked | required, more than `0` and at most `1` |
 | [`captchaEnterpriseScoreDelayMilliseconds`](configuration.md#captchaenterprisescoredelaymilliseconds) | not used | optional, `0` to `10000`, default `1000` |
 
-`captchaSiteKey` and `captchaGateSecret` are required as for every provider. `captchaSecretKey` is not used. A missing or invalid value stops the middleware at startup with an error that names the setting. All of them are read only on the middleware with `captchaEnabled: true`; other routers reuse the captcha with [`captchaInstanceName`](configuration.md#captchainstancename).
+`captchaSiteKey` is required as for every provider, and so is `captchaGateSecret` unless [`captchaGateMode`](configuration.md#captchagatemode) is `ip`. `captchaSecretKey` is not used. A missing or invalid value stops the middleware at startup with an error that names the setting. All of them are read only on the middleware with `captchaEnabled: true`; other routers reuse the captcha with [`captchaInstanceName`](configuration.md#captchainstancename).
 
 ## Request path
 
@@ -76,7 +76,7 @@ captchaEnterpriseMinScore: "0.5"
 
 | Result | Answer |
 | --- | --- |
-| Passed | HTTP 302 to the same URL, with the signed `crowdsec_captcha_gate` cookie and the verdict header `a=captcha,r=solved`. The visitor is not asked again for `captchaGracePeriodSeconds`. |
+| Passed | HTTP 302 to the same URL, with the signed `crowdsec_captcha_gate` cookie (none with `captchaGateMode: ip`) and the verdict header `a=captcha,r=solved`. The visitor is not asked again for `captchaGracePeriodSeconds`. |
 | No token, or not a POST | The captcha page, as on the first visit. |
 | Refused by Google, or by your action or minimum score | The captcha page with the reason. |
 | Google could not be reached, refused the plugin's own request, or answered something unreadable | The captcha page with the reason. The visitor does not get through. |

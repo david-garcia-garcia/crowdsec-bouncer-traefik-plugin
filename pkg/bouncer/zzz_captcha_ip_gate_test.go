@@ -55,8 +55,8 @@ func TestRateLimit_captchaBucketInIPGateMode(t *testing.T) {
 	fixture := newTestRateLimitFixture(t, []ratelimit.BucketRule{perIPSoftTestCaptchaBucket(1), perIPTestBucket("per-ip-hard", 4)}, nil)
 	bindTestCaptcha(fixture.b, testIPGateCaptcha(t, redis))
 
-	if fixture.serve(http.MethodGet, "/", testCaptchaRemoteIP); !fixture.next.called || redis.Commands() != 0 {
-		t.Fatalf("under the limit: next=%v, %d Redis commands, want none", fixture.next.called, redis.Commands())
+	if fixture.serve(http.MethodGet, "/", testCaptchaRemoteIP); !fixture.next.called || len(redis.Commands()) != 0 {
+		t.Fatalf("under the limit: next=%v, Redis commands %q, want none", fixture.next.called, redis.Commands())
 	}
 	if fixture.serve(http.MethodGet, "/", testCaptchaRemoteIP); fixture.next.called {
 		t.Fatal("over the limit an unsolved client must get the challenge")

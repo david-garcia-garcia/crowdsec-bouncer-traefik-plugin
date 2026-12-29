@@ -92,7 +92,7 @@ func (b *Bouncer) handleCaptchaKindServeHTTP(rw http.ResponseWriter, req clientr
 		return false
 	}
 
-	// A valid gate cookie plus the challenge marker is a second-tab submit, not origin traffic.
+	// A solved client that posts the challenge marker is a second-tab submit, not origin traffic.
 	if captchaClient.Check(req) {
 		if captchaClient.HasChallengeMarker(req.Request) {
 			captchaClient.WriteSolvedRedirect(rw, req, b.remediationCustomHeader, states.appendTo(headerValueCaptchaSolved))

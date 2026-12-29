@@ -16,14 +16,14 @@ Key `captcha:pass:<provider>:<hash of the site key>:<ip>`, value the Unix time o
 
 ### Failure
 
-A lookup or write has 250 ms. An error means no pass, so the captcha is served. After 5 failures in a row the shared admission gate skips Redis for 10 seconds. A visitor who solves the captcha meanwhile gets it again.
+A lookup or write has 250 ms. An error means no pass, so the captcha is served. After 5 failures in a row the shared admission gate skips Redis for 10 seconds. A visitor who solves the captcha meanwhile gets it again. The pool holds 64 connections, and a wait for a free one is not a failure: otherwise a burst of requests would start the backoff while Redis is healthy.
 
 - Letting requests through was rejected: an outage would open every captcha.
 - A cookie as fallback was rejected: the owner asked for one or the other.
 
 ### Rate limit
 
-It reads the cookie before counting, on every request. In mode `ip` that would be one Redis call per request, so the pass is read only when a `captcha` bucket is over its limit.
+It reads the cookie before counting, on every request. In mode `ip` that would be one Redis call per request, so the pass is read only when the captcha is about to answer: a `captcha` bucket over its limit, a posted challenge form, or a failure or backoff action `captcha`.
 
 ## Risks
 

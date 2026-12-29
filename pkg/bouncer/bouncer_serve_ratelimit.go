@@ -117,7 +117,7 @@ func (b *Bouncer) serveRateLimit(rw http.ResponseWriter, req clientrequest.Reque
 // gate answers for the rate-limit step, so no bucket charges it: captchaClient (the usable captcha) is set,
 // rateLimitClient's policy can answer with a captcha (a captcha bucket or failure action captcha), no
 // bypassCaptcha rule matched, and the body carries the marker. The gate then validates the POST as AppSec
-// does for a form it let through: the solved redirect with the gate cookie, or the challenge page again
+// does for a form it let through: the solved redirect, or the challenge page again
 // with header a=captcha,r=ratelimit and drop origin plugin:ratelimit (no bucket answered).
 // The body is read for the marker only after the other checks pass.
 func (b *Bouncer) isRateLimitChallengeFormAnswer(req clientrequest.Request, match httprule.ActionMatch, captchaClient *captcha.Client, rateLimitClient *ratelimit.Client) bool {

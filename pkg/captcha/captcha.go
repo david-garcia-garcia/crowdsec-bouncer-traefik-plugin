@@ -214,7 +214,7 @@ func (c *Client) CheckCookie(req clientrequest.Request) bool {
 		return false
 	}
 	passed := validateGateValue(c.gateSecret, c.gateBindIP, req.IPAddrString(), gateCookieValue(req.Request), time.Now(), c.gracePeriodSeconds)
-	logger.Trace(c.log, "captcha:Check", "ip", req.IPAddrString(), "pass", passed)
+	logger.Trace(c.log, "captcha:Check", "ip", req.IPAddrString(), "gateMode", configuration.CaptchaGateModeCookie, "pass", passed)
 	return passed
 }
 

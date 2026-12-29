@@ -19,18 +19,40 @@ When `captchaEnabled` is true and `captchaGateMode` is `cookie`, the plugin SHAL
 - **WHEN** `captchaEnabled` is true, `captchaGateMode` is `ip`, and gate secret resolves empty
 - **THEN** configuration validation does not fail from this rule
 
+### Requirement: Successful solve sets signed gate cookie then redirects
+When `captchaGateMode` is `cookie`, on successful provider verify the captcha handler SHALL set cookie `crowdsec_captcha_gate` with HttpOnly, Path=/, SameSite=Lax, MaxAge equal to captcha grace seconds, no Domain attribute, and Secure when the inbound-request scheme is `https`. The handler MUST NOT read `X-Forwarded-Proto` or `Request.TLS` to set Secure. The cookie value SHALL be `v1.<unix_issued>.<0|1>.<ip>.` plus base64url HMAC-SHA256 of the prefix (bind flag 1 with bound IP string, 0 with empty ip in cookie-only mode). Expiry SHALL be `issued + CaptchaGracePeriodSeconds` with up to 30 seconds clock skew on the low side. HMAC comparison SHALL use constant-time equality.
+
+#### Scenario: Valid cookie passes Check within grace
+- **WHEN** the browser presents a gate cookie whose HMAC and expiry are valid
+- **AND** bind-IP mode matches the request IP when enabled
+- **THEN** `Check` returns true
+
+#### Scenario: Missing or tampered cookie fails Check
+- **WHEN** `captchaGateMode` is `cookie` and the gate cookie is absent, malformed, expired, or HMAC-invalid
+- **THEN** `Check` returns false
+
+#### Scenario: Scheme https sets Secure
+- **WHEN** `captchaGateMode` is `cookie` and provider verify succeeds
+- **AND** the inbound-request scheme is `https`
+- **THEN** the set `crowdsec_captcha_gate` cookie has Secure
+
+#### Scenario: Scheme http omits Secure
+- **WHEN** `captchaGateMode` is `cookie` and provider verify succeeds
+- **AND** the inbound-request scheme is `http`
+- **THEN** the set `crowdsec_captcha_gate` cookie does not have Secure
+
 ### Requirement: Captcha grace does not use cache
 The captcha package MUST NOT read or write the LAPI decision cache for grace. Leftover `{ip}_captcha` entries in cache MUST NOT cause `Check` to return true.
 
 #### Scenario: Stale cache grace ignored
 - **WHEN** cache contains `{remoteIP}_captcha` with legacy grace payload
-- **AND** no valid gate cookie is present
+- **AND** the client has no valid gate cookie in mode `cookie`, or no stored solve in mode `ip`
 - **THEN** `Check` returns false
 
 ## ADDED Requirements
 
 ### Requirement: Gate mode chooses the cookie or the client IP
-`captchaGateMode` on the captcha owner SHALL choose how a solve is remembered, for every router that uses that captcha: `cookie` (default) or `ip`. In mode `ip` a solve MUST NOT set the gate cookie, and `Check` MUST NOT accept one. In mode `cookie` the plugin MUST NOT open the captcha Redis, and `captchaRedis*` settings MUST NOT change the captcha ownership key.
+`captchaGateMode` on the captcha owner SHALL choose how a solve is remembered, for every router that uses that captcha: `cookie` (default) or `ip`. In mode `ip` a solve MUST NOT set the gate cookie, and `Check` MUST NOT accept one. In mode `cookie` the plugin MUST NOT open the captcha Redis, and `captchaRedis*` settings MUST NOT change the captcha ownership key; in mode `ip` the cookie settings MUST NOT.
 
 #### Scenario: Mode ip sets no cookie
 - **WHEN** `captchaGateMode` is `ip` and the provider accepts an answer
@@ -64,7 +86,7 @@ In mode `ip`, a solve SHALL be stored in the Redis of `captchaRedisHost` under t
 - **THEN** `Check` returns false
 
 ### Requirement: A captcha Redis failure serves the captcha
-In mode `ip`, a Redis command SHALL take at most 250 ms. When Redis gives no answer, `Check` SHALL return false and a right answer SHALL still get the solved 302. The failure SHALL log ERROR `crowdsec captcha redis unavailable`, at most once every 5 seconds. After 5 failures in a row Redis SHALL NOT be called for 10 seconds. A client that left MUST NOT count as a failure.
+In mode `ip`, a Redis command SHALL take at most 250 ms. When Redis gives no answer, `Check` SHALL return false and a right answer SHALL still get the solved 302. The failure SHALL log ERROR `crowdsec captcha redis unavailable`, at most once every 5 seconds. After 5 failures in a row Redis SHALL NOT be called for 10 seconds. A client that left, or a wait for a free connection, MUST NOT count as a failure. The log MUST NOT contain the Redis password.
 
 #### Scenario: Redis is down
 - **WHEN** an IP solved the captcha and Redis then fails
@@ -74,11 +96,15 @@ In mode `ip`, a Redis command SHALL take at most 250 ms. When Redis gives no ans
 - **WHEN** 5 commands in a row failed
 - **THEN** the next `Check` returns false without calling Redis
 
+#### Scenario: Busy connections
+- **WHEN** more than 5 commands in a row found no free connection
+- **THEN** the next `Check` still calls Redis
+
 ### Requirement: The rate limit does not read the captcha Redis on every request
-The rate-limit step SHALL decide whether to charge `captcha` buckets from the gate cookie alone. In mode `ip` it SHALL read the stored solve only when a `captcha` bucket is over its limit, and a stored solve lets the request continue.
+The rate-limit step SHALL decide whether to charge `captcha` buckets from the gate cookie alone. In mode `ip` it SHALL read the stored solve only when it is about to answer with the captcha: a `captcha` bucket is over its limit, a client posts the challenge form, or the failure or backoff action is `captcha`. A stored solve lets a request over a `captcha` bucket continue.
 
 #### Scenario: Under the limit
-- **WHEN** `captchaGateMode` is `ip` and no bucket is over its limit
+- **WHEN** `captchaGateMode` is `ip`, no bucket is over its limit, the counter answers, and the request is not a challenge-form POST
 - **THEN** no command is sent to the captcha Redis
 
 #### Scenario: Over the limit with a stored solve

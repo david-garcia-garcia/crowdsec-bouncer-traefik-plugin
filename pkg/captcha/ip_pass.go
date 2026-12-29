@@ -22,6 +22,9 @@ const (
 	ipPassBudget = 250 * time.Millisecond
 	// ipPassBackOffSecs is how long Redis is skipped after repeated failures.
 	ipPassBackOffSecs = 10
+	// ipPassMaxConnections is the most connections open to Redis at once. Requests that are due a captcha come
+	// in bursts during an attack; past this they wait for a connection.
+	ipPassMaxConnections = 64
 	// ipPassUnavailableInterval is how often msgRedisUnavailable may repeat.
 	ipPassUnavailableInterval = 5 * time.Second
 )
@@ -61,6 +64,7 @@ type ipPassStore struct {
 	host               string
 	keyPrefix          string
 	log                *slog.Logger
+	password           string // only to keep it out of the logs
 	redis              *simpleredis.SimpleRedis
 }
 
@@ -81,6 +85,8 @@ func newIPPassStore(settings redisSettings, provider, siteKey string, gracePerio
 		Host:           settings.Host,
 		Pass:           settings.Password,
 		Database:       settings.Database,
+		PoolSize:       ipPassMaxConnections,
+		MaxIdleConns:   ipPassMaxConnections,
 		CommandTimeout: ipPassBudget,
 		Logger:         logger.CappedAtDebug(log),
 	})
@@ -94,6 +100,7 @@ func newIPPassStore(settings redisSettings, provider, siteKey string, gracePerio
 		host:               settings.Host,
 		keyPrefix:          ipPassKeyPrefix + provider + ":" + hashBytes([]byte(siteKey)) + ":",
 		log:                log,
+		password:           settings.Password,
 		redis:              redis,
 	}, nil
 }
@@ -105,7 +112,7 @@ func (s *ipPassStore) has(ctx context.Context, remoteIP string, now time.Time) b
 		return false
 	}
 	var value []byte
-	answered := s.call(ctx, func(callCtx context.Context) error {
+	answered := s.runRedisCommand(ctx, func(callCtx context.Context) error {
 		stored, err := s.redis.Get(callCtx, s.keyPrefix+remoteIP)
 		if simpleredis.IsMiss(err) {
 			return nil
@@ -126,16 +133,23 @@ func (s *ipPassStore) remember(remoteIP string, now time.Time) {
 	if remoteIP == "" {
 		return
 	}
-	s.call(context.Background(), func(callCtx context.Context) error {
+	s.runRedisCommand(context.Background(), func(callCtx context.Context) error {
 		return s.redis.Set(callCtx, s.keyPrefix+remoteIP, []byte(strconv.FormatInt(now.Unix(), 10)), s.gracePeriodSeconds)
 	})
 }
 
-// call runs one Redis command within ipPassBudget, unless the gate is backing off, and reports whether Redis
-// answered. A failure goes to the gate and to a debounced ERROR; a client that left is neither.
-func (s *ipPassStore) call(ctx context.Context, command func(context.Context) error) bool {
+// runRedisCommand runs command within ipPassBudget, unless the gate is backing off, and reports whether Redis
+// answered. A failure goes to the gate and to a debounced ERROR; a client that left is neither. A wait for a
+// free connection is logged but not a failure of Redis: a burst of requests must not start a backoff.
+func (s *ipPassStore) runRedisCommand(ctx context.Context, command func(context.Context) error) bool {
 	ticket, err := s.gate.Admit(ctx)
-	if err != nil || !ticket.Admitted {
+	if err != nil {
+		if ctx.Err() == nil {
+			s.log.Error("fail to admit captcha redis command", "error", err)
+		}
+		return false
+	}
+	if !ticket.Admitted {
 		return false
 	}
 	callCtx, cancel := context.WithTimeout(ctx, ipPassBudget)
@@ -144,12 +158,23 @@ func (s *ipPassStore) call(ctx context.Context, command func(context.Context) er
 	if err != nil && errors.Is(ctx.Err(), context.Canceled) {
 		return false
 	}
-	s.gate.Record(ticket, err == nil)
+	if !simpleredis.IsPoolWait(err) {
+		s.gate.Record(ticket, err == nil)
+	}
 	if err != nil {
-		logger.Debounced(s.log, slog.LevelError, ipPassUnavailableInterval, msgRedisUnavailable, "host", s.host, "error", err)
+		logger.Debounced(s.log, slog.LevelError, ipPassUnavailableInterval, msgRedisUnavailable, "host", s.host, "error", s.withoutPassword(err))
 		return false
 	}
 	return true
+}
+
+// withoutPassword is the text of err without the Redis password: a server that does not know AUTH repeats its
+// arguments in the reply.
+func (s *ipPassStore) withoutPassword(err error) string {
+	if s.password == "" {
+		return err.Error()
+	}
+	return strings.ReplaceAll(err.Error(), s.password, "***")
 }
 
 // close releases the Redis client and the gate. A nil store (mode cookie) has nothing to release.

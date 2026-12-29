@@ -12,12 +12,14 @@ import (
 )
 
 // Redis is an in-process stand-in that keeps the values of SET and answers GET. It ignores expiry and
-// records the seconds each SET asked for.
+// records the commands and the seconds each SET asked for.
 type Redis struct {
 	listener net.Listener
 	mu       sync.Mutex
-	commands int
+	commands []string
 	failing  bool
+	open     int
+	silent   bool
 	ttls     map[string]string
 	values   map[string]string
 }
@@ -55,11 +57,32 @@ func (r *Redis) SetFailing(failing bool) {
 	r.failing = failing
 }
 
-// Commands is how many commands arrived.
-func (r *Redis) Commands() int {
+// SetSilent makes every later command stay without a reply.
+func (r *Redis) SetSilent() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.commands
+	r.silent = true
+}
+
+// Commands are the commands that arrived, each with its arguments separated by spaces.
+func (r *Redis) Commands() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]string(nil), r.commands...)
+}
+
+// OpenConnections is how many clients are connected.
+func (r *Redis) OpenConnections() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.open
+}
+
+// addOpen counts a connection that opened (1) or closed (-1).
+func (r *Redis) addOpen(delta int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.open += delta
 }
 
 // Entries is a copy of the stored values by key.
@@ -82,7 +105,11 @@ func (r *Redis) TTL(key string) string {
 
 // serve answers the commands of one connection.
 func (r *Redis) serve(conn net.Conn) {
-	defer func() { _ = conn.Close() }()
+	r.addOpen(1)
+	defer func() {
+		_ = conn.Close()
+		r.addOpen(-1)
+	}()
 	reader := bufio.NewReader(conn)
 	for {
 		args, err := readCommand(reader)
@@ -99,7 +126,10 @@ func (r *Redis) serve(conn net.Conn) {
 func (r *Redis) reply(args []string) string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.commands++
+	r.commands = append(r.commands, strings.Join(args, " "))
+	if r.silent {
+		return ""
+	}
 	if r.failing {
 		return "-ERR failing on purpose\r\n"
 	}

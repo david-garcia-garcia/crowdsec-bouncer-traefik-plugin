@@ -52,18 +52,23 @@ type ownership struct {
 func ownershipFrom(cfg *configuration.Config, middlewareName string) ownership {
 	siteKey, _ := configuration.GetVariable(cfg, "CaptchaSiteKey")
 	secretKey, _ := configuration.GetVariable(cfg, "CaptchaSecretKey")
-	gateSecret, _ := configuration.GetVariable(cfg, "CaptchaGateSecret")
+	redis := redisSettingsFrom(cfg)
+	// Each gate mode keys on its own settings only.
+	var gateSecret string
+	if redis == nil {
+		gateSecret, _ = configuration.GetVariable(cfg, "CaptchaGateSecret")
+	}
 	enterpriseAPIKey, _ := configuration.GetVariable(cfg, "CaptchaEnterpriseAPIKey")
 	// Parsed duration, so 2s and 2000ms share an instance; ValidateParams already rejected bad values.
 	siteverifyTimeout, _ := configuration.CaptchaSiteverifyHTTPTimeoutDuration(cfg)
 	return ownership{
-		Redis:                 redisSettingsFrom(cfg),
+		Redis:                 redis,
 		MiddlewareName:        middlewareName,
 		Provider:              cfg.CaptchaProvider,
 		SiteKey:               siteKey,
 		SecretKey:             secretKey,
 		GateSecret:            gateSecret,
-		GateBindIP:            cfg.CaptchaGateBindIP,
+		GateBindIP:            redis == nil && cfg.CaptchaGateBindIP,
 		CaptchaFilePath:       cfg.CaptchaFilePath,
 		GracePeriodSeconds:    cfg.CaptchaGracePeriodSeconds,
 		SiteverifyHTTPTimeout: siteverifyTimeout,

@@ -102,4 +102,4 @@ The cache keeps CrowdSec decisions so the plugin does not ask LAPI on every requ
 
 When the Redis cache cannot be read, see [The LAPI Redis cache](failure-modes.md#the-lapi-redis-cache).
 
-Solved captchas are not stored in this cache; they are remembered with a signed cookie on the visitor's browser: see [Captcha](captcha.md#how-a-captcha-works).
+Solved captchas are not stored in this cache; they are remembered with a signed cookie on the visitor's browser, or [by IP in a Redis of their own](captcha.md#cookie-or-ip).
