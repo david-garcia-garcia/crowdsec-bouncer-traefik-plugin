@@ -199,7 +199,7 @@ func newClient(settings RedisSettings, algorithm string, backOffPeriodSecs int64
 		IdleTimeout:    redisIdleTimeout,
 		DialTimeout:    redisDialTimeout,
 		CommandTimeout: StepBudget,
-		Logger:         debugCappedLogger(log),
+		Logger:         logger.CappedAtDebug(log),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("ratelimit: redis: %w", err)

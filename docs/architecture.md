@@ -45,7 +45,7 @@ The two paths meet in LAPI. Without the log path, the plugin still enforces the 
 | **AppSec** | The WAF of CrowdSec. It inspects a copy of the request while the visitor waits. | `appsecEnabled` |
 | **CAPI** | The CrowdSec cloud service that sends the community blocklist to LAPI. | The community blocklist |
 | **CRS sidecar** | A container with the OWASP Core Rule Set, on ModSecurity or Coraza. It inspects a copy of the request, and writes the rules it matched to its log. | `modsecEnabled` |
-| **Redis** | Keeps the rate-limit counters, so that all Traefik replicas share them. Optionally, also the decision cache in `live` mode. | `rateLimitEnabled`, `lapiRedisEnabled` |
+| **Redis** | Keeps the rate-limit counters, so that all Traefik replicas share them. Optionally, also the decision cache in `live` mode, and the IPs that solved a captcha. | `rateLimitEnabled`, `lapiRedisEnabled`, `captchaGateMode: ip` |
 | **Country lookup** | Your CDN, or a middleware before the plugin such as [traefik-geoblock](https://github.com/david-garcia-garcia/traefik-geoblock). It adds the country of the visitor to the request, in a header. The plugin does not geolocate. | Rules and decisions by country |
 | **Captcha provider** | Shows the challenge to the visitor and confirms the answer to the plugin. | `captchaEnabled` |
 
@@ -60,7 +60,7 @@ What a decision is, and who it can apply to, is in [CrowdSec decisions](decision
 | Plugin | LAPI, port 8080 | Decisions, downloaded every 60 seconds in `stream` mode. The plugin also sends [usage metrics](how-to/metrics.md). | `lapiHost`, `lapiKey`, `lapiMode` |
 | Plugin | AppSec, port 7422 | A copy of the request; the answer is allow, ban, captcha or a challenge page | `appsecHost`, `appsecKey`, and the `appsec` source in `acquis.yaml` |
 | Plugin | CRS sidecar, port 8080 | A copy of the request; the answer is a status code | `modsecUrl` |
-| Plugin | Redis, port 6379 | Rate-limit counters; the decision cache, if enabled | `rateLimitRedisHost`, `lapiRedisHost` |
+| Plugin | Redis, port 6379 | Rate-limit counters; the decision cache and the solved captchas by IP, if enabled | `rateLimitRedisHost`, `lapiRedisHost`, `captchaRedisHost` |
 | CDN or geoblock | Plugin | The country, in a request header | `headers` in `bouncerActionRules`, or `bouncerDecisionScopeHeaders` |
 | Plugin | Captcha provider | The answer of the visitor, to verify it | `captchaProvider`, `captchaSiteKey`, `captchaSecretKey`, `captchaGateSecret` |
 | **Traefik** | **Log processor** | **The access log, through a shared file** | `accessLog` in Traefik, a shared volume, and `acquis.yaml` |

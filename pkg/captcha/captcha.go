@@ -21,11 +21,13 @@ const msgValidateFailed = "captcha:ServeHTTP:validate"
 
 // Client is one published captcha widget, verifier, template, and gate. Not a Bouncer field.
 type Client struct {
-	Valid               bool
-	siteKey             string
-	gateSecret          []byte
-	gateBindIP          bool
-	gracePeriodSeconds  int64
+	Valid              bool
+	siteKey            string
+	gateSecret         []byte
+	gateBindIP         bool
+	gracePeriodSeconds int64
+	// ipPasses remembers solves by client IP in Redis (captchaGateMode ip). Nil means the gate cookie.
+	ipPasses            *ipPassStore
 	templateContentType string
 	template            *template.Template
 	httpClient          *http.Client
@@ -134,8 +136,7 @@ func (c *Client) ServeHTTP(rw http.ResponseWriter, req clientrequest.Request, re
 	}
 	if outcome == Pass {
 		logger.Trace(c.log, "captcha:ServeHTTP captcha:valid")
-		value := mintGateValue(c.gateSecret, c.gateBindIP, req.IPAddrString(), time.Now())
-		setGateCookie(rw, req, value, c.gracePeriodSeconds)
+		c.rememberSolve(rw, req)
 		writeRemediationHeader(rw, remediationHeader, solvedValue)
 		rw.Header().Set("Cache-Control", "no-cache, no-store")
 		http.Redirect(rw, req.Request, sameOriginLocation(req), http.StatusFound)
@@ -184,8 +185,34 @@ func RequestDomain(req clientrequest.Request) string {
 	return name
 }
 
-// Check Verify if the captcha is already done via gate cookie.
+// rememberSolve records that this client solved the captcha, where captchaGateMode says: the client IP in
+// Redis, or the gate cookie.
+func (c *Client) rememberSolve(rw http.ResponseWriter, req clientrequest.Request) {
+	if c.ipPasses != nil {
+		c.ipPasses.remember(req.IPAddrString(), time.Now())
+		return
+	}
+	value := mintGateValue(c.gateSecret, c.gateBindIP, req.IPAddrString(), time.Now())
+	setGateCookie(rw, req, value, c.gracePeriodSeconds)
+}
+
+// Check reports whether this client already solved the captcha. In gate mode ip it calls Redis, so a caller
+// asks only when a captcha is due.
 func (c *Client) Check(req clientrequest.Request) bool {
+	if c.ipPasses != nil {
+		passed := c.ipPasses.has(req.Context(), req.IPAddrString(), time.Now())
+		logger.Trace(c.log, "captcha:Check", "ip", req.IPAddrString(), "gateMode", configuration.CaptchaGateModeIP, "pass", passed)
+		return passed
+	}
+	return c.CheckCookie(req)
+}
+
+// CheckCookie reports whether the request carries a valid gate cookie. It never leaves the process: gate
+// mode ip has no cookie, so it is false there.
+func (c *Client) CheckCookie(req clientrequest.Request) bool {
+	if c.ipPasses != nil {
+		return false
+	}
 	passed := validateGateValue(c.gateSecret, c.gateBindIP, req.IPAddrString(), gateCookieValue(req.Request), time.Now(), c.gracePeriodSeconds)
 	logger.Trace(c.log, "captcha:Check", "ip", req.IPAddrString(), "pass", passed)
 	return passed
@@ -269,7 +296,7 @@ func (c *Client) storeCustomResourcePaths(jsURL, challengeURL string) {
 	}
 }
 
-// Close releases idle siteverify HTTP. Safe to call more than once.
+// Close releases idle siteverify HTTP and the Redis client of gate mode ip. Safe to call more than once.
 func (c *Client) Close() {
 	c.mu.Lock()
 	if c.closed {
@@ -283,6 +310,7 @@ func (c *Client) Close() {
 	if httpClient != nil {
 		httpClient.CloseIdleConnections()
 	}
+	c.ipPasses.close()
 	c.log.Info("crowdsec captcha instance closed", "incarnation", c.incarnation, "reason", "closed")
 }
 

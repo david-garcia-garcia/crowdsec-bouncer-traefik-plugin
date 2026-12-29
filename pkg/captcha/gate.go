@@ -57,12 +57,7 @@ func validateGateValue(secret []byte, bindIPConfig bool, remoteIP, value string,
 	if err != nil {
 		return false
 	}
-	issued := time.Unix(issuedUnix, 0)
-	expires := issued.Add(time.Duration(gracePeriodSeconds) * time.Second)
-	if now.Before(issued.Add(-clockSkewSeconds * time.Second)) {
-		return false
-	}
-	if now.After(expires) {
+	if !withinGrace(issuedUnix, now, gracePeriodSeconds) {
 		return false
 	}
 	if bindIPConfig {
@@ -71,6 +66,16 @@ func validateGateValue(secret []byte, bindIPConfig bool, remoteIP, value string,
 		}
 	}
 	return true
+}
+
+// withinGrace reports whether a solve at issuedUnix still counts at now. A solve slightly in the future is
+// accepted, for replicas whose clocks differ.
+func withinGrace(issuedUnix int64, now time.Time, gracePeriodSeconds int64) bool {
+	issued := time.Unix(issuedUnix, 0)
+	if now.Before(issued.Add(-clockSkewSeconds * time.Second)) {
+		return false
+	}
+	return !now.After(issued.Add(time.Duration(gracePeriodSeconds) * time.Second))
 }
 
 // setGateCookie writes crowdsec_captcha_gate onto rw.

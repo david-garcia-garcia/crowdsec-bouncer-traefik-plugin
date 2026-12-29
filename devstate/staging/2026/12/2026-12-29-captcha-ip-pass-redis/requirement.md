@@ -14,16 +14,16 @@ A solved captcha is remembered only in a signed cookie, on the host where it was
 - `openspec/specs/core_plugin_middleware_captcha-gate/spec.md` "Captcha grace does not use cache": forbids grace in the cache.
 
 ## Desired
-- An opt-in setting stores a solved captcha by client IP in Redis, for the grace period.
-- While that entry is valid, a request from the same IP passes the captcha without the cookie, on every Traefik replica that uses the same Redis.
-- With the setting off, behavior is unchanged.
+- One setting of the captcha chooses how a solved captcha is remembered: the signed cookie, or the client IP in Redis. One or the other, never both.
+- With the IP choice, a request from the same IP passes the captcha without a cookie for the grace period, on every Traefik replica that uses the same Redis.
+- The default is the cookie, with unchanged behavior.
 
 ## Affected
 - `pkg/configuration`, `pkg/captcha`, `pkg/bouncer`, tests, `docs/`, OpenSpec captcha gate and config validation.
 
 ## Out of scope
 - An in-memory store by IP.
-- Changing or removing the gate cookie, or sharing it across subdomains (PR #306).
+- Changing the gate cookie, or sharing it across subdomains (PR #306).
 - Bans: a stored pass never lets a banned client through.
 - Verified crawlers, a fallback when the captcha provider is down.
 

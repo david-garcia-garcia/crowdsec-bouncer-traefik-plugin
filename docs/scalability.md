@@ -30,4 +30,4 @@ A WAF that inspects request bodies needs its own sizing: CPUs, memory, and a set
 | Rate limit | One count for all of them, in Redis |
 | Connections | Each replica opens up to its own limit: ten replicas at 128 are 1,280 connections |
 | AppSec and ModSecurity | Every replica sends its requests to them, so size them for the total |
-| Captcha | Nothing to share: a solved captcha is a signed cookie. Use the same [`captchaGateSecret`](configuration.md#captchagatesecret) on every replica, or visitors have to solve it again |
+| Captcha | Nothing to share: a solved captcha is a signed cookie. Use the same [`captchaGateSecret`](configuration.md#captchagatesecret) on every replica, or visitors have to solve it again. With [`captchaGateMode: ip`](configuration.md#captchagatemode), solved captchas are shared in Redis instead |

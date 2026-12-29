@@ -1,4 +1,4 @@
-package ratelimit
+package logger
 
 import (
 	"context"
@@ -6,15 +6,14 @@ import (
 )
 
 // debugCappedHandler writes every record of the wrapped handler at DEBUG at most.
-// The simpleredis client logs WARN and ERROR per failed dial or command; under this leg one failing
-// request is one DEBUG line, so the library lines it causes stay at DEBUG too. The outage itself is
-// logged by the Client: MsgRedisUnavailable debounced, and the admission gate's backoff lines.
+// The simpleredis client logs WARN and ERROR per failed dial or command, which is one line per failing
+// request. A leg that logs the outage itself, debounced, caps the library lines at DEBUG.
 type debugCappedHandler struct {
 	inner slog.Handler
 }
 
-// debugCappedLogger returns log with every record capped at DEBUG.
-func debugCappedLogger(log *slog.Logger) *slog.Logger {
+// CappedAtDebug returns log with every record capped at DEBUG.
+func CappedAtDebug(log *slog.Logger) *slog.Logger {
 	return slog.New(debugCappedHandler{inner: log.Handler()})
 }
 

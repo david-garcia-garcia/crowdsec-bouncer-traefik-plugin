@@ -192,7 +192,7 @@ Settings of a connection live on the middleware that connects. Settings that dec
 | Rate limit | Redis, and the **whole policy**: `rateLimitBuckets`, `rateLimitAlgorithm`, `rateLimitStatusCode`, `rateLimitResponseHeaders`, `rateLimitFailureAction`, `rateLimitBackOffAction`, `rateLimitSyncRate`, `rateLimitUnhealthyBackOffPeriodSecs` (and the backoff state) | Nothing but the name: each router counts under its own middleware name, and serves its own captcha |
 | AppSec | `appsecHost`, `appsecKey`, timeout, `appsecMaxConnections`, `appsecBodyLimit`, `appsecBodyReadTimeout`, TLS, `appsecUnhealthyBackOffPeriodSecs` (and the backoff state), `appsecQueueEnabled` | `bouncerAppsecFailureAction`, `bouncerAppsecBackOffAction` |
 | ModSec | `modsecUrl`, timeout, `modsecMaxConnections`, `modsecBodyLimit`, `modsecBodyReadTimeout`, `modsecUnhealthyBackOffPeriodSecs` (and the backoff state), `modsecQueueEnabled` | `bouncerModsecFailureAction`, `bouncerModsecBackOffAction` |
-| Captcha | Provider, keys, template, `captchaGracePeriodSeconds`, `captchaGateSecret`, `captchaGateBindIp`, the siteverify timeout | Whether this router has a captcha at all |
+| Captcha | Provider, keys, template, `captchaGracePeriodSeconds`, `captchaGateMode`, `captchaGateSecret`, `captchaGateBindIp`, `captchaRedis*` (and the backoff state), the siteverify timeout | Whether this router has a captcha at all |
 
 On every router, whatever it connects: `bouncerEnabled`, `bouncerActionRules`, `bouncerClientTrustedIps`, the forwarded-header settings, `bouncerBanFilePath`, `bouncerRemediationStatusCode`, `bouncerRemediationHeadersCustomName`, `bouncerRemediationHeadersLegStates`, `bouncerTraceHeadersCustomName`.
 

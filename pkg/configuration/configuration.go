@@ -87,6 +87,10 @@ const (
 	DefaultModsecMaxConnections int64 = 128
 	// DefaultRateLimitRedisMaxConnections is the most connections open to the rate-limit Redis at once when omitted.
 	DefaultRateLimitRedisMaxConnections int64 = 64
+	// CaptchaGateModeCookie remembers a solved captcha in a signed cookie of the browser that solved it.
+	CaptchaGateModeCookie = "cookie"
+	// CaptchaGateModeIP remembers a solved captcha by client IP in Redis (captchaRedis*).
+	CaptchaGateModeIP = "ip"
 	// RateLimitStoreRedis is the only rate-limit store in this version.
 	RateLimitStoreRedis = "redis"
 )
@@ -175,11 +179,16 @@ type Config struct {
 	CaptchaEnterpriseProjectID          string                       `json:"captchaEnterpriseProjectId,omitempty"`
 	CaptchaFilePath                     string                       `json:"captchaFilePath,omitempty"`
 	CaptchaGateBindIP                   bool                         `json:"captchaGateBindIp,omitempty"`
+	CaptchaGateMode                     string                       `json:"captchaGateMode,omitempty"`
 	CaptchaGateSecret                   string                       `json:"captchaGateSecret,omitempty"`
 	CaptchaGateSecretFile               string                       `json:"captchaGateSecretFile,omitempty"`
 	CaptchaGracePeriodSeconds           int64                        `json:"captchaGracePeriodSeconds,omitempty"`
 	CaptchaInstanceName                 string                       `json:"captchaInstanceName,omitempty"`
 	CaptchaProvider                     string                       `json:"captchaProvider,omitempty"`
+	CaptchaRedisDatabase                string                       `json:"captchaRedisDatabase,omitempty"`
+	CaptchaRedisHost                    string                       `json:"captchaRedisHost,omitempty"`
+	CaptchaRedisPassword                string                       `json:"captchaRedisPassword,omitempty"`
+	CaptchaRedisPasswordFile            string                       `json:"captchaRedisPasswordFile,omitempty"`
 	CaptchaSecretKey                    string                       `json:"captchaSecretKey,omitempty"`
 	CaptchaSecretKeyFile                string                       `json:"captchaSecretKeyFile,omitempty"`
 	CaptchaSiteKey                      string                       `json:"captchaSiteKey,omitempty"`
@@ -463,7 +472,9 @@ func New() *Config {
 
 		CaptchaFilePath:                     "/captcha.html",
 		CaptchaGateBindIP:                   true,
+		CaptchaGateMode:                     CaptchaGateModeCookie,
 		CaptchaGracePeriodSeconds:           86400,
+		CaptchaRedisHost:                    "redis:6379",
 		CaptchaInstanceName:                 "",
 		CaptchaProvider:                     "",
 		CaptchaSecretKey:                    "",
@@ -931,14 +942,31 @@ func validateEnabledCaptchaSettings(config *Config) error {
 		return errors.New("CaptchaCustomChallengeURL: " + config.CaptchaCustomChallengeURL +
 			" has no absolute path, so no browser request could ever match it")
 	}
-	gateSecret, err := GetVariable(config, "CaptchaGateSecret")
-	if err != nil {
+	return validateCaptchaGate(config)
+}
+
+// validateCaptchaGate checks captchaGateMode (empty means cookie) and only the settings that mode reads: the cookie secret, or
+// the Redis host and password.
+func validateCaptchaGate(config *Config) error {
+	switch config.CaptchaGateMode {
+	case CaptchaGateModeCookie, "":
+		gateSecret, err := GetVariable(config, "CaptchaGateSecret")
+		if err != nil {
+			return err
+		}
+		if gateSecret == "" {
+			return errors.New("CaptchaGateSecret: cannot be empty when CaptchaProvider is set")
+		}
+		return nil
+	case CaptchaGateModeIP:
+		if strings.TrimSpace(config.CaptchaRedisHost) == "" {
+			return fmt.Errorf("CaptchaRedisHost: cannot be empty when CaptchaGateMode is %q", CaptchaGateModeIP)
+		}
+		_, err := GetVariable(config, "CaptchaRedisPassword")
 		return err
+	default:
+		return fmt.Errorf("CaptchaGateMode: must be %q or %q, got %q", CaptchaGateModeCookie, CaptchaGateModeIP, config.CaptchaGateMode)
 	}
-	if gateSecret == "" {
-		return errors.New("CaptchaGateSecret: cannot be empty when CaptchaProvider is set")
-	}
-	return nil
 }
 
 // validateCaptchaCredentials resolves site and secret keys and rejects an empty

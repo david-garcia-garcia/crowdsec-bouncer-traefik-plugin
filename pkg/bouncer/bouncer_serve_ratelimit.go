@@ -66,8 +66,9 @@ func (b *Bouncer) serveRateLimit(rw http.ResponseWriter, req clientrequest.Reque
 	}
 	buckets := rateLimitClient.Buckets()
 	policy := rateLimitClient.Policy()
-	// A client holding this router's valid captcha gate is not counted by captcha buckets.
-	gateCleared := captchaClient != nil && buckets.HasCaptchaBucket() && captchaClient.Check(req)
+	// A client holding this router's valid gate cookie is not counted by captcha buckets. A solve remembered by
+	// IP is in Redis: it is read only when a captcha bucket answers, not on every request.
+	gateCleared := captchaClient != nil && buckets.HasCaptchaBucket() && captchaClient.CheckCookie(req)
 
 	// One budget for every bucket and every Redis command of this request.
 	ctx, cancel := context.WithTimeout(req.Context(), ratelimit.StepBudget)
