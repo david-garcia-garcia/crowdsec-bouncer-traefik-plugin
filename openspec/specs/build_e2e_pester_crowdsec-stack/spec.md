@@ -181,7 +181,7 @@ The Pester suite SHALL include domain `modsec` with `modsec.Tests.ps1`, `modsec_
 #### Scenario: Clean GET is allowed
 - **WHEN** the ModSec route receives a benign GET
 - **THEN** the backend whoami response is allowed
-- **AND** the response has no remediation header
+- **AND** the verdict header is `a=pass` with `ms=ok`
 
 #### Scenario: Each engine inspects an allowed request once
 - **WHEN** a request that matches CRS rule 920350 below the threshold goes through the Apache or the nginx sidecar
@@ -232,7 +232,7 @@ The Pester suite SHALL include domain `modsec` with `modsec.Tests.ps1`, `modsec_
 
 #### Scenario: Failure actions on a down sidecar
 - **WHEN** the sidecar URL is unreachable
-- **THEN** `bouncerModsecFailureAction` `passthrough` lets the request reach whoami with no remediation header
+- **THEN** `bouncerModsecFailureAction` `passthrough` lets the request reach whoami with `a=pass` and `ms=fail`
 - **AND** `ban` serves the custom ban page with HTTP 403, reason `MODSEC`, and `a=ban,r=modsec-failure`
 - **AND** `captcha` serves the captcha page with `a=captcha,r=modsec-failure`
 
@@ -276,14 +276,14 @@ Compose SHALL run an AppSec listener on 7424 (`acquis.d/appsec-dual.yaml`) with 
 
 #### Scenario: Default AppSec gate
 - **WHEN** a route sets no `appsecUnhealthyBackOffPeriodSecs`, no `bouncerAppsecFailureAction`, and no `bouncerAppsecBackOffAction`, and AppSec answers 503
-- **THEN** every request reaches the origin with no remediation header
+- **THEN** every request reaches the origin with `a=pass`, and `as` is `fail` and then `backoff`
 - **AND** at most 5 requests reach the listener
 - **AND** a fresh stack logs exactly one `crowdsec appsec backoff started` line for that middleware
 
 #### Scenario: AppSec outage and recovery
 - **WHEN** `appsec-flaky-test` is stopped
 - **THEN** 5 requests answer HTTP 403 with `a=ban,r=appsec-failure`
-- **AND** the next clean request reaches the origin with no remediation header, while a CRS payload is still blocked with `a=ban,r=modsec`
+- **AND** the next clean request reaches the origin with `a=pass` and `as=backoff`, while a CRS payload is still blocked with `a=ban,r=modsec`
 - **AND** after the container starts and the cooldown ends, AppSec answers `a=ban,r=appsec` again
 - **AND** Traefik logs exactly one `crowdsec appsec backoff started` and one `crowdsec appsec backoff ended` line for that outage
 
@@ -301,7 +301,7 @@ Compose SHALL run an AppSec listener on 7424 (`acquis.d/appsec-dual.yaml`) with 
 - **AND** Traefik logs exactly one `crowdsec modsec backoff started` and one `crowdsec modsec backoff ended` line for that outage
 
 ### Requirement: Real stack covers the Redis rate limit
-The real-stack Pester suite SHALL run the rate-limit leg inside Traefik's plugin loader against the stack's Dragonfly service, configured through the file provider (the bucket list is a list of objects with nested lists, which Docker labels do not decode). It SHALL prove: a `ratelimit` bucket answers `rateLimitStatusCode` with `Retry-After` and remediation header `a=ban,r=ratelimit,b=<bucket>` after `requests` hits; a different client address is not limited by that counter; a `bypassRateLimit` action rule lets the over-limit client through; a `log` bucket never answers; an unreachable Redis with `rateLimitFailureAction: passthrough` lets the request through and with `ban` answers `a=ban,r=ratelimit-failure`; a `ratelimit` answer reaches `cscli metrics` as a drop with origin `plugin:ratelimit:<bucket>`; an owner with `rateLimitQuotaHeaders` true sends the four quota headers on allowed and denied responses under both algorithms, and one without it sends none; and an owner with `rateLimitAlgorithm: tokenBucket` admits `burst` requests at once, answers the next with 429 and a `Retry-After` equal to the refill time of one token, and admits again after that time. Each case SHALL use a client address no other case uses, so counters left in Dragonfly by an earlier run or case cannot change the result. The file SHALL be listed in one CI Pester domain.
+The real-stack Pester suite SHALL run the rate-limit leg inside Traefik's plugin loader against the stack's Dragonfly service, configured through the file provider (the bucket list is a list of objects with nested lists, which Docker labels do not decode). It SHALL prove: a `ratelimit` bucket answers `rateLimitStatusCode` with `Retry-After` and remediation header `a=ban,r=ratelimit,b=<bucket>` after `requests` hits; a different client address is not limited by that counter; a `bypassRateLimit` action rule lets the over-limit client through; a router with `bouncerRateLimitObserveOnly` lets the over-limit client through and reports the verdict with `m=observe`; an unreachable Redis with `rateLimitFailureAction: passthrough` lets the request through and with `ban` answers `a=ban,r=ratelimit-failure`; a `ratelimit` answer reaches `cscli metrics` as a drop with origin `plugin:ratelimit:<bucket>`; an owner with `rateLimitQuotaHeaders` true sends the four quota headers on allowed and denied responses under both algorithms, and one without it sends none; and an owner with `rateLimitAlgorithm: tokenBucket` admits `burst` requests at once, answers the next with 429 and a `Retry-After` equal to the refill time of one token, and admits again after that time. Each case SHALL use a client address no other case uses, so counters left in Dragonfly by an earlier run or case cannot change the result. The file SHALL be listed in one CI Pester domain.
 
 #### Scenario: Deny after the limit on real Traefik
 - **WHEN** a client sends `requests + 1` requests to a route whose `ratelimit` bucket allows `requests` per window
@@ -333,6 +333,12 @@ The real-stack Pester suite SHALL run the rate-limit leg inside Traefik's plugin
 - **WHEN** a client requests a `bypassRateLimit` path of a route with the setting on, or a route that counts with the setting off
 - **THEN** the response has none of the four headers
 
+#### Scenario: Observed rate limit on real Traefik
+- **WHEN** a client sends `requests + 1` requests to a router with `bouncerRateLimitObserveOnly: true`
+- **THEN** every response comes from the backend
+- **AND** the last one has `a=ban,r=ratelimit,b=<bucket>`, `rl=block`, and `m=observe` as its last member
+- **AND** none has a quota header, although the owner sets `rateLimitQuotaHeaders` true
+
 ### Requirement: Real stack covers the shared rate-limit leg
 The real-stack Pester suite SHALL run one rate-limit owner without `bouncerEnabled` and two subscribing middlewares on separate routers against Dragonfly, through the file provider. It SHALL prove one policy for both subscribers, a separate budget per subscriber, severance when the owner is removed and rebinding when it returns, and that an owner bucket edit binds a new client without resetting counters. Each case SHALL use its own client address.
 
@@ -346,7 +352,7 @@ The real-stack Pester suite SHALL run one rate-limit owner without `bouncerEnabl
 
 #### Scenario: Owner removed, then restored
 - **WHEN** the dynamic file drops the owner and the reclaim grace passes
-- **THEN** subscribers pass requests through without a remediation header
+- **THEN** subscribers pass requests through with `a=pass` and `rl=fail,rl-r=no-instance`
 - **AND** Traefik logs `crowdsec bouncer unbound` with `"leg":"ratelimit"`
 - **AND** each subscriber logs WARN `crowdsec bouncer rate limit owner unavailable` once for that removal
 - **AND** when the owner is added back, the logs show `crowdsec bouncer bound` with `"leg":"ratelimit"` and an over-limit client is answered again
@@ -393,11 +399,11 @@ The real-stack Pester suite SHALL run a subscriber that also subscribes to the s
 - **AND** Traefik logs exactly one `crowdsec lapi backoff started` and one `crowdsec lapi backoff ended` line for that outage
 
 #### Scenario: Cause of a LAPI failure that passes
-- **WHEN** `bouncerRemediationHeadersLegStates` is on, `bouncerLapiFailureAction` is `passthrough`, and the router names an instance nobody shares, its `none` connection points to a closed port, or its key is not registered
+- **WHEN** `bouncerLapiFailureAction` is `passthrough`, and the router names an instance nobody shares, its `none` connection points to a closed port, or its key is not registered
 - **THEN** the request reaches the origin with `a=pass,l=fail` and `l-r=no-instance`, `l-r=down`, or `l-r=http-403`, in that order, followed by `rl=off,as=off,ms=off`
 
 ### Requirement: Real stack covers the leg states in the verdict header
-`waf_backoff.Tests.ps1` SHALL cover `bouncerRemediationHeadersLegStates` on one route of `dynamic/waf-backoff.yml` that uses the four legs on its own connections: LAPI on `crowdsec`, the rate limit on `dragonfly`, AppSec through `appsec-flaky`, and ModSec through `waf-flaky`. Every failure and backoff action of the two WAF legs SHALL be the default `passthrough`, with a 10 s cooldown. The routes that leave the setting off SHALL keep their assertions unchanged.
+`waf_backoff.Tests.ps1` SHALL cover the leg states on one route of `dynamic/waf-backoff.yml` that uses the four legs on its own connections: LAPI on `crowdsec`, the rate limit on `dragonfly`, AppSec through `appsec-flaky`, and ModSec through `waf-flaky`. Every failure and backoff action of the two WAF legs SHALL be the default `passthrough`, with a 10 s cooldown.
 
 #### Scenario: Healthy request
 - **WHEN** a clean request hits the route with every container up
@@ -420,3 +426,15 @@ The real-stack Pester suite SHALL run a subscriber that also subscribes to the s
 - **WHEN** `waf-flaky-test` is stopped
 - **THEN** a clean request reaches the origin with `a=pass,l=ok,rl=ok,as=ok,ms=fail,ms-r=down`
 - **AND** once the gate has tripped, a clean request reaches the origin with `a=pass,l=ok,rl=ok,as=ok,ms=backoff`
+
+### Requirement: Real stack covers the observe mode
+The real-stack Pester suite SHALL run one router with `bouncerObserveOnly` and one router with one observed leg next to enforcing ones, inside Traefik's plugin loader. Each case SHALL use a client address no other case uses.
+
+#### Scenario: Global observe lets a banned client through
+- **WHEN** a client with a CrowdSec ban requests the router with `bouncerObserveOnly: true`
+- **THEN** the origin answers
+- **AND** the verdict header starts with `a=ban,r=lapi`, has `l=block`, and ends with `m=observe`
+
+#### Scenario: Enforcing leg still blocks
+- **WHEN** a client with a CrowdSec ban sends a CRS payload to a router that observes only LAPI
+- **THEN** the response is HTTP 403 with `a=ban,r=modsec`, `l=block`, and no `m` member
