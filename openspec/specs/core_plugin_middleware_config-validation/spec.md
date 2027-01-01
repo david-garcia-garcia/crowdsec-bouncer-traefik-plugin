@@ -376,6 +376,16 @@ A `ValidateParams` failure from this rule SHALL cause `plugin.New` to return a n
 - **THEN** `ValidateParams` returns an error that names `BouncerActionRules`
 - **AND** the error contains `action: ban must be alone`
 
+#### Scenario: Unknown stage fails
+- **WHEN** `bouncerActionRules` contains `{name: x, path: "^/x$", action: [ban], stage: afterlapi}`
+- **THEN** `ValidateParams` returns an error that names `BouncerActionRules`
+- **AND** the error contains `stage: unknown "afterlapi"`
+
+#### Scenario: Stage without ban fails
+- **WHEN** `bouncerActionRules` contains `{name: x, path: "^/x$", action: [captcha], stage: afterLapi}`
+- **THEN** `ValidateParams` returns an error that names `BouncerActionRules`
+- **AND** the error contains `stage: only applies to ban`
+
 #### Scenario: Captcha mixed with bypassCaptcha fails
 - **WHEN** `bouncerActionRules` contains `{name: x, path: "^/x$", action: [captcha, bypassCaptcha]}`
 - **THEN** `ValidateParams` returns an error that names `BouncerActionRules`

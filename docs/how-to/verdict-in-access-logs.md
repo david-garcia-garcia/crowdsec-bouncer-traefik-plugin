@@ -94,7 +94,7 @@ Every response of the router then carries the header, and the value ends with on
 
 The state is `ok`, `block`, `fail`, `backoff`, `bypass`, or `off` (the router does not use the check). After a `fail`, the key with `-r` tells its cause: `as=fail,as-r=http-401`. [Reference: keys and values](#reference-keys-and-values) explains each one.
 
-When a [`bouncerActionRules`](../configuration.md#bounceractionrules) rule matches, `rules` comes before those keys with its name, whatever the rule does, a bypass included. Several matching rules are joined by `:` in the order of the configuration: `rules=no-appsec:health`. When a `ban` rule matches, `rules` has only that rule, because the others no longer apply. Characters outside printable ASCII are left out of the name, and a name with no other character gives `rules=unknown`.
+When a [`bouncerActionRules`](../configuration.md#bounceractionrules) rule matches, `rules` comes before those keys with its name, whatever the rule does, a bypass included. Several matching rules are joined by `:` in the order of the configuration: `rules=no-appsec:health`. When a `ban` rule matches, `rules` has only that rule, because the others no longer apply. A `ban` rule with `stage: afterLapi` is listed with the others, also when another check answers first. Characters outside printable ASCII are left out of the name, and a name with no other character gives `rules=unknown`.
 
 A client in `bouncerClientTrustedIps` skips the plugin as a whole, action rules included, so its value has no check and no `rules`: `a=pass,r=trusted`.
 
@@ -112,6 +112,7 @@ The state is what happened to the check, not what the plugin did about it. A fai
 | The `bypassAppsec` rule `no-appsec` matches | `a=pass,rules=no-appsec,l=ok,rl=ok,as=bypass,ms=ok` |
 | The client is in `bouncerClientTrustedIps` | `a=pass,r=trusted` |
 | The `ban` rule `deny-admin` matches | `a=ban,r=rules,rules=deny-admin` |
+| The `ban` rule `geo`, with `stage: afterLapi`, matches and CrowdSec has no decision | `a=ban,r=rules,rules=geo,l=ok` |
 | The rate-limit bucket `login` is over its limit | `a=ban,r=ratelimit,b=login,l=ok,rl=block` |
 | CrowdSec bans the address | `a=ban,r=lapi,o=CAPI,l=block` |
 

@@ -196,7 +196,7 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 		lapiClient.IncProcessed(req.IPType())
 	}
 
-	// Return ASAP a ban that comes from an action rule
+	// Return ASAP a ban that comes from an action rule, unless its stage waits for LAPI
 	match := b.foldActionRules(req)
 	states.setRules(match.RuleNames)
 	if match.BanName != "" {
@@ -206,6 +206,12 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 	}
 
 	if b.serveLAPI(rw, req, states, match) {
+		return
+	}
+	// LAPI did not answer (or was skipped, or this router does not use it): a ban rule with stage afterLapi does.
+	if match.BanAfterLapiName != "" {
+		logger.Trace(b.log, "ServeHTTP", "ip", req.IPAddrString(), "actionRule", match.BanAfterLapiName)
+		b.handleRemediationServeHTTP(rw, req, states, decisionscope.BannedValue, lapi.OriginPluginRules(match.BanAfterLapiName))
 		return
 	}
 	if b.serveRateLimit(rw, req, states, match) {

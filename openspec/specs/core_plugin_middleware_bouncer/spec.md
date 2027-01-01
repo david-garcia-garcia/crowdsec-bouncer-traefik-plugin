@@ -490,11 +490,14 @@ The bouncer SHALL expose one public Config list `bouncerActionRules`. Default em
 
 `name` SHALL be required, unique in the list, and MUST NOT contain `:`. `action` SHALL be a required non-empty array of tokens `bypass`, `bypassLapi`, `bypassAppsec`, `bypassModsec`, `bypassCaptcha`, `bypassRateLimit`, `ban`, `captcha`. Order in the array SHALL NOT matter. `bypass` SHALL skip LAPI, AppSec, and ModSec. `bypass` SHALL NOT skip the rate limit. Duplicates, unknown tokens, an empty array, or an omitted action SHALL fail `New`. `ban` MUST be the only token in that array; `ban` combined with `captcha` or any skip SHALL fail `New`. `captcha` combined with `bypassCaptcha` in one array SHALL fail `New`. The action array is not a match predicate.
 
+`stage` SHALL be optional and allowed only on a `ban` row: `beforeLapi` (the default when omitted) or `afterLapi`, case-sensitive. Any other value, and any `stage` on a row without `ban`, SHALL fail `New`.
+
 All matching rows SHALL contribute. This is not first-match-wins. List order SHALL pick the origin name only when two rows share the same winning remediation (first matching `ban`, else first matching `captcha`).
 
 After a `GetRemoteIP` error (HTTP 502, not a ban), `IncProcessed`, and the trusted-IP skip, ServeHTTP SHALL collect every matching row. Trusted clients MUST NOT hit these rules. A `GetRemoteIP` error MUST NOT be saved by a matching skip.
 
-- Any matching `ban` SHALL remediate immediately as ban. LAPI, the rate limit, AppSec, and ModSec MUST NOT run. Metrics origin SHALL be `plugin:rules:<name>` where `<name>` is the first matching ban row. `remediation=ban`. A skip on another matching row MUST NOT weaken this ban. Closed remediation-header reason SHALL be `rules` when that header is configured.
+- A matching `ban` with `stage: afterLapi` SHALL remediate as ban after the LAPI step and before the rate limit, when no `beforeLapi` ban matched and the LAPI step wrote no response. That includes a LAPI step that was skipped, is not used by the router, or let the request through on a failure or backoff action. The rate limit, AppSec, ModSec, and a captcha rule MUST NOT run. Skips of other matching rows SHALL apply to the LAPI step before it. Metrics origin SHALL be `plugin:rules:<name>` of the first matching `afterLapi` ban row, and the closed reason SHALL be `rules`. A ban or captcha the LAPI step writes SHALL keep its own origin.
+- Any matching `ban` with stage `beforeLapi` SHALL remediate immediately as ban. LAPI, the rate limit, AppSec, and ModSec MUST NOT run. Metrics origin SHALL be `plugin:rules:<name>` where `<name>` is the first matching ban row. `remediation=ban`. A skip on another matching row MUST NOT weaken this ban. Closed remediation-header reason SHALL be `rules` when that header is configured.
 - Else fold every match: `bypass` or `bypassLapi` SHALL skip LAPI; `bypass` or `bypassAppsec` SHALL skip AppSec; `bypass` or `bypassModsec` SHALL skip ModSec; `bypassRateLimit` SHALL skip the rate limit; any `captcha` token SHALL set a captcha flag. Skips SHALL add; they MUST NOT cancel each other or a captcha flag. Any `bypassCaptcha` token SHALL set a captcha-bypass flag, and that flag SHALL clear the captcha flag (requirement "bypassCaptcha lets a request through where a captcha would be served"). `bypassCaptcha` skips no leg. Two exceptions drop a skip: a row with a `path` predicate skips nothing (LAPI, AppSec, ModSec, or the rate limit) on a path with more than one reading (requirement "Action-rule skips need a single-reading path"), and no row skips AppSec under `/crowdsec-internal/challenge/` (`core_plugin_appsec_bot-detection`, "Action rules cannot skip AppSec on the challenge prefix").
 - A LAPI skip SHALL skip `LookupRemediation`, `LiveLookup`, missing-subscribed-LAPI failure action, and stream/alone unhealthy failure action.
 - An AppSec skip SHALL skip AppSec `Query` and the AppSec body buffer on that path.
@@ -514,7 +517,7 @@ After a `GetRemoteIP` error (HTTP 502, not a ban), `IncProcessed`, and the trust
 
 Path SHALL be Go RE2, unanchored `MatchString` against `req.URL.Path` (percent-decoded, not slash-normalized, not the query). The plugin MUST NOT insert `^` or `$`. The plugin MUST NOT rebuild path from `RequestURI`, `EscapedPath`, or AppSec forwarded URI. Host SHALL NOT be part of the path match. A Host header rule SHALL read `req.Header`.
 
-Host SHALL be optional Go RE2, unanchored `MatchString` against the hostname of `req.Host`. When `net.SplitHostPort(req.Host)` succeeds, the match text SHALL be that host (`example.com:443` → `example.com`, `[::1]:443` → `::1`). When it fails, the match text SHALL be `req.Host` unchanged. The plugin MUST NOT insert `^` or `$`. The plugin MUST NOT read the Host header map. The plugin MUST NOT include scheme, port, or path in the match text. Omit or empty after trim SHALL match any host. There is no leading `!` negation on host. A host-only rule SHALL be valid.
+Host SHALL be optional Go RE2, unanchored `MatchString` against the hostname of `req.Host`. When `net.SplitHostPort(req.Host)` succeeds, the match text SHALL be that host (`example.com:443` → `example.com`, `[::1]:443` → `::1`). When it fails, the match text SHALL be `req.Host` unchanged. The plugin MUST NOT insert `^` or `$`. The plugin MUST NOT read the Host header map. The plugin MUST NOT include scheme, port, or path in the match text. Omit or empty after trim SHALL match any host. A host-only rule SHALL be valid.
 
 Method SHALL be Go RE2, unanchored `MatchString` against `req.Method`. The plugin MUST NOT insert `^` or `$`, MUST NOT lowercase the method, and MUST NOT force `(?i)`. Omit or empty after trim SHALL match any method. Go RE2 only (no lookahead).
 
@@ -636,6 +639,16 @@ Cookies SHALL use the same predicate shape as headers against that cookie's valu
 #### Scenario: Negated header with an empty alternative
 - **WHEN** `bouncerActionRules` contains `{name: geo, headers: {X-Country: "!^(ES|PT|)$"}, action: [ban]}`
 - **THEN** a request without `X-Country` does not match the rule
+
+#### Scenario: Ban after LAPI
+- **WHEN** `bouncerActionRules` contains `{name: geo, headers: {X-Country: "!^ES$"}, action: [ban], stage: afterLapi}` and the request has `X-Country: CN`
+- **THEN** a client without a CrowdSec decision gets the ban page with origin `plugin:rules:geo`
+- **AND** a client that CrowdSec bans gets the ban page with the origin of that decision
+- **AND** no rate-limit bucket is charged in either case
+
+#### Scenario: Ban before LAPI wins over ban after LAPI
+- **WHEN** a `ban` row with `stage: afterLapi` and a `ban` row without `stage` match, in any list order
+- **THEN** the second answers and LAPI is not consulted
 
 #### Scenario: Bare b pattern is not exact
 - **WHEN** `bouncerActionRules` contains `{name: loose, headers: {X-Crowdsec-Decision: "b"}, action: [ban]}`
@@ -1019,7 +1032,7 @@ When `bouncerTraceHeadersCustomName` is set, the bouncer SHALL derive one trace 
 - `a` and `r` SHALL keep their meaning: what was done, and which check decided. A request the router hands to `next` SHALL carry `a=pass` and no `r`, because no check decided. The one exception is a trusted client: it skips the router as a whole, so its value SHALL be `a=pass,r=trusted`, with no leg member and no `rules`.
 - The members SHALL be added to every value of "Structured remediation header values", to the solved redirect, and to relayed AppSec answers. A spec that quotes a header value quotes it without the leg members.
 - The leg value SHALL be the state of the leg, never the action taken for it.
-- When action rules match, the value SHALL carry `rules=<names>` before the leg members, whatever the tokens of the rules, on a request that goes to `next` too. The names SHALL be in list order, joined by `:`, which no rule name contains. When a `ban` rule matches, `rules` SHALL be the first ban rule alone. A matching rule whose skip was dropped (a path with more than one reading, the AppSec challenge prefix) SHALL still be named. Names left empty by the serialization SHALL give `rules=unknown`. Without a matching rule, and for a trusted client, the member SHALL be omitted.
+- When action rules match, the value SHALL carry `rules=<names>` before the leg members, whatever the tokens of the rules, on a request that goes to `next` too. The names SHALL be in list order, joined by `:`, which no rule name contains. When a `ban` rule with stage `beforeLapi` matches, `rules` SHALL be the first such rule alone. A `ban` rule with `stage: afterLapi` SHALL be named with the other matching rules. A matching rule whose skip was dropped (a path with more than one reading, the AppSec challenge prefix) SHALL still be named. Names left empty by the serialization SHALL give `rules=unknown`. Without a matching rule, and for a trusted client, the member SHALL be omitted.
 - With the setting off, or on while `bouncerRemediationHeadersCustomName` is empty, every response SHALL be identical to the one the router gives without the setting. The second case SHALL NOT fail startup and SHALL NOT log.
 - A router with `bouncerEnabled: false` SHALL NOT set the header, whatever the setting.
 - The setting SHALL NOT change which leg runs, any failure or backoff action, any gate, or any metric. The states of one request SHALL NOT be visible to another request.
