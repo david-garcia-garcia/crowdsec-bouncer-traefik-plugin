@@ -40,8 +40,8 @@ Each task has one test per scenario of its requirement in `core_plugin_middlewar
 
 ## 6. Real stack
 
-- [ ] 6.1 E2e assertions of passing requests become `a=pass` with the states, and exact values gain them, in `tests/e2e/real` and `tests/e2e/mock`. The two configurations that set the removed key lose it. Verify: the touched files pass locally. Edits done. The Pester files have not run: the local Docker engine runs Windows containers. CI runs them on Yaegi v1.
-- [ ] 6.2 `/rate-limit-log/` becomes a router with `bouncerRateLimitObserveOnly`, and the routes and cases of "Real stack covers the observe mode" are added. Verify: they pass on Yaegi v1 and on Yaegi v2 (scratch copy of the stack, not committed), and `Assert-PesterDomainPartition` passes. Edits done and the partition passes. The Pester file has not run, for the same reason. The same routes were exercised on the Traefik v3.8.3 binary with mock LAPI and WAF servers, on Yaegi v1 and v2.
+- [x] 6.1 E2e assertions of passing requests become `a=pass` with the states, and exact values gain them, in `tests/e2e/real` and `tests/e2e/mock`. The two configurations that set the removed key lose it. Verify: the touched files pass locally. All e2e jobs passed in CI on `fc8bee20`, on Yaegi v1.
+- [x] 6.2 `/rate-limit-log/` becomes a router with `bouncerRateLimitObserveOnly`, and the routes and cases of "Real stack covers the observe mode" are added. Verify: they pass on Yaegi v1 and on Yaegi v2 (scratch copy of the stack, not committed), and `Assert-PesterDomainPartition` passes. The Pester files passed in CI on `fc8bee20`, on Yaegi v1 only. On Yaegi v2 the Pester files have not run: the same routes were exercised on the Traefik v3.8.3 binary with mock LAPI and WAF servers, on Yaegi v1 and v2.
 - [x] 6.3 `openspec validate observe-only-mode` passes, and `gofmt` and `go vet` are clean.
 
 ## Workflow follow-up
