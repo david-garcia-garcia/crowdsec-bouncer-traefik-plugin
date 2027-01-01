@@ -28,20 +28,25 @@ Compile `bouncerActionRules` once into `*httprule.ActionSet`. After trusted-IP, 
 
 ```go
 match := b.foldActionRules(req)
-if match.BanName != "" {
-	b.handleRemediationServeHTTP(rw, req, decisionscope.BannedValue, lapi.OriginPluginRules(match.BanName))
+states.setRules(match.RuleNames)
+states.startStep(b.observed.global)
+if match.BanName != "" && b.handleRemediationServeHTTP(rw, req, states, decisionscope.BannedValue, lapi.OriginPluginRules(match.BanName)) {
 	return
 }
-if b.serveLAPI(rw, req, match) {
+states.startStep(b.observed.lapi)
+if b.serveLAPI(rw, req, states, match) {
 	return
 }
-if b.serveRateLimit(rw, req, match) {
+states.startStep(b.observed.rateLimit)
+if b.serveRateLimit(rw, req, states, match) {
 	return
 }
-if b.serveAppSec(rw, req, match) {
+states.startStep(b.observed.appsec)
+if b.serveAppSec(rw, req, states, match) {
 	return
 }
-if b.serveModSec(rw, req, match) {
+states.startStep(b.observed.modsec)
+if b.serveModSec(rw, req, states, match) {
 	return
 }
 b.next.ServeHTTP(rw, req.Request)

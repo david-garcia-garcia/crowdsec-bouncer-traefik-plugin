@@ -48,7 +48,7 @@ _Avoid_: a per-bucket timeout, a public timeout knob, decisionstore's 1s command
 - `rateLimitRedisMaxConnections` (default 64) is both `PoolSize` and `MaxIdleConns` of the Redis client, and is on the ownership key through `RedisSettings`. A command that finds no free connection waits up to the simpleredis `PoolTimeout` (200ms), then the failure action applies. One connection carries one command, so the ceiling is connections / round trip (`docs/connections.md`).
 - A router subscribes when `bouncerEnabled` and `rateLimitInstanceName` are set (`Subscriptions.RateLimit`); `Watch` stores the Client through `route.ReceiveRateLimit`. An unpublished owner (typed nil) passes every request; the binding logs WARN `crowdsec bouncer rate limit owner unavailable` on the move to it and INFO `crowdsec bouncer rate limit owner available` on the next bind of a router with that name, across reloads (Gotchas).
 - Compile buckets once: `ValidateParams` compiles and discards (`RateLimitBuckets: bucket %d: …`) on the owner, `Open` compiles again in the reclaim create and keeps the set on the Client. Do not compile on the request path or per subscriber.
-- In `serveRateLimit`: `loadedRateLimit()` and `usableCaptcha()` once per request; the captcha page's own requests are never charged: a widget asset of the usable captcha (`IsCustomResourceRequest`) continues, and a challenge-form POST goes to `handleCaptchaKindServeHTTP` with reason `ratelimit` and origin `lapi.OriginPluginRateLimitChallengeForm` (`plugin:ratelimit`, header `a=captcha,r=ratelimit`) only when `isRateLimitChallengeFormAnswer` holds (usable captcha, `rateLimitAnswersWithCaptcha`, no `bypassCaptcha` rule, then the marker); any other marker POST is charged like any request; `gateCleared` is `usableCaptcha().CheckCookie(req)` (never `Check`, which calls Redis in gate mode `ip`), computed only when `Buckets().HasCaptchaBucket()`; then `client.Buckets().Charge(ctx, client, b.name, req, gateCleared, policy.QuotaHeaders)` under `context.WithTimeout(req.Context(), ratelimit.StepBudget)`. `b.name` is the subscriber, so each subscriber keeps its own Redis keys. The client address is `req.IPAddr()`, the `GetRemoteIP` result on `clientrequest.Request`, read once per `Charge`; do not re-parse `RemoteAddr` or forwarded headers.
+- In `serveRateLimit`: `loadedRateLimit()` and `usableCaptcha()` once per request; the captcha page's own requests are never charged: a widget asset of the usable captcha (`IsCustomResourceRequest`) continues, and a challenge-form POST goes to `handleCaptchaKindServeHTTP` with reason `ratelimit` and origin `lapi.OriginPluginRateLimitChallengeForm` (`plugin:ratelimit`, header `a=captcha,r=ratelimit`) only when `isRateLimitChallengeFormAnswer` holds (usable captcha, `rateLimitAnswersWithCaptcha`, no `bypassCaptcha` rule, then the marker), and on a router that observes the leg it goes on uncharged instead; any other marker POST is charged like any request; `gateCleared` is `usableCaptcha().CheckCookie(req)` (never `Check`, which calls Redis in gate mode `ip`), computed only when `Buckets().HasCaptchaBucket()`; then `client.Buckets().Charge(ctx, client, b.name, req, gateCleared, withQuota)` (`policy.QuotaHeaders && !states.observes()`) under `context.WithTimeout(req.Context(), ratelimit.StepBudget)`. `b.name` is the subscriber, so each subscriber keeps its own Redis keys. The client address is `req.IPAddr()`, the `GetRemoteIP` result on `clientrequest.Request`, read once per `Charge`; do not re-parse `RemoteAddr` or forwarded headers.
 - `serveRateLimit` notes the leg state (`core_plugin_middleware.md`): skip by rule, widget asset, and the captcha page's own form POST `bypass`; no published owner and `Err` `fail`; `ErrGateSkip` `backoff`; a client that left notes nothing, also with `ErrGateSkip`, and the 499 carries the states of the earlier legs; a bucket over its limit `block`; else `ok`. The buffered sliding window counts locally during a Redis outage and returns no `Err`, so it stays `ok`.
 - Key part owners: `ip` → `ip.MaskPrefix` on that address (`ipv4Prefix` / `ipv6Prefix`, 0 keeps the whole address); `host` → `req.Hostname()` (the same text the bucket `host` condition reads); `path` → `req.URL.Path`; `method` → `req.Method`; `header` → `Header.Get`; `cookie` → `req.Cookie`; `query` → `URL.Query()` parsed at most once per `Charge`. A `pattern` keeps capture group 1. A part that is missing, empty, or does not match its pattern skips that bucket for the request, its `final` included. On a router that runs AppSec, `Charge` runs after `appsec.DropClientAppsecHeaders` (`core_plugin_middleware.md`), so a `header` part or `headers` condition on an `X-Crowdsec-Appsec-*` name sees it absent there. `ValidateParams` does not reject such a bucket: the policy is shared and can serve routers without AppSec.
 - Read the `Verdict` with the Client's `Policy()`, in this order: `Err` → `applyRateLimitFailureAction` with `policy.FailureAction` (`configuration.EffectiveRateLimitFailureAction` applied by the owner; empty and `passthrough` continue to AppSec; `ban` → ban page with header `a=ban,r=ratelimit-failure` and origin `lapi.OriginPluginRateLimitFailure`; `captcha` → `captchaRateLimitFailure`: a `bypassCaptcha` rule continues, no usable captcha → `a=ban,r=captcha-downgrade` through `logRateLimitCaptchaDowngrade`, else the challenge with `a=captcha,r=ratelimit-failure`); `Quota` with `Limit` above 0 → `writeQuotaHeaders` (never while the leg observes: `Charge` is then not asked for it) sets `X-RateLimit-Limit`, `-Remaining`, `-Period`, `-Reset` once, before any answer, so a later AppSec, ModSec, or captcha-rule answer and the backend's response carry them (a backend's own line of that name is appended after it, `ext_traefik_proxy_response-header-merge`; an AppSec relay or a ModSec block that sends that name replaces it); `RateLimit` → `answerRateLimit`: `handleBanStatusServeHTTP` with `policy.StatusCode`, `Retry-After` from that bucket's `RetryAfter` when `policy.ResponseHeaders`, header `a=ban,r=ratelimit,b=<bucket>`, origin `lapi.OriginPluginRateLimit(bucket)`, drop `ban`, and `warnCaptchaSuperseded`; `Captcha` → `answerCaptchaBucket`: a `bypassCaptcha` rule or no usable captcha → `answerRateLimit` for that bucket (the downgrade also through `logRateLimitCaptchaDowngrade`), else `handleCaptchaKindServeHTTP` with reason `ratelimit` and the bucket origin, so the header is `a=captcha,r=ratelimit,b=<bucket>` and the drop is `captcha`.
@@ -67,25 +67,28 @@ if captchaClient != nil && captchaClient.IsCustomResourceRequest(req.Request) {
 	return false
 }
 if b.isRateLimitChallengeFormAnswer(req, match, captchaClient, client) {
-	return b.handleCaptchaKindServeHTTP(rw, req, configuration.ReasonRateLimit, headerReasonRateLimit, lapi.OriginPluginRateLimitChallengeForm)
+	if states.observes() {
+		return false
+	}
+	return b.handleCaptchaKindServeHTTP(rw, req, states, configuration.ReasonRateLimit, headerReasonRateLimit, lapi.OriginPluginRateLimitChallengeForm)
 }
 buckets, policy := client.Buckets(), client.Policy()
 gateCleared := captchaClient != nil && buckets.HasCaptchaBucket() && captchaClient.CheckCookie(req)
 ctx, cancel := context.WithTimeout(req.Context(), ratelimit.StepBudget)
 defer cancel()
-verdict := buckets.Charge(ctx, client, b.name, req, gateCleared, policy.QuotaHeaders)
+withQuota := policy.QuotaHeaders && !states.observes()
+verdict := buckets.Charge(ctx, client, b.name, req, gateCleared, withQuota)
 if verdict.Err != nil {
-	return b.applyRateLimitFailureAction(rw, req, match, policy.FailureAction, captchaClient)
+	return b.applyRateLimitAction(rw, req, states, match, policy.FailureAction, headerReasonRateLimitFailure, captchaClient)
 }
 if verdict.Quota.Limit > 0 {
 	writeQuotaHeaders(rw.Header(), verdict.Quota)
 }
 if verdict.RateLimit.Name != "" {
-	b.answerRateLimit(rw, req, match, verdict.RateLimit, policy)
-	return true
+	return b.answerRateLimit(rw, req, states, match, verdict.RateLimit, policy)
 }
 if verdict.Captcha.Name != "" {
-	return b.answerCaptchaBucket(rw, req, match, verdict.Captcha, policy, captchaClient)
+	return b.answerCaptchaBucket(rw, req, states, match, verdict.Captcha, policy, captchaClient)
 }
 ```
 

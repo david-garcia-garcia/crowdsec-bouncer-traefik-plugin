@@ -47,21 +47,30 @@ switch {
 case err == nil && blocked == nil:
 	return false
 case err == nil:
+	states.set(&b.modsecLeg, legStateBlock)
+	if states.observe(headerKindBan, headerReasonModsec, "") {
+		client.DiscardBlock(blocked)
+		return false
+	}
 	b.recordDropped(req, originModsec, "ban")
-	b.setRemediationHeader(rw, headerKindBan, headerReasonModsec, "")
+	b.setRemediationHeader(rw, states, headerKindBan, headerReasonModsec, "")
 	modsecurity.WriteBlock(rw, blocked)
 	return true
 case errors.Is(err, modsecurity.ErrGateSkip):
 	return false
 case errors.Is(err, wafhop.ErrBodyReadTimeout):
-	b.handleBodyReadTimeoutServeHTTP(rw, req, legModsec, msgModsecBodyReadTimeout, client.BodyReadTimeout())
+	b.handleBodyReadTimeoutServeHTTP(rw, req, states, legModsec, msgModsecBodyReadTimeout, client.BodyReadTimeout())
 	return true
 case errors.Is(err, modsecurity.ErrBodyTooLarge):
-	http.Error(rw, "Request body too large", http.StatusRequestEntityTooLarge)
+	if states.observe(headerKindError, headerReasonBodyTooLarge, "") {
+		return false
+	}
+	b.setRemediationHeader(rw, states, headerKindError, headerReasonBodyTooLarge, "")
+	writeNoStoreError(rw, "Request body too large", http.StatusRequestEntityTooLarge)
 	return true
 // wafhop.ErrClientDisconnected, wafhop.ErrServerReadTimeout, wafhop.ErrClientBodyRead: shared handlers
 default:
-	return b.applyModsecFailureAction(rw, req, match)
+	return b.applyModsecFailureAction(rw, req, states, match)
 }
 ```
 
