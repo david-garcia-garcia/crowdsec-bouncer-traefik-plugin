@@ -21,7 +21,7 @@ body() {
   echo "[$SCENARIO] AppSec captcha serves the router captcha page (200 + marker + a=captcha,r=appsec)"
   assert_status "$url" 200 -H "X-Forwarded-For: 1.2.3.4"
   assert_body_contains "$url" "E2E_CAPTCHA_PAGE_MARKER" -H "X-Forwarded-For: 1.2.3.4"
-  assert_header "$url" "X-Remediation" "a=captcha,r=appsec" -H "X-Forwarded-For: 1.2.3.4"
+  assert_header "$url" "X-Remediation" "a=captcha,r=appsec,l=off,rl=off,as=block" -H "X-Forwarded-For: 1.2.3.4"
 
   echo "[$SCENARIO] captcha form POST allowed by AppSec issues 302 and crowdsec_captcha_gate"
   local solve_status solve_body="$WORKDIR/solve.body" cookie=""
@@ -53,7 +53,7 @@ body() {
 
   echo "[$SCENARIO] unknown AppSec action without a page is a ban (403 + a=ban,r=appsec-action-empty)"
   assert_status "http://127.0.0.1:${WEB_PORT}/foo/appsec-tarpit" 403 -H "X-Forwarded-For: 1.2.3.4"
-  assert_header "http://127.0.0.1:${WEB_PORT}/foo/appsec-tarpit" "X-Remediation" "a=ban,r=appsec-action-empty" -H "X-Forwarded-For: 1.2.3.4"
+  assert_header "http://127.0.0.1:${WEB_PORT}/foo/appsec-tarpit" "X-Remediation" "a=ban,r=appsec-action-empty,l=off,rl=off,as=block" -H "X-Forwarded-For: 1.2.3.4"
 }
 
 run_scenario "$SCENARIO" "$HERE" body

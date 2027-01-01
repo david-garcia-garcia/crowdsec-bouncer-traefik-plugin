@@ -107,6 +107,7 @@ nav:
   - How-to:
       - how-to/index.md
       - how-to/test-ban-or-captcha.md
+      - how-to/observe-before-enforcing.md
       - how-to/verdict-in-access-logs.md
       - how-to/metrics.md
       - how-to/behind-proxy.md

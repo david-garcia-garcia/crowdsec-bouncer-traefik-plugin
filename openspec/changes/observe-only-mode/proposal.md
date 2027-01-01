@@ -34,6 +34,6 @@ An operator cannot try the plugin, or one of its checks, on production traffic w
 
 ### Migration note (PR and release notes only)
 
-- Remove `bouncerRemediationHeadersLegStates`. Traefik v3.7.19 drops a key the plugin does not know without an error or a log line (measured with another unknown key, `knowledge/research/ext_traefik_plugins_config-decode`), so a configuration that keeps it starts and the states are on, also with `false`. Task 2.4 repeats the measurement with this key.
+- Remove `bouncerRemediationHeadersLegStates`. A configuration that keeps it starts: Traefik drops a key the plugin does not know without an error or a log line (measured with this key on Traefik v3.8.3, Yaegi v1 and v2, `knowledge/research/ext_traefik_plugins_config-decode`). Its value has no effect: with a header name the states are on, also with `false`.
 - With a header name set, requests that pass now carry the header. To keep it in the access log and hide it from visitors, use `traefik-swapheaders` (`docs/how-to/verdict-in-access-logs.md`).
 - A bucket with `action: log` stops the middleware from starting. Use `bouncerRateLimitObserveOnly` on the router to try a policy.

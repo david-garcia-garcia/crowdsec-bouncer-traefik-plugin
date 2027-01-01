@@ -40,6 +40,18 @@ Traefik v3.7.19 `createConfig` is unchanged: same `DecoderConfig`, no `ErrorUnus
 
 Measured on `traefik:v3.7.19` (Docker, this plugin as a local plugin, file provider, a throwaway local probe): a bouncer middleware with an extra key `appsecHttpTimeoutMilliseconds: 2` builds, its router serves, and Traefik logs nothing about the key (the key appears only in the DEBUG `Configuration received` dump). A bouncer middleware with a known key failing `ValidateParams` (`lapiHttpTimeoutSeconds: 0`) logs `ERR ... router.go ... error="LapiHTTPTimeoutSeconds: cannot be less than 1"` and its router answers 404. File-provider scalar values reach the plugin as strings (`"lapiHttpTimeoutSeconds":"0"` in that dump).
 
+## A bouncer key with no field, on v3.8.3
+
+Measured on Traefik v3.8.3 (the release binary for Windows, this plugin as a local plugin, file provider, log level DEBUG), on Yaegi v1 and on Yaegi v2 (`experimental.defaultRuntimeVersion: v2`), on 2027-01-01. Three bouncer middlewares set the key `bouncerRemediationHeadersLegStates`, which has no field on `Config`:
+
+| Middleware | Starts | Lines that name the key | Verdict header of a request that passes |
+| --- | --- | --- | --- |
+| key `false`, `bouncerRemediationHeadersCustomName` set | Yes, HTTP 200 | None but the DEBUG `Configuration received` dump | `a=pass,l=off,rl=off,as=off,ms=ok` |
+| key `true`, header name set | Yes, HTTP 200 | The same | The same |
+| key `false`, no header name | Yes, HTTP 200 | The same | None |
+
+The value of the key has no effect. Not run in the `traefik:v3.8.3` Docker image.
+
 ## Collecting leftover keys
 
 mapstructure moves every key that matches no field into a `map[string]interface{}` field tagged `mapstructure:",remain"` (package comment "Remainder Values"). Traefik's decoder honours it for an interpreted Yaegi struct: measured on `traefik:v3.7.19` with a throwaway probe plugin whose Config had `Unknown map[string]interface{} \`json:"-" mapstructure:",remain"\``. Given `appsecHttpTimeoutSeconds: 2` (not a field of the probe), `New` saw `Unknown = {appsecHttpTimeoutSeconds: ...}` with the key spelled as configured, returned an error naming it, and Traefik logged `ERR ... error="remainprobe: unknown config keys [appsecHttpTimeoutSeconds]"` and answered 404 on that router. A probe middleware with only known keys left the map empty and served. This plugin already relies on mapstructure tags under Yaegi (`mapstructure:",squash"` in `pkg/httprule/action.go`).

@@ -14,7 +14,7 @@
 # address it has not seen. Only this route uses lapi-flaky, and AfterAll always starts it again.
 #
 # /lapi-no-instance, /lapi-down, and /lapi-wrong-key pass on a LAPI failure and read its cause in the verdict
-# header (bouncerRemediationHeadersLegStates).
+# header.
 
 BeforeAll {
     . "$PSScriptRoot/TestUtils.ps1"
@@ -80,7 +80,7 @@ Describe "LAPI live admission gate" {
             foreach ($i in 1..$script:TripFailures) {
                 $response = Invoke-LapiCycle -Path "/lapi-cycle/fail"
                 $response.StatusCode | Should -Be 403 -Because "failure $i of $($script:TripFailures) applies the failure action"
-                Get-ResponseHeader $response $script:Header | Should -Be "a=ban,r=lapi-failure"
+                Get-Verdict (Get-ResponseHeader $response $script:Header) | Should -Be "a=ban,r=lapi-failure"
             }
 
             # 2. Tripped: LAPI is not called and the default backoff action ban answers at once.
@@ -88,10 +88,10 @@ Describe "LAPI live admission gate" {
             $skipped = Invoke-LapiCycle -Path "/lapi-cycle/skip"
             $clock.Stop()
             $skipped.StatusCode | Should -Be 403 -Because "the default bouncerLapiBackOffAction is ban"
-            Get-ResponseHeader $skipped $script:Header | Should -Be "a=ban,r=lapi-backoff" -Because "a gate skip is not a failure"
+            Get-Verdict (Get-ResponseHeader $skipped $script:Header) | Should -Be "a=ban,r=lapi-backoff" -Because "a gate skip is not a failure"
             $clock.Elapsed.TotalMilliseconds | Should -BeLessThan 1500 -Because "a skipped lookup does not wait for the 2 s LAPI timeout"
             $again = Invoke-LapiCycle -Path "/lapi-cycle/skip"
-            Get-ResponseHeader $again $script:Header | Should -Be "a=ban,r=lapi-backoff"
+            Get-Verdict (Get-ResponseHeader $again $script:Header) | Should -Be "a=ban,r=lapi-backoff"
 
             $started = Wait-ForCondition -Description "lapi backoff started log" -TimeoutSeconds 10 -Silent -Condition {
                 (Get-GateLines -Since $since -Message "crowdsec lapi backoff started").Count -ge 1
@@ -107,7 +107,7 @@ Describe "LAPI live admission gate" {
             $recovered.Success | Should -Be $true -Because "LAPI must decide again after a successful probe"
             $clean = Invoke-LapiCycle -Path "/lapi-cycle/clean"
             $clean.StatusCode | Should -Be 200
-            Get-ResponseHeader $clean $script:Header | Should -BeNullOrEmpty
+            Get-Verdict (Get-ResponseHeader $clean $script:Header) | Should -Be "a=pass"
 
             # 4. One line per transition for this outage.
             $ended = Wait-ForCondition -Description "lapi backoff ended log" -TimeoutSeconds 10 -Silent -Condition {
