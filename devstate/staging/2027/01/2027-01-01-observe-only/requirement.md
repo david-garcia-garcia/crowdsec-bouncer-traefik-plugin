@@ -51,7 +51,10 @@ Everything above this line is the caller spec, copied in full. The sections belo
 - Observe settings: `not found`. No `*ObserveOnly` field exists on `Config` (`pkg/configuration/configuration.go:149-168` holds the `bouncer*` fields; defaults in `New`, `configuration.go:450`; validation in `ValidateParams`, `configuration.go:684`).
 - Order of checks: action-rule `ban`, LAPI, rate limit, AppSec (with the `captcha` action rule), ModSec, next (`pkg/bouncer/bouncer.go:161-223`). Each `serve*` returns true when it wrote the response, and the request then stops.
 - `bouncerEnabled: false` calls next at once (`pkg/bouncer/bouncer.go:162-165`), but `New` still runs and logs (`pkg/bouncer/bouncer.go:70-152`).
-- Bucket dry run: `ActionLog` records the bucket and the walk goes on (`pkg/ratelimit/charge.go:79-80`); the INFO line is written at `pkg/bouncer/bouncer_serve_ratelimit.go:78-82`.
+- Rule 10, bucket `action: log`, shipped in tag `v1.10.0`:
+  - Code: `ActionLog` (`pkg/ratelimit/bucket_rule.go:24`), its validation and error text (`compileBucketAction`, `pkg/ratelimit/bucket_set.go:175-184`), `ExceededBucket` and `Verdict.Exceeded` (`pkg/ratelimit/charge.go:11-16`, `34`, `79-80`), and the INFO line (`pkg/bouncer/bouncer_serve_ratelimit.go:23-24`, `78-82`).
+  - Tests: `pkg/ratelimit/zzz_bucket_set_test.go`, `pkg/ratelimit/zzz_charge_test.go`, `pkg/bouncer/zzz_rate_limit_test.go`, `pkg/bouncer/zzz_rate_limit_captcha_test.go`, `pkg/bouncer/zzz_leg_states_test.go`, `pkg/configuration/zzz_rate_limit_test.go`, and the `dry-run` bucket in `tests/e2e/real/config/dynamic/rate-limit.yml:100-103`.
+  - Docs and specs: `docs/rate-limit.md` (lines 66, 199, 308), `docs/configuration.md:909`, `knowledge/devdocs/core_plugin_ratelimit.md`, `openspec/specs/core_plugin_ratelimit_buckets/spec.md`.
 - Rule 2, answers of each leg:
   - LAPI: `pkg/bouncer/bouncer_serve_lapi.go:19` (`serveLAPI`), through `remediateUnderActionRules` (`pkg/bouncer/bouncer_serve_captcha.go:140`).
   - Rate limit: `pkg/bouncer/bouncer_serve_ratelimit.go:43` (`serveRateLimit`).
@@ -69,11 +72,12 @@ Everything above this line is the caller spec, copied in full. The sections belo
   - 413 over `modsecBodyLimit`: `pkg/bouncer/bouncer_serve_modsec.go:51-55`. `bufferBody` has already put the buffered bytes plus the unread rest back on the request (`pkg/wafhop/body.go:148-157`).
   - 400 for a body that did not arrive in time: `handleBodyReadTimeoutServeHTTP` (`pkg/bouncer/bouncer_serve_waf.go:93`), for AppSec and ModSec. On that path `bufferBody` returns without putting the bytes it read back (`pkg/wafhop/body.go:144-146`), after `cutBodyRead` expired the read deadline or closed the body (`pkg/wafhop/body.go:165`).
   - 499 for a client that left: `handleClientDisconnectedServeHTTP` (`pkg/bouncer/bouncer_serve_waf.go:37`).
-- Rule 6, verdict header: `formatRemediationHeader` and the leg states are in `pkg/bouncer/remediation_header.go`. `block` already means "gave a verdict: block or challenge, whatever the router then did" (line 72). A request that goes on to next gets a header only with leg states on (`setLegStatesPassHeader`, line 191).
+- Rule 6, verdict header: `formatRemediationHeader` and the leg states are in `pkg/bouncer/remediation_header.go`. The value carries one action, one reason, and an origin or a bucket (lines 89-116). `block` already means "gave a verdict: block or challenge, whatever the router then did" (line 72), with no action, reason, origin or bucket. A request that goes on to next gets a header only with leg states on (`setLegStatesPassHeader`, line 191).
+- Rule 6, log lines: the legs write a TRACE line when they reach a verdict (`pkg/bouncer/bouncer_serve_lapi.go:46` and `81`, `pkg/bouncer/bouncer_serve_ratelimit.go:102` and `108`), as does an action-rule ban (`pkg/bouncer/bouncer.go:203`).
 - Rule 7, dropped metrics: `recordDropped` (`pkg/bouncer/bouncer_serve_remediation.go:78`) is called by the ban writer (line 37), the captcha gate (`pkg/bouncer/bouncer_serve_captcha.go:122`), the AppSec relay (`pkg/bouncer/bouncer_serve_appsec_verdict.go:81`) and the ModSec block (`pkg/bouncer/bouncer_serve_modsec.go:40`).
 - Rule 8, startup WARN for observe mode: `not found`. Existing per-router startup WARNs are written from `New` (`warnStricterBackOffActions`, `pkg/bouncer/bouncer_backoff_action.go:35`).
 - Rule 9, one leg shared by several routers: each router holds its own `legBinding` and actions on `Bouncer` (`pkg/bouncer/bouncer.go:101-133`).
-- Rule 10 and the prominent note on CrowdSec events: `not found` in the docs. Bucket `action: log` is documented in `docs/rate-limit.md`.
+- Prominent note that CrowdSec may still ban from AppSec or ModSec events: `not found` in the docs.
 - Challenge callbacks: an unanswered path under `/crowdsec-internal/challenge/` gets 404 and never reaches the application (`pkg/bouncer/bouncer_serve_appsec.go:34-40`).
 - Captcha form POST and widget assets: `handleCaptchaKindServeHTTP` (`pkg/bouncer/bouncer_serve_captcha.go:79`), `answerAppSec` (`pkg/bouncer/bouncer_serve_appsec.go:55-57`), and the rate-limit step (`pkg/bouncer/bouncer_serve_ratelimit.go:56-66`).
 - A matching `captcha` rule replaces an AppSec captcha or challenge verdict: `pkg/bouncer/bouncer_serve_appsec_verdict.go:35-37` and `44-46`.
@@ -82,22 +86,24 @@ Everything above this line is the caller spec, copied in full. The sections belo
 ## Affected
 
 - `pkg/configuration`: five settings.
-- `pkg/bouncer`: the request path of every leg, the action rules, the verdict header, the startup WARN.
-- Docs: `docs/configuration.md`, and the pages on rate limit, AppSec, ModSec and the verdict header.
-- Users of existing configurations: none, since every setting defaults to `false`.
+- `pkg/bouncer`: the request path of every leg, the action rules, the verdict header, the startup WARN, and the INFO line that goes away.
+- `pkg/ratelimit`: the `log` action and its verdict field go away.
+- Docs, devdocs, specs and the e2e stack: the new settings, and every mention of the `log` action.
+- Users of existing configurations: the five settings default to `false` and change nothing. A configuration with a bucket `action: log` stops starting.
 
 ## Out of scope (inferred, not taken)
 
 - An observe setting on the leg owners (`rateLimit*`, `appsec*`, `modsec*`, `lapi*`).
 - A new usage metric for observed verdicts.
-- Any change to failure or backoff defaults, or to how the gates and counters work.
+- Any change to failure or backoff defaults, or to how the gates count.
+- An alias or a deprecation period for `action: log`. The spec asks for a startup error.
 
 ## Unknowns
 
 Explore owns these, together with "Points explore must settle" above.
 
-- The format of an observed verdict in the header when several legs would have acted on one request, or when an observed leg is followed by one that enforces.
-- What the header says for an observed verdict when `bouncerRemediationHeadersLegStates` is off: today a request that goes on carries no header then.
+- The format of an observed verdict in the header, with leg states off and on: several legs that would have acted on one request, and an observed leg followed by one that enforces.
+- Whether the TRACE lines the legs already write on a verdict stay for an observed one. The spec forbids adding a line; it does not mention the existing ones.
 - Whether the unread body can be forwarded whole after the read deadline, on HTTP/1.1 and HTTP/2, compiled and under Yaegi. Not measured.
 - What observe mode does with the plugin's own answers that the spec does not name: the entry point read timeout (400 or 499, `pkg/bouncer/bouncer_serve_waf.go:70`) and a client body that fails to read (400, `pkg/bouncer/bouncer_serve_waf.go:83`).
 - Whether the startup WARN names a leg whose setting is on but which the router does not use.
@@ -105,8 +111,11 @@ Explore owns these, together with "Points explore must settle" above.
 
 ## Tensions
 
-- "Recorded" (rules 2 and 4) has no fixed place. Rule 7 keeps it out of the metrics, and per-request log lines are TRACE. Without `bouncerRemediationHeadersCustomName`, an operator at the default log level sees nothing of what would have been blocked.
+- The header is the only record, and it is off by default (`bouncerRemediationHeadersCustomName` is empty). Observe mode without it reports nothing; rule 8 covers this with the startup WARN.
+- With leg states off, a request that goes on carries no verdict header today. Rule 6 needs one there when a leg or rule would have acted.
+- The header holds one verdict per response today, and rule 6 may need several.
 - Rule 2 says an observed leg works as usual, and rule 5 wants the request forwarded whole. A body that misses the read deadline meets both only if its bytes survive the cut, and today they are dropped.
 - Rule 3 speaks of the leg's own FailureAction and BackOffAction. For the rate limit both belong to the shared owner, so the router must ignore them without changing the owner.
 - Rule 4 in global mode: the `captcha` rule lives inside the AppSec step and ends the request there. Recording it must still let ModSec run.
 - Faithful counts: with enforcement, the walk stops at the first `ratelimit` bucket over its limit. Keeping that in observe mode gives the same counts, but the later buckets are never tried on that request.
+- `action: log` tries one bucket for every router that shares the policy. `bouncerRateLimitObserveOnly` tries the whole policy on one router. Once `log` is removed there is no way to try one bucket while the others enforce; the spec accepts this (a per-bucket observe action is out of scope).
