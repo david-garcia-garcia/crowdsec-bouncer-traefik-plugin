@@ -92,19 +92,16 @@ func TestRateLimit_quotaHeadersOnTheCaptchaPage(t *testing.T) {
 	fixture.bindUsableTestCaptcha(t)
 	fixture.serve(http.MethodGet, "/", testRateLimitClientIP)
 	rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP)
-	if rw.Header().Get("X-Remediation") != "a=captcha,r=ratelimit,b=per-ip-soft" || rw.Header().Get("Retry-After") != "" {
+	if testVerdict(rw.Header().Get("X-Remediation")) != "a=captcha,r=ratelimit,b=per-ip-soft" || rw.Header().Get("Retry-After") != "" {
 		t.Fatalf("header %q Retry-After %q, want the challenge without Retry-After", rw.Header().Get("X-Remediation"), rw.Header().Get("Retry-After"))
 	}
 	assertQuotaHeaders(t, "challenge page", rw.Header(), "1", "0")
 }
 
-// TestRateLimit_noQuotaHeadersOnUncountedRequests proves a request that no ratelimit or captcha bucket
-// counted carries none of the headers.
+// TestRateLimit_noQuotaHeadersOnUncountedRequests proves a request that no bucket counted carries none of the headers.
 func TestRateLimit_noQuotaHeadersOnUncountedRequests(t *testing.T) {
 	pathBucket := perIPTestBucket("api", 5)
 	pathBucket.Path = "^/api/"
-	logBucket := perIPTestBucket("dry-run", 5)
-	logBucket.Action = ratelimit.ActionLog
 	for _, tc := range []struct {
 		name    string
 		bucket  ratelimit.BucketRule
@@ -120,7 +117,6 @@ func TestRateLimit_noQuotaHeadersOnUncountedRequests(t *testing.T) {
 			fixture.b.actionRules = mustPathAction(t, "ban", "^/", httprule.ActionBan)
 		}},
 		{name: "no matching bucket", bucket: pathBucket, prepare: func(*testRateLimitFixture) {}},
-		{name: "only log buckets", bucket: logBucket, prepare: func(*testRateLimitFixture) {}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fixture := newTestQuotaFixture(t, []ratelimit.BucketRule{tc.bucket})
@@ -206,7 +202,7 @@ func TestRateLimit_quotaHeadersOnLaterAnswers(t *testing.T) {
 			fixture := newTestQuotaFixture(t, []ratelimit.BucketRule{perIPTestBucket("per-ip", 5)})
 			tc.prepare(t, fixture)
 			rw := fixture.serve(http.MethodGet, "/?test=../etc", testRateLimitClientIP)
-			if fixture.next.called || rw.Header().Get("X-Remediation") != tc.wantHeader {
+			if fixture.next.called || testVerdict(rw.Header().Get("X-Remediation")) != tc.wantHeader {
 				t.Fatalf("next=%v status=%d header %q, want %q", fixture.next.called, rw.Code, rw.Header().Get("X-Remediation"), tc.wantHeader)
 			}
 			assertQuotaHeaders(t, tc.name, rw.Header(), "5", tc.wantRemaining)
@@ -238,5 +234,41 @@ func TestRateLimit_backendQuotaHeadersAreKept(t *testing.T) {
 	same := fixture.serve(http.MethodGet, "/limited-backend", testRateLimitClientIP)
 	if got := same.Header().Values("X-Ratelimit-Limit"); !reflect.DeepEqual(got, []string{"9", "5"}) {
 		t.Fatalf("X-RateLimit-Limit=%q, want the plugin's 9 first and the backend's 5 second", got)
+	}
+}
+
+// TestRateLimit_noQuotaHeadersWhileObserving proves a router that observes the rate limit counts and sends
+// none of the headers, within the limit, over it, and on a later answer.
+func TestRateLimit_noQuotaHeadersWhileObserving(t *testing.T) {
+	for name, observe := range map[string]func(*configuration.Config){
+		"bouncerObserveOnly":          func(cfg *configuration.Config) { cfg.BouncerObserveOnly = true },
+		"bouncerRateLimitObserveOnly": observeRateLimit,
+	} {
+		t.Run(name, func(t *testing.T) {
+			fixture := newTestRateLimitFixture(t, []ratelimit.BucketRule{perIPTestBucket("per-ip", 1)}, func(cfg *configuration.Config) {
+				cfg.RateLimitQuotaHeaders = true
+				observe(cfg)
+			})
+			for _, step := range []string{"within the limit", "over the limit"} {
+				rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP)
+				if !fixture.next.called || rw.Code != http.StatusOK {
+					t.Fatalf("%s: next=%v status=%d, want the backend", step, fixture.next.called, rw.Code)
+				}
+				assertNoQuotaHeaders(t, step, rw.Header())
+			}
+			if takes := fixture.counter.takes.Load(); takes != 2 {
+				t.Fatalf("takes=%d want 2: observing still counts", takes)
+			}
+			if name == "bouncerObserveOnly" {
+				return
+			}
+			// ModSecurity enforces here, so it answers after the observed rate limit.
+			bindTestModSec(fixture.b, blockingModsec(t))
+			rw := fixture.serve(http.MethodGet, "/?test=../etc", testRateLimitClientIP)
+			if rw.Code != http.StatusForbidden {
+				t.Fatalf("status %d want the ModSecurity block", rw.Code)
+			}
+			assertNoQuotaHeaders(t, "ModSecurity block", rw.Header())
+		})
 	}
 }

@@ -39,7 +39,7 @@ func TestServeHTTP_UnboundLAPIUsesFailureAction(t *testing.T) {
 		if *passed || rw.Code != http.StatusForbidden {
 			t.Fatalf("unbound LAPI ban passed=%v status=%d", *passed, rw.Code)
 		}
-		if got := rw.Header().Get("X-Remediation"); got != "a=ban,r=lapi-failure" {
+		if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=ban,r=lapi-failure" {
 			t.Fatalf("remediation %q want a=ban,r=lapi-failure", got)
 		}
 	})
@@ -67,7 +67,7 @@ func TestServeHTTP_StreamUnhealthyUsesFailureAction(t *testing.T) {
 		if *passed || rw.Code != http.StatusForbidden {
 			t.Fatalf("unhealthy stream ban passed=%v status=%d", *passed, rw.Code)
 		}
-		if got := rw.Header().Get("X-Remediation"); got != "a=ban,r=stream-unhealthy" {
+		if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=ban,r=stream-unhealthy" {
 			t.Fatalf("remediation %q want a=ban,r=stream-unhealthy", got)
 		}
 	})
@@ -96,8 +96,8 @@ func TestServeHTTP_BadRemoteAddrRejects(t *testing.T) {
 	if strings.Contains(rw.Body.String(), "banned") {
 		t.Fatalf("body = %q, unusable RemoteAddr must not use the ban page", rw.Body.String())
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "" {
-		t.Fatalf("remediation %q want empty", got)
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=error,r=client-address" {
+		t.Fatalf("remediation %q want a=error,r=client-address", got)
 	}
 	if !strings.Contains(rw.Body.String(), "Bad Gateway") {
 		t.Fatalf("body = %q, want Bad Gateway", rw.Body.String())
@@ -117,8 +117,8 @@ func TestServeHTTP_UnparseableClientIPRejects(t *testing.T) {
 	if strings.Contains(rw.Body.String(), "banned") {
 		t.Fatalf("body = %q, unparseable client must not use the ban page", rw.Body.String())
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "" {
-		t.Fatalf("remediation %q want empty", got)
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=error,r=client-address" {
+		t.Fatalf("remediation %q want a=error,r=client-address", got)
 	}
 	if !strings.Contains(rw.Body.String(), "Bad Gateway") {
 		t.Fatalf("body = %q, want Bad Gateway", rw.Body.String())

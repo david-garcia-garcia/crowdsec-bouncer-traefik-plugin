@@ -86,7 +86,7 @@ Describe "CrowdSec Bouncer Real AppSec Tests" {
         It "Should serve the CrowdSec challenge page to a browser with no challenge cookie" {
             $response = Test-HttpRequest -Endpoint "/bot-detection" -IP $script:BotIP -TraefikUrl $script:TraefikUrl -ExtraHeaders $script:Browser
             $response.StatusCode | Should -Be 200
-            (Get-FirstHeader -Headers $response.Headers -Name "X-Remediation") | Should -Be "a=captcha,r=challenge"
+            Get-Verdict (Get-FirstHeader -Headers $response.Headers -Name "X-Remediation") | Should -Be "a=captcha,r=challenge"
             $response.Content | Should -Match "<title>CrowdSec Challenge</title>"
             $response.Content | Should -Not -Match "Hostname:" -Because "the origin whoami must not answer a challenged request"
             (@($response.Headers["Cache-Control"]) -join ", ") | Should -Match "no-store" -Because "a challenge page must not be cached"
@@ -99,7 +99,7 @@ Describe "CrowdSec Bouncer Real AppSec Tests" {
             param($Script)
             $response = Test-HttpRequest -Endpoint "/crowdsec-internal/challenge/$Script" -IP $script:BotIP -TraefikUrl $script:TraefikUrl -ExtraHeaders $script:Browser
             $response.StatusCode | Should -Be 200
-            (Get-FirstHeader -Headers $response.Headers -Name "X-Remediation") | Should -Be "a=captcha,r=challenge"
+            Get-Verdict (Get-FirstHeader -Headers $response.Headers -Name "X-Remediation") | Should -Be "a=captcha,r=challenge"
             $response.ContentType | Should -Match "javascript"
             # .NET reorders Cache-Control directives when it parses the response, so compare them sorted.
             $cacheControl = (@($response.Headers["Cache-Control"]) -join "," -split "," | ForEach-Object { $_.Trim() } | Sort-Object) -join ", "
@@ -110,7 +110,7 @@ Describe "CrowdSec Bouncer Real AppSec Tests" {
             $response = Test-HttpRequest -Endpoint "/crowdsec-internal/challenge/submit" -IP $script:BotIP -TraefikUrl $script:TraefikUrl `
                 -Method POST -Body "{}" -ExtraHeaders ($script:Browser + @{ "Content-Type" = "application/json" })
             $response.StatusCode | Should -Be 200
-            (Get-FirstHeader -Headers $response.Headers -Name "X-Remediation") | Should -Be "a=captcha,r=challenge"
+            Get-Verdict (Get-FirstHeader -Headers $response.Headers -Name "X-Remediation") | Should -Be "a=captcha,r=challenge"
             $response.Content | Should -Match '"status"' -Because "an unsolved submit is CrowdSec's JSON verdict, not the origin"
         }
 
@@ -120,7 +120,7 @@ Describe "CrowdSec Bouncer Real AppSec Tests" {
                 -ExtraHeaders ($script:Browser + @{ "Cookie" = $cookie })
             $response.StatusCode | Should -Be 200
             $response.Content | Should -Match "Hostname:"
-            (Get-FirstHeader -Headers $response.Headers -Name "X-Remediation") | Should -BeNullOrEmpty
+            Get-Verdict (Get-FirstHeader -Headers $response.Headers -Name "X-Remediation") | Should -Be "a=pass"
         }
 
         It "Should answer 404 on a challenge path AppSec allows instead of forwarding it" {
@@ -130,7 +130,7 @@ Describe "CrowdSec Bouncer Real AppSec Tests" {
             $response = Test-HttpRequest -Endpoint "/crowdsec-internal/challenge/e2e-unknown" -IP $script:BotIP -TraefikUrl $script:TraefikUrl `
                 -ExtraHeaders ($script:Browser + @{ "Cookie" = $cookie })
             $response.StatusCode | Should -Be 404
-            (Get-FirstHeader -Headers $response.Headers -Name "X-Remediation") | Should -BeNullOrEmpty
+            Get-Verdict (Get-FirstHeader -Headers $response.Headers -Name "X-Remediation") | Should -Be "a=error,r=challenge-unanswered"
         }
 
         It "Should count a challenge page and its callbacks as one AppSec drop" -Tag "metrics" {
@@ -270,7 +270,7 @@ Describe "CrowdSec Bouncer Real AppSec Tests" {
             $blocked = Test-HttpRequest -Endpoint "/ratelimit" -IP $rateLimitIP -TraefikUrl $script:TraefikUrl
             $blocked.StatusCode | Should -Be 429 -Because "AppSec RateLimit() bans carry http_status 429; content=$($blocked.Content)"
             $blocked.Content | Should -Match "E2E_CUSTOM_BAN_PAGE_MARKER"
-            [string]$blocked.Headers["X-Crowdsec-Remediation"] | Should -Be "a=ban,r=appsec"
+            Get-Verdict ([string]$blocked.Headers["X-Crowdsec-Remediation"]) | Should -Be "a=ban,r=appsec"
         }
 
         It "Should keep bouncerRemediationStatusCode for a CRS ban on the same listener" {

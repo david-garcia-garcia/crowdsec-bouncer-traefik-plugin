@@ -13,9 +13,9 @@ const (
 	headerKindBan     = "ban"
 	headerKindCaptcha = "captcha"
 	headerKindError   = "error"
-	// headerKindPass is the action of a request no check answered. Its only reason is headerReasonTrusted. Leg states only.
+	// headerKindPass is the action of a request no check answered. Its only reason is headerReasonTrusted.
 	headerKindPass = "pass"
-	// headerKindUnknown replaces an AppSec action, or rule names, with no character the header can hold. Leg states only.
+	// headerKindUnknown replaces an AppSec action, or rule names, with no character the header can hold.
 	headerKindUnknown = "unknown"
 
 	headerReasonLAPI                 = "lapi"
@@ -44,7 +44,8 @@ const (
 	headerReasonBodyReadTimeout      = "body-read-timeout"
 	headerReasonServerReadTimeout    = "server-read-timeout"
 	headerReasonCaptchaSolved        = "solved"
-	// Reasons of the plugin's own answers that carry the header only with leg states on.
+	// headerReasonCaptchaUnchecked is the reason of the redirect of a captcha form that nothing validated.
+	headerReasonCaptchaUnchecked    = "unchecked"
 	headerReasonBodyTooLarge        = "body-too-large"
 	headerReasonChallengeUnanswered = "challenge-unanswered"
 	headerReasonClientAddress       = "client-address"
@@ -57,17 +58,17 @@ const (
 	headerKeyReason = "r"
 	headerKeyOrigin = "o"
 	headerKeyBucket = "b"
-	headerKeyRules  = "rules" // names of the action rules that matched. Leg states only.
+	headerKeyRules  = "rules" // names of the action rules that matched
 
-	// Keys of the legs (legBinding.headerKey). Leg states only.
+	// Keys of the legs (legBinding.headerKey).
 	headerKeyLAPI      = "l"
 	headerKeyRateLimit = "rl"
 	headerKeyAppSec    = "as"
 	headerKeyModSec    = "ms"
-	// headerKeyCauseSuffix after the key of a leg is the key of its failure cause: l-r. Leg states only.
+	// headerKeyCauseSuffix after the key of a leg is the key of its failure cause: l-r.
 	headerKeyCauseSuffix = "-r"
 
-	// State of one leg for a request (bouncerRemediationHeadersLegStates). The member key is legBinding.headerKey.
+	// State of one leg for a request. The member key is legBinding.headerKey.
 	legStateOK      = "ok"      // gave a verdict: allow
 	legStateBlock   = "block"   // gave a verdict: block or challenge, whatever the router then did
 	legStateFail    = "fail"    // was needed and gave no verdict, whatever the failure action
@@ -80,8 +81,17 @@ const (
 // gate does not build it on every challenge page.
 const headerValueCaptchaSolved = headerKeyAction + "=" + headerKindCaptcha + "," + headerKeyReason + "=" + headerReasonCaptchaSolved
 
-// headerValueUnfinished is the verdict header of a request until its answer is known. Leg states only.
+// headerValueUnfinished is the verdict header of a request until its answer is known.
 const headerValueUnfinished = headerKeyAction + "=" + headerKindError + "," + headerKeyReason + "=" + headerReasonUnfinished
+
+// headerValueCaptchaUnchecked is the formatted value of the redirect of a captcha form that nothing validated.
+const headerValueCaptchaUnchecked = headerKeyAction + "=" + headerKindCaptcha + "," + headerKeyReason + "=" + headerReasonCaptchaUnchecked
+
+// headerValuePass is the formatted value of a request that no check answered.
+const headerValuePass = headerKeyAction + "=" + headerKindPass
+
+// headerMemberObserved ends the value of a verdict that was not applied.
+const headerMemberObserved = ",m=observe"
 
 // formatRemediationHeader builds the value as a Structured Fields Dictionary (RFC 9651) with short keys
 // and no spaces: a=kind,r=reason, then o=<origin> for lapi or b=<bucket> for ratelimit when that field is
@@ -115,32 +125,72 @@ func headerThirdField(reason, origin string) (key, value string) {
 	}
 }
 
-// legStates collects the action rules that matched one request and the state of each leg
-// (bouncerRemediationHeadersLegStates).
-// It is nil with leg states off; every method accepts nil.
+// legStates is the record of one request: the action rules that matched, the state of each leg, whether the
+// running step observes, and the first verdict that was observed instead of applied.
+// It is nil on a router with no header name that observes nothing; every method accepts nil.
 type legStates struct {
+	// inHeader reports that the router has a header name. Without one the record holds observing only.
+	inHeader bool
 	// parts are the pieces of the ",rules=<names>", ",<key>=<state>", and ",<key>-r=<cause>" members, joined once: under Yaegi each + costs an allocation.
 	parts []string
+	// observing reports that the running step evaluates and does not answer.
+	observing bool
+	// observedValue is the formatted value of the first observed verdict, without the leg states. Empty without one.
+	observedValue string
 }
 
 // legStatesParts is the room for the rules (two pieces), four legs of four pieces each, and one failure cause (five pieces).
 const legStatesParts = 23
 
-// newLegStates starts the leg states of one request, or returns nil with leg states off. The header says
-// a=error,r=unfinished until the writer of the response replaces it, so a panic or an exit that sets no
-// verdict stays visible. That also replaces the value of an earlier middleware.
+// newLegStates starts the record of one request, or returns nil when the router has no header name and
+// observes nothing. The header says a=error,r=unfinished until the writer of the response replaces it, so a
+// panic or an exit that sets no verdict stays visible. That also replaces the value of an earlier middleware.
 func (b *Bouncer) newLegStates(rw http.ResponseWriter) *legStates {
-	if !b.legStatesInHeader {
-		return nil
+	if b.remediationCustomHeader != "" {
+		rw.Header().Set(b.remediationCustomHeader, headerValueUnfinished)
+		return &legStates{inHeader: true, parts: make([]string, 0, legStatesParts)}
 	}
-	rw.Header().Set(b.remediationCustomHeader, headerValueUnfinished)
-	return &legStates{parts: make([]string, 0, legStatesParts)}
+	if b.observed.any() {
+		return &legStates{}
+	}
+	return nil
+}
+
+// reported reports whether the states end up in a header. Callers skip work that only the header needs.
+func (s *legStates) reported() bool {
+	return s != nil && s.inHeader
+}
+
+// startStep sets whether the step that runs next observes.
+func (s *legStates) startStep(observes bool) {
+	if s == nil {
+		return
+	}
+	s.observing = observes
+}
+
+// observes reports whether the running step evaluates and does not answer.
+func (s *legStates) observes() bool {
+	return s != nil && s.observing
+}
+
+// observe reports whether the running step observes, and then keeps the verdict its caller was about to
+// write, unless an earlier one is kept. Every writer of a verdict asks it before any side effect, and
+// writes nothing when it is true.
+func (s *legStates) observe(kind, reason, origin string) bool {
+	if !s.observes() {
+		return false
+	}
+	if s.inHeader && s.observedValue == "" {
+		s.observedValue = formatRemediationHeader(kind, reason, origin)
+	}
+	return true
 }
 
 // setRules records the action rules that matched (httprule.ActionMatch.RuleNames), before any leg sets its
 // state. Names with no character the header can hold give rules=unknown, so a match always leaves a trace.
 func (s *legStates) setRules(names string) {
-	if s == nil || names == "" {
+	if !s.reported() || names == "" {
 		return
 	}
 	item := sfBareItem(names)
@@ -152,7 +202,7 @@ func (s *legStates) setRules(names string) {
 
 // set records the state of one leg. A leg sets its state once per request, before it applies any action.
 func (s *legStates) set(leg *legBinding, state string) {
-	if s == nil {
+	if !s.reported() {
 		return
 	}
 	s.parts = append(s.parts, ",", leg.headerKey, "=", state)
@@ -160,7 +210,7 @@ func (s *legStates) set(leg *legBinding, state string) {
 
 // setFailure records legStateFail for one leg and its cause, a failurecause name: <key>=fail,<key>-r=<cause>.
 func (s *legStates) setFailure(leg *legBinding, cause string) {
-	if s == nil {
+	if !s.reported() {
 		return
 	}
 	s.set(leg, legStateFail)
@@ -169,7 +219,7 @@ func (s *legStates) setFailure(leg *legBinding, cause string) {
 
 // appendTo returns value followed by the states recorded so far.
 func (s *legStates) appendTo(value string) string {
-	if s == nil {
+	if !s.reported() {
 		return value
 	}
 	return value + strings.Join(s.parts, "")
@@ -186,37 +236,17 @@ func (b *Bouncer) setRemediationHeader(rw http.ResponseWriter, states *legStates
 	}
 }
 
-// setLegStatesPassHeader sets the verdict header of a request that goes on to next: a=pass, no reason, and the
-// leg states. It does nothing with leg states off.
-func (b *Bouncer) setLegStatesPassHeader(rw http.ResponseWriter, states *legStates) {
-	if states == nil {
+// setHeaderBeforeNext sets the verdict header of a request that goes on to next: the first observed verdict
+// with m=observe last, or a=pass with no reason. Both carry the leg states.
+func (b *Bouncer) setHeaderBeforeNext(rw http.ResponseWriter, states *legStates) {
+	if !states.reported() {
 		return
 	}
-	rw.Header().Set(b.remediationCustomHeader, states.appendTo(headerKeyAction+"="+headerKindPass))
-}
-
-// setLegStatesHeader sets the verdict header of an outcome that carries no header with leg states off:
-// kind, reason, and the leg states. It does nothing with leg states off.
-func (b *Bouncer) setLegStatesHeader(rw http.ResponseWriter, states *legStates, kind, reason string) {
-	if states == nil {
+	if states.observedValue != "" {
+		rw.Header().Set(b.remediationCustomHeader, states.appendTo(states.observedValue)+headerMemberObserved)
 		return
 	}
-	b.setRemediationHeader(rw, states, kind, reason, "")
-}
-
-// setLegStatesErrorHeader is setLegStatesHeader for an answer of the plugin itself: a=error.
-func (b *Bouncer) setLegStatesErrorHeader(rw http.ResponseWriter, states *legStates, reason string) {
-	b.setLegStatesHeader(rw, states, headerKindError, reason)
-}
-
-// appsecRelayHeaderValue is the verdict header value of a relayed AppSec answer, with the leg states.
-// An action with no character the header can hold gives an empty value, or a=unknown with leg states on.
-func appsecRelayHeaderValue(states *legStates, action string) string {
-	value := formatAppsecRelayHeader(action)
-	if value == "" && states != nil {
-		value = formatRemediationHeader(headerKindUnknown, headerReasonAppsec, "")
-	}
-	return states.appendTo(value)
+	rw.Header().Set(b.remediationCustomHeader, states.appendTo(headerValuePass))
 }
 
 // sfBareItem serializes value as a Structured Fields bare item: a token when it is one (letter or *
@@ -285,13 +315,15 @@ func headerReasonFromOrigin(origin string) string {
 	}
 }
 
-// formatAppsecRelayHeader is the structured header for a relayed AppSec envelope (challenge, or an unknown action with a body).
-// An unknown action is kept as the a= member, serialized like any other bare item.
-func formatAppsecRelayHeader(action string) string {
-	switch action {
-	case appsec.ActionChallenge:
-		return formatRemediationHeader(headerKindCaptcha, headerReasonChallenge, "")
-	default:
-		return formatRemediationHeader(action, headerReasonAppsec, "")
+// appsecRelayVerdict is the header kind and reason of a relayed AppSec envelope (challenge, or an unknown
+// action with a body). An unknown action is kept as the kind, and one with no character the header can hold
+// is headerKindUnknown.
+func appsecRelayVerdict(action string) (kind, reason string) {
+	if action == appsec.ActionChallenge {
+		return headerKindCaptcha, headerReasonChallenge
 	}
+	if sfBareItem(action) == "" {
+		return headerKindUnknown, headerReasonAppsec
+	}
+	return action, headerReasonAppsec
 }

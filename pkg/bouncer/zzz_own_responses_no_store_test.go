@@ -62,7 +62,7 @@ func TestServeHTTP_bodyReadTimeout400IsNoStore(t *testing.T) {
 			b, _ := bodyReadTimeoutTestBouncer(t, leg, configuration.FailureActionPassthrough, nil, &hits)
 			rw := httptest.NewRecorder()
 			continueAfterLAPIForTest(b, rw, testClientRequest(stalledTestRequest(t), "203.0.113.40"))
-			if got := rw.Header().Get("X-Remediation"); got != "a=error,r=body-read-timeout" {
+			if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=error,r=body-read-timeout" {
 				t.Fatalf("X-Remediation=%q want a=error,r=body-read-timeout", got)
 			}
 			assertNoStore(t, rw, http.StatusBadRequest)
@@ -80,7 +80,7 @@ func TestServeHTTP_clientBodyRead400IsNoStore(t *testing.T) {
 	if *nextCalled {
 		t.Fatal("an unreadable body must not reach origin")
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "a=error,r=client-body-read" {
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=error,r=client-body-read" {
 		t.Fatalf("X-Remediation=%q want a=error,r=client-body-read", got)
 	}
 	assertNoStore(t, rw, http.StatusBadRequest)

@@ -171,7 +171,7 @@ Describe "Shared rate-limit leg" {
                     $responses[$attempt].StatusCode | Should -Be 200 -Because "request $($attempt + 1) of 3 through $($case.Subscriber) is within the owner's bucket"
                 }
                 $responses[3].StatusCode | Should -Be 503 -Because "the owner's rateLimitStatusCode answers on $($case.Subscriber)"
-                [string]$responses[3].Headers["X-Crowdsec-Remediation"] | Should -Be "a=ban,r=ratelimit,b=per-ip"
+                Get-Verdict ([string]$responses[3].Headers["X-Crowdsec-Remediation"]) | Should -Be "a=ban,r=ratelimit,b=per-ip"
                 [int]([string]$responses[3].Headers["Retry-After"]) | Should -BeGreaterThan 0
             }
         }
@@ -185,7 +185,7 @@ Describe "Shared rate-limit leg" {
             foreach ($attempt in 0..2) {
                 $other[$attempt].StatusCode | Should -Be 200 -Because "rl-shared-b counts under its own name"
                 $other[$attempt].Content | Should -Match "Hostname:"
-                [string]$other[$attempt].Headers["X-Crowdsec-Remediation"] | Should -BeNullOrEmpty
+                Get-Verdict ([string]$other[$attempt].Headers["X-Crowdsec-Remediation"]) | Should -Be "a=pass"
             }
         }
     }
@@ -209,7 +209,7 @@ Describe "Shared rate-limit leg" {
                 $response = Test-HttpRequest -Endpoint "/$subscriber/page" -IP $ip -TraefikUrl $script:TraefikUrl
                 $response.StatusCode | Should -Be 200
                 $response.Content | Should -Match "Hostname:"
-                [string]$response.Headers["X-Crowdsec-Remediation"] | Should -BeNullOrEmpty -Because "an unpublished owner is not a remediation"
+                [string]$response.Headers["X-Crowdsec-Remediation"] | Should -Be "a=pass,l=off,rl=fail,rl-r=no-instance,as=off,ms=off"
             }
             # Lifecycle lines reach `docker logs` asynchronously, and the file write (rm, cp, touch) can make
             # Traefik reload more than once. The WARN is pending per router name, so a subscriber rebuilt while
@@ -326,7 +326,7 @@ Describe "Shared rate-limit leg" {
                 $after[$attempt].StatusCode | Should -Be 200 -Because "requests 4 and 5 fit the raised bucket of 5"
             }
             $after[2].StatusCode | Should -Be 503 -Because "the 3 requests before the edit still count: request 6 is over 5"
-            [string]$after[2].Headers["X-Crowdsec-Remediation"] | Should -Be "a=ban,r=ratelimit,b=per-ip"
+            Get-Verdict ([string]$after[2].Headers["X-Crowdsec-Remediation"]) | Should -Be "a=ban,r=ratelimit,b=per-ip"
         }
     }
 }

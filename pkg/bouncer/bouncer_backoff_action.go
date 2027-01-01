@@ -23,8 +23,7 @@ func (b *Bouncer) applyBackOffAction(rw http.ResponseWriter, req clientrequest.R
 	case configuration.FailureActionCaptcha:
 		return b.captchaUnlessBypassed(rw, req, states, match, banReason, headerReason, origin)
 	default:
-		b.banWarnCaptchaRule(rw, req, states, match, banReason, headerReason, origin)
-		return true
+		return b.banWarnCaptchaRule(rw, req, states, match, banReason, headerReason, origin)
 	}
 }
 

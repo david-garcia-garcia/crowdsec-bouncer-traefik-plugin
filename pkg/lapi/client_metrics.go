@@ -112,6 +112,9 @@ func (c *Client) drainMetrics() {
 	}
 }
 
+// usageMetricDropped is the LAPI usage-metrics item that counts what the plugin answered itself.
+const usageMetricDropped = "dropped"
+
 // usageMetricKey is one LAPI usage-metrics item identity: name, unit, and optional labels.
 type usageMetricKey struct {
 	name        string
@@ -166,7 +169,7 @@ func (c *Client) IncDropped(origin, ipType, remediation string) {
 // IncDropped counts a remediating response. Empty origin/ipType/remediation labels are omitted on POST.
 func (r *MetricsReporter) IncDropped(origin, ipType, remediation string) {
 	r.addWindow(usageMetricKey{
-		name:        "dropped",
+		name:        usageMetricDropped,
 		unit:        "request",
 		origin:      origin,
 		ipType:      ipType,
@@ -185,7 +188,7 @@ func (c *Client) IncDroppedBytes(origin, ipType string, n int64) {
 // IncDroppedBytes counts estimated dropped request bytes. Remediation is never a label on this item.
 func (r *MetricsReporter) IncDroppedBytes(origin, ipType string, n int64) {
 	r.addWindow(usageMetricKey{
-		name:   "dropped",
+		name:   usageMetricDropped,
 		unit:   "byte",
 		origin: origin,
 		ipType: ipType,

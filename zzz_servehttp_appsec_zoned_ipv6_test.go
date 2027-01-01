@@ -138,7 +138,7 @@ func TestServeHTTP_AppsecZonedIPv6ClientIP(t *testing.T) {
 
 			if rw.Code != http.StatusOK || rw.Body.String() != "OK" {
 				t.Fatalf("status=%d body=%q X-Remediation=%q, want origin OK",
-					rw.Code, rw.Body.String(), rw.Header().Get("X-Remediation"))
+					rw.Code, rw.Body.String(), testVerdict(rw.Header().Get("X-Remediation")))
 			}
 			got := appsecRec.recorded()
 			if len(got) != 1 {

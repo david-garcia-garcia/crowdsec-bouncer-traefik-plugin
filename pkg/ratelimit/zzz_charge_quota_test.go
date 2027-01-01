@@ -94,16 +94,6 @@ func TestCharge_oneBucketSuppliesTheQuota(t *testing.T) {
 			counter: scriptedTestCounter{"soft": quotaTestStatus(false, 10, 0), "softer": quotaTestStatus(false, 20, 0), "hard": quotaTestStatus(true, 30, 0)}, wantLimit: 10,
 		},
 		{
-			name:    "log bucket never supplies",
-			buckets: []BucketRule{quotaTestBucket("dry-run", ActionLog), quotaTestBucket("per-ip", ActionRateLimit), quotaTestBucket("dry-run-over", ActionLog)},
-			counter: scriptedTestCounter{"dry-run": quotaTestStatus(true, 10, 0), "per-ip": quotaTestStatus(true, 20, 9), "dry-run-over": quotaTestStatus(false, 30, 0)}, wantLimit: 20, wantRemains: 9,
-		},
-		{
-			name:    "only log buckets",
-			buckets: []BucketRule{quotaTestBucket("dry-run", ActionLog)},
-			counter: scriptedTestCounter{"dry-run": quotaTestStatus(true, 10, 4)},
-		},
-		{
 			name:    "bucket skipped for a missing key value",
 			buckets: []BucketRule{headerKeyedBucket, quotaTestBucket("per-ip", ActionRateLimit)},
 			counter: scriptedTestCounter{"skipped": quotaTestStatus(true, 10, 1), "per-ip": quotaTestStatus(true, 20, 9)}, wantLimit: 20, wantRemains: 9,

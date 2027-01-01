@@ -217,7 +217,7 @@ func TestNew_EmptyCaptchaFilePathWarnsAndBans(t *testing.T) {
 
 		rw := httptest.NewRecorder()
 		h.ServeHTTP(rw, captchaForceReq())
-		if got := rw.Header().Get("X-Remediation"); got != "a=ban,r=captcha-downgrade" {
+		if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=ban,r=captcha-downgrade" {
 			t.Fatalf("remediation %q want a=ban,r=captcha-downgrade, body: %s", got, rw.Body.String())
 		}
 		if rw.Body.Len() != 0 {

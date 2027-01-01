@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"text/template"
 
@@ -72,7 +73,14 @@ func appsecAnswers(status int, body string) http.HandlerFunc {
 // testSiteverifyCaptchaClient is a captcha client whose provider accepts every token.
 func testSiteverifyCaptchaClient(t *testing.T) *captcha.Client {
 	t.Helper()
+	return countingSiteverifyCaptchaClient(t, new(atomic.Int32))
+}
+
+// countingSiteverifyCaptchaClient is testSiteverifyCaptchaClient that counts the calls to its provider.
+func countingSiteverifyCaptchaClient(t *testing.T, calls *atomic.Int32) *captcha.Client {
+	t.Helper()
 	siteverify := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(`{"success":true}`))
 	}))
@@ -109,7 +117,7 @@ func TestAppsecCaptchaVerdict_servesRouterCaptcha(t *testing.T) {
 	if rw.Code != http.StatusOK || !strings.Contains(rw.Body.String(), "CAPTCHA_CHALLENGE_PAGE") {
 		t.Fatalf("want the router captcha page, got %d %q", rw.Code, rw.Body.String())
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "a=captcha,r=appsec" {
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=captcha,r=appsec" {
 		t.Fatalf("X-Remediation=%q want a=captcha,r=appsec", got)
 	}
 	if got := lapiClient.TestDroppedCount("appsec", "ipv4", "captcha"); got != 1 {
@@ -130,7 +138,7 @@ func TestAppsecCaptchaVerdict_solvedGateReachesOrigin(t *testing.T) {
 	if !next.called {
 		t.Fatalf("a solved visitor must reach the backend, got %d %q", rw.Code, rw.Body.String())
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "" {
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "" {
 		t.Fatalf("pass must not set X-Remediation, got %q", got)
 	}
 	if got := lapiClient.TestDroppedCount("appsec", "ipv4", "captcha"); got != 0 {
@@ -151,7 +159,7 @@ func TestAppsecCaptchaVerdict_routerWithoutCaptchaBans(t *testing.T) {
 	if rw.Code != http.StatusForbidden || rw.Body.String() != "banned reason=APPSEC" {
 		t.Fatalf("want ban page with reason APPSEC, got %d %q", rw.Code, rw.Body.String())
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "a=ban,r=captcha-downgrade" {
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=ban,r=captcha-downgrade" {
 		t.Fatalf("X-Remediation=%q want a=ban,r=captcha-downgrade", got)
 	}
 }
@@ -170,7 +178,7 @@ func TestAppsecCaptchaVerdict_captchaRuleServesItsOwnGate(t *testing.T) {
 	if !strings.Contains(rw.Body.String(), "CAPTCHA_CHALLENGE_PAGE") {
 		t.Fatalf("want captcha page, got %q", rw.Body.String())
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "a=captcha,r=rules" {
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=captcha,r=rules" {
 		t.Fatalf("X-Remediation=%q want a=captcha,r=rules", got)
 	}
 	if got := lapiClient.TestDroppedCount("appsec", "ipv4", "captcha"); got != 0 {
@@ -188,7 +196,7 @@ func TestAppsecCaptchaVerdict_headServesCaptchaPage(t *testing.T) {
 	if next.called {
 		t.Fatal("HEAD under an AppSec captcha must not reach the backend")
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "a=captcha,r=appsec" {
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=captcha,r=appsec" {
 		t.Fatalf("X-Remediation=%q want a=captcha,r=appsec", got)
 	}
 }
@@ -208,7 +216,7 @@ func TestAppsecCaptchaVerdict_markerPostAllowedByAppsecIsValidated(t *testing.T)
 	if rw.Code != http.StatusFound || !hasGateCookie(rw) {
 		t.Fatalf("want 302 with a gate cookie, got %d cookies=%v", rw.Code, rw.Result().Cookies())
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "a=captcha,r=solved" {
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=captcha,r=solved" {
 		t.Fatalf("X-Remediation=%q want a=captcha,r=solved", got)
 	}
 }
@@ -227,7 +235,7 @@ func TestAppsecCaptchaVerdict_markerPostWithoutTokenServesChallenge(t *testing.T
 	if !strings.Contains(rw.Body.String(), "CAPTCHA_CHALLENGE_PAGE") {
 		t.Fatalf("want the captcha page again, got %d %q", rw.Code, rw.Body.String())
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "a=captcha,r=appsec" {
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=captcha,r=appsec" {
 		t.Fatalf("X-Remediation=%q want a=captcha,r=appsec", got)
 	}
 }
@@ -296,7 +304,7 @@ func TestAppsecUnknownAction_withoutBodyBans(t *testing.T) {
 	if rw.Code != http.StatusForbidden || rw.Body.String() != "banned reason=APPSEC" {
 		t.Fatalf("want ban page, got %d %q", rw.Code, rw.Body.String())
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "a=ban,r=appsec-action-empty" {
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=ban,r=appsec-action-empty" {
 		t.Fatalf("X-Remediation=%q want a=ban,r=appsec-action-empty", got)
 	}
 	if got := lapiClient.TestDroppedCount("appsec", "ipv4", "ban"); got != 1 {
@@ -317,7 +325,7 @@ func TestAppsecUnknownAction_withBodyIsRelayed(t *testing.T) {
 	if rw.Code != http.StatusForbidden || rw.Body.String() != "<html>slow down</html>" {
 		t.Fatalf("want the relayed body, got %d %q", rw.Code, rw.Body.String())
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "a=tarpit,r=appsec" {
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=tarpit,r=appsec" {
 		t.Fatalf("X-Remediation=%q want a=tarpit,r=appsec", got)
 	}
 	if got := rw.Header().Values("Cache-Control"); len(got) != 1 || got[0] != "no-cache, no-store" {
@@ -374,7 +382,7 @@ func TestAppsecCaptchaVerdict_markerPostWithUnusableCaptchaReachesOrigin(t *test
 			if next.body != fields.Encode() {
 				t.Fatalf("backend body=%q want %q", next.body, fields.Encode())
 			}
-			if got := rw.Header().Get("X-Remediation"); got != "" {
+			if got := testVerdict(rw.Header().Get("X-Remediation")); got != "" {
 				t.Fatalf("no remediation expected, got X-Remediation=%q", got)
 			}
 		})
@@ -397,7 +405,7 @@ func TestLapiCaptchaDowngrade_keepsLapiBanReason(t *testing.T) {
 	if rw.Body.String() != "banned reason=LAPI" {
 		t.Fatalf("want ban page with reason LAPI, got %q", rw.Body.String())
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "a=ban,r=captcha-downgrade" {
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=ban,r=captcha-downgrade" {
 		t.Fatalf("X-Remediation=%q want a=ban,r=captcha-downgrade", got)
 	}
 }

@@ -49,7 +49,7 @@ func Test_captchaRedirects_stayOnSameOrigin(t *testing.T) {
 			leftover := solverPOST()
 			leftover.URL = target
 			leftoverRW := httptest.NewRecorder()
-			client.WriteSolvedRedirect(leftoverRW, testCaptchaRequest(leftover, "192.0.2.10"), "", "")
+			client.WriteFormRedirect(leftoverRW, testCaptchaRequest(leftover, "192.0.2.10"), "", "")
 			if got := leftoverRW.Header().Get("Location"); leftoverRW.Code != http.StatusFound || got != tt.want {
 				t.Errorf("leftover form: got %d %q, want 302 %q", leftoverRW.Code, got, tt.want)
 			}

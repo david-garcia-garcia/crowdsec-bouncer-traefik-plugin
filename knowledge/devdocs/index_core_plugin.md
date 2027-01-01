@@ -140,6 +140,11 @@ priority: normal
 local: core_plugin_middleware_captcha-eucaptcha-verify.md
 description: How eucaptcha posts a solver token to EU CAPTCHA /v1/verify and classifies success and train.
 
+## Observe mode
+priority: normal
+local: core_plugin_middleware_observe-only.md
+description: How a router runs its checks and action rules, reports the verdict with m=observe, and does not answer.
+
 ## Action rules
 priority: normal
 local: core_plugin_middleware_action-rules.md

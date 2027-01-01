@@ -45,7 +45,7 @@ func TestServeHTTP_uploadCutByServerReadTimeoutIsAnError(t *testing.T) {
 					if resp.StatusCode != tc.wantStatus {
 						t.Fatalf("status=%d want %d", resp.StatusCode, tc.wantStatus)
 					}
-					if got := resp.Header.Get("X-Remediation"); got != tc.wantVerdict {
+					if got := testVerdict(resp.Header.Get("X-Remediation")); got != tc.wantVerdict {
 						t.Fatalf("X-Remediation=%q want %q", got, tc.wantVerdict)
 					}
 				})

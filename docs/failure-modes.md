@@ -13,6 +13,7 @@ Every [leg](how-it-works.md#legs) depends on something outside Traefik: LAPI (or
 - [The rate-limit Redis](#the-rate-limit-redis)
 - [The captcha provider](#the-captcha-provider)
 - [The connection is not there](#the-connection-is-not-there)
+- [A router that observes](#a-router-that-observes)
 - [How you notice an outage](#how-you-notice-an-outage)
 
 ## At a glance
@@ -220,17 +221,21 @@ When the provider does not answer, answers with an error page, or answers someth
 
 A router that names an instance no loaded middleware shares runs that leg without a connection. That happens with a typo in the name, before the middleware that connects is loaded (at startup, on a reload, or from another provider), and after it is removed from the configuration (once [`reclaimGraceSeconds`](configuration.md#reclaimgraceseconds) runs out).
 
-| Leg | What the request gets | Verdict header (`r=`) | [Leg state](how-to/verdict-in-access-logs.md#report-the-state-of-every-check) | Log |
+| Leg | What the request gets | Verdict header (`r=`) | [Leg state](how-to/verdict-in-access-logs.md#the-state-of-every-check) | Log |
 | --- | --------------------- | --------------------- | --------- | --- |
-| LAPI | `bouncerLapiFailureAction` (default ban) | `lapi-failure`, or none when the action is `passthrough` | `l=fail,l-r=no-instance` | None per request |
-| AppSec | `bouncerAppsecFailureAction` (default pass) | `appsec-failure`, or none when the action is `passthrough` | `as=fail,as-r=no-instance` | None per request |
-| ModSec | `bouncerModsecFailureAction` (default pass) | `modsec-failure`, or none when the action is `passthrough` | `ms=fail,ms-r=no-instance` | None per request |
+| LAPI | `bouncerLapiFailureAction` (default ban) | `lapi-failure`; `a=pass` without `r=` when the action is `passthrough` | `l=fail,l-r=no-instance` | None per request |
+| AppSec | `bouncerAppsecFailureAction` (default pass) | `appsec-failure`; `a=pass` without `r=` when the action is `passthrough` | `as=fail,as-r=no-instance` | None per request |
+| ModSec | `bouncerModsecFailureAction` (default pass) | `modsec-failure`; `a=pass` without `r=` when the action is `passthrough` | `ms=fail,ms-r=no-instance` | None per request |
 | Captcha | Any captcha this router should serve becomes a ban | `captcha-downgrade` | None of its own: the check that asked for the captcha keeps its state | None per request; ERROR `crowdsec bouncer rate limit captcha unavailable` at most every 5 seconds when the rate limit asks for the captcha |
-| Rate limit | Passes: nothing is counted, no failure action | None | `rl=fail,rl-r=no-instance` | WARN `crowdsec bouncer rate limit owner unavailable` once, INFO `crowdsec bouncer rate limit owner available` when it is back |
+| Rate limit | Passes: nothing is counted, no failure action | None: `a=pass` | `rl=fail,rl-r=no-instance` | WARN `crowdsec bouncer rate limit owner unavailable` once, INFO `crowdsec bouncer rate limit owner available` when it is back |
 
 The rate limit differs because its failure action is part of the policy, and without the middleware that holds the policy there is none to apply.
 
-A misspelled `lapiInstanceName` bans every request of that router with the default failure action, and only the verdict header says why. A misspelled `appsecInstanceName` or `modsecInstanceName` lets every request through unchecked by that WAF, with no verdict header unless [`bouncerRemediationHeadersLegStates`](configuration.md#bouncerremediationheaderslegstates) is on: the header then says `as=fail,as-r=no-instance` or `ms=fail,ms-r=no-instance`. When you add a router, set `bouncerRemediationHeadersCustomName` and check its first responses. [Share connections between routers](middleware-architecture.md) shows how to keep the window after startup short.
+A misspelled `lapiInstanceName` bans every request of that router with the default failure action, and only the verdict header says why. A misspelled `appsecInstanceName` or `modsecInstanceName` lets every request through unchecked by that WAF: the verdict header says `a=pass` with `as=fail,as-r=no-instance` or `ms=fail,ms-r=no-instance`. When you add a router, set `bouncerRemediationHeadersCustomName` and check its first responses. [Share connections between routers](middleware-architecture.md) shows how to keep the window after startup short.
+
+## A router that observes
+
+With [`bouncerObserveOnly`](configuration.md#bouncerobserveonly), or the setting of one check, a failure or backoff action `ban` or `captcha` does not stop the request either. The verdict header says what the action would have done, with `m=observe` at the end: `a=ban,r=lapi-failure,l=fail,l-r=down,rl=ok,as=ok,ms=ok,m=observe`. See [Observe before enforcing](how-to/observe-before-enforcing.md).
 
 ## How you notice an outage
 
@@ -245,7 +250,7 @@ A misspelled `lapiInstanceName` bans every request of that router with the defau
 | Captcha Redis (`captchaGateMode: ip`) | ERROR `crowdsec captcha redis unavailable` at most every 5 seconds, with the reason in `error`; WARN `crowdsec captcha redis backoff started` and INFO `crowdsec captcha redis backoff ended` per trip | `captcha-failure`, `captcha-backoff` with the action `ban` | None of its own: the origin of the check that asked for the captcha |
 | Captcha provider | WARN `captcha:ServeHTTP:validate` at most every 5 seconds while submits fail (unreachable, 5xx, non-JSON, undecodable JSON), with the reason in `error`; WARN `captcha:ServeHTTP:rejected:<code>` at most every 5 seconds per code when the keys or the domain are wrong (`SECRET_INVALID`, `KEY_MISMATCH`, …) | None | None |
 
-- The verdict header is only sent when [`bouncerRemediationHeadersCustomName`](configuration.md#bouncerremediationheaderscustomname) is set, and only when the failure or backoff action is `ban` or `captcha`. A `passthrough` carries no header, unless [`bouncerRemediationHeadersLegStates`](configuration.md#bouncerremediationheaderslegstates) is on: every response then has the header, with `failure` and its cause, or `backoff`, for the check that gave no verdict (`as=fail,as-r=down`). See [See the verdict in access logs](how-to/verdict-in-access-logs.md).
+- The verdict header is only sent when [`bouncerRemediationHeadersCustomName`](configuration.md#bouncerremediationheaderscustomname) is set. The reasons in the table need a failure or backoff action `ban` or `captcha`. With `passthrough` the value starts with `a=pass`, and the state of the check that gave no verdict is `fail` with its cause (`as=fail,as-r=down`), or `backoff`. See [See the verdict in access logs](how-to/verdict-in-access-logs.md).
 - A backoff answer counts under its leg's failure origin (`plugin:lapi_failure`, `plugin:appsec_failure`, `plugin:modsec_failure`, `plugin:ratelimit_failure`); only the verdict header tells `-backoff` from `-failure`.
 - In every LAPI mode, a metrics report that LAPI does not accept logs ERROR `handleMetricsTicker:reportMetrics`, once per `lapiMetricsUpdateIntervalSeconds` (default 10 minutes). The counts are kept and sent with the next report.
 - Metrics are reported to CrowdSec only by a router that has a LAPI connection. A failure counts as a dropped request only when its action is `ban` or `captcha`; with `passthrough` the request counts only as processed. See [CrowdSec metrics](how-to/metrics.md).

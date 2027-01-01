@@ -128,6 +128,7 @@ http:
           appsecUnhealthyBackOffPeriodSecs: 10
           bouncerAppsecBackOffAction: passthrough
           bouncerAppsecFailureAction: passthrough
+          bouncerAppsecObserveOnly: false
           bouncerBanFilePath: /ban.html
           # captchaCustom*: only read with captchaProvider: custom
           captchaCustomChallengeUrl: ""
@@ -183,14 +184,18 @@ http:
             - 10.0.20.0/24
           bouncerLapiBackOffAction: ban
           bouncerLapiFailureAction: ban
+          bouncerLapiObserveOnly: false
           bouncerLapiRedisFailureAction: ban
           bouncerModsecBackOffAction: passthrough
           bouncerModsecFailureAction: passthrough
+          bouncerModsecObserveOnly: false
+          bouncerObserveOnly: false
           bouncerOriginBasedDecisionRemap:
             CAPI:
               ban: captcha
             lists:firehol_level1:
               ban: captcha
+          bouncerRateLimitObserveOnly: false
           bouncerRemediationHeadersCustomName: cs-remediation
           bouncerRemediationStatusCode: 403
           bouncerTraceHeadersCustomName: X-Request-ID
@@ -435,6 +440,12 @@ What to do while the AppSec backoff gate skips AppSec (`appsecUnhealthyBackOffPe
 
 What to do when AppSec cannot give an answer (unreachable, HTTP 500, an unexpected status, a response that cannot be read, or no connection published yet): `passthrough`, `ban`, or `captcha`. It also applies when AppSec rejects the API key (HTTP 401): with the default `passthrough`, a wrong key lets every request through uninspected, and the only sign is the WARN `Remediation component is not authenticated.` It does not cover the client's own body: a body that does not arrive within [`appsecBodyReadTimeout`](#appsecbodyreadtimeout) gets HTTP 400, and one that is cut or cannot be read gets HTTP 499 or 400, whatever this action says (see [The request body](how-it-works.md#the-request-body)). While the backoff gate skips AppSec, [`bouncerAppsecBackOffAction`](#bouncerappsecbackoffaction) applies instead. See [Choose what happens when CrowdSec is down](how-to/crowdsec-down.md).
 
+#### `bouncerAppsecObserveOnly`
+
+`bool` · default `false`
+
+Observe AppSec: every request is queried, and a ban, a captcha or a bot challenge is reported in the verdict header and not served. `bouncerAppsecFailureAction` and `bouncerAppsecBackOffAction` are reported the same way. CrowdSec still raises the alerts of AppSec and can ban the visitor for them, see the warning in [`bouncerObserveOnly`](#bouncerobserveonly). Per router: another router that uses the same `appsecInstanceName` keeps its own mode. See [`bouncerObserveOnly`](#bouncerobserveonly).
+
 #### `bouncerBanFilePath`
 
 `string` · default `""`
@@ -489,6 +500,12 @@ What to do when LAPI cannot give an answer: `ban`, `passthrough`, or `captcha`. 
 
 What to do while the ModSec backoff gate skips the sidecar (`modsecUnhealthyBackOffPeriodSecs`): `passthrough`, `ban`, or `captcha`, as for AppSec. The sidecar is not called. Per router. Verdict header `a=ban,r=modsec-backoff` or `a=captcha,r=modsec-backoff`. See [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff).
 
+#### `bouncerLapiObserveOnly`
+
+`bool` · default `false`
+
+Observe LAPI: decisions are looked up, and their bans and captchas are reported in the verdict header and not served. `bouncerLapiFailureAction`, `bouncerLapiBackOffAction` and `bouncerLapiRedisFailureAction` are reported the same way. Per router: another router that uses the same `lapiInstanceName` keeps its own mode. See [`bouncerObserveOnly`](#bouncerobserveonly).
+
 #### `bouncerLapiRedisFailureAction`
 
 `string` · default `ban`
@@ -501,25 +518,44 @@ What to do when the LAPI Redis cache cannot be read: `ban`, `passthrough`, or `c
 
 What to do when the ModSecurity sidecar gives no verdict (5xx, timeout, unreachable, or no connection published yet): `passthrough`, `ban`, or `captcha`, as for AppSec. A body without `Content-Length` is read and inspected like any other, under [`modsecBodyReadTimeout`](#modsecbodyreadtimeout), so leaving out `Content-Length` never skips CRS; a body that does not arrive in time gets HTTP 400, not this action. While the backoff gate skips the sidecar, [`bouncerModsecBackOffAction`](#bouncermodsecbackoffaction) applies instead. A 3xx or 4xx from the sidecar is a block, not a failure. See [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff).
 
+#### `bouncerModsecObserveOnly`
+
+`bool` · default `false`
+
+Observe ModSec: the sidecar inspects every request, and its blocks are reported in the verdict header and not served. `bouncerModsecFailureAction` and `bouncerModsecBackOffAction` are reported the same way. A body over [`modsecBodyLimit`](#modsecbodylimit) goes on to your application without inspection, with `a=error,r=body-too-large` and `m=observe`. When CrowdSec reads the log of the sidecar, it can still ban the visitor for what CRS finds, see the warning in [`bouncerObserveOnly`](#bouncerobserveonly). Per router: another router that uses the same `modsecInstanceName` keeps its own mode. See [`bouncerObserveOnly`](#bouncerobserveonly).
+
+#### `bouncerObserveOnly`
+
+`bool` · default `false`
+
+Evaluate every request and stop none. LAPI, the rate limit, AppSec and ModSec run as usual, and so do the `ban` and `captcha` rules of [`bouncerActionRules`](#bounceractionrules), but no ban, captcha, challenge or rate-limit answer is served, failure and backoff actions included: the request goes on to your application. The [verdict header](#bouncerremediationheaderscustomname) says what would have been done and ends with `m=observe`; without a header name, observed verdicts are reported nowhere. Observed verdicts are not counted as dropped in the CrowdSec metrics. At startup, WARN `crowdsec bouncer observe only` lists in `observed` what the router observes.
+
+To observe one check and enforce the others, use [`bouncerLapiObserveOnly`](#bouncerlapiobserveonly), [`bouncerRateLimitObserveOnly`](#bouncerratelimitobserveonly), [`bouncerAppsecObserveOnly`](#bouncerappsecobserveonly) or [`bouncerModsecObserveOnly`](#bouncermodsecobserveonly). With `bouncerObserveOnly: true` their value does not matter. See [Observe before enforcing](how-to/observe-before-enforcing.md).
+
+> [!WARNING]
+> **Observing AppSec or ModSec does not stop CrowdSec from banning the visitor.** AppSec raises its alerts as usual, and so does ModSec when CrowdSec [reads its log](modsecurity.md). A CrowdSec scenario can turn them into a ban. LAPI then hands out that ban, and every router or bouncer that enforces LAPI decisions blocks the visitor, this router included when its LAPI check enforces.
+
+These answers stay in every mode, because the request cannot go to your application or the client is gone: HTTP 400 for a body that [missed its read deadline](how-to/streaming-request-bodies.md) or could not be read, HTTP 499 for a client that disconnected, HTTP 302 to the same page for a captcha form that was open before the router observed (`a=captcha,r=unchecked`), and HTTP 404 under `/crowdsec-internal/challenge/` when AppSec does not answer the request itself.
+
 #### `bouncerOriginBasedDecisionRemap`
 
 `map[string]map[string]string` · default `{}`
 
 Turn bans or captchas from specific origins into a captcha or a pass on this router. The outer key is the decision's origin (`CAPI`, `lists` for every blocklist, or `lists:<name>` for one), matched with its exact case. Inside it, `ban` maps to `captcha` or `pass`, and `captcha` maps to `pass`; any other pair, or an origin with no pairs, stops the middleware at startup. See [Show a community ban as a captcha](how-to/community-ban-as-captcha.md). To leave decisions out of the connection altogether, for every router that uses it, see [`lapiOrigins`](#lapiorigins).
 
+#### `bouncerRateLimitObserveOnly`
+
+`bool` · default `false`
+
+Observe the rate limit: requests are counted as usual, and the answer of a bucket over its limit is reported in the verdict header and not served, without `Retry-After` or the `X-RateLimit-*` headers of `rateLimitQuotaHeaders`. `rateLimitFailureAction` and `rateLimitBackOffAction` are reported the same way. Read on the router, not on the middleware that only holds the policy. Per router: another router that uses the same `rateLimitInstanceName` keeps its own mode. See [`bouncerObserveOnly`](#bouncerobserveonly).
+
 #### `bouncerRemediationHeadersCustomName`
 
 `string` · default `""`
 
-Response header that tells why a request was blocked or challenged and, with [`bouncerRemediationHeadersLegStates`](#bouncerremediationheaderslegstates), the state of every check on every response. Empty disables it. Use a name that neither your application nor the ModSecurity sidecar sends. See [See the verdict in access logs](how-to/verdict-in-access-logs.md).
+Response header that every response of the router carries, with the verdict, its reason, and the state of each check (`l` for LAPI, `rl` for the rate limit, `as` for AppSec, `ms` for ModSec): `a=ban,r=lapi,o=CAPI,l=block`, or `a=pass,l=ok,rl=ok,as=fail,as-r=down,ms=ok` for a request that AppSec let through because it was down. The names of the [`bouncerActionRules`](#bounceractionrules) that matched come in `rules`. Empty disables it. Use a name that neither your application nor the ModSecurity sidecar sends. See [See the verdict in access logs](how-to/verdict-in-access-logs.md).
 
-#### `bouncerRemediationHeadersLegStates`
-
-`bool` · default `false`
-
-Add the state of each check of the router (`l` for LAPI, `rl` for the rate limit, `as` for AppSec, `ms` for ModSec) to the verdict header, and send the header on every response, requests that pass included: `a=pass,l=ok,rl=ok,as=fail,as-r=down,ms=ok`. A check the router does not use is `off`. The header shows a request that a check let through because its backend was down, and why the check failed (`as-r`). The names of the [`bouncerActionRules`](#bounceractionrules) that matched come in `rules`: `a=pass,rules=no-appsec,l=ok,rl=ok,as=bypass,ms=ok`. It needs [`bouncerRemediationHeadersCustomName`](#bouncerremediationheaderscustomname); without that name it does nothing.
-
-The header reaches the visitor, so it shows which protections exist and which are down. It can also be [kept in the access log only](how-to/verdict-in-access-logs.md#keep-the-header-in-the-log-and-hide-it-from-visitors). See [Report the state of every check](how-to/verdict-in-access-logs.md#report-the-state-of-every-check) and the [reference of keys and values](how-to/verdict-in-access-logs.md#reference-keys-and-values).
+The header reaches the visitor, so it shows which protections exist and which are down. It can also be [kept in the access log only](how-to/verdict-in-access-logs.md#keep-the-header-in-the-log-and-hide-it-from-visitors).
 
 #### `bouncerRemediationStatusCode`
 
@@ -907,7 +943,7 @@ The rate-limit policy and its Redis connection. Every setting below is read only
 
 `[]object` · default `[]`
 
-The rate-limit buckets, checked in list order. Required when `rateLimitEnabled` is `true`. Each bucket has a unique `name` (no `:`), optional conditions (`method`, `path`, `host`, `headers`, `cookies`, as in `bouncerActionRules`; none means every request), `key` (list of `from`: `ip`, `header`, `cookie`, `query`, `host`, `path`, `method`, with `name` for `header`/`cookie`/`query`, optional `pattern` with a capture group, and `ipv4Prefix` / `ipv6Prefix` for `ip`; without a `key`, all clients share one counter), `requests` (at least 1), `window` (a duration in whole seconds, at least `1s`), `burst` (only with `rateLimitAlgorithm: tokenBucket`, at least 1, default `requests`), `action` (`ratelimit` by default, `captcha`, or `log`; `deny` fails at startup), and `final` (default `false`). `algorithm` on a bucket fails at startup: use `rateLimitAlgorithm`. Read only on the middleware with `rateLimitEnabled`. On a router that runs AppSec, client headers named `X-Crowdsec-Appsec-*` are removed before buckets read headers (see [AppSec](#appsec)), so there a bucket keyed on such a header is skipped and a `headers` condition on it sees the header as absent. See [Limit how often a client calls a route](rate-limit.md).
+The rate-limit buckets, checked in list order. Required when `rateLimitEnabled` is `true`. Each bucket has a unique `name` (no `:`), optional conditions (`method`, `path`, `host`, `headers`, `cookies`, as in `bouncerActionRules`; none means every request), `key` (list of `from`: `ip`, `header`, `cookie`, `query`, `host`, `path`, `method`, with `name` for `header`/`cookie`/`query`, optional `pattern` with a capture group, and `ipv4Prefix` / `ipv6Prefix` for `ip`; without a `key`, all clients share one counter), `requests` (at least 1), `window` (a duration in whole seconds, at least `1s`), `burst` (only with `rateLimitAlgorithm: tokenBucket`, at least 1, default `requests`), `action` (`ratelimit` by default, or `captcha`; any other value fails at startup), and `final` (default `false`). `algorithm` on a bucket fails at startup: use `rateLimitAlgorithm`. Read only on the middleware with `rateLimitEnabled`. On a router that runs AppSec, client headers named `X-Crowdsec-Appsec-*` are removed before buckets read headers (see [AppSec](#appsec)), so there a bucket keyed on such a header is skipped and a `headers` condition on it sees the header as absent. See [Limit how often a client calls a route](rate-limit.md).
 
 #### `rateLimitAlgorithm`
 
@@ -949,7 +985,7 @@ Send `Retry-After` on a `ratelimit` answer. Read only on the middleware with `ra
 
 `bool` · default `false`
 
-Send `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Period`, and `X-RateLimit-Reset` on every response to a request that a `ratelimit` or `captcha` bucket counted, allowed or not. It does not change `Retry-After`. Read only on the middleware with `rateLimitEnabled`. See [Quota headers](rate-limit.md#quota-headers).
+Send `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Period`, and `X-RateLimit-Reset` on every response to a request that a `ratelimit` or `captcha` bucket counted, allowed or not. A router that observes the rate limit sends none. It does not change `Retry-After`. Read only on the middleware with `rateLimitEnabled`. See [Quota headers](rate-limit.md#quota-headers).
 
 #### `rateLimitSyncRate`
 

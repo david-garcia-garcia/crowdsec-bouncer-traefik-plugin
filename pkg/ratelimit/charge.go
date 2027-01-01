@@ -8,13 +8,6 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 )
 
-// ExceededBucket is a log bucket that was over its limit for one request.
-type ExceededBucket struct {
-	Name     string
-	Requests int64
-	Window   time.Duration
-}
-
 // AnsweringBucket is a bucket over its limit that answers the request, and the counter's RetryAfter for
 // that hit rounded up to whole seconds (at least 1s): when one more request from the same key is admitted
 // if the client sends nothing else meanwhile. An empty Name means no such bucket.
@@ -36,22 +29,19 @@ type Quota struct {
 // Err is the first counter error, the walk stopped there and the failure action applies even when a
 // captcha bucket was kept; RateLimit is the ratelimit bucket that stopped the walk; Captcha is the first
 // captcha bucket over its limit, which answers only when no ratelimit bucket did.
-// Exceeded lists the log buckets over their limit, in list order, whatever else the verdict holds.
-// Quota is that of the bucket that answers, or of the counted ratelimit or captcha bucket with the fewest
-// requests left (the first in list order on a tie) when none does. It is empty beside Err, when only
-// log buckets counted the request, and when Charge was not asked for it.
+// Quota is that of the bucket that answers, or of the counted bucket with the fewest requests left (the
+// first in list order on a tie) when none does. It is empty beside Err and when Charge was not asked for it.
 type Verdict struct {
 	Captcha   AnsweringBucket
 	Err       error
-	Exceeded  []ExceededBucket
 	Quota     Quota
 	RateLimit AnsweringBucket
 }
 
 // Charge walks the buckets that match req in list order and counts one hit on each bucket whose
 // key has a value. A ratelimit bucket over its limit stops the walk; the first captcha bucket over its
-// limit is kept and the walk goes on; a log bucket over its limit is recorded and the walk goes on; a
-// matching final bucket stops the walk after it; the first counter error stops the walk and is returned.
+// limit is kept and the walk goes on; a matching final bucket stops the walk after it; the first counter
+// error stops the walk and is returned.
 // skipCaptchaBuckets (the caller's client solved its captcha) skips every captcha bucket: it is not
 // charged, cannot answer, and its final does not apply, as for a bucket whose key has no value.
 // withQuota fills Verdict.Quota; without it the walk does no quota work.
@@ -84,7 +74,7 @@ func (set *BucketSet) Charge(ctx context.Context, counter Counter, middlewareNam
 		if withQuota && verdict.takesQuotaFrom(bucket.action, status) {
 			verdict.Quota = quotaOf(status)
 		}
-		// Over the limit: ratelimit answers at once, the first captcha is kept, log is recorded.
+		// Over the limit: ratelimit answers at once, the first captcha is kept.
 		if !status.Allowed {
 			switch bucket.action {
 			case ActionRateLimit:
@@ -94,8 +84,6 @@ func (set *BucketSet) Charge(ctx context.Context, counter Counter, middlewareNam
 				if verdict.Captcha.Name == "" {
 					verdict.Captcha = AnsweringBucket{Name: bucket.name, RetryAfter: wholeSecondsAtLeastOne(status.RetryAfter)}
 				}
-			case ActionLog:
-				verdict.Exceeded = append(verdict.Exceeded, ExceededBucket{Name: bucket.name, Requests: bucket.requests, Window: bucket.window})
 			}
 		}
 		if bucket.final {
@@ -107,12 +95,8 @@ func (set *BucketSet) Charge(ctx context.Context, counter Counter, middlewareNam
 
 // takesQuotaFrom reports whether the bucket with action that just returned status supplies the quota instead of
 // the bucket that supplied it so far: over the limit, a ratelimit bucket and the first captcha bucket, which
-// answer; within the limit, a bucket with fewer requests left. A log bucket never does. Call it before
-// status is folded into the verdict.
+// answer; within the limit, a bucket with fewer requests left. Call it before status is folded into the verdict.
 func (verdict *Verdict) takesQuotaFrom(action string, status Status) bool {
-	if action == ActionLog {
-		return false
-	}
 	if !status.Allowed {
 		return action == ActionRateLimit || verdict.Captcha.Name == ""
 	}

@@ -7,6 +7,7 @@ Common tasks and the settings behind them. The [Configuration reference](../conf
 | I want to… | Guide |
 | ---------- | ----- |
 | Check that bans and captchas work, from a browser or with a real decision | [Test a ban or a captcha](test-ban-or-captcha.md) |
+| Try the plugin on production traffic without blocking anybody | [Observe before enforcing](observe-before-enforcing.md) |
 | Know why a request was blocked | [See the verdict in access logs](verdict-in-access-logs.md) |
 | Know how much was blocked, and by which list, WAF or rule | [See what was blocked in CrowdSec metrics](metrics.md) |
 | Let visitors quote a request id to support | [Put a request id on the ban page](request-id-on-ban-page.md) |

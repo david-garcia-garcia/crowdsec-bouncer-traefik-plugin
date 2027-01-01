@@ -14,7 +14,7 @@ import (
 // answerAppsecVerdict writes the response for the verdict Query returned.
 // True means the response was written. False means allow, a captcha or challenge verdict
 // that a matched captcha action rule answers instead, or a captcha verdict on a request
-// a bypassCaptcha rule matched, and the caller may continue.
+// a bypassCaptcha rule matched, or a leg that observes, and the caller may continue.
 func (b *Bouncer) answerAppsecVerdict(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, decision *appsec.Response) bool {
 	if decision == nil || decision.Action == "" || decision.Action == appsec.ActionAllow {
 		if decision != nil && decision.FailureCause != "" {
@@ -27,9 +27,8 @@ func (b *Bouncer) answerAppsecVerdict(rw http.ResponseWriter, req clientrequest.
 	states.set(&b.appsecLeg, legStateBlock)
 	switch decision.Action {
 	case appsec.ActionBan:
-		b.warnCaptchaSuperseded(req, match)
-		b.handleBanStatusServeHTTP(rw, req, states, configuration.ReasonAPPSEC, headerReasonAppsec, originAppsec, b.appsecBanStatusCode(decision))
-		return true
+		b.warnCaptchaSuperseded(req, states, match)
+		return b.handleBanStatusServeHTTP(rw, req, states, configuration.ReasonAPPSEC, headerReasonAppsec, originAppsec, b.appsecBanStatusCode(decision))
 	case appsec.ActionCaptcha:
 		// CrowdSec sends captcha without a page: the bouncer renders its own captcha.
 		if match.CaptchaName != "" {
@@ -38,8 +37,7 @@ func (b *Bouncer) answerAppsecVerdict(rw http.ResponseWriter, req clientrequest.
 		return b.serveAppsecCaptchaGate(rw, req, states, match)
 	case appsec.ActionChallenge:
 		if decision.UserBodyContent == "" {
-			b.banAppsecVerdict(rw, req, states, match, headerReasonAppsecChallengeEmpty)
-			return true
+			return b.banAppsecVerdict(rw, req, states, match, headerReasonAppsecChallengeEmpty)
 		}
 		if match.CaptchaName != "" {
 			return false
@@ -47,19 +45,18 @@ func (b *Bouncer) answerAppsecVerdict(rw http.ResponseWriter, req clientrequest.
 	default:
 		// An action this bouncer cannot render, with no page to relay, must not become an empty page.
 		if decision.UserBodyContent == "" {
-			b.banAppsecVerdict(rw, req, states, match, headerReasonAppsecActionEmpty)
-			return true
+			return b.banAppsecVerdict(rw, req, states, match, headerReasonAppsecActionEmpty)
 		}
 	}
 	// A challenge, or an unknown action, that carries a page: relay it.
-	b.handleAppsecResponseServeHTTP(rw, req, states, decision)
-	return true
+	return b.handleAppsecResponseServeHTTP(rw, req, states, decision)
 }
 
 // banAppsecVerdict writes a ban an AppSec verdict decided, with bouncerRemediationStatusCode.
 // When a captcha action rule also matched, it warns that the rule lost.
-func (b *Bouncer) banAppsecVerdict(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, headerReason string) {
-	b.banWarnCaptchaRule(rw, req, states, match, configuration.ReasonAPPSEC, headerReason, originAppsec)
+// False means that the leg observes.
+func (b *Bouncer) banAppsecVerdict(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, headerReason string) bool {
+	return b.banWarnCaptchaRule(rw, req, states, match, configuration.ReasonAPPSEC, headerReason, originAppsec)
 }
 
 // appsecBanStatusCode is the client status for an AppSec ban.
@@ -74,23 +71,23 @@ func (b *Bouncer) appsecBanStatusCode(decision *appsec.Response) int {
 }
 
 // handleAppsecResponseServeHTTP writes a structured AppSec envelope (challenge HTML, cookies, headers) to the client,
-// or 499 when the client left.
-func (b *Bouncer) handleAppsecResponseServeHTTP(rw http.ResponseWriter, req clientrequest.Request, states *legStates, decision *appsec.Response) {
+// or 499 when the client left. False means that the leg observes, and nothing is written. A challenge answer
+// under the challenge prefix is relayed in every mode: it is CrowdSec's own script or submit result.
+func (b *Bouncer) handleAppsecResponseServeHTTP(rw http.ResponseWriter, req clientrequest.Request, states *legStates, decision *appsec.Response) bool {
+	isChallengeCallback := isCrowdsecChallengeCallbackPath(req.URL.Path)
+	headerKind, headerReason := appsecRelayVerdict(decision.Action)
+	if !(isChallengeCallback && decision.Action == appsec.ActionChallenge) && states.observe(headerKind, headerReason, "") {
+		return false
+	}
 	// Challenge scripts and submit are the same solve as the page; do not count them as extra drops.
-	if !isCrowdsecChallengeCallbackPath(req.URL.Path) {
+	if !isChallengeCallback {
 		b.recordDropped(req, originAppsec, "")
 	}
 
-	remediationValue := ""
-	if b.remediationCustomHeader != "" {
-		remediationValue = appsecRelayHeaderValue(states, decision.Action)
-	}
 	if req.Context().Err() != nil {
-		if remediationValue != "" {
-			rw.Header().Set(b.remediationCustomHeader, remediationValue)
-		}
+		b.setRemediationHeader(rw, states, headerKind, headerReason, "")
 		answerPageClientGone(rw, req)
-		return
+		return true
 	}
 
 	// A relayed page is not cacheable by default; a Cache-Control in user_headers replaces this
@@ -108,9 +105,7 @@ func (b *Bouncer) handleAppsecResponseServeHTTP(rw http.ResponseWriter, req clie
 	for _, cookie := range decision.UserCookies {
 		rw.Header().Add("Set-Cookie", relayedAppsecCookie(cookie, secure))
 	}
-	if remediationValue != "" {
-		rw.Header().Set(b.remediationCustomHeader, remediationValue)
-	}
+	b.setRemediationHeader(rw, states, headerKind, headerReason, "")
 	if rw.Header().Get("Content-Type") == "" && b.banTemplateContentType != "" {
 		rw.Header().Set("Content-Type", b.banTemplateContentType)
 	}
@@ -126,14 +121,15 @@ func (b *Bouncer) handleAppsecResponseServeHTTP(rw http.ResponseWriter, req clie
 	rw.WriteHeader(status)
 
 	if req.Method == http.MethodHead || decision.UserBodyContent == "" {
-		return
+		return true
 	}
 	if _, err := rw.Write([]byte(decision.UserBodyContent)); err != nil { //nolint:gosec // G705 the body is the page CrowdSec AppSec asks to serve
 		if pageWriteClientGone(rw, req, err) {
-			return
+			return true
 		}
 		b.log.Warn("handleAppsecResponseServeHTTP could not write appsec response", "ip", req.IPAddrString(), "error", err)
 	}
+	return true
 }
 
 // relayedAppsecCookie is the Set-Cookie value relayed for one AppSec user_cookies entry.
