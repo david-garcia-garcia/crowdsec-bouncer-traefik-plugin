@@ -27,18 +27,28 @@ func NewChecker(_ *slog.Logger, trustedIPs []string) (*Checker, error) {
 		// Bare addresses enter the tree as a host prefix.
 		if ipAddr := net.ParseIP(ipMask); ipAddr != nil {
 			if err := trustedCIDRs.AddCIDR(HostCIDR(ipAddr), ""); err != nil {
-				return nil, fmt.Errorf("parsing CIDR trusted IPs %s: %w", ipMask, err)
+				return nil, fmt.Errorf("parsing CIDR trusted IPs: %w", err)
 			}
 			continue
 		}
 
 		// CIDR strings are inserted as given (not rewritten to a host prefix).
 		if err := trustedCIDRs.AddCIDR(ipMask, ""); err != nil {
-			return nil, fmt.Errorf("parsing CIDR trusted IPs %s: %w", ipMask, err)
+			return nil, entryError(err)
 		}
 	}
 
 	return &Checker{trustedCIDRs: trustedCIDRs}, nil
+}
+
+// entryError names the bad entry once. The iplookup error quotes the CIDR and wraps a
+// net.ParseError that names it again, so keep only the net.ParseError when there is one.
+func entryError(err error) error {
+	var parseErr *net.ParseError
+	if errors.As(err, &parseErr) {
+		return fmt.Errorf("parsing CIDR trusted IPs: %w", parseErr)
+	}
+	return fmt.Errorf("parsing CIDR trusted IPs: %w", err)
 }
 
 // Contains checks if provided address is in the trusted IPs.

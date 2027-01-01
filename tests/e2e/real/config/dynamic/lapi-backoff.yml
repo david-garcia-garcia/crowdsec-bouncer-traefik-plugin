@@ -1,0 +1,100 @@
+# LAPI live-mode admission gate (backoff).
+#
+# lapi-cycle: a live LAPI connection through lapi-flaky (nginx proxy to crowdsec:8080), with its
+#   own bouncer key, a 10 s cooldown, a 2 s LAPI timeout, and the default actions
+#   (bouncerLapiFailureAction ban, bouncerLapiBackOffAction ban). lapi_backoff.Tests.ps1 stops
+#   and starts lapi-flaky-test. Metrics reporting is off so only lookups reach LAPI.
+# lapi-no-instance, lapi-down, lapi-wrong-key: LAPI failures that pass, with the cause in the verdict header.
+#   The first names an instance nobody shares. The others are none connections: to a closed port, and with a key LAPI rejects.
+http:
+  routers:
+    lapi-cycle:
+      rule: PathPrefix(`/lapi-cycle`)
+      entryPoints: [web]
+      middlewares: [bouncer-lapi-cycle]
+      service: whoami@docker
+    lapi-no-instance:
+      rule: PathPrefix(`/lapi-no-instance`)
+      entryPoints: [web]
+      middlewares: [bouncer-lapi-no-instance]
+      service: whoami@docker
+    lapi-down:
+      rule: PathPrefix(`/lapi-down`)
+      entryPoints: [web]
+      middlewares: [bouncer-lapi-down]
+      service: whoami@docker
+    lapi-wrong-key:
+      rule: PathPrefix(`/lapi-wrong-key`)
+      entryPoints: [web]
+      middlewares: [bouncer-lapi-wrong-key]
+      service: whoami@docker
+  middlewares:
+    bouncer-lapi-no-instance:
+      plugin:
+        bouncer:
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerLapiFailureAction: passthrough
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          lapiInstanceName: nobody-shares-this
+          logFormat: json
+          logLevel: DEBUG
+          reclaimGraceSeconds: "2"
+    bouncer-lapi-down:
+      plugin:
+        bouncer:
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerLapiBackOffAction: passthrough
+          bouncerLapiFailureAction: passthrough
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          lapiEnabled: "true"
+          lapiHost: 127.0.0.1:9
+          lapiHttpTimeout: "2s"
+          lapiKey: c51a1c7000000000000000000000001f
+          lapiMetricsUpdateIntervalSeconds: "0"
+          lapiMode: none
+          logFormat: json
+          logLevel: DEBUG
+          reclaimGraceSeconds: "2"
+    bouncer-lapi-wrong-key:
+      plugin:
+        bouncer:
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerLapiBackOffAction: passthrough
+          bouncerLapiFailureAction: passthrough
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          lapiEnabled: "true"
+          lapiHost: crowdsec:8080
+          lapiHttpTimeout: "2s"
+          lapiKey: not-a-registered-key
+          lapiMetricsUpdateIntervalSeconds: "0"
+          lapiMode: none
+          logFormat: json
+          logLevel: DEBUG
+          reclaimGraceSeconds: "2"
+    bouncer-lapi-cycle:
+      plugin:
+        bouncer:
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          lapiEnabled: "true"
+          lapiHost: lapi-flaky:80
+          lapiHttpTimeout: "2s"
+          lapiKey: c51a1c7000000000000000000000001f
+          lapiMetricsUpdateIntervalSeconds: "0"
+          lapiMode: live
+          lapiUnhealthyBackOffPeriodSecs: "10"
+          logFormat: json
+          logLevel: DEBUG
+          reclaimGraceSeconds: "2"

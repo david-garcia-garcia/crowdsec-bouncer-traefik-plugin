@@ -3,6 +3,7 @@ package ratelimit
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"log/slog"
 	"net"
 	"strings"
@@ -11,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/admission"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/reclaim"
 )
 
@@ -66,6 +69,7 @@ func TestOpen_sharesOneClientPerMiddlewareAndSettings(t *testing.T) {
 		"bucket path":     func(settings *Settings, _ *string) { settings.Buckets[0].Path = "^/login" },
 		"failureAction":   func(settings *Settings, _ *string) { settings.Policy.FailureAction = "ban" },
 		"statusCode":      func(settings *Settings, _ *string) { settings.Policy.StatusCode = 503 },
+		"quotaHeaders":    func(settings *Settings, _ *string) { settings.Policy.QuotaHeaders = true },
 		"responseHeaders": func(settings *Settings, _ *string) { settings.Policy.ResponseHeaders = false },
 	}
 	for name, change := range changes {
@@ -131,6 +135,24 @@ func TestOwnershipKey_algorithmAndBurst(t *testing.T) {
 	burst.Buckets[0].Burst = 9
 	if OwnershipKey("edge", tokenBucket) == OwnershipKey("edge", sliding) || OwnershipKey("edge", burst) == OwnershipKey("edge", tokenBucket) {
 		t.Fatal("the algorithm and a burst edit must each change the key")
+	}
+}
+
+// TestOpen_maxConnections proves rateLimitRedisMaxConnections sizes the Redis pool and is on the key.
+func TestOpen_maxConnections(t *testing.T) {
+	reclaim.ResetForTestWith(0)
+	t.Cleanup(func() { reclaim.ResetForTest() })
+	settings := deadRedisTestSettings(0)
+	settings.Redis.MaxConnections = 3
+	client, err := Open(context.Background(), "edge", settings, slog.Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if size, idle := client.redis.PoolSize(), client.redis.MaxIdleConns(); size != 3 || idle != 3 {
+		t.Fatalf("pool size=%d idle=%d, want 3 and 3", size, idle)
+	}
+	if OwnershipKey("edge", settings) == OwnershipKey("edge", deadRedisTestSettings(0)) {
+		t.Fatal("a MaxConnections edit must change the key")
 	}
 }
 
@@ -240,6 +262,8 @@ func TestOpen_deadRedisBufferedKeepsTheLocalLimit(t *testing.T) {
 		if want := hit <= 2; status.Allowed != want {
 			t.Fatalf("hit %d: allowed=%v, want %v (local limit 2)", hit, status.Allowed, want)
 		}
+		// The four quota values reach the caller: 1, 0, then still 0 left of 2.
+		assertQuotaTestStatus(t, fmt.Sprintf("hit %d", hit), status, 2, max(int64(2-hit), 0), time.Minute, time.Minute)
 	}
 }
 
@@ -308,11 +332,16 @@ func assertTakeFailsWithinBudget(t *testing.T, client *Client) {
 	}
 }
 
-// TestClient_wrongPasswordLogsAtDebugOnly proves a Redis that rejects AUTH costs DEBUG lines only:
-// the simpleredis WARN and ERROR lines of each failed dial are capped at DEBUG.
-func TestClient_wrongPasswordLogsAtDebugOnly(t *testing.T) {
+// TestClient_wrongPasswordLogsLibraryLinesAtDebug proves a Redis that rejects AUTH costs DEBUG lines from
+// the library: the simpleredis WARN and ERROR lines of each failed dial are capped at DEBUG, and the only
+// line above DEBUG is the Client's debounced ERROR MsgRedisUnavailable, however many takes fail. A rejected
+// password does not trip the gate either (no WARN MsgBackoffStarted): it is a configuration to fix, so the
+// failure action keeps answering.
+func TestClient_wrongPasswordLogsLibraryLinesAtDebug(t *testing.T) {
 	reclaim.ResetForTestWith(0)
 	t.Cleanup(func() { reclaim.ResetForTest() })
+	logger.ResetDebounceForTest()
+	t.Cleanup(logger.ResetDebounceForTest)
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -340,15 +369,26 @@ func TestClient_wrongPasswordLogsAtDebugOnly(t *testing.T) {
 	}()
 	sink := &lockedLogSink{}
 	log := slog.New(slog.NewJSONHandler(sink, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	client, err := Open(context.Background(), "edge", redisOnlyTestSettings(RedisSettings{Host: listener.Addr().String(), Password: "wrong"}), log)
+	settings := redisOnlyTestSettings(RedisSettings{Host: listener.Addr().String(), Password: "wrong"})
+	settings.BackOffPeriodSecs = 10
+	client, err := Open(context.Background(), "edge", settings, log)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer client.Close()
-	assertTakeFailsWithinBudget(t, client)
+	if client.GateForTest() == nil {
+		t.Fatal("exact mode with a period must build the gate")
+	}
+	for range admission.TripFailures + 2 {
+		assertTakeFailsWithinBudget(t, client)
+	}
+	if client.GateForTest().BackingOff() {
+		t.Fatal("a rejected password must not trip the gate")
+	}
 	logs := sink.String()
-	if strings.Contains(logs, `"level":"WARN"`) || strings.Contains(logs, `"level":"ERROR"`) {
-		t.Fatalf("a failed dial must not log WARN or ERROR:\n%s", logs)
+	if strings.Contains(logs, `"level":"WARN"`) || strings.Count(logs, `"level":"ERROR"`) != 1 ||
+		countTestLogLines(t, logs, "ERROR", MsgRedisUnavailable) != 1 {
+		t.Fatalf("a failed dial must log no library WARN or ERROR, only one ERROR %q:\n%s", MsgRedisUnavailable, logs)
 	}
 	if !strings.Contains(logs, `"msg":"dial: redis:noauth"`) {
 		t.Fatalf("the library NOAUTH line must still be written at DEBUG:\n%s", logs)

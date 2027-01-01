@@ -47,6 +47,11 @@ body() {
 
   echo "[$SCENARIO] ban action rule must block a clean IP (HTTP 403)"
   assert_status "http://127.0.0.1:${WEB_PORT}/foo" 403 -H "X-Forwarded-For: 5.6.7.8" -H "X-Crowdsec-Decision: b"
+
+  echo "[$SCENARIO] negated header rule must ban other values and a missing header, not a listed value"
+  assert_status "http://127.0.0.1:${WEB_PORT}/foo/geo" 403 -H "X-Forwarded-For: 5.6.7.8" -H "X-Country: CN"
+  assert_status "http://127.0.0.1:${WEB_PORT}/foo/geo" 403 -H "X-Forwarded-For: 5.6.7.8"
+  assert_status "http://127.0.0.1:${WEB_PORT}/foo/geo" 200 -H "X-Forwarded-For: 5.6.7.8" -H "X-Country: ES"
 }
 
 run_scenario "$SCENARIO" "$HERE" body

@@ -20,60 +20,74 @@ const ownerKeyPrefix = "captcha:owner:"
 // ownership is the captcha Open-key payload: middleware name plus instance-owned knobs, including log config.
 // Slot name, bounce, failure actions, remediation header, and startup-block stay off it.
 type ownership struct {
-	MiddlewareName               string `json:"middlewareName"`
-	Provider                     string `json:"provider"`
-	SiteKey                      string `json:"siteKey"`
-	SecretKey                    string `json:"secretKey"`
-	GateSecret                   string `json:"gateSecret"`
-	GateBindIP                   bool   `json:"gateBindIp"`
-	CaptchaFilePath              string `json:"captchaFilePath"`
-	GracePeriodSeconds           int64  `json:"gracePeriodSeconds"`
-	SiteverifyHTTPTimeoutSeconds int64  `json:"siteverifyHttpTimeoutSeconds"`
-	CustomJsURL                  string `json:"customJsUrl"`
-	CustomChallengeURL           string `json:"customChallengeUrl"`
-	CustomKey                    string `json:"customKey"`
-	CustomResponse               string `json:"customResponse"`
-	CustomValidateURL            string `json:"customValidateUrl"`
-	CustomValidateBody           string `json:"customValidateBody"`
-	EnterpriseAction             string `json:"enterpriseAction"`
-	EnterpriseAPIKey             string `json:"enterpriseApiKey"`
-	EnterpriseKeyType            string `json:"enterpriseKeyType"`
-	EnterpriseMinScore           string `json:"enterpriseMinScore"`
-	EnterpriseProjectID          string `json:"enterpriseProjectId"`
-	LogFilePath                  string `json:"logFilePath"`
-	LogFormat                    string `json:"logFormat"`
-	LogLevel                     string `json:"logLevel"`
+	MiddlewareName string `json:"middlewareName"`
+	Provider       string `json:"provider"`
+	SiteKey        string `json:"siteKey"`
+	SecretKey      string `json:"secretKey"`
+	GateSecret     string `json:"gateSecret"`
+	// Redis is set only in gate mode ip, so mode cookie ignores leftover captchaRedis* settings.
+	Redis                 *redisSettings `json:"redis,omitempty"`
+	GateBindIP            bool           `json:"gateBindIp"`
+	CaptchaFilePath       string         `json:"captchaFilePath"`
+	GracePeriodSeconds    int64          `json:"gracePeriodSeconds"`
+	SiteverifyHTTPTimeout time.Duration  `json:"siteverifyHttpTimeout"`
+	CustomJsURL           string         `json:"customJsUrl"`
+	CustomChallengeURL    string         `json:"customChallengeUrl"`
+	CustomKey             string         `json:"customKey"`
+	CustomResponse        string         `json:"customResponse"`
+	CustomValidateURL     string         `json:"customValidateUrl"`
+	CustomValidateBody    string         `json:"customValidateBody"`
+	EnterpriseAction      string         `json:"enterpriseAction"`
+	EnterpriseAPIKey      string         `json:"enterpriseApiKey"`
+	EnterpriseKeyType     string         `json:"enterpriseKeyType"`
+	EnterpriseMinScore    string         `json:"enterpriseMinScore"`
+	EnterpriseProjectID   string         `json:"enterpriseProjectId"`
+
+	EnterpriseScoreDelayMilliseconds int64 `json:"enterpriseScoreDelayMilliseconds"`
+
+	LogFormat string `json:"logFormat"`
+	LogLevel  string `json:"logLevel"`
 }
 
 func ownershipFrom(cfg *configuration.Config, middlewareName string) ownership {
 	siteKey, _ := configuration.GetVariable(cfg, "CaptchaSiteKey")
 	secretKey, _ := configuration.GetVariable(cfg, "CaptchaSecretKey")
-	gateSecret, _ := configuration.GetVariable(cfg, "CaptchaGateSecret")
+	redis := redisSettingsFrom(cfg)
+	// Each gate mode keys on its own settings only.
+	var gateSecret string
+	if redis == nil {
+		gateSecret, _ = configuration.GetVariable(cfg, "CaptchaGateSecret")
+	}
 	enterpriseAPIKey, _ := configuration.GetVariable(cfg, "CaptchaEnterpriseAPIKey")
+	// Parsed duration, so 2s and 2000ms share an instance; ValidateParams already rejected bad values.
+	siteverifyTimeout, _ := configuration.CaptchaSiteverifyHTTPTimeoutDuration(cfg)
 	return ownership{
-		MiddlewareName:               middlewareName,
-		Provider:                     cfg.CaptchaProvider,
-		SiteKey:                      siteKey,
-		SecretKey:                    secretKey,
-		GateSecret:                   gateSecret,
-		GateBindIP:                   cfg.CaptchaGateBindIP,
-		CaptchaFilePath:              cfg.CaptchaFilePath,
-		GracePeriodSeconds:           cfg.CaptchaGracePeriodSeconds,
-		SiteverifyHTTPTimeoutSeconds: cfg.CaptchaSiteverifyHTTPTimeoutSeconds,
-		CustomJsURL:                  cfg.CaptchaCustomJsURL,
-		CustomChallengeURL:           cfg.CaptchaCustomChallengeURL,
-		CustomKey:                    cfg.CaptchaCustomKey,
-		CustomResponse:               cfg.CaptchaCustomResponse,
-		CustomValidateURL:            cfg.CaptchaCustomValidateURL,
-		CustomValidateBody:           cfg.CaptchaCustomValidateBody,
-		EnterpriseAction:             cfg.CaptchaEnterpriseAction,
-		EnterpriseAPIKey:             enterpriseAPIKey,
-		EnterpriseKeyType:            cfg.CaptchaEnterpriseKeyType,
-		EnterpriseMinScore:           cfg.CaptchaEnterpriseMinScore,
-		EnterpriseProjectID:          cfg.CaptchaEnterpriseProjectID,
-		LogFilePath:                  cfg.LogFilePath,
-		LogFormat:                    cfg.LogFormat,
-		LogLevel:                     cfg.LogLevel,
+		Redis:                 redis,
+		MiddlewareName:        middlewareName,
+		Provider:              cfg.CaptchaProvider,
+		SiteKey:               siteKey,
+		SecretKey:             secretKey,
+		GateSecret:            gateSecret,
+		GateBindIP:            redis == nil && cfg.CaptchaGateBindIP,
+		CaptchaFilePath:       cfg.CaptchaFilePath,
+		GracePeriodSeconds:    cfg.CaptchaGracePeriodSeconds,
+		SiteverifyHTTPTimeout: siteverifyTimeout,
+		CustomJsURL:           cfg.CaptchaCustomJsURL,
+		CustomChallengeURL:    cfg.CaptchaCustomChallengeURL,
+		CustomKey:             cfg.CaptchaCustomKey,
+		CustomResponse:        cfg.CaptchaCustomResponse,
+		CustomValidateURL:     cfg.CaptchaCustomValidateURL,
+		CustomValidateBody:    cfg.CaptchaCustomValidateBody,
+		EnterpriseAction:      cfg.CaptchaEnterpriseAction,
+		EnterpriseAPIKey:      enterpriseAPIKey,
+		EnterpriseKeyType:     cfg.CaptchaEnterpriseKeyType,
+		EnterpriseMinScore:    cfg.CaptchaEnterpriseMinScore,
+		EnterpriseProjectID:   cfg.CaptchaEnterpriseProjectID,
+
+		EnterpriseScoreDelayMilliseconds: cfg.CaptchaEnterpriseScoreDelayMilliseconds,
+
+		LogFormat: cfg.LogFormat,
+		LogLevel:  cfg.LogLevel,
 	}
 }
 
@@ -137,12 +151,16 @@ func newOwnerClient(cfg *configuration.Config, log *slog.Logger, middlewareName,
 		"leg", "captcha",
 		"sessionKey", bindKey,
 	)
+	siteverifyTimeout, err := configuration.CaptchaSiteverifyHTTPTimeoutDuration(cfg)
+	if err != nil {
+		return nil, err
+	}
 	client := &Client{}
-	err := client.New(
+	err = client.New(
 		log,
 		&http.Client{
 			Transport: &http.Transport{MaxIdleConns: 10, MaxIdleConnsPerHost: 10, IdleConnTimeout: 30 * time.Second},
-			Timeout:   time.Duration(cfg.CaptchaSiteverifyHTTPTimeoutSeconds) * time.Second,
+			Timeout:   siteverifyTimeout,
 		},
 		cfg.CaptchaProvider,
 		cfg.CaptchaCustomJsURL,
@@ -163,10 +181,18 @@ func newOwnerClient(cfg *configuration.Config, log *slog.Logger, middlewareName,
 			KeyType:   cfg.CaptchaEnterpriseKeyType,
 			MinScore:  cfg.CaptchaEnterpriseMinScore,
 			ProjectID: cfg.CaptchaEnterpriseProjectID,
+
+			ScoreDelayMilliseconds: cfg.CaptchaEnterpriseScoreDelayMilliseconds,
 		},
 	)
 	if err != nil {
 		return nil, err
+	}
+	if redis := redisSettingsFrom(cfg); redis != nil {
+		client.ipPasses, err = newIPPassStore(*redis, cfg.CaptchaProvider, siteKey, cfg.CaptchaGracePeriodSeconds, log)
+		if err != nil {
+			return nil, err
+		}
 	}
 	client.middlewareName = middlewareName
 	client.instanceName = cfg.CaptchaInstanceName

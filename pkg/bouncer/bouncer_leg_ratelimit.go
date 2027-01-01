@@ -12,23 +12,19 @@ func (b *Bouncer) loadedRateLimit() *ratelimit.Client {
 	return client
 }
 
-// legRateLimit is the leg of the rate-limit binding, whose owner lines predate the shared connection lines.
-const legRateLimit = "ratelimit"
-
 const (
 	// msgRateLimitOwnerUnavailable is the WARN line when this route's rate-limit owner stops being published:
-	// every request now passes uncharged. connectionWarnings logs it in place of msgConnectionUnavailable.
+	// every request now passes uncharged. It replaces msgConnectionUnavailable on this leg.
 	msgRateLimitOwnerUnavailable = "crowdsec bouncer rate limit owner unavailable"
-	// msgRateLimitOwnerAvailable is the INFO line when a rate-limit client binds while this router name has a
-	// msgRateLimitOwnerUnavailable pending (connectionWarnings).
+	// msgRateLimitOwnerAvailable is the INFO line when a rate-limit client binds after
+	// msgRateLimitOwnerUnavailable.
 	msgRateLimitOwnerAvailable = "crowdsec bouncer rate limit owner available"
 )
 
 // ReceiveRateLimit stores the published rate-limit client and traces the pointer change.
 // published is a reclaim.Published. The same pointer is a no-op.
-// A move to no client logs WARN once per outage of this router name, and the next bind of a router with that
-// name, this Bouncer or one a reload rebuilt, logs INFO (traceBinding, connectionWarnings); a bind then runs
-// the captcha check of logRateLimitCaptchaUnsubscribed.
+// A move to no client logs WARN and the next bind INFO (traceBinding); a bind then runs the captcha check of
+// logRateLimitCaptchaUnsubscribed.
 func (b *Bouncer) ReceiveRateLimit(published any) {
 	b.receiveBinding(&b.rateLimitLeg, published, func() string { return b.loadedRateLimit().Incarnation() }, b.logRateLimitCaptchaUnsubscribed)
 }
@@ -45,10 +41,12 @@ func (b *Bouncer) logRateLimitCaptchaUnsubscribed() {
 }
 
 // rateLimitAnswersWithCaptcha reports whether client's policy can answer with a captcha: a captcha bucket,
-// or failure action captcha. False on a nil client.
+// failure action captcha, or backoff action captcha. False on a nil client.
 func rateLimitAnswersWithCaptcha(client *ratelimit.Client) bool {
 	if client == nil {
 		return false
 	}
-	return client.Buckets().HasCaptchaBucket() || client.Policy().FailureAction == configuration.FailureActionCaptcha
+	policy := client.Policy()
+	return client.Buckets().HasCaptchaBucket() || policy.FailureAction == configuration.FailureActionCaptcha ||
+		policy.BackOffAction == configuration.FailureActionCaptcha
 }

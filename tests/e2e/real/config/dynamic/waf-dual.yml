@@ -14,7 +14,7 @@ http:
         bouncer:
           appsecEnabled: "true"
           appsecHost: crowdsec:7424
-          appsecHttpTimeoutSeconds: "10"
+          appsecHttpTimeout: "10s"
           appsecKey: c51a1c70000000000000000000000005
           appsecUnhealthyBackOffPeriodSecs: "0"
           bouncerActionRules:
@@ -35,6 +35,6 @@ http:
           logFormat: json
           logLevel: DEBUG
           modsecEnabled: "true"
-          modsecHttpTimeoutSeconds: "10"
+          modsecHttpTimeout: "10s"
           modsecUrl: http://waf:8080
           reclaimGraceSeconds: "2"

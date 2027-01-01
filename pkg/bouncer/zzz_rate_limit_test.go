@@ -30,13 +30,19 @@ const testRateLimitClientIP = "198.51.100.20"
 // testRateLimitRetryAfter is the RetryAfter testRateLimitCounter returns over the limit; Retry-After must round it up to 8.
 const testRateLimitRetryAfter = 7*time.Second + 300*time.Millisecond
 
-// testRateLimitCounter is an in-memory ratelimit.Counter. err makes every Take fail; block makes every
-// Take wait for its context. A Take over the limit carries testRateLimitRetryAfter.
+// testRateLimitReset is the Reset of every counted Take; X-RateLimit-Reset must round it up to 15.
+const testRateLimitReset = 14*time.Second + 300*time.Millisecond
+
+// testRateLimitCounter is an in-memory ratelimit.Counter. err makes every Take fail, failBucket only the
+// Takes of that bucket; block makes every Take wait for its context. A Take over the limit carries
+// testRateLimitRetryAfter. Every Take that counts carries the quota: the bucket's requests, the requests
+// left, its window, and testRateLimitReset.
 type testRateLimitCounter struct {
-	block  bool
-	counts map[string]int64
-	err    error
-	takes  atomic.Int64
+	block      bool
+	counts     map[string]int64
+	err        error
+	failBucket string
+	takes      atomic.Int64
 }
 
 // Take counts one hit on key and reports whether the count is within limit.
@@ -49,8 +55,17 @@ func (counter *testRateLimitCounter) Take(ctx context.Context, key string, limit
 	if counter.err != nil {
 		return ratelimit.Status{}, counter.err
 	}
+	if counter.failBucket != "" && counter.failBucket == limit.Bucket {
+		return ratelimit.Status{}, errors.New("redis: unreachable")
+	}
 	counter.counts[key]++
-	status := ratelimit.Status{Allowed: counter.counts[key] <= limit.Requests}
+	status := ratelimit.Status{
+		Allowed:   counter.counts[key] <= limit.Requests,
+		Limit:     limit.Requests,
+		Period:    limit.Window,
+		Remaining: max(limit.Requests-counter.counts[key], 0),
+		Reset:     testRateLimitReset,
+	}
 	if !status.Allowed {
 		status.RetryAfter = testRateLimitRetryAfter
 	}
@@ -72,7 +87,9 @@ func testRateLimitOwnerSettings(cfg *configuration.Config) ratelimit.Settings {
 	return ratelimit.Settings{
 		Buckets: cfg.RateLimitBuckets,
 		Policy: ratelimit.Policy{
+			BackOffAction:   configuration.EffectiveRateLimitBackOffAction(cfg.RateLimitBackOffAction),
 			FailureAction:   configuration.EffectiveRateLimitFailureAction(cfg.RateLimitFailureAction),
+			QuotaHeaders:    cfg.RateLimitQuotaHeaders,
 			ResponseHeaders: cfg.RateLimitResponseHeaders,
 			StatusCode:      cfg.RateLimitStatusCode,
 		},
@@ -92,7 +109,7 @@ func newTestRateLimitClient(t *testing.T, cfg *configuration.Config, counter rat
 // newTestRateLimitRoute builds router name through New, subscribed to the rate limit, with a ban template.
 func newTestRateLimitRoute(t *testing.T, name string, cfg *configuration.Config, next *recordedNextRequest) *Bouncer {
 	t.Helper()
-	b, err := New(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { next.called = true }), name, cfg, Subscriptions{RateLimit: true}, logger.New("ERROR", ""))
+	b, err := New(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { next.called = true }), name, cfg, trustedIPCheckers(t, cfg), Subscriptions{RateLimit: true}, logger.New("ERROR"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,7 +165,7 @@ func (fixture *testRateLimitFixture) bindCountingAppSec(t *testing.T) *atomic.In
 	if err != nil {
 		t.Fatal(err)
 	}
-	bindTestAppSec(fixture.b, appsec.NewTestClient(serverURL, server.Client(), logger.New("ERROR", "")))
+	bindTestAppSec(fixture.b, appsec.NewTestClient(serverURL, server.Client(), logger.New("ERROR")))
 	return &queries
 }
 
@@ -166,8 +183,8 @@ func (fixture *testRateLimitFixture) serve(method, target, clientIP string) *htt
 // the ban template with RATE_LIMIT, Retry-After, Cache-Control, the header, and one drop.
 func TestRateLimit_ratelimitAnswersWithStatusRetryAfterAndHeader(t *testing.T) {
 	fixture := newTestRateLimitFixture(t, []ratelimit.BucketRule{perIPTestBucket("login", 1)}, nil)
-	if rw := fixture.serve(http.MethodGet, "/login", testRateLimitClientIP); !fixture.next.called || rw.Header().Get("X-Remediation") != "" {
-		t.Fatalf("first request must pass without a header, got %d %q", rw.Code, rw.Header().Get("X-Remediation"))
+	if rw := fixture.serve(http.MethodGet, "/login", testRateLimitClientIP); !fixture.next.called || testVerdict(rw.Header().Get("X-Remediation")) != "a=pass" {
+		t.Fatalf("first request must pass with a=pass, got %d %q", rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 	rw := fixture.serve(http.MethodGet, "/login", testRateLimitClientIP)
 	if fixture.next.called || rw.Code != http.StatusTooManyRequests {
@@ -179,7 +196,7 @@ func TestRateLimit_ratelimitAnswersWithStatusRetryAfterAndHeader(t *testing.T) {
 	if got := rw.Header().Get("Retry-After"); got != "8" {
 		t.Fatalf("Retry-After=%q want 8: the counter's 7.3s rounded up", got)
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "ban:ratelimit:login" {
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=ban,r=ratelimit,b=login" {
 		t.Fatalf("X-Remediation=%q", got)
 	}
 	if got := rw.Header().Get("Cache-Control"); got != "no-cache, no-store" {
@@ -225,8 +242,8 @@ func TestRateLimit_requestsThatNeverReachTheStepAreNotCharged(t *testing.T) {
 	})
 	lapi.SeedLiveSnapshotForTest(fixture.store, testRateLimitClientIP, decisionscope.BannedValue, "crowdsec", 60)
 	for range 3 {
-		if rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP); rw.Header().Get("X-Remediation") != "ban:lapi:crowdsec" {
-			t.Fatalf("LAPI ban: header %q", rw.Header().Get("X-Remediation"))
+		if rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP); testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=lapi,o=crowdsec" {
+			t.Fatalf("LAPI ban: header %q", testVerdict(rw.Header().Get("X-Remediation")))
 		}
 		if fixture.serve(http.MethodGet, "/", "198.51.100.77"); !fixture.next.called {
 			t.Fatal("a trusted client must reach the backend")
@@ -257,12 +274,12 @@ func TestRateLimit_captchaRuleComesAfterTheRateLimit(t *testing.T) {
 	bindTestCaptcha(fixture.b, testCaptchaClient(t, "/fast.js", "", "", nil))
 	log, sink := newTestLogSink(slog.LevelWarn)
 	fixture.b.log = log
-	if rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP); rw.Header().Get("X-Remediation") != "captcha:rules" {
-		t.Fatalf("first request: header %q want captcha:rules", rw.Header().Get("X-Remediation"))
+	if rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP); testVerdict(rw.Header().Get("X-Remediation")) != "a=captcha,r=rules" {
+		t.Fatalf("first request: header %q want a=captcha,r=rules", testVerdict(rw.Header().Get("X-Remediation")))
 	}
 	rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP)
-	if rw.Code != http.StatusTooManyRequests || rw.Header().Get("X-Remediation") != "ban:ratelimit:per-ip" {
-		t.Fatalf("second request: %d %q want the ratelimit answer", rw.Code, rw.Header().Get("X-Remediation"))
+	if rw.Code != http.StatusTooManyRequests || testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=ratelimit,b=per-ip" {
+		t.Fatalf("second request: %d %q want the ratelimit answer", rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 	if logged := sink.String(); !strings.Contains(logged, `"msg":"warnCaptchaSuperseded"`) || !strings.Contains(logged, `"name":"site-captcha"`) {
 		t.Fatalf("want WARN warnCaptchaSuperseded naming site-captcha, got %s", logged)
@@ -289,40 +306,12 @@ func TestRateLimit_actionRuleSkips(t *testing.T) {
 	if got := queries.Load(); got != 3 {
 		t.Fatalf("AppSec queried %d times on bypassRateLimit, want 3", got)
 	}
-	if rw := fixture.serve(http.MethodGet, "/health", "198.51.100.66"); rw.Header().Get("X-Remediation") != "ban:lapi:crowdsec" {
-		t.Fatalf("LAPI must still run on bypassRateLimit, got %q", rw.Header().Get("X-Remediation"))
+	if rw := fixture.serve(http.MethodGet, "/health", "198.51.100.66"); testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=lapi,o=crowdsec" {
+		t.Fatalf("LAPI must still run on bypassRateLimit, got %q", testVerdict(rw.Header().Get("X-Remediation")))
 	}
 	fixture.serve(http.MethodGet, "/api/items", "198.51.100.30")
 	if rw := fixture.serve(http.MethodGet, "/api/items", "198.51.100.30"); rw.Code != http.StatusTooManyRequests {
 		t.Fatalf("bypass must not skip the rate limit, got %d", rw.Code)
-	}
-}
-
-// TestRateLimit_logBucketNeverAnswers proves a log bucket logs INFO over its limit, sets no header, and drops nothing.
-func TestRateLimit_logBucketNeverAnswers(t *testing.T) {
-	logBucket := perIPTestBucket("dry-run", 1)
-	logBucket.Action = ratelimit.ActionLog
-	fixture := newTestRateLimitFixture(t, []ratelimit.BucketRule{logBucket}, nil)
-	log, sink := newTestLogSink(slog.LevelInfo)
-	fixture.b.log = log
-	for request := range 3 {
-		if rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP); !fixture.next.called || rw.Header().Get("X-Remediation") != "" {
-			t.Fatalf("request %d: next=%v header %q", request, fixture.next.called, rw.Header().Get("X-Remediation"))
-		}
-	}
-	if got := strings.Count(sink.String(), `"msg":"`+msgRateLimitExceeded+`"`); got != 2 {
-		t.Fatalf("INFO %q logged %d times, want 2: %s", msgRateLimitExceeded, got, sink.String())
-	}
-	for _, attr := range []string{`"bucket":"dry-run"`, `"requests":1`, `"window":"1m0s"`, `"ip":"` + testRateLimitClientIP + `"`} {
-		if !strings.Contains(sink.String(), attr) {
-			t.Fatalf("INFO line lacks %s: %s", attr, sink.String())
-		}
-	}
-	if got := fixture.lapiClient.TestDroppedCount(lapi.OriginPluginRateLimit("dry-run"), "ipv4", "ban"); got != 0 {
-		t.Fatalf("a log bucket counted %d drops", got)
-	}
-	if got := fixture.lapiClient.TestProcessedCount("ipv4"); got != 3 {
-		t.Fatalf("processed=%d want 3", got)
 	}
 }
 
@@ -338,12 +327,12 @@ func TestRateLimit_failureActions(t *testing.T) {
 		wantHeader        string
 		wantDrop          string
 	}{
-		{name: "passthrough", action: configuration.FailureActionPassthrough, wantNext: true, wantStatus: http.StatusOK},
-		{name: "empty is passthrough", action: "", wantNext: true, wantStatus: http.StatusOK},
-		{name: "ban", action: configuration.FailureActionBan, wantStatus: http.StatusForbidden, wantHeader: "ban:ratelimit-failure", wantDrop: "ban"},
-		{name: "captcha", action: configuration.FailureActionCaptcha, captcha: true, wantStatus: http.StatusOK, wantHeader: "captcha:ratelimit-failure", wantDrop: "captcha"},
-		{name: "captcha with bypassCaptcha", action: configuration.FailureActionCaptcha, captcha: true, bypassCaptchaRule: true, wantNext: true, wantStatus: http.StatusOK},
-		{name: "captcha without a captcha client", action: configuration.FailureActionCaptcha, wantStatus: http.StatusForbidden, wantHeader: "ban:captcha-downgrade", wantDrop: "ban"},
+		{name: "passthrough", action: configuration.FailureActionPassthrough, wantNext: true, wantStatus: http.StatusOK, wantHeader: "a=pass"},
+		{name: "empty is passthrough", action: "", wantNext: true, wantStatus: http.StatusOK, wantHeader: "a=pass"},
+		{name: "ban", action: configuration.FailureActionBan, wantStatus: http.StatusForbidden, wantHeader: "a=ban,r=ratelimit-failure", wantDrop: "ban"},
+		{name: "captcha", action: configuration.FailureActionCaptcha, captcha: true, wantStatus: http.StatusOK, wantHeader: "a=captcha,r=ratelimit-failure", wantDrop: "captcha"},
+		{name: "captcha with bypassCaptcha", action: configuration.FailureActionCaptcha, captcha: true, bypassCaptchaRule: true, wantNext: true, wantStatus: http.StatusOK, wantHeader: "a=pass"},
+		{name: "captcha without a captcha client", action: configuration.FailureActionCaptcha, wantStatus: http.StatusForbidden, wantHeader: "a=ban,r=captcha-downgrade", wantDrop: "ban"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fixture := newTestRateLimitFixture(t, []ratelimit.BucketRule{perIPTestBucket("per-ip", 100)}, func(cfg *configuration.Config) {
@@ -359,11 +348,54 @@ func TestRateLimit_failureActions(t *testing.T) {
 			log, sink := newTestLogSink(slog.LevelDebug)
 			fixture.b.log = log
 			rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP)
-			if fixture.next.called != tc.wantNext || rw.Code != tc.wantStatus || rw.Header().Get("X-Remediation") != tc.wantHeader {
-				t.Fatalf("next=%v status=%d header=%q, want next=%v status=%d header=%q", fixture.next.called, rw.Code, rw.Header().Get("X-Remediation"), tc.wantNext, tc.wantStatus, tc.wantHeader)
+			if fixture.next.called != tc.wantNext || rw.Code != tc.wantStatus || testVerdict(rw.Header().Get("X-Remediation")) != tc.wantHeader {
+				t.Fatalf("next=%v status=%d header=%q, want next=%v status=%d header=%q", fixture.next.called, rw.Code, testVerdict(rw.Header().Get("X-Remediation")), tc.wantNext, tc.wantStatus, tc.wantHeader)
 			}
 			assertRateLimitFailureDrop(t, fixture.lapiClient, tc.wantDrop)
 			assertRateLimitFailureLoggedAtDebug(t, sink.String())
+		})
+	}
+}
+
+// TestRateLimit_backOffActions proves each rateLimitBackOffAction while the owner's Redis gate backs off
+// (ratelimit.ErrGateSkip), with header ratelimit-backoff and the plugin:ratelimit_failure drop, whatever
+// rateLimitFailureAction says, and no WARN or ERROR per request.
+func TestRateLimit_backOffActions(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		backOffAction string
+		failureAction string
+		captcha       bool
+		wantNext      bool
+		wantStatus    int
+		wantHeader    string
+		wantDrop      string
+	}{
+		{name: "passthrough with failure action ban", backOffAction: configuration.FailureActionPassthrough, failureAction: configuration.FailureActionBan, wantNext: true, wantStatus: http.StatusOK, wantHeader: "a=pass"},
+		{name: "empty is passthrough", backOffAction: "", failureAction: configuration.FailureActionBan, wantNext: true, wantStatus: http.StatusOK, wantHeader: "a=pass"},
+		{name: "ban with failure action passthrough", backOffAction: configuration.FailureActionBan, failureAction: configuration.FailureActionPassthrough, wantStatus: http.StatusForbidden, wantHeader: "a=ban,r=ratelimit-backoff", wantDrop: "ban"},
+		{name: "captcha", backOffAction: configuration.FailureActionCaptcha, captcha: true, wantStatus: http.StatusOK, wantHeader: "a=captcha,r=ratelimit-backoff", wantDrop: "captcha"},
+		{name: "captcha without a captcha client", backOffAction: configuration.FailureActionCaptcha, wantStatus: http.StatusForbidden, wantHeader: "a=ban,r=captcha-downgrade", wantDrop: "ban"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fixture := newTestRateLimitFixture(t, []ratelimit.BucketRule{perIPTestBucket("per-ip", 100)}, func(cfg *configuration.Config) {
+				cfg.RateLimitBackOffAction = tc.backOffAction
+				cfg.RateLimitFailureAction = tc.failureAction
+			})
+			fixture.counter.err = ratelimit.ErrGateSkip
+			if tc.captcha {
+				bindTestCaptcha(fixture.b, testCaptchaClient(t, "/fast.js", "", "", nil))
+			}
+			log, sink := newTestLogSink(slog.LevelDebug)
+			fixture.b.log = log
+			rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP)
+			if fixture.next.called != tc.wantNext || rw.Code != tc.wantStatus || testVerdict(rw.Header().Get("X-Remediation")) != tc.wantHeader {
+				t.Fatalf("next=%v status=%d header=%q, want next=%v status=%d header=%q", fixture.next.called, rw.Code, testVerdict(rw.Header().Get("X-Remediation")), tc.wantNext, tc.wantStatus, tc.wantHeader)
+			}
+			assertRateLimitFailureDrop(t, fixture.lapiClient, tc.wantDrop)
+			if logged := sink.String(); strings.Contains(logged, `"level":"ERROR"`) || strings.Contains(logged, `"level":"WARN"`) {
+				t.Fatalf("a gate skip must not log WARN or ERROR per request: %s", logged)
+			}
 		})
 	}
 }
@@ -411,8 +443,53 @@ func TestRateLimit_blockingCounterReturnsWithinTheBudget(t *testing.T) {
 	}
 }
 
+// TestRateLimit_clientThatLeftGets499 proves a client that cancels before the counter answers gets HTTP 499
+// a=error,r=client-disconnected whatever the owner's failure and backoff actions say: no ban page, no drop,
+// no backend call, and no WARN or ERROR.
+func TestRateLimit_clientThatLeftGets499(t *testing.T) {
+	for _, action := range []string{configuration.FailureActionPassthrough, configuration.FailureActionBan, configuration.FailureActionCaptcha} {
+		for name, counterErr := range map[string]error{"while the counter waits": nil, "while the gate backs off": ratelimit.ErrGateSkip} {
+			t.Run(action+" "+name, func(t *testing.T) {
+				fixture := newTestRateLimitFixture(t, []ratelimit.BucketRule{perIPTestBucket("per-ip", 100)}, func(cfg *configuration.Config) {
+					cfg.RateLimitFailureAction = action
+					cfg.RateLimitBackOffAction = action
+				})
+				fixture.counter.block = counterErr == nil
+				fixture.counter.err = counterErr
+				sink := &syncLogSink{}
+				fixture.b.log = slog.New(slog.NewJSONHandler(sink, &slog.HandlerOptions{Level: slog.LevelDebug}))
+				ctx, cancel := context.WithCancel(context.Background())
+				if counterErr == nil {
+					time.AfterFunc(20*time.Millisecond, cancel)
+				} else {
+					cancel()
+				}
+				defer cancel()
+				req := httptest.NewRequest(http.MethodGet, "http://example.com/", nil).WithContext(ctx)
+				req.RemoteAddr = testRateLimitClientIP + ":1"
+				rw := httptest.NewRecorder()
+				fixture.b.ServeHTTP(rw, req)
+
+				if rw.Code != statusClientClosedRequest {
+					t.Fatalf("status %d want %d", rw.Code, statusClientClosedRequest)
+				}
+				if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=error,r=client-disconnected" {
+					t.Fatalf("header %q", got)
+				}
+				if fixture.next.called {
+					t.Fatal("a request whose client left must not reach the backend")
+				}
+				assertRateLimitFailureDrop(t, fixture.lapiClient, "")
+				if logged := sink.String(); strings.Contains(logged, `"level":"ERROR"`) || strings.Contains(logged, `"level":"WARN"`) {
+					t.Fatalf("a client that left must not log WARN or ERROR: %s", logged)
+				}
+			})
+		}
+	}
+}
+
 // TestRateLimit_offLeavesThePathUnchanged proves a router that does not subscribe to the rate limit, and
-// one whose owner is not published, pass every request with no header, no drop, and no charge.
+// one whose owner is not published, pass every request with a=pass, no drop, and no charge.
 func TestRateLimit_offLeavesThePathUnchanged(t *testing.T) {
 	unsubscribed := newTestRateLimitFixture(t, []ratelimit.BucketRule{perIPTestBucket("per-ip", 1)}, nil)
 	bindTestRateLimit(unsubscribed.b, nil)
@@ -423,8 +500,8 @@ func TestRateLimit_offLeavesThePathUnchanged(t *testing.T) {
 	}
 	for _, fixture := range []*testRateLimitFixture{unsubscribed, unpublished} {
 		for request := range 3 {
-			if rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP); !fixture.next.called || rw.Header().Get("X-Remediation") != "" {
-				t.Fatalf("request %d: next=%v header %q, want the backend and no header", request, fixture.next.called, rw.Header().Get("X-Remediation"))
+			if rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP); !fixture.next.called || testVerdict(rw.Header().Get("X-Remediation")) != "a=pass" {
+				t.Fatalf("request %d: next=%v header %q, want the backend and a=pass", request, fixture.next.called, testVerdict(rw.Header().Get("X-Remediation")))
 			}
 		}
 		if got := fixture.counter.takes.Load(); got != 0 {
@@ -489,8 +566,8 @@ func TestRateLimit_ownerPolicyAnswersOnSubscriber(t *testing.T) {
 		t.Fatalf("over the owner's limit: status %d Retry-After %q, want 503 and 8", rw.Code, rw.Header().Get("Retry-After"))
 	}
 	counter.err = errors.New("redis: unreachable")
-	if rw := subscriber.serve(http.MethodGet, "/", "198.51.100.21"); !subscriber.next.called || rw.Header().Get("X-Remediation") != "" {
-		t.Fatalf("counter error: next=%v header %q, want the owner's passthrough", subscriber.next.called, rw.Header().Get("X-Remediation"))
+	if rw := subscriber.serve(http.MethodGet, "/", "198.51.100.21"); !subscriber.next.called || testVerdict(rw.Header().Get("X-Remediation")) != "a=pass" {
+		t.Fatalf("counter error: next=%v header %q, want the owner's passthrough", subscriber.next.called, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 }
 
@@ -508,8 +585,6 @@ func TestRateLimit_ownerUnavailableLogsOnTransitions(t *testing.T) {
 // WARN / INFO counts after each step.
 func checkRateLimitOwnerTransitions(t *testing.T, emptyFirst bool) {
 	t.Helper()
-	ResetConnectionWarningsForTest()
-	t.Cleanup(ResetConnectionWarningsForTest)
 	cfg := newTestRateLimitConfig([]ratelimit.BucketRule{perIPTestBucket("per-ip", 1)}, func(cfg *configuration.Config) {
 		cfg.RateLimitEnabled = false
 		cfg.RateLimitInstanceName = "shared"
@@ -539,8 +614,8 @@ func checkRateLimitOwnerTransitions(t *testing.T, emptyFirst bool) {
 	fixture.b.ReceiveRateLimit(empty)
 	fixture.b.ReceiveRateLimit(empty)
 	for range 3 {
-		if rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP); !fixture.next.called || rw.Header().Get("X-Remediation") != "" {
-			t.Fatalf("no owner: next=%v header %q, want the request through", fixture.next.called, rw.Header().Get("X-Remediation"))
+		if rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP); !fixture.next.called || testVerdict(rw.Header().Get("X-Remediation")) != "a=pass" {
+			t.Fatalf("no owner: next=%v header %q, want the request through", fixture.next.called, testVerdict(rw.Header().Get("X-Remediation")))
 		}
 	}
 	if takes := counter.takes.Load(); takes != 0 {
@@ -563,117 +638,15 @@ func checkRateLimitOwnerTransitions(t *testing.T, emptyFirst bool) {
 // owner-available INFO lines for app-a / shared, and no other WARN line.
 func assertRateLimitOwnerLines(t *testing.T, sink *syncLogSink, step string, wantWarn, wantInfo int) {
 	t.Helper()
-	assertRateLimitOwnerLinesOf(t, sink, step, "app-a", "shared", wantWarn, wantInfo)
-	if got := countLogLines(sink.String(), `"level":"WARN"`); got != wantWarn {
-		t.Fatalf("%s: WARN lines=%d want %d: %s", step, got, wantWarn, sink.String())
-	}
-}
-
-// assertRateLimitOwnerLinesOf checks that sink holds wantWarn owner-unavailable WARN lines and wantInfo
-// owner-available INFO lines naming router traefikName and rate-limit instance instanceName.
-func assertRateLimitOwnerLinesOf(t *testing.T, sink *syncLogSink, step, traefikName, instanceName string, wantWarn, wantInfo int) {
-	t.Helper()
 	logged := sink.String()
-	ownerAttrs := []string{`"traefikName":"` + traefikName + `"`, `"instanceName":"` + instanceName + `"`}
+	ownerAttrs := []string{`"traefikName":"app-a"`, `"instanceName":"shared"`}
 	if got := countLogLines(logged, append([]string{`"level":"WARN"`, `"msg":"` + msgRateLimitOwnerUnavailable + `"`}, ownerAttrs...)...); got != wantWarn {
-		t.Fatalf("%s: %s/%s WARN %q lines=%d want %d: %s", step, traefikName, instanceName, msgRateLimitOwnerUnavailable, got, wantWarn, logged)
+		t.Fatalf("%s: WARN %q lines=%d want %d: %s", step, msgRateLimitOwnerUnavailable, got, wantWarn, logged)
 	}
 	if got := countLogLines(logged, append([]string{`"level":"INFO"`, `"msg":"` + msgRateLimitOwnerAvailable + `"`}, ownerAttrs...)...); got != wantInfo {
-		t.Fatalf("%s: %s/%s INFO %q lines=%d want %d: %s", step, traefikName, instanceName, msgRateLimitOwnerAvailable, got, wantInfo, logged)
+		t.Fatalf("%s: INFO %q lines=%d want %d: %s", step, msgRateLimitOwnerAvailable, got, wantInfo, logged)
 	}
-}
-
-// newTestRateLimitSubscriber builds router traefikName through New, the way a Traefik reload builds it: a new
-// Bouncer subscribed to rate-limit instance instanceName, logging to log, with no client yet.
-func newTestRateLimitSubscriber(t *testing.T, traefikName, instanceName string, log *slog.Logger) *Bouncer {
-	t.Helper()
-	cfg := newTestRateLimitConfig(nil, func(cfg *configuration.Config) {
-		cfg.RateLimitEnabled = false
-		cfg.RateLimitInstanceName = instanceName
-	})
-	b, err := New(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}), traefikName, cfg, Subscriptions{RateLimit: true}, log)
-	if err != nil {
-		t.Fatal(err)
+	if got := countLogLines(logged, `"level":"WARN"`); got != wantWarn {
+		t.Fatalf("%s: WARN lines=%d want %d: %s", step, got, wantWarn, logged)
 	}
-	return b
-}
-
-// TestRateLimit_ownerWarningOutlivesTheRebuiltSubscriber proves the owner-unavailable WARN is pending per router
-// name, not per Bouncer: a Traefik reload rebuilds a subscriber as a new Bouncer, and the new one neither repeats
-// the WARN its previous instance logged nor misses the INFO that answers it.
-func TestRateLimit_ownerWarningOutlivesTheRebuiltSubscriber(t *testing.T) {
-	ResetConnectionWarningsForTest()
-	t.Cleanup(ResetConnectionWarningsForTest)
-	log, sink := newTestLogSink(slog.LevelDebug)
-	owner := newTestRateLimitConfig([]ratelimit.BucketRule{perIPTestBucket("per-ip", 1)}, nil)
-	counter := &testRateLimitCounter{counts: map[string]int64{}}
-	empty := reclaim.Published{Value: (*ratelimit.Client)(nil)}
-
-	// The owner goes away: the bound instance of app-a warns.
-	first := newTestRateLimitSubscriber(t, "app-a", "shared", log)
-	first.ReceiveRateLimit(reclaim.Published{Value: newTestRateLimitClient(t, owner, counter)})
-	first.ReceiveRateLimit(empty)
-	assertRateLimitOwnerLinesOf(t, sink, "owner removed", "app-a", "shared", 1, 0)
-
-	// A reload rebuilds app-a while the owner is still gone: its empty first delivery (Yaegi) is the same outage.
-	rebuiltWithoutOwner := newTestRateLimitSubscriber(t, "app-a", "shared", log)
-	rebuiltWithoutOwner.ReceiveRateLimit(empty)
-	assertRateLimitOwnerLinesOf(t, sink, "rebuilt without the owner", "app-a", "shared", 1, 0)
-
-	// The reload that restores the owner builds app-a after it: the new Bouncer's first bind answers the WARN.
-	restored := newTestRateLimitClient(t, owner, counter)
-	rebuiltAfterOwner := newTestRateLimitSubscriber(t, "app-a", "shared", log)
-	rebuiltAfterOwner.ReceiveRateLimit(reclaim.Published{Value: restored})
-	assertRateLimitOwnerLinesOf(t, sink, "rebuilt after the owner", "app-a", "shared", 1, 1)
-	if got := countLogLines(sink.String(), `"msg":"`+msgRateLimitOwnerAvailable+`"`, `"incarnation":"`+restored.Incarnation()+`"`); got != 1 {
-		t.Fatalf("INFO %q with incarnation %s lines=%d want 1: %s", msgRateLimitOwnerAvailable, restored.Incarnation(), got, sink.String())
-	}
-
-	// The INFO ended the outage for every instance of app-a: a later bind logs nothing, the next loss warns again.
-	rebuiltWithoutOwner.ReceiveRateLimit(reclaim.Published{Value: restored})
-	assertRateLimitOwnerLinesOf(t, sink, "older instance binds", "app-a", "shared", 1, 1)
-	rebuiltAfterOwner.ReceiveRateLimit(empty)
-	assertRateLimitOwnerLinesOf(t, sink, "second outage", "app-a", "shared", 2, 1)
-}
-
-// TestRateLimit_ownerWarningIsPendingPerRouterName proves routers with different names keep separate pending
-// WARN lines, a router rebuilt on another instance name warns for that instance and answers the router's WARN
-// when it binds, and a router rebuilt without the rate limit drops its pending WARN without a line.
-func TestRateLimit_ownerWarningIsPendingPerRouterName(t *testing.T) {
-	ResetConnectionWarningsForTest()
-	t.Cleanup(ResetConnectionWarningsForTest)
-	log, sink := newTestLogSink(slog.LevelDebug)
-	owner := newTestRateLimitConfig([]ratelimit.BucketRule{perIPTestBucket("per-ip", 1)}, nil)
-	counter := &testRateLimitCounter{counts: map[string]int64{}}
-	empty := reclaim.Published{Value: (*ratelimit.Client)(nil)}
-
-	// Two router names lose the same owner: one WARN each; binding one answers only that one.
-	appA := newTestRateLimitSubscriber(t, "app-a", "shared", log)
-	appB := newTestRateLimitSubscriber(t, "app-b", "shared", log)
-	appA.ReceiveRateLimit(empty)
-	appB.ReceiveRateLimit(empty)
-	appB.ReceiveRateLimit(reclaim.Published{Value: newTestRateLimitClient(t, owner, counter)})
-	assertRateLimitOwnerLinesOf(t, sink, "app-b restored", "app-a", "shared", 1, 0)
-	assertRateLimitOwnerLinesOf(t, sink, "app-b restored", "app-b", "shared", 1, 1)
-
-	// app-a is rebuilt on instance other, also unpublished: the WARN names the instance it now misses.
-	renamed := newTestRateLimitSubscriber(t, "app-a", "other", log)
-	renamed.ReceiveRateLimit(empty)
-	assertRateLimitOwnerLinesOf(t, sink, "renamed while warned", "app-a", "other", 1, 0)
-
-	// other publishes: the INFO answers app-a, and the pending WARN on shared does not outlive it.
-	renamed.ReceiveRateLimit(reclaim.Published{Value: newTestRateLimitClient(t, owner, counter)})
-	assertRateLimitOwnerLinesOf(t, sink, "renamed bound", "app-a", "other", 1, 1)
-	backOnShared := newTestRateLimitSubscriber(t, "app-a", "shared", log)
-	backOnShared.ReceiveRateLimit(reclaim.Published{Value: newTestRateLimitClient(t, owner, counter)})
-	assertRateLimitOwnerLinesOf(t, sink, "back on shared", "app-a", "shared", 1, 0)
-
-	// app-a warns again, then a reload builds it without the rate limit: the WARN is dropped, so no INFO later.
-	backOnShared.ReceiveRateLimit(empty)
-	if _, err := New(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}), "app-a", configuration.New(), Subscriptions{}, log); err != nil {
-		t.Fatal(err)
-	}
-	resubscribed := newTestRateLimitSubscriber(t, "app-a", "shared", log)
-	resubscribed.ReceiveRateLimit(reclaim.Published{Value: newTestRateLimitClient(t, owner, counter)})
-	assertRateLimitOwnerLinesOf(t, sink, "dropped by an unsubscribed rebuild", "app-a", "shared", 2, 0)
 }

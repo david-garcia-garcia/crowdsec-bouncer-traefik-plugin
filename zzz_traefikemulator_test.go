@@ -1,4 +1,4 @@
-package crowdsec_bouncer_traefik_plugin //nolint:revive,stylecheck
+package crowdsec_bouncer_traefik_plugin
 
 import (
 	"context"
@@ -302,8 +302,8 @@ func appsecOwnerConfig(host string) *configuration.Config {
 	cfg.AppsecKey = "test-key"
 	cfg.AppsecTLSInsecureVerify = true
 	cfg.AppsecBodyLimit = 10485760
-	cfg.LapiHTTPTimeoutSeconds = 2
-	cfg.AppsecHTTPTimeoutSeconds = 2
+	cfg.LapiHTTPTimeout = "2s"
+	cfg.AppsecHTTPTimeout = "2s"
 	return cfg
 }
 

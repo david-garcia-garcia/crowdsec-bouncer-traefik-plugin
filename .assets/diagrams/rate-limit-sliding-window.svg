@@ -1,0 +1,160 @@
+<svg class="rls" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" width="760" height="440" role="img" aria-labelledby="rls-t rls-d" data-scenes="[{&quot;label&quot;:&quot;Under the limit&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;The limit is 10 requests a minute. In the first minute the client sends 8, and all of them are admitted.&quot;},{&quot;label&quot;:&quot;The previous minute&quot;,&quot;at&quot;:7.1,&quot;caption&quot;:&quot;In a new minute, the previous count still weighs: all of it at the start, less every second. The 8 old requests leave room for only 4 new ones.&quot;},{&quot;label&quot;:&quot;It keeps sending&quot;,&quot;at&quot;:16.2,&quot;caption&quot;:&quot;Refused requests count too. A client that keeps sending above the limit stays blocked, also in the next minute.&quot;},{&quot;label&quot;:&quot;It pauses&quot;,&quot;at&quot;:25.3,&quot;caption&quot;:&quot;The last answer said Retry-After: 27. The client waits 27 seconds, the old count loses weight, and it gets in again.&quot;}]">
+<title id="rls-t">How the sliding window counts</title>
+<desc id="rls-d">The limit is 10 requests a minute. In the first minute the client sends 8, and all of them are admitted. In a new minute, the previous count still weighs: all of it at the start, less every second. The 8 old requests leave room for only 4 new ones. Refused requests count too. A client that keeps sending above the limit stays blocked, also in the next minute. The last answer said Retry-After: 27. The client waits 27 seconds, the old count loses weight, and it gets in again.</desc>
+<style>
+.rls{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+@media (prefers-color-scheme:dark){.rls{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}}
+[data-md-color-scheme=default] .rls{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5}
+[data-md-color-scheme=slate] .rls{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}
+.rls-bg{fill:var(--a-bg);stroke:var(--a-border)}
+.rls-frame{fill:var(--a-frame);stroke:var(--a-border);stroke-width:1.5}
+.rls-frame.rls-plugin{fill:var(--a-plugin);stroke:var(--a-main);stroke-width:2}
+.rls-title{fill:var(--a-muted);font-size:13px;font-weight:600}.rls-title.rls-plugin{fill:var(--a-main)}
+.rls-node{fill:var(--a-node);stroke:var(--a-edge);stroke-width:1.5}
+.rls-node.rls-log{fill:var(--a-log-bg);stroke:var(--a-log);stroke-width:2}
+.rls-name{fill:var(--a-text);font-size:14.5px;font-weight:600;text-anchor:middle}
+.rls-sub{fill:var(--a-muted);font-size:12px;text-anchor:middle}
+.rls-edge{fill:none;stroke:var(--a-edge);stroke-width:1.8}
+.rls-edge.rls-call{stroke-dasharray:5 4}
+.rls-edge.rls-log{stroke:var(--a-log);stroke-width:2.4;stroke-dasharray:1 6;stroke-linecap:round}
+.rls-edge.rls-decision{stroke:var(--a-bad);stroke-width:2}
+.rls-label{fill:var(--a-muted);font-size:12.5px}
+.rls-label.rls-log{fill:var(--a-log);font-weight:600}.rls-label.rls-decision{fill:var(--a-bad);font-weight:600}
+.rls-head-edge{fill:var(--a-edge)}.rls-head-log{fill:var(--a-log)}.rls-head-decision{fill:var(--a-bad)}
+.rls-slot{fill:var(--a-node);stroke:var(--a-bad);stroke-width:1.2}
+.rls-badge{fill:var(--a-on);font-size:13px;font-weight:700;text-anchor:middle}
+.rls-caption{fill:var(--a-text);font-size:17px;font-weight:600;text-anchor:middle}
+.rls-glow{fill-opacity:.13;stroke-width:3}.rls-trail{fill:none;stroke-width:6;stroke-linecap:round}
+.rls-glow.rls-ok,.rls-dot.rls-ok{fill:var(--a-ok)}.rls-glow.rls-ok,.rls-trail.rls-ok{stroke:var(--a-ok)}
+.rls-glow.rls-bad,.rls-dot.rls-bad{fill:var(--a-bad)}.rls-glow.rls-bad,.rls-trail.rls-bad{stroke:var(--a-bad)}
+.rls-glow.rls-log,.rls-dot.rls-log{fill:var(--a-log)}.rls-glow.rls-log,.rls-trail.rls-log{stroke:var(--a-log)}
+.rls-glow.rls-info,.rls-dot.rls-info{fill:var(--a-info)}.rls-glow.rls-info,.rls-trail.rls-info{stroke:var(--a-info)}
+.rls-anim{opacity:0;animation:34.40s linear infinite}.rls-still{opacity:0}
+@media (prefers-reduced-motion:reduce){.rls .rls-anim{animation:none}.rls-still{opacity:1}}
+.rls-rail{stroke:var(--a-border);stroke-width:1.5}.rls-tick{stroke:var(--a-edge);stroke-width:1.5;stroke-dasharray:4 4}
+.rls-row{font-size:13px;font-weight:600;text-anchor:end}.rls-read{font-size:15.5px;font-weight:600}
+.rls-ink-ok{fill:var(--a-ok)}.rls-ink-bad{fill:var(--a-bad)}.rls-ink-info{fill:var(--a-info)}.rls-ink-log{fill:var(--a-log)}
+.rls-hit-ok{fill:var(--a-ok)}.rls-hit-bad{fill:var(--a-node);stroke:var(--a-bad);stroke-width:2}
+.rls-bar-info{fill:var(--a-info)}.rls-bar-log{fill:var(--a-log)}.rls-vessel{fill:none;stroke:var(--a-text);stroke-width:2.5}
+.rls-limit{stroke:var(--a-bad);stroke-width:2.5}.rls-head{stroke:var(--a-text);stroke-width:2}
+.rls .rls-0{animation-name:rls-0}@keyframes rls-0{0%{opacity:0;transform:translate(116.0px,0px)}1.453%{opacity:1;transform:translate(116.0px,0px)}15.988%{opacity:1;transform:translate(317.0px,0px)}20.64%{opacity:0;transform:translate(317.0px,0px)}100%{opacity:0}}
+.rls .rls-1{animation-name:rls-1}@keyframes rls-1{0%{opacity:1;transform:scale(0.01,1)}1.453%{opacity:1;transform:scale(0.01,1)}6.307%{opacity:1;transform:scale(0.01,1)}6.481%{opacity:1;transform:scale(0.01,1)}7.52%{opacity:1;transform:scale(0.01,1)}7.694%{opacity:1;transform:scale(0.01,1)}8.733%{opacity:1;transform:scale(0.01,1)}8.907%{opacity:1;transform:scale(0.01,1)}9.946%{opacity:1;transform:scale(0.01,1)}10.121%{opacity:1;transform:scale(0.01,1)}11.16%{opacity:1;transform:scale(0.01,1)}11.334%{opacity:1;transform:scale(0.01,1)}12.373%{opacity:1;transform:scale(0.01,1)}12.547%{opacity:1;transform:scale(0.01,1)}13.586%{opacity:1;transform:scale(0.01,1)}13.761%{opacity:1;transform:scale(0.01,1)}14.799%{opacity:1;transform:scale(0.01,1)}14.974%{opacity:1;transform:scale(0.01,1)}15.988%{opacity:1;transform:scale(0.01,1)}20.61%{opacity:1;transform:scale(0.01,1)}20.64%{opacity:0}100%{opacity:0}}
+.rls .rls-2{animation-name:rls-2}@keyframes rls-2{0%{opacity:1;transform:translate(0.00px,0px) scale(0.01,1)}1.453%{opacity:1;transform:translate(0.00px,0px) scale(0.01,1)}6.307%{opacity:1;transform:translate(0.00px,0px) scale(0.01,1)}6.481%{opacity:1;transform:translate(0.00px,0px) scale(36.00,1)}7.52%{opacity:1;transform:translate(0.00px,0px) scale(36.00,1)}7.694%{opacity:1;transform:translate(0.00px,0px) scale(72.00,1)}8.733%{opacity:1;transform:translate(0.00px,0px) scale(72.00,1)}8.907%{opacity:1;transform:translate(0.00px,0px) scale(108.00,1)}9.946%{opacity:1;transform:translate(0.00px,0px) scale(108.00,1)}10.121%{opacity:1;transform:translate(0.00px,0px) scale(144.00,1)}11.16%{opacity:1;transform:translate(0.00px,0px) scale(144.00,1)}11.334%{opacity:1;transform:translate(0.00px,0px) scale(180.00,1)}12.373%{opacity:1;transform:translate(0.00px,0px) scale(180.00,1)}12.547%{opacity:1;transform:translate(0.00px,0px) scale(216.00,1)}13.586%{opacity:1;transform:translate(0.00px,0px) scale(216.00,1)}13.761%{opacity:1;transform:translate(0.00px,0px) scale(252.00,1)}14.799%{opacity:1;transform:translate(0.00px,0px) scale(252.00,1)}14.974%{opacity:1;transform:translate(0.00px,0px) scale(288.00,1)}15.988%{opacity:1;transform:translate(0.00px,0px) scale(288.00,1)}20.61%{opacity:1;transform:translate(0.00px,0px) scale(288.00,1)}20.64%{opacity:0}100%{opacity:0}}
+.rls .rls-3{animation-name:rls-3}@keyframes rls-3{0%{opacity:0}6.277%{opacity:0}6.307%{opacity:1}7.462%{opacity:1}7.491%{opacity:0}100%{opacity:0}}
+.rls .rls-4{animation-name:rls-4}@keyframes rls-4{0%{opacity:0}7.491%{opacity:0}7.52%{opacity:1}8.675%{opacity:1}8.704%{opacity:0}100%{opacity:0}}
+.rls .rls-5{animation-name:rls-5}@keyframes rls-5{0%{opacity:0}8.704%{opacity:0}8.733%{opacity:1}9.888%{opacity:1}9.917%{opacity:0}100%{opacity:0}}
+.rls .rls-6{animation-name:rls-6}@keyframes rls-6{0%{opacity:0}9.917%{opacity:0}9.946%{opacity:1}11.101%{opacity:1}11.131%{opacity:0}100%{opacity:0}}
+.rls .rls-7{animation-name:rls-7}@keyframes rls-7{0%{opacity:0}11.131%{opacity:0}11.16%{opacity:1}12.315%{opacity:1}12.344%{opacity:0}100%{opacity:0}}
+.rls .rls-8{animation-name:rls-8}@keyframes rls-8{0%{opacity:0}12.344%{opacity:0}12.373%{opacity:1}13.528%{opacity:1}13.557%{opacity:0}100%{opacity:0}}
+.rls .rls-9{animation-name:rls-9}@keyframes rls-9{0%{opacity:0}13.557%{opacity:0}13.586%{opacity:1}14.741%{opacity:1}14.77%{opacity:0}100%{opacity:0}}
+.rls .rls-10{animation-name:rls-10}@keyframes rls-10{0%{opacity:0}14.77%{opacity:0}14.799%{opacity:1}20.581%{opacity:1}20.61%{opacity:0}100%{opacity:0}}
+.rls .rls-11{animation-name:rls-11}@keyframes rls-11{0%{opacity:0}0.581%{opacity:1}20.058%{opacity:1}20.64%{opacity:0}100%{opacity:0}}
+.rls .rls-12{animation-name:rls-12}@keyframes rls-12{0%{opacity:0}20.64%{opacity:0;transform:translate(317.3px,0px)}22.093%{opacity:1;transform:translate(317.3px,0px)}42.442%{opacity:1;transform:translate(391.2px,0px)}47.093%{opacity:0;transform:translate(391.2px,0px)}100%{opacity:0}}
+.rls .rls-13{animation-name:rls-13}@keyframes rls-13{0%{opacity:0}20.61%{opacity:0}20.64%{opacity:1;transform:scale(288.00,1)}22.093%{opacity:1;transform:scale(288.00,1)}25.793%{opacity:1;transform:scale(268.80,1)}25.967%{opacity:1;transform:scale(268.80,1)}29.493%{opacity:1;transform:scale(249.60,1)}29.667%{opacity:1;transform:scale(249.60,1)}33.192%{opacity:1;transform:scale(230.40,1)}33.367%{opacity:1;transform:scale(230.40,1)}36.892%{opacity:1;transform:scale(211.20,1)}37.067%{opacity:1;transform:scale(211.20,1)}40.592%{opacity:1;transform:scale(192.00,1)}40.766%{opacity:1;transform:scale(192.00,1)}42.442%{opacity:1;transform:scale(182.40,1)}47.064%{opacity:1;transform:scale(182.40,1)}47.093%{opacity:0}100%{opacity:0}}
+.rls .rls-14{animation-name:rls-14}@keyframes rls-14{0%{opacity:0}20.61%{opacity:0}20.64%{opacity:1;transform:translate(288.00px,0px) scale(0.01,1)}22.093%{opacity:1;transform:translate(288.00px,0px) scale(0.01,1)}25.793%{opacity:1;transform:translate(268.80px,0px) scale(0.01,1)}25.967%{opacity:1;transform:translate(268.80px,0px) scale(36.00,1)}29.493%{opacity:1;transform:translate(249.60px,0px) scale(36.00,1)}29.667%{opacity:1;transform:translate(249.60px,0px) scale(72.00,1)}33.192%{opacity:1;transform:translate(230.40px,0px) scale(72.00,1)}33.367%{opacity:1;transform:translate(230.40px,0px) scale(108.00,1)}36.892%{opacity:1;transform:translate(211.20px,0px) scale(108.00,1)}37.067%{opacity:1;transform:translate(211.20px,0px) scale(144.00,1)}40.592%{opacity:1;transform:translate(192.00px,0px) scale(144.00,1)}40.766%{opacity:1;transform:translate(192.00px,0px) scale(180.00,1)}42.442%{opacity:1;transform:translate(182.40px,0px) scale(180.00,1)}47.064%{opacity:1;transform:translate(182.40px,0px) scale(180.00,1)}47.093%{opacity:0}100%{opacity:0}}
+.rls .rls-15{animation-name:rls-15}@keyframes rls-15{0%{opacity:0}25.764%{opacity:0}25.793%{opacity:1}29.434%{opacity:1}29.464%{opacity:0}100%{opacity:0}}
+.rls .rls-16{animation-name:rls-16}@keyframes rls-16{0%{opacity:0}29.464%{opacity:0}29.493%{opacity:1}33.134%{opacity:1}33.163%{opacity:0}100%{opacity:0}}
+.rls .rls-17{animation-name:rls-17}@keyframes rls-17{0%{opacity:0}33.163%{opacity:0}33.192%{opacity:1}36.834%{opacity:1}36.863%{opacity:0}100%{opacity:0}}
+.rls .rls-18{animation-name:rls-18}@keyframes rls-18{0%{opacity:0}36.863%{opacity:0}36.892%{opacity:1}40.534%{opacity:1}40.563%{opacity:0}100%{opacity:0}}
+.rls .rls-19{animation-name:rls-19}@keyframes rls-19{0%{opacity:0}40.563%{opacity:0}40.592%{opacity:1}47.035%{opacity:1}47.064%{opacity:0}100%{opacity:0}}
+.rls .rls-20{animation-name:rls-20}@keyframes rls-20{0%{opacity:0}20.64%{opacity:0}21.221%{opacity:1}46.512%{opacity:1}47.093%{opacity:0}100%{opacity:0}}
+.rls .rls-21{animation-name:rls-21}@keyframes rls-21{0%{opacity:0}47.093%{opacity:0;transform:translate(391.2px,0px)}48.547%{opacity:1;transform:translate(391.2px,0px)}68.895%{opacity:1;transform:translate(562.3px,0px)}73.547%{opacity:0;transform:translate(562.3px,0px)}100%{opacity:0}}
+.rls .rls-22{animation-name:rls-22}@keyframes rls-22{0%{opacity:0}47.064%{opacity:0}47.093%{opacity:1;transform:scale(182.40,1)}48.547%{opacity:1;transform:scale(182.40,1)}49.345%{opacity:1;transform:scale(172.80,1)}49.519%{opacity:1;transform:scale(172.80,1)}50.94%{opacity:1;transform:scale(153.60,1)}51.115%{opacity:1;transform:scale(153.60,1)}52.536%{opacity:1;transform:scale(134.40,1)}52.711%{opacity:1;transform:scale(134.40,1)}54.132%{opacity:1;transform:scale(115.20,1)}54.307%{opacity:1;transform:scale(115.20,1)}55.728%{opacity:1;transform:scale(96.00,1)}55.903%{opacity:1;transform:scale(96.00,1)}57.324%{opacity:1;transform:scale(76.80,1)}57.499%{opacity:1;transform:scale(76.80,1)}58.92%{opacity:1;transform:scale(57.60,1)}59.095%{opacity:1;transform:scale(57.60,1)}60.516%{opacity:1;transform:scale(38.40,1)}60.691%{opacity:1;transform:scale(38.40,1)}62.112%{opacity:1;transform:scale(19.20,1)}62.287%{opacity:1;transform:scale(19.20,1)}63.708%{opacity:1;transform:scale(504.00,1)}63.883%{opacity:1;transform:scale(504.00,1)}65.304%{opacity:1;transform:scale(470.40,1)}65.479%{opacity:1;transform:scale(470.40,1)}66.9%{opacity:1;transform:scale(436.80,1)}67.075%{opacity:1;transform:scale(436.80,1)}68.496%{opacity:1;transform:scale(403.20,1)}68.671%{opacity:1;transform:scale(403.20,1)}68.895%{opacity:1;transform:scale(394.80,1)}73.517%{opacity:1;transform:scale(394.80,1)}73.547%{opacity:0}100%{opacity:0}}
+.rls .rls-23{animation-name:rls-23}@keyframes rls-23{0%{opacity:0}47.064%{opacity:0}47.093%{opacity:1;transform:translate(182.40px,0px) scale(180.00,1)}48.547%{opacity:1;transform:translate(182.40px,0px) scale(180.00,1)}49.345%{opacity:1;transform:translate(172.80px,0px) scale(180.00,1)}49.519%{opacity:1;transform:translate(172.80px,0px) scale(216.00,1)}50.94%{opacity:1;transform:translate(153.60px,0px) scale(216.00,1)}51.115%{opacity:1;transform:translate(153.60px,0px) scale(252.00,1)}52.536%{opacity:1;transform:translate(134.40px,0px) scale(252.00,1)}52.711%{opacity:1;transform:translate(134.40px,0px) scale(288.00,1)}54.132%{opacity:1;transform:translate(115.20px,0px) scale(288.00,1)}54.307%{opacity:1;transform:translate(115.20px,0px) scale(324.00,1)}55.728%{opacity:1;transform:translate(96.00px,0px) scale(324.00,1)}55.903%{opacity:1;transform:translate(96.00px,0px) scale(360.00,1)}57.324%{opacity:1;transform:translate(76.80px,0px) scale(360.00,1)}57.499%{opacity:1;transform:translate(76.80px,0px) scale(396.00,1)}58.92%{opacity:1;transform:translate(57.60px,0px) scale(396.00,1)}59.095%{opacity:1;transform:translate(57.60px,0px) scale(432.00,1)}60.516%{opacity:1;transform:translate(38.40px,0px) scale(432.00,1)}60.691%{opacity:1;transform:translate(38.40px,0px) scale(468.00,1)}62.112%{opacity:1;transform:translate(19.20px,0px) scale(468.00,1)}62.287%{opacity:1;transform:translate(19.20px,0px) scale(504.00,1)}63.708%{opacity:1;transform:translate(504.00px,0px) scale(0.01,1)}63.883%{opacity:1;transform:translate(504.00px,0px) scale(36.00,1)}65.304%{opacity:1;transform:translate(470.40px,0px) scale(36.00,1)}65.479%{opacity:1;transform:translate(470.40px,0px) scale(72.00,1)}66.9%{opacity:1;transform:translate(436.80px,0px) scale(72.00,1)}67.075%{opacity:1;transform:translate(436.80px,0px) scale(108.00,1)}68.496%{opacity:1;transform:translate(403.20px,0px) scale(108.00,1)}68.671%{opacity:1;transform:translate(403.20px,0px) scale(144.00,1)}68.895%{opacity:1;transform:translate(394.80px,0px) scale(144.00,1)}73.517%{opacity:1;transform:translate(394.80px,0px) scale(144.00,1)}73.547%{opacity:0}100%{opacity:0}}
+.rls .rls-24{animation-name:rls-24}@keyframes rls-24{0%{opacity:0}49.315%{opacity:0}49.345%{opacity:1}50.882%{opacity:1}50.911%{opacity:0}100%{opacity:0}}
+.rls .rls-25{animation-name:rls-25}@keyframes rls-25{0%{opacity:0}50.911%{opacity:0}50.94%{opacity:1}52.478%{opacity:1}52.507%{opacity:0}100%{opacity:0}}
+.rls .rls-26{animation-name:rls-26}@keyframes rls-26{0%{opacity:0}52.507%{opacity:0}52.536%{opacity:1}54.074%{opacity:1}54.103%{opacity:0}100%{opacity:0}}
+.rls .rls-27{animation-name:rls-27}@keyframes rls-27{0%{opacity:0}54.103%{opacity:0}54.132%{opacity:1}55.67%{opacity:1}55.699%{opacity:0}100%{opacity:0}}
+.rls .rls-28{animation-name:rls-28}@keyframes rls-28{0%{opacity:0}55.699%{opacity:0}55.728%{opacity:1}57.266%{opacity:1}57.295%{opacity:0}100%{opacity:0}}
+.rls .rls-29{animation-name:rls-29}@keyframes rls-29{0%{opacity:0}57.295%{opacity:0}57.324%{opacity:1}58.862%{opacity:1}58.891%{opacity:0}100%{opacity:0}}
+.rls .rls-30{animation-name:rls-30}@keyframes rls-30{0%{opacity:0}58.891%{opacity:0}58.92%{opacity:1}60.458%{opacity:1}60.487%{opacity:0}100%{opacity:0}}
+.rls .rls-31{animation-name:rls-31}@keyframes rls-31{0%{opacity:0}60.487%{opacity:0}60.516%{opacity:1}62.054%{opacity:1}62.083%{opacity:0}100%{opacity:0}}
+.rls .rls-32{animation-name:rls-32}@keyframes rls-32{0%{opacity:0}62.083%{opacity:0}62.112%{opacity:1}63.65%{opacity:1}63.679%{opacity:0}100%{opacity:0}}
+.rls .rls-33{animation-name:rls-33}@keyframes rls-33{0%{opacity:0}63.679%{opacity:0}63.708%{opacity:1}65.246%{opacity:1}65.275%{opacity:0}100%{opacity:0}}
+.rls .rls-34{animation-name:rls-34}@keyframes rls-34{0%{opacity:0}65.275%{opacity:0}65.304%{opacity:1}66.842%{opacity:1}66.871%{opacity:0}100%{opacity:0}}
+.rls .rls-35{animation-name:rls-35}@keyframes rls-35{0%{opacity:0}66.871%{opacity:0}66.9%{opacity:1}68.438%{opacity:1}68.467%{opacity:0}100%{opacity:0}}
+.rls .rls-36{animation-name:rls-36}@keyframes rls-36{0%{opacity:0}68.467%{opacity:0}68.496%{opacity:1}73.488%{opacity:1}73.517%{opacity:0}100%{opacity:0}}
+.rls .rls-37{animation-name:rls-37}@keyframes rls-37{0%{opacity:0}47.093%{opacity:0}47.674%{opacity:1}72.965%{opacity:1}73.547%{opacity:0}100%{opacity:0}}
+.rls .rls-38{animation-name:rls-38}@keyframes rls-38{0%{opacity:0}73.547%{opacity:0;transform:translate(562.3px,0px)}75%{opacity:1;transform:translate(562.3px,0px)}95.349%{opacity:1;transform:translate(720.0px,0px)}100%{opacity:0;transform:translate(720.0px,0px)}100%{opacity:0}}
+.rls .rls-39{animation-name:rls-39}@keyframes rls-39{0%{opacity:0}73.517%{opacity:0}73.547%{opacity:1;transform:scale(394.80,1)}75%{opacity:1;transform:scale(394.80,1)}86.257%{opacity:1;transform:scale(176.40,1)}86.431%{opacity:1;transform:scale(176.40,1)}90.153%{opacity:1;transform:scale(100.80,1)}90.328%{opacity:1;transform:scale(100.80,1)}93.617%{opacity:1;transform:scale(33.60,1)}93.791%{opacity:1;transform:scale(33.60,1)}95.349%{opacity:1;transform:scale(252.00,1)}99.971%{opacity:1;transform:scale(252.00,1)}100%{opacity:0}100%{opacity:0}}
+.rls .rls-40{animation-name:rls-40}@keyframes rls-40{0%{opacity:0}73.517%{opacity:0}73.547%{opacity:1;transform:translate(394.80px,0px) scale(144.00,1)}75%{opacity:1;transform:translate(394.80px,0px) scale(144.00,1)}86.257%{opacity:1;transform:translate(176.40px,0px) scale(144.00,1)}86.431%{opacity:1;transform:translate(176.40px,0px) scale(180.00,1)}90.153%{opacity:1;transform:translate(100.80px,0px) scale(180.00,1)}90.328%{opacity:1;transform:translate(100.80px,0px) scale(216.00,1)}93.617%{opacity:1;transform:translate(33.60px,0px) scale(216.00,1)}93.791%{opacity:1;transform:translate(33.60px,0px) scale(252.00,1)}95.349%{opacity:1;transform:translate(252.00px,0px) scale(0.01,1)}99.971%{opacity:1;transform:translate(252.00px,0px) scale(0.01,1)}100%{opacity:0}100%{opacity:0}}
+.rls .rls-41{animation-name:rls-41}@keyframes rls-41{0%{opacity:0}86.228%{opacity:0}86.257%{opacity:1}90.095%{opacity:1}90.124%{opacity:0}100%{opacity:0}}
+.rls .rls-42{animation-name:rls-42}@keyframes rls-42{0%{opacity:0}90.124%{opacity:0}90.153%{opacity:1}93.559%{opacity:1}93.588%{opacity:0}100%{opacity:0}}
+.rls .rls-43{animation-name:rls-43}@keyframes rls-43{0%{opacity:0}93.588%{opacity:0}93.617%{opacity:1}99.942%{opacity:1}99.971%{opacity:0}100%{opacity:0}}
+.rls .rls-44{animation-name:rls-44}@keyframes rls-44{0%{opacity:0}73.547%{opacity:0}74.128%{opacity:1}99.419%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.rls .rls-45{animation-name:rls-45}@keyframes rls-45{0%{opacity:0;transform:scale(0.0160,1)}1.453%{transform:scale(0.0160,1)}15.988%{transform:scale(0.3381,1)}20.61%{transform:scale(0.3381,1)}20.64%{transform:scale(0.3387,1)}22.093%{transform:scale(0.3387,1)}42.442%{transform:scale(0.4570,1)}47.064%{transform:scale(0.4570,1)}47.093%{transform:scale(0.4570,1)}48.547%{transform:scale(0.4570,1)}68.895%{transform:scale(0.7312,1)}73.517%{transform:scale(0.7312,1)}73.547%{transform:scale(0.7312,1)}75%{transform:scale(0.7312,1)}95.349%{transform:scale(0.9840,1)}99.971%{transform:scale(0.9840,1)}100%{opacity:0}}
+</style>
+<defs><marker id="rls-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="rls-head-edge" d="M0 0L10 5L0 10z"/></marker><marker id="rls-log" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="rls-head-log" d="M0 0L10 5L0 10z"/></marker><marker id="rls-decision" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="rls-head-decision" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="rls-bg" x="0.5" y="0.5" width="759" height="439" rx="14"/>
+<rect class="rls-frame" x="20" y="20" width="720" height="144" rx="14"/>
+<text class="rls-title" x="36" y="42">Requests of one client</text>
+<rect class="rls-frame" x="20" y="178" width="720" height="170" rx="14"/>
+<text class="rls-title" x="36" y="200">What the counter compares with the limit</text>
+<text class="rls-label" x="216.667" y="66" text-anchor="middle">minute 1</text>
+<text class="rls-label" x="418" y="66" text-anchor="middle">minute 2</text>
+<path class="rls-tick" d="M317.3 54v90"/>
+<text class="rls-label" x="619.333" y="66" text-anchor="middle">minute 3</text>
+<path class="rls-tick" d="M518.7 54v90"/>
+<path class="rls-rail" d="M116 92h604"/>
+<text class="rls-row rls-ink-ok" x="102" y="97">admitted</text>
+<path class="rls-rail" d="M116 120h604"/>
+<text class="rls-row rls-ink-bad" x="102" y="125">429</text>
+<g clip-path="url(#rls-clip)"><circle class="rls-hit-ok" cx="183.1" cy="92" r="5"/><circle class="rls-hit-ok" cx="199.9" cy="92" r="5"/><circle class="rls-hit-ok" cx="216.7" cy="92" r="5"/><circle class="rls-hit-ok" cx="233.4" cy="92" r="5"/><circle class="rls-hit-ok" cx="250.2" cy="92" r="5"/><circle class="rls-hit-ok" cx="267.0" cy="92" r="5"/><circle class="rls-hit-ok" cx="283.8" cy="92" r="5"/><circle class="rls-hit-ok" cx="300.6" cy="92" r="5"/><circle class="rls-hit-ok" cx="330.8" cy="92" r="5"/><circle class="rls-hit-ok" cx="344.2" cy="92" r="5"/><circle class="rls-hit-ok" cx="357.6" cy="92" r="5"/><circle class="rls-hit-ok" cx="371.0" cy="92" r="5"/><circle class="rls-hit-bad" cx="384.4" cy="120" r="5"/><circle class="rls-hit-bad" cx="397.9" cy="120" r="5"/><circle class="rls-hit-bad" cx="411.3" cy="120" r="5"/><circle class="rls-hit-bad" cx="424.7" cy="120" r="5"/><circle class="rls-hit-bad" cx="438.1" cy="120" r="5"/><circle class="rls-hit-bad" cx="451.6" cy="120" r="5"/><circle class="rls-hit-bad" cx="465.0" cy="120" r="5"/><circle class="rls-hit-bad" cx="478.4" cy="120" r="5"/><circle class="rls-hit-bad" cx="491.8" cy="120" r="5"/><circle class="rls-hit-bad" cx="505.2" cy="120" r="5"/><circle class="rls-hit-bad" cx="518.7" cy="120" r="5"/><circle class="rls-hit-bad" cx="532.1" cy="120" r="5"/><circle class="rls-hit-bad" cx="545.5" cy="120" r="5"/><circle class="rls-hit-bad" cx="558.9" cy="120" r="5"/><circle class="rls-hit-ok" cx="649.5" cy="92" r="5"/><circle class="rls-hit-ok" cx="679.7" cy="92" r="5"/><circle class="rls-hit-ok" cx="706.6" cy="92" r="5"/></g>
+<path class="rls-rail" d="M116 266h576"/>
+<path class="rls-limit" d="M476 222v54"/>
+<text class="rls-label" x="484" y="218" text-anchor="start">limit: 10</text>
+<rect class="rls-bar-log" x="116" y="284" width="12" height="12" rx="3"/>
+<text class="rls-label" x="134" y="295" text-anchor="start">previous minute × its weight</text>
+<rect class="rls-bar-info" x="330" y="284" width="12" height="12" rx="3"/>
+<text class="rls-label" x="348" y="295" text-anchor="start">current minute</text>
+<g transform="translate(116,232)"><rect class="rls-bar-log rls-anim rls-1" width="1" height="34"/></g>
+<g transform="translate(116,232)"><rect class="rls-bar-info rls-anim rls-2" width="1" height="34"/></g>
+<g transform="translate(116,232)"><rect class="rls-bar-log rls-anim rls-13" width="1" height="34"/></g>
+<g transform="translate(116,232)"><rect class="rls-bar-info rls-anim rls-14" width="1" height="34"/></g>
+<g transform="translate(116,232)"><rect class="rls-bar-log rls-anim rls-22" width="1" height="34"/></g>
+<g transform="translate(116,232)"><rect class="rls-bar-info rls-anim rls-23" width="1" height="34"/></g>
+<g transform="translate(116,232)"><rect class="rls-bar-log rls-anim rls-39" width="1" height="34"/></g>
+<g transform="translate(116,232)"><rect class="rls-bar-info rls-anim rls-40" width="1" height="34"/></g>
+<clipPath id="rls-clip" transform="translate(106,0)"><rect class="rls-anim rls-45" width="624" height="440"/></clipPath>
+<g transform="translate(116,232)"><rect style="transform:scale(192.00,1)" class="rls-bar-log rls-still" width="1" height="34"/></g>
+<g transform="translate(116,232)"><rect style="transform:translate(192.00px,0px) scale(180.00,1)" class="rls-bar-info rls-still" width="1" height="34"/></g>
+<path class="rls-head rls-anim rls-0" d="M0 76V136"/>
+<text class="rls-read rls-ink-ok rls-anim rls-3" x="116" y="326">previous 0 × 0.67 + current 1 = 1.0: admitted</text>
+<text class="rls-read rls-ink-ok rls-anim rls-4" x="116" y="326">previous 0 × 0.58 + current 2 = 2.0: admitted</text>
+<text class="rls-read rls-ink-ok rls-anim rls-5" x="116" y="326">previous 0 × 0.50 + current 3 = 3.0: admitted</text>
+<text class="rls-read rls-ink-ok rls-anim rls-6" x="116" y="326">previous 0 × 0.42 + current 4 = 4.0: admitted</text>
+<text class="rls-read rls-ink-ok rls-anim rls-7" x="116" y="326">previous 0 × 0.33 + current 5 = 5.0: admitted</text>
+<text class="rls-read rls-ink-ok rls-anim rls-8" x="116" y="326">previous 0 × 0.25 + current 6 = 6.0: admitted</text>
+<text class="rls-read rls-ink-ok rls-anim rls-9" x="116" y="326">previous 0 × 0.17 + current 7 = 7.0: admitted</text>
+<text class="rls-read rls-ink-ok rls-anim rls-10" x="116" y="326">previous 0 × 0.08 + current 8 = 8.0: admitted</text>
+<text class="rls-caption rls-anim rls-11"><tspan x="380" y="395">The limit is 10 requests a minute. In the first minute the client sends 8, and</tspan><tspan x="380" y="417">all of them are admitted.</tspan></text>
+<path class="rls-head rls-anim rls-12" d="M0 76V136"/>
+<text class="rls-read rls-ink-ok rls-anim rls-15" x="116" y="326">previous 8 × 0.93 + current 1 = 8.5: admitted</text>
+<text class="rls-read rls-ink-ok rls-anim rls-16" x="116" y="326">previous 8 × 0.87 + current 2 = 8.9: admitted</text>
+<text class="rls-read rls-ink-ok rls-anim rls-17" x="116" y="326">previous 8 × 0.80 + current 3 = 9.4: admitted</text>
+<text class="rls-read rls-ink-ok rls-anim rls-18" x="116" y="326">previous 8 × 0.73 + current 4 = 9.9: admitted</text>
+<text class="rls-read rls-ink-bad rls-anim rls-19" x="116" y="326">previous 8 × 0.67 + current 5 = 10.3: over 10, answers 429</text>
+<text class="rls-caption rls-anim rls-20"><tspan x="380" y="395">In a new minute, the previous count still weighs: all of it at the start, less</tspan><tspan x="380" y="417">every second. The 8 old requests leave room for only 4 new ones.</tspan></text>
+<path class="rls-head rls-anim rls-21" d="M0 76V136"/>
+<text class="rls-read rls-ink-bad rls-anim rls-24" x="116" y="326">previous 8 × 0.60 + current 6 = 10.8: over 10, answers 429</text>
+<text class="rls-read rls-ink-bad rls-anim rls-25" x="116" y="326">previous 8 × 0.53 + current 7 = 11.3: over 10, answers 429</text>
+<text class="rls-read rls-ink-bad rls-anim rls-26" x="116" y="326">previous 8 × 0.47 + current 8 = 11.7: over 10, answers 429</text>
+<text class="rls-read rls-ink-bad rls-anim rls-27" x="116" y="326">previous 8 × 0.40 + current 9 = 12.2: over 10, answers 429</text>
+<text class="rls-read rls-ink-bad rls-anim rls-28" x="116" y="326">previous 8 × 0.33 + current 10 = 12.7: over 10, answers 429</text>
+<text class="rls-read rls-ink-bad rls-anim rls-29" x="116" y="326">previous 8 × 0.27 + current 11 = 13.1: over 10, answers 429</text>
+<text class="rls-read rls-ink-bad rls-anim rls-30" x="116" y="326">previous 8 × 0.20 + current 12 = 13.6: over 10, answers 429</text>
+<text class="rls-read rls-ink-bad rls-anim rls-31" x="116" y="326">previous 8 × 0.13 + current 13 = 14.1: over 10, answers 429</text>
+<text class="rls-read rls-ink-bad rls-anim rls-32" x="116" y="326">previous 8 × 0.07 + current 14 = 14.5: over 10, answers 429</text>
+<text class="rls-read rls-ink-bad rls-anim rls-33" x="116" y="326">previous 14 × 1.00 + current 1 = 15.0: over 10, answers 429</text>
+<text class="rls-read rls-ink-bad rls-anim rls-34" x="116" y="326">previous 14 × 0.93 + current 2 = 15.1: over 10, answers 429</text>
+<text class="rls-read rls-ink-bad rls-anim rls-35" x="116" y="326">previous 14 × 0.87 + current 3 = 15.1: over 10, answers 429</text>
+<text class="rls-read rls-ink-bad rls-anim rls-36" x="116" y="326">previous 14 × 0.80 + current 4 = 15.2: over 10, answers 429</text>
+<text class="rls-caption rls-anim rls-37"><tspan x="380" y="395">Refused requests count too. A client that keeps sending above the limit stays</tspan><tspan x="380" y="417">blocked, also in the next minute.</tspan></text>
+<path class="rls-head rls-anim rls-38" d="M0 76V136"/>
+<text class="rls-read rls-ink-ok rls-anim rls-41" x="116" y="326">previous 14 × 0.35 + current 5 = 9.9: admitted</text>
+<text class="rls-read rls-ink-ok rls-anim rls-42" x="116" y="326">previous 14 × 0.20 + current 6 = 8.8: admitted</text>
+<text class="rls-read rls-ink-ok rls-anim rls-43" x="116" y="326">previous 14 × 0.07 + current 7 = 7.9: admitted</text>
+<text class="rls-caption rls-anim rls-44"><tspan x="380" y="395">The last answer said Retry-After: 27. The client waits 27 seconds, the old</tspan><tspan x="380" y="417">count loses weight, and it gets in again.</tspan></text>
+<text class="rls-read rls-ink-bad rls-still" x="116" y="326">previous 8 × 0.67 + current 5 = 10.3: over 10, answers 429</text>
+<text class="rls-caption rls-still"><tspan x="380" y="395">The count of the previous minute loses weight every second. Added to the</tspan><tspan x="380" y="417">current count, it must not pass the limit.</tspan></text>
+</svg>

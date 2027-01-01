@@ -6,7 +6,7 @@ import (
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	configuration "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
-	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionscope"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/failurecause"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/modsecurity"
@@ -20,63 +20,83 @@ const legModsec = "modsec"
 const originModsec = "modsec"
 
 // serveModSec runs the CRS sidecar inspect after LAPI and AppSec. True means the response was written.
-// False means allow, a gate skip, or a failure action that lets the request through: ServeHTTP calls next.
-func (b *Bouncer) serveModSec(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch) bool {
-	if match.SkipModsec || !b.modsecLeg.subscribed {
+// False means allow, a failure or backoff action that lets the request through, or a leg that observes:
+// ServeHTTP calls next.
+func (b *Bouncer) serveModSec(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
+	if b.modsecLeg.skips(states, match.SkipModsec) {
 		return false
 	}
 	client := b.loadedModSec()
 	if client == nil {
-		return b.applyModsecFailureAction(rw, req, match)
+		states.setFailure(&b.modsecLeg, failurecause.NoInstance)
+		return b.applyModsecFailureAction(rw, req, states, match)
 	}
-	blocked, err := client.Inspect(req.Request, b.modsecFailureAction)
+	blocked, err := client.Inspect(req, http.NewResponseController(rw))
 	switch {
 	case err == nil && blocked == nil:
+		states.set(&b.modsecLeg, legStateOK)
 		return false
 	case err == nil:
+		states.set(&b.modsecLeg, legStateBlock)
+		if states.observe(headerKindBan, headerReasonModsec, "") {
+			client.DiscardBlock(blocked)
+			return false
+		}
 		b.recordDropped(req, originModsec, "ban")
-		b.setRemediationHeader(rw, headerKindBan, headerReasonModsec, "")
+		b.setRemediationHeader(rw, states, headerKindBan, headerReasonModsec, "")
 		modsecurity.WriteBlock(rw, blocked)
 		return true
 	case errors.Is(err, modsecurity.ErrGateSkip):
 		// The admission gate is backing off: the sidecar was not called and the failure action does not apply.
-		return false
+		states.set(&b.modsecLeg, legStateBackoff)
+		return b.applyBackOffAction(rw, req, states, match, b.modsecBackOffAction, configuration.ReasonMODSEC, headerReasonModsecBackoff, lapi.OriginPluginModsecFailure)
+	case errors.Is(err, wafhop.ErrBodyReadTimeout):
+		b.handleBodyReadTimeoutServeHTTP(rw, req, states, legModsec, msgModsecBodyReadTimeout, client.BodyReadTimeout())
+		return true
 	case errors.Is(err, modsecurity.ErrBodyTooLarge):
 		b.log.Debug("serveModSec: request body over modsecBodyLimit", "ip", req.IPAddrString())
-		http.Error(rw, "Request body too large", http.StatusRequestEntityTooLarge)
+		// Inspect left the whole body on the request, so an observed one goes on uninspected.
+		if states.observe(headerKindError, headerReasonBodyTooLarge, "") {
+			return false
+		}
+		b.setRemediationHeader(rw, states, headerKindError, headerReasonBodyTooLarge, "")
+		writeNoStoreError(rw, "Request body too large", http.StatusRequestEntityTooLarge)
+		return true
+	case errors.Is(err, wafhop.ErrServerReadTimeout):
+		b.handleServerReadTimeoutServeHTTP(rw, req, states, legModsec)
 		return true
 	case errors.Is(err, wafhop.ErrClientDisconnected):
-		b.handleClientDisconnectedServeHTTP(rw, req, legModsec)
+		b.handleClientDisconnectedServeHTTP(rw, req, states, legModsec)
 		return true
 	case errors.Is(err, wafhop.ErrClientBodyRead):
-		b.handleClientBodyReadServeHTTP(rw, req, legModsec, err)
+		b.handleClientBodyReadServeHTTP(rw, req, states, legModsec, err)
 		return true
 	default:
 		b.log.Debug("serveModSec: no sidecar verdict", "ip", req.IPAddrString(), "error", err)
-		return b.applyModsecFailureAction(rw, req, match)
+		states.setFailure(&b.modsecLeg, modsecurity.FailureCause(err))
+		return b.applyModsecFailureAction(rw, req, states, match)
 	}
 }
 
 // applyModsecFailureAction applies bouncerModsecFailureAction when the sidecar gave no verdict
 // or no ModSec client is published. False means passthrough, a captcha gate the client cleared,
-// or a bypassCaptcha rule.
-func (b *Bouncer) applyModsecFailureAction(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch) bool {
+// a bypassCaptcha rule, or a leg that observes.
+func (b *Bouncer) applyModsecFailureAction(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
 	switch b.modsecFailureAction {
 	case configuration.FailureActionPassthrough:
 		return false
 	case configuration.FailureActionCaptcha:
-		return b.captchaModsecFailure(rw, req, match)
+		return b.captchaModsecFailure(rw, req, states, match)
 	default:
-		b.banWarnCaptchaRule(rw, req, match, configuration.ReasonMODSEC, headerReasonModsecFailure, lapi.OriginPluginModsecFailure)
-		return true
+		return b.banWarnCaptchaRule(rw, req, states, match, configuration.ReasonMODSEC, headerReasonModsecFailure, lapi.OriginPluginModsecFailure)
 	}
 }
 
 // captchaModsecFailure serves the captcha gate for the ModSec failure action.
 // False means a widget asset, a cleared gate, or a bypassCaptcha rule, and the caller continues.
-func (b *Bouncer) captchaModsecFailure(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch) bool {
+func (b *Bouncer) captchaModsecFailure(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
 	if b.bypassesCaptcha(req, match) {
 		return false
 	}
-	return b.handleRemediationServeHTTP(rw, req, decisionscope.CaptchaValue, lapi.OriginPluginModsecFailure)
+	return b.handleCaptchaKindServeHTTP(rw, req, states, configuration.ReasonMODSEC, headerReasonModsecFailure, lapi.OriginPluginModsecFailure)
 }

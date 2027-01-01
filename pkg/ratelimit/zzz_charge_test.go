@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
 )
 
@@ -61,7 +62,7 @@ func chargeTest(set *BucketSet, counter Counter, method, target, clientIP string
 // chargeTestWithGate charges one request from clientIP to method target; gateCleared says the client
 // holds the router's valid captcha gate.
 func chargeTestWithGate(set *BucketSet, counter Counter, method, target, clientIP string, gateCleared bool) Verdict {
-	return set.Charge(context.Background(), counter, "edge", httptest.NewRequest(method, "http://example.com"+target, nil), net.ParseIP(clientIP), gateCleared)
+	return set.Charge(context.Background(), counter, "edge", clientrequest.New(httptest.NewRequest(method, "http://example.com"+target, nil), clientIP, net.ParseIP(clientIP)), gateCleared, true)
 }
 
 // TestCharge_firstRateLimitAnswersAndLaterBucketsAreNotCharged is the spec scenario with login then per-ip.
@@ -83,31 +84,6 @@ func TestCharge_firstRateLimitAnswersAndLaterBucketsAreNotCharged(t *testing.T) 
 	}
 	if verdict := chargeTest(set, counter, http.MethodGet, "/login", "198.51.100.1"); verdict.RateLimit.Name != "" {
 		t.Fatalf("GET /login must not match login: %+v", verdict)
-	}
-}
-
-// TestCharge_logBucketNeverStops proves a log bucket over its limit is reported and the walk goes on.
-func TestCharge_logBucketNeverStops(t *testing.T) {
-	set := mustNewTestBucketSet(t, []BucketRule{
-		{Name: "dry-run", Requests: 1, Window: "1m", Action: ActionLog, Key: []KeyPart{{From: KeyFromIP}}},
-		{Name: "after", Requests: 100, Window: "1m", Key: []KeyPart{{From: KeyFromIP}}},
-	})
-	counter := newTestCounter()
-	for request := 1; request <= 3; request++ {
-		verdict := chargeTest(set, counter, http.MethodGet, "/", "198.51.100.1")
-		if verdict.RateLimit.Name != "" {
-			t.Fatalf("request %d answered by %s", request, verdict.RateLimit.Name)
-		}
-		wantExceeded := request > 1
-		if (len(verdict.Exceeded) == 1) != wantExceeded {
-			t.Fatalf("request %d Exceeded=%+v", request, verdict.Exceeded)
-		}
-		if wantExceeded && (verdict.Exceeded[0].Name != "dry-run" || verdict.Exceeded[0].Requests != 1 || verdict.Exceeded[0].Window != time.Minute) {
-			t.Fatalf("request %d Exceeded=%+v", request, verdict.Exceeded)
-		}
-	}
-	if got := counter.takesOn("after"); got != 3 {
-		t.Fatalf("after charged %d times, want 3", got)
 	}
 }
 
@@ -275,19 +251,17 @@ func TestCharge_finalOnASkippedCaptchaBucketDoesNotApply(t *testing.T) {
 }
 
 // TestCharge_counterErrorAfterAKeptCaptchaBucket proves a counter error after a captcha bucket over its
-// limit stops the walk and returns the error, and that log buckets over their limit are still reported
-// beside a kept captcha bucket.
+// limit stops the walk and returns the error.
 func TestCharge_counterErrorAfterAKeptCaptchaBucket(t *testing.T) {
 	set := mustNewTestBucketSet(t, []BucketRule{
 		{Name: "soft", Action: ActionCaptcha, Requests: 1, Window: "1m", Key: []KeyPart{{From: KeyFromIP}}},
-		{Name: "dry-run", Action: ActionLog, Requests: 1, Window: "1m", Key: []KeyPart{{From: KeyFromIP}}},
 		{Name: "hard", Requests: 100, Window: "1m", Key: []KeyPart{{From: KeyFromIP}}},
 	})
 	counter := newTestCounter()
 	chargeTest(set, counter, http.MethodGet, "/", "198.51.100.1")
 	verdict := chargeTest(set, counter, http.MethodGet, "/", "198.51.100.1")
-	if verdict.Err != nil || verdict.Captcha.Name != "soft" || len(verdict.Exceeded) != 1 || verdict.Exceeded[0].Name != "dry-run" {
-		t.Fatalf("second request: verdict=%+v want captcha soft and dry-run logged", verdict)
+	if verdict.Err != nil || verdict.Captcha.Name != "soft" {
+		t.Fatalf("second request: verdict=%+v want captcha soft", verdict)
 	}
 	counter.failBucket = "hard"
 	verdict = chargeTest(set, counter, http.MethodGet, "/", "198.51.100.1")
@@ -343,10 +317,9 @@ func TestCharge_tokenBucketBurstThenRetryAfter(t *testing.T) {
 
 // TestCharge_tokenBucketDefaultBurstAndActions proves the default burst is requests and that the
 // actions keep their meaning under tokenBucket: a captcha bucket is kept, a stacked ratelimit bucket
-// answers, a log bucket is recorded.
+// answers.
 func TestCharge_tokenBucketDefaultBurstAndActions(t *testing.T) {
 	set, err := NewBucketSet([]BucketRule{
-		{Name: "dry-run", Action: ActionLog, Requests: 1, Window: "1m", Key: []KeyPart{{From: KeyFromIP}}},
 		{Name: "soft", Action: ActionCaptcha, Requests: 2, Window: "1m", Key: []KeyPart{{From: KeyFromIP}}},
 		{Name: "hard", Action: ActionRateLimit, Requests: 3, Window: "1m", Key: []KeyPart{{From: KeyFromIP}}},
 	}, AlgorithmTokenBucket)
@@ -357,9 +330,6 @@ func TestCharge_tokenBucketDefaultBurstAndActions(t *testing.T) {
 	var verdicts [4]Verdict
 	for i := range verdicts {
 		verdicts[i] = chargeTest(set, counter, http.MethodGet, "/", "198.51.100.81")
-	}
-	if len(verdicts[0].Exceeded) != 0 || len(verdicts[1].Exceeded) != 1 || verdicts[1].Exceeded[0].Name != "dry-run" {
-		t.Fatalf("log bucket: %+v / %+v", verdicts[0], verdicts[1])
 	}
 	if verdicts[1].Captcha.Name != "" || verdicts[2].Captcha.Name != "soft" || verdicts[2].RateLimit.Name != "" {
 		t.Fatalf("captcha bucket of burst 2: request 3 must keep soft: %+v", verdicts[2])

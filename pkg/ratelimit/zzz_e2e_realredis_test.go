@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/reclaim"
 	"github.com/david-garcia-garcia/traefik-middleware-utilities/simpleredis"
 )
@@ -32,7 +33,7 @@ func realRedisTestLimit() Limit {
 
 // newRealRedisSlidingWindowClient builds a sliding-window Client on addr with syncRate, outside the reclaim table.
 func newRealRedisSlidingWindowClient(addr string, syncRate time.Duration) (*Client, error) {
-	return newClient(RedisSettings{Host: addr, SyncRate: syncRate}, AlgorithmSlidingWindow, nil, slog.Default())
+	return newClient(RedisSettings{Host: addr, SyncRate: syncRate}, AlgorithmSlidingWindow, 0, nil, slog.Default())
 }
 
 // TestMain waits for Dragonfly (or Redis) at REALREDIS_ADDR before the suite.
@@ -195,7 +196,7 @@ func TestRealRedis_bucketEditKeepsTheCount(t *testing.T) {
 	charge := func(client *Client) Verdict {
 		ctx, cancel := context.WithTimeout(context.Background(), StepBudget)
 		defer cancel()
-		return client.Buckets().Charge(ctx, client, middlewareName, httptest.NewRequest(http.MethodGet, "http://example.com/login", nil), net.ParseIP("198.51.100.9"), false)
+		return client.Buckets().Charge(ctx, client, middlewareName, clientrequest.New(httptest.NewRequest(http.MethodGet, "http://example.com/login", nil), "198.51.100.9", net.ParseIP("198.51.100.9")), false, false)
 	}
 	before, err := Open(context.Background(), middlewareName, settingsFor(3), slog.Default())
 	if err != nil {
@@ -220,6 +221,37 @@ func TestRealRedis_bucketEditKeepsTheCount(t *testing.T) {
 		}
 		if wantLimited := hit == 6; (verdict.RateLimit.Name == "login") != wantLimited {
 			t.Fatalf("hit %d after the edit: ratelimit bucket %q, want limited=%v (count kept from before the edit)", hit, verdict.RateLimit.Name, wantLimited)
+		}
+	}
+}
+
+// TestRealRedis_tokenBucketQuotaValues proves the quota values of a token bucket whose burst differs from its
+// requests: 1 token per 5s with burst 3 reports limit 3, a period of 15s, one token less per hit, and the
+// time until the bucket is full.
+func TestRealRedis_tokenBucketQuotaValues(t *testing.T) {
+	reclaim.ResetForTestWith(0)
+	t.Cleanup(func() { reclaim.ResetForTest() })
+	client, err := Open(context.Background(), fmt.Sprintf("tbq-%d", time.Now().UnixNano()), Settings{
+		Algorithm: AlgorithmTokenBucket,
+		Buckets:   []BucketRule{{Name: "tb", Requests: 1, Window: "5s", Burst: 3, Key: []KeyPart{{From: KeyFromIP}}}},
+		Redis:     RedisSettings{Host: realRedisAddr()},
+	}, slog.Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := realRedisTestKey(t)
+	for hit := 1; hit <= 4; hit++ {
+		ctx, cancel := context.WithTimeout(context.Background(), StepBudget)
+		status, takeErr := client.Take(ctx, key, Limit{Bucket: "tb", Burst: 3, Requests: 1, Window: 5 * time.Second})
+		cancel()
+		if takeErr != nil {
+			t.Fatal(takeErr)
+		}
+		tokensTaken := min(hit, 3) // the fourth hit is denied and takes none
+		fullAgainIn := time.Duration(tokensTaken) * 5 * time.Second
+		assertQuotaTestStatus(t, fmt.Sprintf("hit %d", hit), status, 3, int64(3-tokensTaken), 15*time.Second, fullAgainIn)
+		if status.Reset < fullAgainIn-time.Second {
+			t.Fatalf("hit %d: reset=%s, want about %s", hit, status.Reset, fullAgainIn)
 		}
 	}
 }
@@ -249,7 +281,7 @@ func TestRealRedis_tokenBucketBurstRetryAfterAndRefill(t *testing.T) {
 	charge := func() Verdict {
 		ctx, cancel := context.WithTimeout(context.Background(), StepBudget)
 		defer cancel()
-		return client.Buckets().Charge(ctx, client, middlewareName, httptest.NewRequest(http.MethodGet, "http://example.com/", nil), net.ParseIP(clientIP), false)
+		return client.Buckets().Charge(ctx, client, middlewareName, clientrequest.New(httptest.NewRequest(http.MethodGet, "http://example.com/", nil), clientIP, net.ParseIP(clientIP)), false, false)
 	}
 	// Burst: three at once, then the refill answers.
 	for hit := 1; hit <= 3; hit++ {

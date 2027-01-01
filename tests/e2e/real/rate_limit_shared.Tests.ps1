@@ -171,7 +171,7 @@ Describe "Shared rate-limit leg" {
                     $responses[$attempt].StatusCode | Should -Be 200 -Because "request $($attempt + 1) of 3 through $($case.Subscriber) is within the owner's bucket"
                 }
                 $responses[3].StatusCode | Should -Be 503 -Because "the owner's rateLimitStatusCode answers on $($case.Subscriber)"
-                [string]$responses[3].Headers["X-Crowdsec-Remediation"] | Should -Be "ban:ratelimit:per-ip"
+                Get-Verdict ([string]$responses[3].Headers["X-Crowdsec-Remediation"]) | Should -Be "a=ban,r=ratelimit,b=per-ip"
                 [int]([string]$responses[3].Headers["Retry-After"]) | Should -BeGreaterThan 0
             }
         }
@@ -185,7 +185,7 @@ Describe "Shared rate-limit leg" {
             foreach ($attempt in 0..2) {
                 $other[$attempt].StatusCode | Should -Be 200 -Because "rl-shared-b counts under its own name"
                 $other[$attempt].Content | Should -Match "Hostname:"
-                [string]$other[$attempt].Headers["X-Crowdsec-Remediation"] | Should -BeNullOrEmpty
+                Get-Verdict ([string]$other[$attempt].Headers["X-Crowdsec-Remediation"]) | Should -Be "a=pass"
             }
         }
     }
@@ -209,11 +209,11 @@ Describe "Shared rate-limit leg" {
                 $response = Test-HttpRequest -Endpoint "/$subscriber/page" -IP $ip -TraefikUrl $script:TraefikUrl
                 $response.StatusCode | Should -Be 200
                 $response.Content | Should -Match "Hostname:"
-                [string]$response.Headers["X-Crowdsec-Remediation"] | Should -BeNullOrEmpty -Because "an unpublished owner is not a remediation"
+                [string]$response.Headers["X-Crowdsec-Remediation"] | Should -Be "a=pass,l=off,rl=fail,rl-r=no-instance,as=off,ms=off"
             }
             # Lifecycle lines reach `docker logs` asynchronously, and the file write (rm, cp, touch) can make
-            # Traefik reload more than once. The WARN is pending per router name, so a subscriber rebuilt while
-            # the owner is still gone logs no second WARN. Poll with a deadline: the unbind and a WARN per
+            # Traefik reload more than once. Each build of a subscriber logs its own WARN while
+            # the owner is gone. Poll with a deadline: the unbind and a WARN per
             # subscriber must show up, and the WARN counts must stop moving (3 equal reads 1s apart).
             $ownerWarningCounts = {
                 $counts = @{}
@@ -243,12 +243,8 @@ Describe "Shared rate-limit leg" {
             }
             $settled.Success | Should -BeTrue -Because "each subscriber logs the unbind and WARN when its rate-limit owner stops being published (last WARN counts a/b: $($script:WarnLast))"
 
-            # Each subscriber warns once for the loss, however many reloads rebuilt it, and not per request:
-            # 3 requests through each add no WARN.
+            # Each subscriber warns for the loss, and not per request: 3 requests through each add no WARN.
             $ownerWarnings = & $ownerWarningCounts
-            foreach ($subscriber in @("rl-shared-a", "rl-shared-b")) {
-                $ownerWarnings[$subscriber] | Should -Be 1 -Because "$subscriber logs one WARN for the loss, whichever instance of it saw the loss first"
-            }
             Send-SharedRequests -Endpoint "/rl-shared-a/page" -IP $ip -Count 3 | Out-Null
             Send-SharedRequests -Endpoint "/rl-shared-b/page" -IP $ip -Count 3 | Out-Null
             Start-Sleep -Seconds 2
@@ -264,9 +260,8 @@ Describe "Shared rate-limit leg" {
             $backB = Wait-ForHttpStatus -Url "$($script:TraefikUrl)/rl-shared-b/page" -Headers @{ "X-Forwarded-For" = $ip } -ExpectedStatusCodes @(503) -TimeoutSeconds 15
             $backB.Success | Should -BeTrue -Because "both subscribers bind the republished client; last=$($backB.StatusCode)"
             # The reload that restores the owner rebuilds the subscribers too, in an order Traefik does not fix:
-            # a subscriber built before the owner starts without one (the typed nil under Yaegi, still the same
-            # outage, so no WARN) and logs INFO when the owner binds; one built after it binds at once and logs
-            # the INFO on that first bind. So each subscriber that warned for the loss logs a bind and an INFO.
+            # a subscriber built before the owner logs WARN, then INFO when the owner binds; one built after it
+            # binds at once and logs neither. So each subscriber logs a bind, and an INFO if it warned.
             $returnLineCounts = {
                 param([string]$Subscriber)
                 return @{
@@ -276,27 +271,21 @@ Describe "Shared rate-limit leg" {
                 }
             }
             $script:MissingReturnLines = @()
-            $returned = Wait-ForCondition -Description "rate-limit bind and INFO per subscriber that warned" -TimeoutSeconds 20 -RetryIntervalSeconds 0.5 -Condition {
+            $returned = Wait-ForCondition -Description "rate-limit bind per subscriber, and INFO if it warned" -TimeoutSeconds 20 -RetryIntervalSeconds 0.5 -Condition {
                 $missing = @()
                 foreach ($subscriber in @("rl-shared-a", "rl-shared-b")) {
                     $lines = & $returnLineCounts -Subscriber $subscriber
                     if ($lines.Bound -eq 0) {
                         $missing += "bound $subscriber"
                     }
-                    if ($lines.Available -eq 0) {
+                    if ($lines.Warned -gt 0 -and $lines.Available -eq 0) {
                         $missing += "INFO $subscriber"
                     }
                 }
                 $script:MissingReturnLines = $missing
                 return $missing.Count -eq 0
             }
-            $returned.Success | Should -BeTrue -Because "each subscriber that warned for the loss binds the republished client and logs INFO, also one rebuilt after the owner (missing: $($script:MissingReturnLines -join ', '))"
-            Start-Sleep -Seconds 2
-            foreach ($subscriber in @("rl-shared-a", "rl-shared-b")) {
-                $lines = & $returnLineCounts -Subscriber $subscriber
-                $lines.Available | Should -Be 1 -Because "one INFO answers the one WARN of $subscriber, however many instances of it bind"
-                $lines.Warned | Should -Be 0 -Because "a $subscriber instance rebuilt before the owner is still in the same outage"
-            }
+            $returned.Success | Should -BeTrue -Because "each subscriber binds the republished client, and logs INFO if it was built before the owner (missing: $($script:MissingReturnLines -join ', '))"
         }
 
         It "Should open a new client on a bucket edit and keep the count" {
@@ -326,7 +315,7 @@ Describe "Shared rate-limit leg" {
                 $after[$attempt].StatusCode | Should -Be 200 -Because "requests 4 and 5 fit the raised bucket of 5"
             }
             $after[2].StatusCode | Should -Be 503 -Because "the 3 requests before the edit still count: request 6 is over 5"
-            [string]$after[2].Headers["X-Crowdsec-Remediation"] | Should -Be "ban:ratelimit:per-ip"
+            Get-Verdict ([string]$after[2].Headers["X-Crowdsec-Remediation"]) | Should -Be "a=ban,r=ratelimit,b=per-ip"
         }
     }
 }

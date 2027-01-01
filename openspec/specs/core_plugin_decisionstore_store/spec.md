@@ -22,14 +22,15 @@ A DecisionStore SHALL be `pkg/decisionstore.Store`, opened with `reclaim.OpenWit
 - **THEN** the second Close does not panic
 - **AND** later Lookup is unreachable
 
-#### Scenario: Store create sleeps wakes and closes at INFO
+#### Scenario: Store create and close log at INFO, sleep and wake at DEBUG
 - **WHEN** a DecisionStore is created, last-holder Sleeps, Open during grace Wakes, then Close runs
-- **THEN** INFO lines include `crowdsec decision store started`, `sleeping`, `waking`, and `closed`
+- **THEN** INFO lines include `crowdsec decision store started` and `closed`
+- **AND** `crowdsec decision store sleeping` and `waking` are DEBUG lines, absent at INFO
 - **AND** each line carries `storeKey`, `engine`, and `reason`
 - **AND** `reclaim_put` is absent at INFO
 
 ### Requirement: Store key is SessionHex only
-The DecisionStore reclaim key SHALL be `decisionstore:` plus `SessionHex`. Which knobs enter `SessionHex` is owned by `core_plugin_lapi_reclaim-key` (JSON field names on that marshaler change in this change and produce a new hash; a process restart builds a new store prefix). That key MUST NOT include `lapiUpdateIntervalSeconds`, `lapiMetricsUpdateIntervalSeconds`, `lapiUpdateMaxFailure`, `bouncerDecisionScopeHeaders`, TLS, failure action, live-cache TTL, or middleware name. Stream `scopes=` and the store header-scope filter are owned by `core_plugin_lapi_scope-union`. Existing Redis keys under the previous hash are not migrated.
+The DecisionStore reclaim key SHALL be `decisionstore:` plus `SessionHex`. Which knobs enter `SessionHex`, and their JSON field names, is owned by `core_plugin_lapi_reclaim-key`; any change to them produces a new hash and so a new store prefix. That key MUST NOT include `lapiUpdateIntervalSeconds`, `lapiMetricsUpdateIntervalSeconds`, `lapiUpdateMaxFailure`, `bouncerDecisionScopeHeaders`, TLS, failure action, live-cache TTL, or middleware name. Stream `scopes=` and the store header-scope filter are owned by `core_plugin_lapi_scope-union`. Redis keys under another hash are not migrated.
 
 #### Scenario: Different Redis hosts share one store
 - **WHEN** two stream Clients share Traefik name, LAPI URL and key and use different `lapiRedisHost` while Redis is off

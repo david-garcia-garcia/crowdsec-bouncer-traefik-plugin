@@ -1,4 +1,4 @@
-package crowdsec_bouncer_traefik_plugin //nolint:revive,stylecheck
+package crowdsec_bouncer_traefik_plugin
 
 import (
 	"context"
@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/bouncer"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 )
 
 // countConnectionLines is how many lines of logFilePath carry msg at level for router traefikName, leg, and
@@ -24,44 +24,54 @@ func countConnectionLines(t *testing.T, logFilePath, msg, level, traefikName, le
 	return total
 }
 
-// TestNew_UnpublishedConnectionWarnsOnce proves, through New and the real Watch, that a router naming a LAPI
-// instance no middleware publishes (a typo) logs WARN "crowdsec bouncer connection unavailable" exactly once
-// while every request gets the LAPI failure action. Compiled Go's Watch delivers nothing for that name and Yaegi's
-// delivers the typed nil; both log one WARN, never two. A reload that rebuilds the router adds no WARN, and no INFO
-// follows while the name stays unpublished.
+// TestNew_UnpublishedConnectionWarnsOnce proves, through New and the real Watch, that a router naming a LAPI,
+// AppSec or ModSec instance no middleware publishes (a typo) logs WARN "crowdsec bouncer connection unavailable"
+// once per build while every request gets the default failure action of that leg: a ban for LAPI, a pass for the WAFs.
+// Compiled Go's Watch delivers nothing for that name and Yaegi's delivers the typed nil; both log one WARN, never
+// two. A reload that rebuilds the router warns again, and no INFO follows while the name stays unpublished.
 func TestNew_UnpublishedConnectionWarnsOnce(t *testing.T) {
-	bouncer.ResetConnectionWarningsForTest()
-	t.Cleanup(bouncer.ResetConnectionWarningsForTest)
-	logFilePath := newTestLogFile(t)
 	const warnMsg = "crowdsec bouncer connection unavailable"
 	const infoMsg = "crowdsec bouncer connection available"
+	testCases := []struct {
+		leg        string
+		subscribe  func(cfg *configuration.Config)
+		wantStatus int
+	}{
+		{leg: "lapi", subscribe: func(cfg *configuration.Config) { cfg.LapiInstanceName = "shraed" }, wantStatus: http.StatusForbidden},
+		{leg: "appsec", subscribe: func(cfg *configuration.Config) { cfg.AppsecInstanceName = "shraed" }, wantStatus: http.StatusOK},
+		{leg: "modsec", subscribe: func(cfg *configuration.Config) { cfg.ModsecInstanceName = "shraed" }, wantStatus: http.StatusOK},
+	}
+	for _, testCase := range testCases {
+		t.Run(testCase.leg, func(t *testing.T) {
+			logPath := newTestLogFile(t)
 
-	cfg := getTestConfig()
-	cfg.LapiEnabled = false
-	cfg.LapiKey = ""
-	cfg.LapiInstanceName = "shraed"
-	cfg.LogLevel = "INFO"
-	cfg.LogFormat = "json"
-	cfg.LogFilePath = logFilePath
-	handler, err := New(context.Background(), testNextOK(), cfg, "app-a")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := countConnectionLines(t, logFilePath, warnMsg, "WARN", "app-a", "lapi", "shraed"); got != 1 {
-		t.Fatalf("router on an unpublished LAPI name: WARN lines=%d want 1", got)
-	}
-	if status := serveTestRequests(handler, "203.0.113.80", 3); status != http.StatusForbidden {
-		t.Fatalf("unpublished LAPI name: status %d, want the LAPI failure action's 403", status)
-	}
+			cfg := cfgNoLegs(true)
+			cfg.BouncerEnabled = true
+			cfg.BouncerAppsecFailureAction = configuration.New().BouncerAppsecFailureAction // getTestConfig sets ban
+			cfg.LogLevel = "INFO"
+			cfg.LogFormat = "json"
+			testCase.subscribe(cfg)
+			handler, err := New(context.Background(), testNextOK(), cfg, "app-a")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := countConnectionLines(t, logPath, warnMsg, "WARN", "app-a", testCase.leg, "shraed"); got != 1 {
+				t.Errorf("router on an unpublished name: WARN lines=%d want 1", got)
+			}
+			if status := serveTestRequests(handler, "203.0.113.80", 3); status != testCase.wantStatus {
+				t.Errorf("unpublished name: status %d, want the default failure action's %d", status, testCase.wantStatus)
+			}
 
-	// A reload rebuilds app-a while the name is still unpublished: the same outage, no second WARN.
-	if _, err := New(context.Background(), testNextOK(), cfg, "app-a"); err != nil {
-		t.Fatal(err)
-	}
-	if got := countConnectionLines(t, logFilePath, warnMsg, "WARN", "app-a", "lapi", "shraed"); got != 1 {
-		t.Fatalf("app-a rebuilt: WARN lines=%d want 1", got)
-	}
-	if got := countConnectionLines(t, logFilePath, infoMsg, "INFO", "app-a", "lapi", "shraed"); got != 0 {
-		t.Fatalf("no owner ever published: INFO lines=%d want 0", got)
+			// A reload rebuilds app-a while the name is still unpublished: the new build warns too.
+			if _, err := New(context.Background(), testNextOK(), cfg, "app-a"); err != nil {
+				t.Fatal(err)
+			}
+			if got := countConnectionLines(t, logPath, warnMsg, "WARN", "app-a", testCase.leg, "shraed"); got != 2 {
+				t.Errorf("app-a rebuilt: WARN lines=%d want 2", got)
+			}
+			if got := countConnectionLines(t, logPath, infoMsg, "INFO", "app-a", testCase.leg, "shraed"); got != 0 {
+				t.Errorf("no owner ever published: INFO lines=%d want 0", got)
+			}
+		})
 	}
 }

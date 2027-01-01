@@ -1,0 +1,29 @@
+# Swaps the Apache sidecar of docker-compose.yml for the Coraza one. Everything else stays the same.
+# Run from the repository root: make run_modsecurity_coraza
+# Needs Docker Compose 2.24.4 or later (the !override tag).
+services:
+  waf:
+    image: ghcr.io/coreruleset/coraza-crs:4.25.3-caddy-alpine-202612230412
+    environment: !override
+      BLOCKING_PARANOIA: "1"
+      ANOMALY_INBOUND: "5"
+      ANOMALY_OUTBOUND: "4"
+      # CRS allows only GET HEAD POST OPTIONS by default (rule 911100). Add what your API uses.
+      ALLOWED_METHODS: "GET HEAD POST OPTIONS PUT PATCH DELETE"
+      CORAZA_RULE_ENGINE: "On"
+      # The image rejects a non-file body over 512 KiB with 413. Align with modsecBodyLimit.
+      CORAZA_REQ_BODY_NOFILES_LIMIT: "1048576"
+      CORAZA_REQ_BODY_LIMIT: "1048576"
+      # The only response here is the sidecar's own "OK".
+      CORAZA_RESP_BODY_ACCESS: "Off"
+      CORAZA_AUDIT_ENGINE: "Off"
+    volumes: !override
+      - ./crs-caddy/Caddyfile:/config/caddy/Caddyfile:ro
+      - ./crs-rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:/opt/coraza/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:ro
+
+  crowdsec:
+    environment:
+      # barnoux/caddy-coraza reads the Coraza log. crowdsecurity/modsecurity does not.
+      COLLECTIONS: "crowdsecurity/traefik crowdsecurity/appsec-virtual-patching crowdsecurity/appsec-generic-rules barnoux/caddy-coraza"
+    volumes:
+      - ./acquis.coraza.yaml:/etc/crowdsec/acquis.yaml:ro

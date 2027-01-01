@@ -1,0 +1,2 @@
+# Knowledge
+- updated knowledge/research/ext_traefik_plugins_config-decode/

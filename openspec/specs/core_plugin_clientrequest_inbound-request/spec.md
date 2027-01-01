@@ -1,6 +1,6 @@
 ## Purpose
 
-Holds one inbound HTTP request together with the client address GetRemoteIP already chose and the client-facing scheme token the constructor derived, so captcha gate Secure and AppSec `X-Crowdsec-Appsec-Uri` share that scheme.
+Holds one inbound HTTP request together with the client address GetRemoteIP already chose, the client-facing scheme token the constructor derived (the captcha gate and the AppSec cookie relay read it to set Secure), and the origin-form request URI AppSec forwards as `X-Crowdsec-Appsec-Uri`.
 
 ## Requirements
 
@@ -48,17 +48,26 @@ The constructor MUST NOT write scheme onto the live `*http.Request` that Traefik
 - **WHEN** the constructor runs on a request whose `URL.Scheme` is empty
 - **THEN** that `URL.Scheme` is still empty afterwards
 
-### Requirement: Absolute client-facing URL uses constructor scheme
-`Request` SHALL expose the absolute client-facing URL whose scheme is the constructor token, whose host is `URL.Host` when that is non-empty otherwise `Request.Host`, and whose path and query are preserved from `URL`. It MUST NOT use `URL.Scheme`.
+### Requirement: Origin-form request URI is a constructor snapshot
+`Request` SHALL expose the origin-form request URI captured by the constructor: the escaped path from `URL` (a valid encoded spelling of the path is kept), `/` when the path is empty, plus `?` and the raw query when the query is non-empty. It MUST NOT include `URL.Scheme`, `URL.Host`, `Request.Host`, or the scheme token. Later edits to `URL` MUST NOT change it.
 
-#### Scenario: Origin-form Traefik request becomes an absolute URL
-- **WHEN** scheme is `https`
-- **AND** `URL.Host` is empty
-- **AND** `Request.Host` is `app.example`
+#### Scenario: Origin-form request
+- **WHEN** the request target is `/foo?q=1`
+- **THEN** the origin-form URI is `/foo?q=1`
+
+#### Scenario: Absolute-form request drops scheme and host
+- **WHEN** `URL.Scheme` is `http`, `URL.Host` is `url.example`, and `Request.Host` is `req.example`
 - **AND** the path is `/foo` with query `q=1`
-- **THEN** the absolute URL is `https://app.example/foo?q=1`
+- **THEN** the origin-form URI is `/foo?q=1`
 
-#### Scenario: URL.Host wins when set
-- **WHEN** `URL.Host` is `url.example`
-- **AND** `Request.Host` is `req.example`
-- **THEN** the absolute URL host is `url.example`
+#### Scenario: Empty path is a slash
+- **WHEN** the path is empty and the query is `q=1`
+- **THEN** the origin-form URI is `/?q=1`
+
+#### Scenario: Encoded path keeps its spelling
+- **WHEN** the path was sent as `/a%2Fb`
+- **THEN** the origin-form URI is `/a%2Fb`
+
+#### Scenario: Snapshot ignores later URL edits
+- **WHEN** a caller changes `URL.Path` after the constructor ran
+- **THEN** the origin-form URI still has the path the constructor saw

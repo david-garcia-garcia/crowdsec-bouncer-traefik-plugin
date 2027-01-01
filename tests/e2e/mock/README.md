@@ -21,13 +21,14 @@ It is not the real WAF engine, so this suite exercises the plugin's AppSec
 *wiring* rather than the detection accuracy of OWASP CRS / virtual patching —
 that lives upstream in Crowdsec. The captcha scenario uses `captchaEnabled: true`
 plus `captchaProvider: custom` and mocklapi `POST /siteverify` (always `{"success":true}`) so curl can
-complete solve → `crowdsec_captcha_gate` cookie → backend without a real widget.
+complete solve → `crowdsec_captcha_gate` cookie → backend without a real widget. The
+captcha-ip scenario does the same with `captchaGateMode: ip`: the Redis stand-in keeps the solve.
 
 ## What runs
 
 | Component | How |
 |-----------|-----|
-| Traefik   | Binary `v3.7.1`, downloaded into `.cache/` (reused across local runs; re-downloaded on fresh CI runners) |
+| Traefik   | Binary `v3.8.3` (`TRAEFIK_VERSION` in `lib/common.sh`), downloaded into `.cache/` (reused across local runs; re-downloaded on fresh CI runners) |
 | Plugin    | Loaded via `experimental.localPlugins` from the repo root (symlinked into `plugins-local/`) |
 | LAPI      | `mocklapi` — a stdlib-only Go command (its own nested module), compiled and cached under `.cache/`, driven through `/admin` endpoints instead of `cscli`. Serves plain HTTP, or HTTPS when `--lapi-tls-cert/--lapi-tls-key` are passed (the `tls-system-ca` scenario) |
 | AppSec    | WAF stand-in built into the mock — blocks URIs containing `rpc2`, allows the rest |

@@ -46,6 +46,12 @@ http:
                 X-Crowdsec-Decision: "^b$"
               action:
                 - ban
+            - name: allowed-countries
+              path: ^/foo/geo$
+              headers:
+                X-Country: "!^(ES|PT)$"
+              action:
+                - ban
           bouncerAppsecFailureAction: ban
           bouncerEnabled: "true"
           bouncerForwardedHeadersTrustedIps:

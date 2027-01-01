@@ -18,7 +18,7 @@
 //	               The bouncer stores that into its own binding and validates it.
 //	               Watch drops the subscriber when its ctx is done. The backend
 //	               stays up if another holder still Opened it.
-package crowdsec_bouncer_traefik_plugin //nolint:revive,stylecheck
+package crowdsec_bouncer_traefik_plugin
 
 import (
 	"context"
@@ -161,23 +161,28 @@ func prepareRateLimit(config *configuration.Config, _ *slog.Logger, traefikName 
 }
 
 // rateLimitSettings is what the owner's config puts on its rate-limit Client: algorithm, Redis, buckets,
-// policy, and instance name. Call it after prepareRateLimit, which resolved the password and parsed the sync rate.
+// policy, backoff period, and instance name. Call it after prepareRateLimit, which resolved the password and
+// parsed the sync rate.
 func rateLimitSettings(config *configuration.Config) ratelimit.Settings {
 	syncRate, _ := configuration.RateLimitSyncRateDuration(config) // prepareRateLimit returned its error
 	return ratelimit.Settings{
-		Algorithm:    config.RateLimitAlgorithm,
-		Buckets:      config.RateLimitBuckets,
-		InstanceName: config.RateLimitInstanceName,
+		Algorithm:         config.RateLimitAlgorithm,
+		BackOffPeriodSecs: config.RateLimitUnhealthyBackOffPeriodSecs,
+		Buckets:           config.RateLimitBuckets,
+		InstanceName:      config.RateLimitInstanceName,
 		Policy: ratelimit.Policy{
+			BackOffAction:   configuration.EffectiveRateLimitBackOffAction(config.RateLimitBackOffAction),
 			FailureAction:   configuration.EffectiveRateLimitFailureAction(config.RateLimitFailureAction),
+			QuotaHeaders:    config.RateLimitQuotaHeaders,
 			ResponseHeaders: config.RateLimitResponseHeaders,
 			StatusCode:      config.RateLimitStatusCode,
 		},
 		Redis: ratelimit.RedisSettings{
-			Database: config.RateLimitRedisDatabase,
-			Host:     config.RateLimitRedisHost,
-			Password: config.RateLimitRedisPassword,
-			SyncRate: syncRate,
+			Database:       config.RateLimitRedisDatabase,
+			Host:           config.RateLimitRedisHost,
+			MaxConnections: int(config.RateLimitRedisMaxConnections),
+			Password:       config.RateLimitRedisPassword,
+			SyncRate:       syncRate,
 		},
 	}
 }
@@ -217,9 +222,11 @@ func New(ctx context.Context, next http.Handler, rawConfig *configuration.Config
 	// Shallow copy: Config's []string and map[string]string fields still alias the caller's.
 	config := *rawConfig
 	config.LogLevel = strings.ToUpper(config.LogLevel)
-	log := logger.NewWithFormat(config.LogLevel, config.LogFilePath, config.LogFormat)
+	log := logger.NewWithFormat(config.LogLevel, config.LogFormat)
 
-	if err = configuration.ValidateParams(&config, log); err != nil {
+	// ValidateParams builds each trusted-IP list once; bouncer.New reuses those pools.
+	trusted, err := configuration.ValidateParams(&config, log)
+	if err != nil {
 		log.Error("New:validateParams", "error", err)
 		return nil, err
 	}
@@ -258,7 +265,7 @@ func New(ctx context.Context, next http.Handler, rawConfig *configuration.Config
 			leg.subscribe(&subscriptions)
 		}
 	}
-	route, err := bouncer.New(next, name, &config, subscriptions, log)
+	route, err := bouncer.New(next, name, &config, trusted, subscriptions, log)
 	if err != nil {
 		return nil, err
 	}

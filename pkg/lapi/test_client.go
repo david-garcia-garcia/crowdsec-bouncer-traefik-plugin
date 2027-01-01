@@ -34,14 +34,14 @@ func (c *Client) SetCrowdsecModeForTest(mode string) {
 // newTestRangeClient is a stream-mode memory Client plus its DecisionStore.
 func newTestRangeClient(t *testing.T) (*Client, *decisionstore.Store) {
 	t.Helper()
-	client, store := NewTestClient(logger.New("ERROR", ""))
+	client, store := NewTestClient(logger.New("ERROR"))
 	client.crowdsecMode = configuration.StreamMode
 	return client, store
 }
 
 func newTestRedisStore(t *testing.T, host string, readHosts []string, prefix string) *decisionstore.Store {
 	t.Helper()
-	store := decisionstore.NewRedis(logger.New("ERROR", ""), host, readHosts, "", "", prefix)
+	store := decisionstore.NewRedis(logger.New("ERROR"), host, readHosts, "", "", prefix)
 	t.Cleanup(store.Close)
 	return store
 }
@@ -116,7 +116,7 @@ func (c *Client) TestDroppedCount(origin, ipType, remediation string) int64 {
 		return 0
 	}
 	key := usageMetricKey{
-		name:        "dropped",
+		name:        usageMetricDropped,
 		unit:        "request",
 		origin:      origin,
 		ipType:      ipType,
@@ -133,7 +133,7 @@ func (c *Client) TestDroppedByteCount(origin, ipType string) int64 {
 		return 0
 	}
 	key := usageMetricKey{
-		name:   "dropped",
+		name:   usageMetricDropped,
 		unit:   "byte",
 		origin: origin,
 		ipType: ipType,
@@ -141,6 +141,22 @@ func (c *Client) TestDroppedByteCount(origin, ipType string) int64 {
 	c.metricsReporter.metricsMu.Lock()
 	defer c.metricsReporter.metricsMu.Unlock()
 	return c.metricsReporter.windowCounters[key]
+}
+
+// TestDroppedTotal is every dropped request and dropped byte of the current window, whatever the labels.
+func (c *Client) TestDroppedTotal() int64 {
+	if c == nil || c.metricsReporter == nil {
+		return 0
+	}
+	c.metricsReporter.metricsMu.Lock()
+	defer c.metricsReporter.metricsMu.Unlock()
+	var total int64
+	for key, count := range c.metricsReporter.windowCounters {
+		if key.name == usageMetricDropped {
+			total += count
+		}
+	}
+	return total
 }
 
 // TestProcessedCount is the processed count for ipType (ipv4 or ipv6) since the last report.

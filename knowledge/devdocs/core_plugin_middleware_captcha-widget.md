@@ -21,12 +21,12 @@ _Avoid_: `(bool, error)` as the `Validate` result, `(None, err)`
 ## How to use
 
 - Pair widget and verifier in `New`. Do not mention a provider name or key type in `ServeHTTP` or `Validate`.
-- `ServeHTTP` takes `clientrequest.Request`, this router's header name, plus the caller-formatted challenge-page value. Do not hard-code `captcha` or `solved-captcha`. Do not import plugin origins or the closed reason table.
+- `ServeHTTP` takes `clientrequest.Request`, this router's header name, plus the caller-formatted challenge-page and solved values. Do not hard-code `captcha` or `solved-captcha`. Do not import plugin origins or the closed reason table.
 - `Validate` returns `(Outcome, error)`. Non-POST or empty token is `None` (no `Pass` call). Verifier true is `Pass`. Verifier false with no error is `Reject`. Transport or undecodable provider body is the error return.
 - `Validate` takes `clientrequest.Request` and calls `Pass(token, req.IPAddrString(), req.UserAgent())`. Siteverify and assessments ignore `userAgent`. Do not put User-Agent on the inbound request.
 - `Verifier.Pass` stays `(bool, error)` as the return.
 - Eucaptcha: script `https://cdn.eu-captcha.eu/verify.js`, class `eu-captcha`, field `eu-captcha-response`, retry true. Pair the eucaptcha verifier. Do not put `eucaptcha` in `infoProviders`. Verify HTTP stays on `core_plugin_middleware_captcha-eucaptcha-verify`.
-- On `Pass`: mint `crowdsec_captcha_gate`, set `captcha:solved` when configured (no third field), set `Cache-Control: no-cache, no-store`, 302 to the request URL.
+- On `Pass`: mint `crowdsec_captcha_gate`, write the caller-supplied solved header value (`a=captcha,r=solved`) when configured, set `Cache-Control: no-cache, no-store`, 302 to the request URL.
 - On `None` or error: set `Cache-Control: no-cache, no-store` next to `Content-Type` before `WriteHeader(200)`, write the caller-supplied challenge-page header value when configured, then render the challenge with the stored boot script.
 - On `Reject` with `RetryAfterReject`: same 200 headers (including the caller-supplied challenge-page value) and render with boot. On `Reject` without retry: same 200 headers, render, omit boot.
 - Enterprise checkbox: `enterprise.js` with no `render=`, class `g-recaptcha`, field `g-recaptcha-response`, retry true.
@@ -62,8 +62,8 @@ rw.WriteHeader(http.StatusOK)
 
 ## Gotchas
 
-- Challenge HTML at 200, the Pass 302, and `WriteSolvedRedirect` use exactly `no-cache, no-store`. Do not add `private`, `max-age`, or `Pragma`. Ban-page Cache-Control lives on `core_plugin_middleware_ban-page`.
-- A replaced checkbox template that omits the new keys still works when `FrontendJS` is `enterprise.js`. Score needs `BootScript`.
+- Challenge HTML at 200, the Pass 302, and `WriteFormRedirect` use exactly `no-cache, no-store`. Do not add `private`, `max-age`, or `Pragma`. Ban-page Cache-Control lives on `core_plugin_middleware_ban-page`.
+- A replaced checkbox template that omits `BootScript`, `Action`, and `DrawCheckbox` works when `FrontendJS` is `enterprise.js`. Score needs `BootScript`.
 - A replaced template that omits challenge marker `crowdsec_captcha_challenge=v1` still first-solves; its second submit is forwarded. `New` logs one WARN `crowdsec captcha template missing challenge marker` when the loaded template source does not contain `crowdsec_captcha_challenge`; Valid stays true.
 - Both enterprise key types keep field name `g-recaptcha-response`.
 - Omit-boot after score reject is a product choice so the page does not auto-`execute` again.

@@ -5,7 +5,7 @@ Owns how a eucaptcha solver token is posted to EU CAPTCHA `/v1/verify` and class
 ## Requirements
 
 ### Requirement: Eucaptcha verify POST uses the official verify URL and JSON fields
-When the captcha provider is `eucaptcha` and a solver token is posted, the captcha challenge handler SHALL POST JSON to `https://api.eu-captcha.eu/v1/verify`. The request `Content-Type` SHALL be `application/json`. The JSON object SHALL include `sitekey` (configured site key), `secret` (configured secret), `client_ip` (the client address already passed into `Validate`), `client_token` (the posted solver token), and `client_user_agent` (the request User-Agent already passed into `Pass`). The request SHALL use the captcha client's existing HTTP client and `captchaSiteverifyHTTPTimeoutSeconds`. The plugin MUST NOT log the secret.
+When the captcha provider is `eucaptcha` and a solver token is posted, the captcha challenge handler SHALL POST JSON to `https://api.eu-captcha.eu/v1/verify`. The request `Content-Type` SHALL be `application/json`. The JSON object SHALL include `sitekey` (configured site key), `secret` (configured secret), `client_ip` (the client address already passed into `Validate`), `client_token` (the posted solver token), and `client_user_agent` (the request User-Agent already passed into `Pass`). The request SHALL use the captcha client's existing HTTP client and `captchaSiteverifyHTTPTimeout`. The plugin MUST NOT log the secret.
 
 #### Scenario: Verify URL is api.eu-captcha.eu /v1/verify
 - **WHEN** the provider is `eucaptcha` and a solver POST has a non-empty token

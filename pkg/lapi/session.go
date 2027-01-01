@@ -28,6 +28,10 @@ type streamSession struct {
 	DefaultDecisionSeconds int64         `json:"defaultDecisionSeconds"`
 	StreamScopes           []string      `json:"streamScopes,omitempty"`
 	Redis                  *sessionRedis `json:"redis,omitempty"`
+	RemediationFallback    string        `json:"remediationFallback,omitempty"`
+	Origins                []string      `json:"origins,omitempty"`
+	ScenariosContaining    []string      `json:"scenariosContaining,omitempty"`
+	ScenariosNotContaining []string      `json:"scenariosNotContaining,omitempty"`
 }
 
 type sessionRedis struct {
@@ -46,6 +50,7 @@ type streamOwnerIndex struct {
 var streamOwners = &streamOwnerIndex{owners: make(map[string]map[string]struct{})}
 
 func sessionFrom(cfg *configuration.Config) streamSession {
+	filters := sentDecisionFilters(cfg)
 	session := streamSession{
 		Mode:                   cfg.LapiMode,
 		Scheme:                 cfg.LapiScheme,
@@ -55,6 +60,10 @@ func sessionFrom(cfg *configuration.Config) streamSession {
 		CapiMachineID:          cfg.LapiCapiMachineID,
 		CapiPassword:           cfg.LapiCapiPassword,
 		DefaultDecisionSeconds: cfg.LapiDefaultDecisionSeconds,
+		RemediationFallback:    nonDefaultRemediationFallback(cfg),
+		Origins:                filters.Origins,
+		ScenariosContaining:    filters.ScenariosContaining,
+		ScenariosNotContaining: filters.ScenariosNotContaining,
 	}
 	if cfg.LapiMode == configuration.StreamMode {
 		session.StreamScopes = decisionscope.CanonicalStreamScopes(cfg.LapiStreamScopes)

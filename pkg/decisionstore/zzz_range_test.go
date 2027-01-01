@@ -47,7 +47,8 @@ func TestRemoveRangeSameNetworkDifferentSpelling(t *testing.T) {
 }
 
 func TestRemoveRangeUnparseableIdenticalText(t *testing.T) {
-	index := ApplyRangeIndex("", map[string]string{"not-a-cidr": decisionscope.BannedValue}, nil)
+	// A leftover line written before upserts were validated.
+	index := "not-a-cidr=" + decisionscope.BannedValue
 	index = removeRange(index, "not-a-cidr")
 	if index != "" {
 		t.Fatalf("identical unparseable remove left %q", index)
@@ -132,5 +133,25 @@ func TestMembershipFromIndexLeftoverBareIPDoesNotRemediate(t *testing.T) {
 	index := "192.0.2.1=" + decisionscope.BannedValue
 	if got := MembershipFromIndex(index).Remediation(net.ParseIP("192.0.2.1")); got != "" {
 		t.Fatalf("leftover bare line remediates: %q", got)
+	}
+}
+
+// TestAddRangeSkipsValueThatIsNotACIDR proves an unparseable Range upsert never enters the index,
+// while a bare IP still becomes its host CIDR.
+func TestAddRangeSkipsValueThatIsNotACIDR(t *testing.T) {
+	base := applyRange("", "10.0.0.0/8", decisionscope.BannedValue)
+	for _, value := range []string{"not-a-cidr", RangeIndexKey, "10.0.0.0/33", "10.0.0.0/8\nx=t"} {
+		if got := applyRange(base, value, decisionscope.BannedValue); got != base {
+			t.Fatalf("upsert %q changed the index to %q", value, got)
+		}
+		if got := RangeUpsertCIDR(value); got != "" {
+			t.Fatalf("RangeUpsertCIDR(%q) = %q, want empty", value, got)
+		}
+	}
+	if got := RangeUpsertCIDR(" 192.0.2.1 "); got != "192.0.2.1/32" {
+		t.Fatalf("bare IP upsert key %q", got)
+	}
+	if got := RangeUpsertCIDR("10.0.0.0/8"); got != "10.0.0.0/8" {
+		t.Fatalf("CIDR upsert key %q", got)
 	}
 }

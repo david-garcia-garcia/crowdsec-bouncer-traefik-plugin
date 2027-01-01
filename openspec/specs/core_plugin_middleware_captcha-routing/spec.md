@@ -23,14 +23,14 @@ When captcha is configured and the remediation kind is captcha, the remediation 
 - **AND** captcha routing MUST NOT run
 
 ### Requirement: Solved challenge-marker POST does not reach origin
-When captcha kind applies and `Check` is true, a POST that carries the challenge marker SHALL receive `302 Found` to the same request URL. The handler MUST NOT forward that POST to origin. The challenge marker is name `crowdsec_captcha_challenge` with value `v1`. Detection MUST NOT treat a provider response field as that marker. A GET that only carries the challenge marker or a provider field in the query is not a form POST. An ordinary POST that does not carry that marker SHALL still reach origin after `Check` is true, with its body unchanged, even when a provider response field is non-empty.
+When captcha kind applies and `Check` is true, a POST that carries the challenge marker SHALL receive `302 Found` to the path and query of that request on the same origin. `Location` SHALL start with exactly one `/` and MUST NOT carry a scheme or a host, whatever form the request target had. The handler MUST NOT forward that POST to origin. The challenge marker is name `crowdsec_captcha_challenge` with value `v1`. Detection MUST NOT treat a provider response field as that marker. A GET that only carries the challenge marker or a provider field in the query is not a form POST. An ordinary POST that does not carry that marker SHALL still reach origin after `Check` is true, with its body unchanged, even when a provider response field is non-empty.
 
 #### Scenario: Duplicate-tab form POST redirects
 - **WHEN** captcha kind applies
 - **AND** `Check` is true
 - **AND** the request is POST
 - **AND** challenge marker `crowdsec_captcha_challenge` equals `v1`
-- **THEN** the response is `302 Found` to the same URL
+- **THEN** the response is `302 Found` to the same path and query
 - **AND** origin MUST NOT receive the POST
 
 #### Scenario: Ordinary POST after solve reaches origin
@@ -48,6 +48,11 @@ When captcha kind applies and `Check` is true, a POST that carries the challenge
 - **AND** challenge marker `crowdsec_captcha_challenge` is absent
 - **THEN** the request is passed to origin with its body unchanged
 - **AND** the response MUST NOT be `302 Found`
+
+#### Scenario: Leftover form on a double-slash path stays on the same origin
+- **WHEN** a solved-form POST is redirected
+- **AND** the request target is `//evil.example/x?a=1`
+- **THEN** `Location` is `/evil.example/x?a=1`
 
 ### Requirement: Captcha-form detection never costs origin its body
 Captcha-form detection runs on requests that may still be forwarded, so it SHALL be its own reader, separate from the first-verify provider-token reader used when the plugin answers the request itself. The two callers MUST NOT share one helper. After `Check` is true, detection SHALL look up challenge marker `crowdsec_captcha_challenge` with value `v1` and MUST NOT look up a provider response field for that answer. Detection SHALL inspect at most 64KiB of body; a request whose declared or actual body exceeds that SHALL NOT be treated as a captcha form. It SHALL read `application/x-www-form-urlencoded` and `multipart/form-data` bodies, and SHALL read a body with no usable `Content-Type` as urlencoded. When the form was already parsed upstream, detection SHALL answer from the parsed values instead of rereading the body. Whenever the answer is no, the body and `Content-Length` SHALL be left readable so origin receives the request intact.
@@ -74,7 +79,7 @@ Captcha-form detection runs on requests that may still be forwarded, so it SHALL
 - **THEN** detection answers from the parsed challenge marker without rereading the body
 
 ### Requirement: Solved-form redirect does not remint or re-verify
-The Check-true form-POST redirect SHALL set the configured remediation header to `captcha:solved` when that header name is configured. `captcha:solved` SHALL NOT take a third field. It MUST NOT remint the gate cookie. It MUST NOT call the captcha provider. First-solve cookie mint and 302 stay on the captcha challenge handler.
+The Check-true form-POST redirect SHALL set the configured remediation header to the caller-supplied solved value when that header name is configured: `a=captcha,r=solved`, plus the leg members (`core_plugin_middleware_bouncer`). It MUST NOT remint the gate cookie. It MUST NOT call the captcha provider. First-solve cookie mint and 302 stay on the captcha challenge handler.
 
 #### Scenario: Check-true form POST keeps the existing cookie
 - **WHEN** a captcha-form POST is redirected because `Check` is true
@@ -82,10 +87,10 @@ The Check-true form-POST redirect SHALL set the configured remediation header to
 - **AND** no new gate cookie is issued
 - **AND** the provider siteverify endpoint is not called
 
-#### Scenario: Check-true form POST header is captcha:solved
+#### Scenario: Check-true form POST header is a=captcha,r=solved
 - **WHEN** a captcha-form POST is redirected because `Check` is true
 - **AND** the remediation header name is configured
-- **THEN** that header value is `captcha:solved`
+- **THEN** that header value starts with `a=captcha,r=solved`
 
 ### Requirement: Custom challenge resources pass to origin under captcha only
 While the remediation kind is captcha, a request whose path is an exact match of a configured browser challenge-resource path SHALL pass to origin. Ban kind MUST NOT pass those paths. `handleCaptchaKindServeHTTP` SHALL return false for that path and for a cleared gate that is not a captcha-form POST, and MUST NOT call next. ServeHTTP continues with the match already folded, so AppSec still runs when enabled. Built-in provider CDN URLs are not a match set.
@@ -125,7 +130,7 @@ The match set SHALL be the path of `CaptchaCustomJsURL` plus, when set, the path
 - **THEN** the request MUST NOT match passthrough
 
 ### Requirement: Optional challenge URL is not a required custom field
-The plugin SHALL expose optional `captchaCustomChallengeUrl`. Empty SHALL mean the match set is `CaptchaCustomJsURL` path only. Custom-provider validation MUST still require only the existing four custom fields. When the key is non-empty on a custom provider, configuration validation SHALL reject a value that names no absolute path, because no browser request could ever match it. A built-in provider SHALL ignore the key. The bundled default `captcha.html` MUST NOT gain a `ChallengeURL` placeholder from this change.
+The plugin SHALL expose optional `captchaCustomChallengeUrl`. Empty SHALL mean the match set is `CaptchaCustomJsURL` path only. Custom-provider validation MUST still require only the existing four custom fields. When the key is non-empty on a custom provider, configuration validation SHALL reject a value that names no absolute path, because no browser request could ever match it. A built-in provider SHALL ignore the key. The bundled default `captcha.html` MUST NOT have a `ChallengeURL` placeholder.
 
 #### Scenario: Empty challenge URL is valid custom config
 - **WHEN** provider is custom

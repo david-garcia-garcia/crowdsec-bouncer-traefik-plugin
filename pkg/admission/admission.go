@@ -54,6 +54,15 @@ type Ticket struct {
 	permit backendbackoff.Permit
 }
 
+// QueueContext is the context a call waits in the queue with: inbound, except for the probe that tests a backend
+// after its cooldown. Only the outcome of the probe ends the backoff, so it does not leave with its client.
+func (t Ticket) QueueContext(inbound context.Context) context.Context {
+	if t.permit.Probe() {
+		return context.Background()
+	}
+	return inbound
+}
+
 // New builds a Gate when cfg.PeriodSecs is greater than zero, else returns nil.
 // The cooldown is fixed (no exponential growth). Jitter and TTL stay unset so a partial
 // utilities Config disables jitter.

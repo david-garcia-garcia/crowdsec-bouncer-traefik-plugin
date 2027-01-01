@@ -225,7 +225,7 @@ try {
         Write-Step "Waiting for services to become ready..."
         
         $servicesReady = @(
-            (Wait-ForCondition -Description "CrowdSec LAPI" -TimeoutSeconds 180 -RetryIntervalSeconds 3 -Condition {
+            (Wait-ForCondition -Description "CrowdSec LAPI" -TimeoutSeconds 360 -RetryIntervalSeconds 3 -Condition {
                 Invoke-CrowdSecAPI -Endpoint "/v1/decisions?limit=1" -TimeoutSec 5 -ApiKey $env:BOUNCER_API_KEY
                 return $true
             }).Success,
@@ -245,6 +245,7 @@ try {
             (Wait-ForHttpStatus -Url "http://localhost:8000/status-429" -ExpectedStatusCodes @(200) -TimeoutSeconds 180).Success,
             (Wait-ForHttpStatus -Url "http://localhost:8000/short-captcha" -ExpectedStatusCodes @(200) -TimeoutSeconds 180).Success,
             (Wait-ForHttpStatus -Url "http://localhost:8000/captcha-appsec" -ExpectedStatusCodes @(200) -TimeoutSeconds 180).Success,
+            (Wait-ForHttpStatus -Url "http://localhost:8000/trace-id-appsec" -ExpectedStatusCodes @(200) -TimeoutSeconds 180).Success,
             (Wait-ForHttpStatus -Url "http://localhost:8000/bypass-captcha" -ExpectedStatusCodes @(200) -TimeoutSeconds 180).Success,
             (Wait-ForHttpStatus -Url "http://localhost:8000/bypass-captcha-paths" -ExpectedStatusCodes @(200) -TimeoutSeconds 180).Success
         )

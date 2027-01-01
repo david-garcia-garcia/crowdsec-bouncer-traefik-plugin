@@ -1,0 +1,47 @@
+{
+  "issueKey": "2027-01-01-observe-only",
+  "jobName": "2027-01-01-observe-only",
+  "startedAt": "2027-01-01T16:24:04.368Z",
+  "phases": {
+    "prepare": {
+      "work": true,
+      "card": true,
+      "at": "2027-01-01T16:27:45.007Z"
+    },
+    "explore": {
+      "work": true,
+      "card": true,
+      "at": "2027-01-01T16:35:17.961Z"
+    },
+    "propose": {
+      "work": true,
+      "card": true,
+      "at": "2027-01-01T17:00:11.603Z"
+    },
+    "implement": {
+      "work": true,
+      "card": true,
+      "at": "2027-01-01T17:26:48.648Z"
+    },
+    "codereview": {
+      "work": true,
+      "card": true,
+      "at": "2027-01-01T18:16:09.636Z"
+    },
+    "devdocsimpact": {
+      "work": true,
+      "card": true,
+      "at": "2027-01-01T18:19:26.590Z"
+    },
+    "archive": {
+      "work": true,
+      "card": true,
+      "at": "2027-01-01T18:20:40.483Z"
+    },
+    "pullrequest": {
+      "work": true,
+      "card": true,
+      "at": "2027-01-01T18:33:24.817Z"
+    }
+  }
+}

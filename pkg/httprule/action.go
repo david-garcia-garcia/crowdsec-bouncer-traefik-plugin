@@ -3,9 +3,10 @@ package httprule
 import (
 	"errors"
 	"fmt"
-	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 )
 
 // Action tokens on one ActionRule. Order in the authoring array does not matter.
@@ -81,11 +82,14 @@ func NewActionSet(rules []ActionRule) (*ActionSet, error) {
 // SkipLapi, SkipAppsec, SkipModsec, and SkipRateLimit are OR'd across every non-ban hit. A ban row contributes only its name.
 // AmbiguousPathName is the first matching rule with a path predicate whose skips were dropped
 // because the request path has more than one reading (see SingleReadingPath). Empty means none.
+// RuleNames is every matching rule in list order, joined by ":", which no name contains. It is the ban rule alone when
+// one matched, because nothing else applies then. It is a string so that ActionMatch stays comparable.
 type ActionMatch struct {
 	AmbiguousPathName string
 	BanName           string
 	BypassCaptchaName string
 	CaptchaName       string
+	RuleNames         string
 	SkipAppsec        bool
 	SkipLapi          bool
 	SkipModsec        bool
@@ -93,11 +97,11 @@ type ActionMatch struct {
 }
 
 // Matching returns every matching index in list order. Cookie is parsed once when needed.
-func (set *ActionSet) Matching(httpReq *http.Request) []int {
+func (set *ActionSet) Matching(req clientrequest.Request) []int {
 	if set == nil || set.set == nil {
 		return nil
 	}
-	return set.set.Matching(httpReq)
+	return set.set.Matching(req)
 }
 
 // Fold reduces every matching row. A nil set matches nothing.
@@ -105,19 +109,18 @@ func (set *ActionSet) Matching(httpReq *http.Request) []int {
 // The first bypassCaptcha name wins, and it clears the captcha name: a request that gets no captcha has no captcha rule.
 // A row with a path predicate skips no leg when the path has more than one reading: its regex saw
 // one reading and the backend may serve another. Its captcha and bypassCaptcha tokens still apply.
-func (set *ActionSet) Fold(httpReq *http.Request) ActionMatch {
+func (set *ActionSet) Fold(req clientrequest.Request) ActionMatch {
 	var match ActionMatch
 	if set == nil {
 		return match
 	}
-	reading := pathReading{requestURL: httpReq.URL}
-	for _, i := range set.Matching(httpReq) {
+	reading := pathReading{requestURL: req.URL}
+	for _, i := range set.Matching(req) {
 		if set.Ban(i) {
-			if match.BanName == "" {
-				match.BanName = set.Name(i)
-			}
+			match.BanName = firstName(match.BanName, set.Name(i))
 			continue
 		}
+		match.RuleNames = joinRuleName(match.RuleNames, set.Name(i))
 		if set.Captcha(i) && match.CaptchaName == "" {
 			match.CaptchaName = set.Name(i)
 		}
@@ -128,9 +131,7 @@ func (set *ActionSet) Fold(httpReq *http.Request) ActionMatch {
 			continue
 		}
 		if set.set.hasPath(i) && reading.ambiguous() {
-			if match.AmbiguousPathName == "" {
-				match.AmbiguousPathName = set.Name(i)
-			}
+			match.AmbiguousPathName = firstName(match.AmbiguousPathName, set.Name(i))
 			continue
 		}
 		if set.SkipLapi(i) {
@@ -149,7 +150,26 @@ func (set *ActionSet) Fold(httpReq *http.Request) ActionMatch {
 	if match.BypassCaptchaName != "" {
 		match.CaptchaName = ""
 	}
+	if match.BanName != "" {
+		match.RuleNames = match.BanName
+	}
 	return match
+}
+
+// firstName keeps current when it is set, so the first matching rule wins.
+func firstName(current, name string) string {
+	if current == "" {
+		return name
+	}
+	return current
+}
+
+// joinRuleName adds name to the ":"-joined names. The first name costs no allocation.
+func joinRuleName(names, name string) string {
+	if names == "" {
+		return name
+	}
+	return names + ":" + name
 }
 
 // pathReading answers SingleReadingPath once per Fold, on the first path row that would skip a leg.

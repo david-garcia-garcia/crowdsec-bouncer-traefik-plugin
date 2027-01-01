@@ -72,7 +72,7 @@ experimental:
 
 ## Gotchas
 
-- The catalog serves this module from `v1.9.0`; `v1.8.2` returns 500 and Traefik fails the install on any non-200. An older measurement (404 at `v1.7.1`, 2026-09-18) predates the catalog listing (2026-09-21) and no longer holds. Research: `knowledge/research/ext_traefik_plugins_catalog/notes.md`.
+- The catalog serves this module from `v1.9.0`; `v1.8.2` returns 500 and Traefik fails the install on any non-200. Research: `knowledge/research/ext_traefik_plugins_catalog/notes.md`.
 - Same Plugin alias is a map write: local overwrites catalog. Two plugins need two aliases.
 - Last path segment is unchanged, so Traefik’s derived `basePkg` stays `crowdsec_bouncer_traefik_plugin`.
 - Research extracts may still show dest-era `maxlerebourg` paths; do not copy those into new compose.
