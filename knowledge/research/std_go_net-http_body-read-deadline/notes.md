@@ -2,7 +2,7 @@
 
 How a Go `net/http` handler can stop an in-flight read of the inbound request body at a deadline, per protocol, and what error that read returns.
 
-Fetched: 2026-11-14. Revised: 2026-11-23 (ported from the superseded PR #204 branch; 2026-11-23 probe added). Pin: Go 1.25.6 (`golang/go@go1.25.6`, read from the local Go 1.25.6 `src/net/http` tree). Permalinks: `https://github.com/golang/go/blob/go1.25.6/src/net/http/<file>`.
+Fetched: 2026-11-14. Revised: 2026-11-23 (ported from the superseded PR #204 branch; 2026-11-23 probe added; 2027-01-01 forwarding probe added). Pin: Go 1.25.6 (`golang/go@go1.25.6`, read from the local Go 1.25.6 `src/net/http` tree). Permalinks: `https://github.com/golang/go/blob/go1.25.6/src/net/http/<file>`.
 
 ## Which abort works on which protocol
 
@@ -76,6 +76,20 @@ Consequences (authority: inference):
 - The response still reaches the client after an HTTP/1.1 read-deadline cut.
 - `time.AfterFunc` + `ResponseController.SetReadDeadline` + the `Timer.Stop` flag work in Yaegi-interpreted code.
 
+## Forwarding the rest of the body after the deadline (measured 2027-01-01)
+
+Go 1.25.6, front server over TLS with HTTP/1.1 and with HTTP/2, `httputil.ReverseProxy` to an HTTP/1.1 origin. The client sends 100 KiB, waits 1.2 s, and sends 100 KiB more; the deadline is 300 ms. The same program gives the same results under Yaegi v0.16.1. (authority: measurement, `.sources/local-go1256-body-handoff-probe-2027-01-01.md`)
+
+| How the wait ends | HTTP/1.1 chunked | HTTP/2 without Content-Length |
+| --- | --- | --- |
+| Cut with `SetReadDeadline(time.Now())`, then `SetReadDeadline(time.Time{})`, then forward | Lost. The next read repeats `i/o timeout`, and the request context is canceled. Origin does not get the whole body. | Lost. The next read repeats `i/o timeout`. Origin gets `unexpected EOF`. |
+| No cut: the read runs on its own goroutine, the handler stops waiting at the deadline, and the next reader gets what arrived, then the result of the read in flight, then the body itself | Whole: 204800 of 204800 bytes, context not canceled | Whole: 204800 of 204800 bytes |
+
+- A cut body cannot be resumed, on either protocol: the read error is sticky.
+- Without a cut, a client that sends one message, waits for its echo and sends the next (the shape of a bidirectional gRPC stream) gets both echoes, the first at 300 ms.
+- Without a cut and with full duplex on, a handler that answers 403 instead of forwarding answers at once (300 to 350 ms) while the read is still in flight.
+- The probe waits on a `sync.Cond`; it has no `select`.
+
 ## Not measured
 
 - HTTP/3 (quic-go). Traefik's own HTTP/3 read timeout uses `ResponseController.SetReadDeadline`; see `../ext_traefik_plugins_body-read-deadline/`.
@@ -85,4 +99,5 @@ Consequences (authority: inference):
 
 - Source: `golang/go@go1.25.6:src/net/http/transfer.go`, `h2_bundle.go`, `server.go`, `responsecontroller.go`
 - Probe (authority: inference): `.sources/local-go1256-body-deadline-probe.md` (2026-11-14), `.sources/local-go1256-body-deadline-probe-2026-11-23.md`
+- Probe (authority: measurement): `.sources/local-go1256-body-handoff-probe-2027-01-01.md`
 - Extracts: `.sources/`

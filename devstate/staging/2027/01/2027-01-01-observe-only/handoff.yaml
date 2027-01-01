@@ -11,6 +11,6 @@ src: 1b0f7f8207cfea30e5419b599031c992c2ea7698aa52677da44d18057304e095
 localTests: none
 requirement: requirement.md
 comments: none
-explore: none
+explore: explore.md
 change: none
 pr: { id: 344, url: https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/344 }
