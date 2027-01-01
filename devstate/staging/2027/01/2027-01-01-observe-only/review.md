@@ -9,3 +9,8 @@ head: 27e6c6f962e29dd9681432a77903cb6d583202dd
 phase: prepare
 verdict: in progress
 head: 4258426d8dc47f6385144d9ee335ec71c73712fc
+
+## explore (2027-01-01)
+phase: explore
+verdict: in progress
+head: 198bdc543d15b9ca50cb5b4b05521006799d67ec

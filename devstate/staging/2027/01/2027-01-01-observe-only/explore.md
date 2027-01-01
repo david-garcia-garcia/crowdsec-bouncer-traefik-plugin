@@ -101,14 +101,14 @@ The header is set right before `next`, as `setLegStatesPassHeader` does, so it h
 
 ## Open questions
 
-- Q: Where does the observe decision live?
-  Rank: bounded asked — 21 production writer calls and 11 in tests, all in `pkg/bouncer` (roots: `pkg`, module root); Desired rules 2 and 3
-  Decision: resolved — mode set per step in `ServeHTTP`, read by the four writers before any side effect. See "Where the decision lives".
-  By: explore
-
 - Q: What is the header format of an observed verdict, alone, several at once, and with a later leg that blocks?
   Rank: additive asked — new members on an existing dictionary, no existing value changes; Desired rule 6
   Decision: assumed — `would-<source>=<action>;r=<reason>...`, `a` stays what was done. Parameters over flat keys is a choice of style, cheap to change before release.
+  By: explore
+
+- Q: Where does the observe decision live?
+  Rank: bounded asked — 21 production writer calls and 11 in tests, all in `pkg/bouncer` (roots: `pkg`, module root); Desired rules 2 and 3
+  Decision: resolved — mode set per step in `ServeHTTP`, read by the four writers before any side effect. See "Where the decision lives".
   By: explore
 
 - Q: Is a failure or backoff that would have blocked reported too?
