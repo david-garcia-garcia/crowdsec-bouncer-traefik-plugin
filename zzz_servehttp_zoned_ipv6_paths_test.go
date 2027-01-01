@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -156,7 +157,7 @@ func TestServeHTTP_ZonedIPv6RateLimitKey(t *testing.T) {
 				Name: "per-ip", Requests: 5, Window: "1m",
 				Key: []ratelimit.KeyPart{{From: ratelimit.KeyFromIP, IPv6Prefix: tc.ipv6Prefix}},
 			}}
-			handler, err := New(context.Background(), testNextOK(), cfg, "rl-zoned-"+string(rune('a'+i)))
+			handler, err := New(context.Background(), testNextOK(), cfg, "rl-zoned-"+strconv.Itoa(i))
 			if err != nil {
 				t.Fatal(err)
 			}

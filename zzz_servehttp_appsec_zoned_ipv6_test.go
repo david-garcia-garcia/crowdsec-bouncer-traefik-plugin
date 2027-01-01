@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"sync"
 	"testing"
 
@@ -122,7 +123,7 @@ func TestServeHTTP_AppsecZonedIPv6ClientIP(t *testing.T) {
 				// Insecure mode reads X-Forwarded-For as X-Real-Ip; name the header explicitly instead.
 				cfg.BouncerForwardedHeadersCustomName = "X-Real-Client"
 			}
-			handler, err := New(context.Background(), testNextOK(), cfg, "appsec-zoned-ipv6-"+string(rune('a'+i)))
+			handler, err := New(context.Background(), testNextOK(), cfg, "appsec-zoned-ipv6-"+strconv.Itoa(i))
 			if err != nil {
 				t.Fatal(err)
 			}
