@@ -7,7 +7,7 @@ ciHost: github
 repoSlug: crowdsec-bouncer-traefik-plugin
 destBranch: master
 qualify: qualified
-src: 1b0f7f8207cfea30e5419b599031c992c2ea7698aa52677da44d18057304e095
+src: fc3d8438036eac771fa6416f5b60de24c885330f72345e86c57bff19c0715821
 localTests: none
 requirement: requirement.md
 comments: none

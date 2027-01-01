@@ -17,7 +17,12 @@ Rules agreed with the owner:
 3. When an observed leg's backend fails or backs off, the request is not blocked either: its FailureAction and BackOffAction (and bouncerLapiRedisFailureAction for LAPI) do not answer.
 4. The global setting also covers what is not a leg: `ban` and `captcha` rows of `bouncerActionRules` are recorded and not applied. `bypass*` actions keep working in every mode. Per-leg settings do not affect `bouncerActionRules`.
 5. Errors the plugin itself answers do not cut the request where it can safely continue: in global mode the 502 for an unreadable client IP, and the 413 of ModSec (`modsecBodyLimit`) in global mode or with ModSec observed, let the request through (the leg did not inspect it). The application must receive the same bytes, whole. The 400 for a body that did not arrive in time must be INVESTIGATED in explore (can the unread body still be forwarded whole after the read deadline?); if it cannot be forwarded intact, keep the 400 and document it. A client that already left keeps its 499.
-6. The verdict header (`bouncerRemediationHeadersCustomName`) IS the place where the operator analyses traffic. It is the only per-request record of an observed verdict: add NO per-request log line for it, at any level. It must be sufficient on its own, also when `bouncerRemediationHeadersLegStates` is off: which leg or rule would have acted, with which action, and the same detail a real verdict carries (reason, origin, bucket). When several observed legs would have acted on one request, explore decides how all of them are reported. It says that the leg would have acted, in a way that cannot be mistaken for a real ban or captcha. Exact format: decide in explore, within the existing Structured Fields dictionary and the leg states of `bouncerRemediationHeadersLegStates`.
+6. The verdict header (`bouncerRemediationHeadersCustomName`) IS the place where the operator analyses traffic, and existing dashboards must work unchanged in observe mode. It is the only per-request record of an observed verdict: add NO per-request log line for it, at any level.
+   - An observed verdict writes the SAME values enforcement would write (`a`, `r`, `o`, `b`), plus the member `m=observe` as the LAST member of the whole value: `a=ban,r=lapi,o=CAPI,l=block,rl=ok,as=ok,ms=ok,m=observe`. No `would-*` keys, no second header.
+   - Several steps would have acted and all observe: `a/r/o/b` are those of the FIRST one, because enforcement would have ended there. The others show in the leg states.
+   - One step observes and a later one really answers: the header is the real answer, WITHOUT `m`. `m=observe` therefore always means the plugin did not block this request.
+   - A failure or backoff action that would have blocked is reported the same way: `a=ban,r=appsec-failure,...,m=observe`.
+6b. REMOVE the setting `bouncerRemediationHeadersLegStates`. The leg states are ALWAYS part of the verdict header when `bouncerRemediationHeadersCustomName` is set, on every response, requests that pass included, exactly as with the setting on today. Without a header name nothing is written and nothing is computed. Remove the setting from code, docs, specs, examples and tests. Breaking (it shipped in v1.10.0 and the default was off): migration note in PR/commit only. Measure what Traefik does with a configuration that still sets the removed key and put the result in that note.
 7. An observed verdict is NOT counted as a dropped request or dropped bytes in the CrowdSec usage metrics.
 8. One WARN at startup per router when any of the five settings is on, naming what is observed, so nobody leaves it on unnoticed. When `bouncerRemediationHeadersCustomName` is empty the WARN also says that observed verdicts are not reported anywhere. The WARN is not written when `bouncerEnabled` is false.
 9. Per-router: two routers that share one leg instance can differ, one enforcing and one observing.
@@ -38,6 +43,11 @@ Observing AppSec or ModSec does not guarantee that nobody is banned: CrowdSec st
 - An AppSec-only side effect of `appsec.Policy.FailureAction`, which Query applies itself.
 - A matching `captcha` action rule replaces AppSec captcha/challenge verdicts today: define what happens in each mode.
 - Rate limit: whether later buckets are still counted after an observed bucket would have answered. Prefer the same counting as in enforcement, so counts are faithful.
+
+## Owner decisions of 2027-01-01 after explore (they override explore.md)
+- Header format: rules 6 and 6b above. The `would-*` format was rejected because dashboards that ingest the current flags would not work in simulation.
+- Body that misses the read deadline: keep today's cut and HTTP 400 in every mode, without `m`. It is a connection problem, not a block. No goroutine on the body path; withdraw that deviation.
+- Solved captchas are not reported as a would-be captcha. A leftover captcha form gets the same-path redirect, unvalidated, and never reaches the application.
 
 ---
 
@@ -74,6 +84,7 @@ Everything above this line is the caller spec, copied in full. The sections belo
   - 499 for a client that left: `handleClientDisconnectedServeHTTP` (`pkg/bouncer/bouncer_serve_waf.go:37`).
 - Rule 6, verdict header: `formatRemediationHeader` and the leg states are in `pkg/bouncer/remediation_header.go`. The value carries one action, one reason, and an origin or a bucket (lines 89-116). `block` already means "gave a verdict: block or challenge, whatever the router then did" (line 72), with no action, reason, origin or bucket. A request that goes on to next gets a header only with leg states on (`setLegStatesPassHeader`, line 191).
 - Rule 6, log lines: the legs write a TRACE line when they reach a verdict (`pkg/bouncer/bouncer_serve_lapi.go:46` and `81`, `pkg/bouncer/bouncer_serve_ratelimit.go:102` and `108`), as does an action-rule ban (`pkg/bouncer/bouncer.go:203`).
+- Rule 6b, `bouncerRemediationHeadersLegStates`, shipped in tag `v1.10.0`, default off: the field and its default (`pkg/configuration/configuration.go:166`, `481`), the resolved boolean (`pkg/bouncer/bouncer.go:39`, `122`), and the two ways every exit sets the header, with and without it (`pkg/bouncer/remediation_header.go:129-210`). With it off, a request that passes, the 413, the 404 under the challenge prefix, and the 502 have no header. The call sites and the consumers are in `explore.md`.
 - Rule 7, dropped metrics: `recordDropped` (`pkg/bouncer/bouncer_serve_remediation.go:78`) is called by the ban writer (line 37), the captcha gate (`pkg/bouncer/bouncer_serve_captcha.go:122`), the AppSec relay (`pkg/bouncer/bouncer_serve_appsec_verdict.go:81`) and the ModSec block (`pkg/bouncer/bouncer_serve_modsec.go:40`).
 - Rule 8, startup WARN for observe mode: `not found`. Existing per-router startup WARNs are written from `New` (`warnStricterBackOffActions`, `pkg/bouncer/bouncer_backoff_action.go:35`).
 - Rule 9, one leg shared by several routers: each router holds its own `legBinding` and actions on `Bouncer` (`pkg/bouncer/bouncer.go:101-133`).
@@ -89,7 +100,7 @@ Everything above this line is the caller spec, copied in full. The sections belo
 - `pkg/bouncer`: the request path of every leg, the action rules, the verdict header, the startup WARN, and the INFO line that goes away.
 - `pkg/ratelimit`: the `log` action and its verdict field go away.
 - Docs, devdocs, specs and the e2e stack: the new settings, and every mention of the `log` action.
-- Users of existing configurations: the five settings default to `false` and change nothing. A configuration with a bucket `action: log` stops starting.
+- Users of existing configurations: the five settings default to `false`. A configuration with a bucket `action: log` stops starting. A router with a header name and without the leg states gets longer values, and a header on the requests that pass, which visitors see too. A configuration that still sets `bouncerRemediationHeadersLegStates` starts, and the key is ignored.
 
 ## Out of scope (inferred, not taken)
 
@@ -100,22 +111,13 @@ Everything above this line is the caller spec, copied in full. The sections belo
 
 ## Unknowns
 
-Explore owns these, together with "Points explore must settle" above.
-
-- The format of an observed verdict in the header, with leg states off and on: several legs that would have acted on one request, and an observed leg followed by one that enforces.
-- Whether the TRACE lines the legs already write on a verdict stay for an observed one. The spec forbids adding a line; it does not mention the existing ones.
-- Whether the unread body can be forwarded whole after the read deadline, on HTTP/1.1 and HTTP/2, compiled and under Yaegi. Not measured.
-- What observe mode does with the plugin's own answers that the spec does not name: the entry point read timeout (400 or 499, `pkg/bouncer/bouncer_serve_waf.go:70`) and a client body that fails to read (400, `pkg/bouncer/bouncer_serve_waf.go:83`).
-- Whether the startup WARN names a leg whose setting is on but which the router does not use.
-- Whether an observed captcha verdict consults the captcha gate, which can read Redis, to know if the visitor had already solved it.
+None open at prepare level. The owner answered the format, the leg states, the body read deadline and the captcha form on 2027-01-01; explore settles the rest.
 
 ## Tensions
 
-- The header is the only record, and it is off by default (`bouncerRemediationHeadersCustomName` is empty). Observe mode without it reports nothing; rule 8 covers this with the startup WARN.
-- With leg states off, a request that goes on carries no verdict header today. Rule 6 needs one there when a leg or rule would have acted.
-- The header holds one verdict per response today, and rule 6 may need several.
-- Rule 2 says an observed leg works as usual, and rule 5 wants the request forwarded whole. A body that misses the read deadline meets both only if its bytes survive the cut, and today they are dropped.
-- Rule 3 speaks of the leg's own FailureAction and BackOffAction. For the rate limit both belong to the shared owner, so the router must ignore them without changing the owner.
+- Rule 6 keeps existing dashboards working, and rule 6b changes what they receive: values gain the leg states, and passing requests gain a header. A consumer that compares the whole value, instead of reading it by key, breaks.
+- "Blocks nothing" has two exceptions the owner accepts: a body that misses the read deadline keeps its 400, and a leftover captcha form gets a redirect.
 - Rule 4 in global mode: the `captcha` rule lives inside the AppSec step and ends the request there. Recording it must still let ModSec run.
-- Faithful counts: with enforcement, the walk stops at the first `ratelimit` bucket over its limit. Keeping that in observe mode gives the same counts, but the later buckets are never tried on that request.
-- `action: log` tries one bucket for every router that shares the policy. `bouncerRateLimitObserveOnly` tries the whole policy on one router. Once `log` is removed there is no way to try one bucket while the others enforce; the spec accepts this (a per-bucket observe action is out of scope).
+- Rule 3 speaks of the leg's own FailureAction and BackOffAction. For the rate limit both belong to the shared owner, so the router must ignore them without changing the owner.
+- Faithful counts: the walk stops at the first `ratelimit` bucket over its limit, so later buckets are never tried on that request.
+- Once `log` is removed there is no way to try one bucket while the others enforce; the spec accepts this.
