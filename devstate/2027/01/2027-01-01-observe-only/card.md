@@ -26,17 +26,17 @@ The states of the checks are always part of the header, so their setting is remo
 **End users.** With a header name set, every response shows the verdict header, including which protections exist and which are down, unless the operator hides it.
 
 ## Merge readiness
-In progress. 0 items remain.
+Ready for review. 0 items remain.
 
 Priority: P2 — operators have no safe trial on real traffic; the workaround covers one check only
-Reviewed head: 7024cfe5
+Reviewed head: 8b5e73de
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
-| Overall readiness | 1/6 | Not ready |
-| CI proof | 1/6 | not seen |
+| Overall readiness | 6/6 | Ready |
+| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/53179756890 |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -46,7 +46,7 @@ Owner decision: Required. See Explore Decisions.
 | Branch | 2027-01-01-observe-only pushed | `git` |
 | OpenSpec | observe-only-mode | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/344 | pr-host |
-| CI | not seen | caller omitted CI snapshot |
+| CI | build 8b5e73de succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/53179756890 | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/53179756890 |
 | Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
@@ -84,7 +84,7 @@ None.
 None.
 
 ## How this fits together
-Ticket 2027-01-01-observe-only on branch 2027-01-01-observe-only targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/344; CI not seen.
+Ticket 2027-01-01-observe-only on branch 2027-01-01-observe-only targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/344; CI build 8b5e73de succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/53179756890.
 
 ## Explore Decisions
 | Question | Rank | Decision | By |
@@ -96,14 +96,14 @@ Ticket 2027-01-01-observe-only on branch 2027-01-01-observe-only targeting maste
 None.
 
 ## Axis review
-[Standards](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/devstate/staging/2027/01/2027-01-01-observe-only/codereview_standards.md) — 0 total, 0 pending, 0 completed
-[Nitpicks](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/devstate/staging/2027/01/2027-01-01-observe-only/codereview_nitpicks.md) — 0 total, 0 pending, 0 completed
-[Spec](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/devstate/staging/2027/01/2027-01-01-observe-only/codereview_spec.md) — 3 total, 0 pending, 3 completed
-[Scope](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/devstate/staging/2027/01/2027-01-01-observe-only/codereview_scope.md) — 0 total, 0 pending, 0 completed
-[Security](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/devstate/staging/2027/01/2027-01-01-observe-only/codereview_security.md) — 1 total, 0 pending, 0 completed, 1 skipped
-[Performance](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/devstate/staging/2027/01/2027-01-01-observe-only/codereview_performance.md) — 1 total, 0 pending, 0 completed, 1 skipped
-[Dead](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/devstate/staging/2027/01/2027-01-01-observe-only/codereview_dead.md) — 0 total, 0 pending, 0 completed
-[Test coverage](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/devstate/staging/2027/01/2027-01-01-observe-only/codereview_coverage.md) — 1 total, 0 pending, 1 completed
+[Standards](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/devstate/2027/01/2027-01-01-observe-only/codereview_standards.md) — 0 total, 0 pending, 0 completed
+[Nitpicks](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/devstate/2027/01/2027-01-01-observe-only/codereview_nitpicks.md) — 0 total, 0 pending, 0 completed
+[Spec](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/devstate/2027/01/2027-01-01-observe-only/codereview_spec.md) — 3 total, 0 pending, 3 completed
+[Scope](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/devstate/2027/01/2027-01-01-observe-only/codereview_scope.md) — 0 total, 0 pending, 0 completed
+[Security](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/devstate/2027/01/2027-01-01-observe-only/codereview_security.md) — 1 total, 0 pending, 0 completed, 1 skipped
+[Performance](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/devstate/2027/01/2027-01-01-observe-only/codereview_performance.md) — 1 total, 0 pending, 0 completed, 1 skipped
+[Dead](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/devstate/2027/01/2027-01-01-observe-only/codereview_dead.md) — 0 total, 0 pending, 0 completed
+[Test coverage](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/devstate/2027/01/2027-01-01-observe-only/codereview_coverage.md) — 1 total, 0 pending, 1 completed
 
 
 ## Agent review details
@@ -113,7 +113,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 2 added / 19 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 7024cfe55016794b44a93fbfad74950ec6306774 | Card must match the branch you measured |
+| Reviewed head | 8b5e73dea26b04b6e33bb20f743363734338e38a | Card must match the branch you measured |
 
 ### Stored data model
 None.
