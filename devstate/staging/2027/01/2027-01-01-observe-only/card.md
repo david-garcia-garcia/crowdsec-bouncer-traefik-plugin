@@ -17,7 +17,7 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: 7dac9351
+Reviewed head: 128b243c
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -42,8 +42,7 @@ Owner decision: Required. See Explore Decisions.
 None.
 
 ## Deviations from the ask
-- taken: let a body that missed the read deadline through when it can be forwarded whole, else keep the 400. → an observed leg waits for the body without cutting the read, which lifts the "no goroutine on this path" constraint for observed legs only. — `pkg/wafhop/body.go` — a cut body cannot be resumed on HTTP/1.1 or HTTP/2, so forwarding it whole is only possible without the cut.. Requester: not asked.
-
+None.
 
 ## Follow-up issues
 None.
@@ -54,7 +53,7 @@ Ticket 2027-01-01-observe-only on branch 2027-01-01-observe-only targeting maste
 ## Explore Decisions
 | Question | Rank | Decision | By |
 | --- | --- | --- | --- |
-| What is the header format of an observed verdict, alone, several at once, and with a later leg that blocks? | additive asked — new members on an existing dictionary, no existing value changes; Desired rule 6 | assumed — `would-<source>=<action>;r=<reason>...`, `a` stays what was done. Parameters over flat keys is a choice of style, cheap to change before release. | explore |
+| What does the redirect of a leftover captcha form write? | additive asked — one new reason; owner decision of 2027-01-01 on captcha forms | assumed — `a=captcha,r=unchecked` and the leg states, without `m`, because the plugin did answer. Not `r=solved`: nothing was validated, and a dashboard that counts solves would count it. A later enforcing captcha still validates its own form, so the redirect happens only right before `next`, with a usable captcha, no `bypassCaptcha` rule, and a `Content-Length` (a stream is never read for the marker). | explore |
 
 
 ## Findings
@@ -70,7 +69,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | none | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 7dac935177720ee621c1c3bde2f544a9647057bc | Card must match the branch you measured |
+| Reviewed head | 128b243cd4722d624416a0cd21dd820ef913838b | Card must match the branch you measured |
 
 ### Stored data model
 None.
