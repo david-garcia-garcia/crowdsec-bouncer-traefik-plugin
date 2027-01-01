@@ -534,7 +534,7 @@ To observe one check and enforce the others, use [`bouncerLapiObserveOnly`](#bou
 > [!WARNING]
 > **Observing AppSec or ModSec does not stop CrowdSec from banning the visitor.** AppSec raises its alerts as usual, and so does ModSec when CrowdSec [reads its log](modsecurity.md). A CrowdSec scenario can turn them into a ban. LAPI then hands out that ban, and every router or bouncer that enforces LAPI decisions blocks the visitor, this router included when its LAPI check enforces.
 
-These answers stay in every mode, because the plugin cannot hand the request over or the client is gone: HTTP 400 for a body that [missed its read deadline](how-to/streaming-request-bodies.md) or could not be read, HTTP 499 for a client that disconnected, and HTTP 404 under `/crowdsec-internal/challenge/` when AppSec does not answer the request itself.
+These answers stay in every mode, because the request cannot go to your application or the client is gone: HTTP 400 for a body that [missed its read deadline](how-to/streaming-request-bodies.md) or could not be read, HTTP 499 for a client that disconnected, HTTP 302 to the same page for a captcha form that was open before the router observed (`a=captcha,r=unchecked`), and HTTP 404 under `/crowdsec-internal/challenge/` when AppSec does not answer the request itself.
 
 #### `bouncerOriginBasedDecisionRemap`
 

@@ -149,7 +149,7 @@ On a router where something observes and that has a usable captcha, a request wi
 - **THEN** the application receives it whole
 
 ### Requirement: The AppSec challenge prefix stays closed while AppSec observes
-While AppSec observes, no challenge page SHALL be served outside `/crowdsec-internal/challenge/`. Under that prefix, an AppSec answer with action `challenge` SHALL be relayed as when enforcing, without `m`, and a request that nothing answers SHALL get HTTP 404. No request under the prefix SHALL reach `next`.
+While AppSec observes, no challenge page SHALL be served outside `/crowdsec-internal/challenge/`. Under that prefix, an AppSec answer with action `challenge` SHALL be relayed as when enforcing, without `m`, and a request that nothing answers SHALL get HTTP 404. No request under the prefix that the AppSec step handles SHALL reach `next`. A request whose client address cannot be read does not get to that step ("Errors of the plugin let an observed request through whole").
 
 #### Scenario: Challenge on a page
 - **WHEN** AppSec observes and answers `challenge` for `/shop`

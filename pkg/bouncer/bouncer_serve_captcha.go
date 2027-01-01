@@ -37,10 +37,14 @@ func (b *Bouncer) isCaptchaFormAnswer(req clientrequest.Request) bool {
 // observes, with a 302 to the same path: the visitor opened the page before the router observed. Nothing
 // validates the form, and it never reaches next. A body without Content-Length is not read for the marker.
 func (b *Bouncer) redirectLeftoverCaptchaForm(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
-	if !b.observed.any() || req.ContentLength <= 0 || match.BypassCaptchaName != "" || !b.isCaptchaFormAnswer(req) {
+	if !b.observed.any() || req.ContentLength <= 0 || match.BypassCaptchaName != "" {
 		return false
 	}
-	b.usableCaptcha().WriteFormRedirect(rw, req, b.remediationCustomHeader, states.appendTo(headerValueCaptchaUnchecked))
+	captchaClient := b.usableCaptcha()
+	if captchaClient == nil || !captchaClient.HasChallengeMarker(req.Request) {
+		return false
+	}
+	captchaClient.WriteFormRedirect(rw, req, b.remediationCustomHeader, states.appendTo(headerValueCaptchaUnchecked))
 	return true
 }
 

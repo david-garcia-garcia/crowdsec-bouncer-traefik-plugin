@@ -146,6 +146,29 @@ func TestObserveOnly_bodyReachesNextWhole(t *testing.T) {
 	}
 }
 
+// TestObserveOnly_bodyOverTheLimitOfARouterWithACaptcha proves the look for a leftover captcha form leaves whole a
+// body over the ModSec limit, read for the form (up to 64 KiB) or not, with and without Content-Length, on
+// HTTP/1.1 and HTTP/2.
+func TestObserveOnly_bodyOverTheLimitOfARouterWithACaptcha(t *testing.T) {
+	waf := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(waf.Close)
+	router := observingWafRouter(t, Subscriptions{ModSec: true}, waf.URL, 1<<10, nil)
+	bindTestCaptcha(router, testSiteverifyCaptchaClient(t))
+	for _, http2 := range []bool{false, true} {
+		server := httptest.NewUnstartedServer(router)
+		server.EnableHTTP2 = http2
+		server.StartTLS()
+		t.Cleanup(server.Close)
+		for _, size := range []int{10 << 10, 1 << 20} {
+			body := bytes.Repeat([]byte("0123456789abcdef"), size/16)
+			for _, contentLength := range []int64{int64(size), -1} {
+				label := fmt.Sprintf("%d bytes, HTTP/2 %v, Content-Length %d", size, http2, contentLength)
+				postObservedBody(t, label, server, body, contentLength, "a=error,r=body-too-large,l=off,rl=off,as=off,m=observe")
+			}
+		}
+	}
+}
+
 // TestObserveOnly_bodyReachesNextWholeAfterACaptchaRule is the same for an observed captcha action rule next to an
 // observed ModSec block.
 func TestObserveOnly_bodyReachesNextWholeAfterACaptchaRule(t *testing.T) {
