@@ -17,7 +17,7 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: 27e6c6f9
+Reviewed head: 4258426d
 Owner decision: None.
 
 ## Review scores
@@ -66,7 +66,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | none | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 27e6c6f962e29dd9681432a77903cb6d583202dd | Card must match the branch you measured |
+| Reviewed head | 4258426d8dc47f6385144d9ee335ec71c73712fc | Card must match the branch you measured |
 
 ### Stored data model
 None.
