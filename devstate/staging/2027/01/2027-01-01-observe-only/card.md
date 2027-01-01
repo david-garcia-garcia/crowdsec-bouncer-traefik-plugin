@@ -17,7 +17,7 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: 128b243c
+Reviewed head: d5e829df
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
@@ -32,14 +32,25 @@ Owner decision: Required. See Explore Decisions.
 | Check | Result | Evidence |
 | --- | --- | --- |
 | Branch | 2027-01-01-observe-only pushed | `git` |
-| OpenSpec | none | `openspec/` |
+| OpenSpec | observe-only-mode | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/344 | pr-host |
 | CI | not seen | caller omitted CI snapshot |
 | Local tests | none | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
 ## Specs
-None.
+Worktree:
+- [build_e2e_pester_crowdsec-stack](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/openspec/changes/observe-only-mode/proposal.md) — modified
+- [core_plugin_lapi_failure-action](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/openspec/changes/observe-only-mode/proposal.md) — modified
+- [core_plugin_lapi_usage-metrics](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/openspec/changes/observe-only-mode/proposal.md) — modified
+- [core_plugin_middleware_bouncer](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/openspec/changes/observe-only-mode/proposal.md) — modified
+- [core_plugin_middleware_captcha-routing](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/openspec/changes/observe-only-mode/proposal.md) — modified
+- [core_plugin_middleware_config-validation](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/openspec/changes/observe-only-mode/proposal.md) — modified
+- [core_plugin_middleware_observe-only](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/openspec/changes/observe-only-mode/proposal.md) — added
+- [core_plugin_modsecurity_inspect](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/openspec/changes/observe-only-mode/proposal.md) — modified
+- [core_plugin_ratelimit_buckets](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/openspec/changes/observe-only-mode/proposal.md) — modified
+- [core_plugin_ratelimit_client](https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/blob/2027-01-01-observe-only/openspec/changes/observe-only-mode/proposal.md) — modified
+
 
 ## Deviations from the ask
 None.
@@ -67,9 +78,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | none | Same list as ## Specs |
+| Specs in this PR | 1 added / 9 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 128b243cd4722d624416a0cd21dd820ef913838b | Card must match the branch you measured |
+| Reviewed head | d5e829df6f2073d5a163c1ce4566bb32413c5c72 | Card must match the branch you measured |
 
 ### Stored data model
 None.
