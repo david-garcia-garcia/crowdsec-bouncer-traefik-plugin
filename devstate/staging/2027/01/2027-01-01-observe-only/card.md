@@ -17,8 +17,8 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: 198bdc54
-Owner decision: None.
+Reviewed head: 7dac9351
+Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
@@ -42,7 +42,8 @@ Owner decision: None.
 None.
 
 ## Deviations from the ask
-None.
+- taken: let a body that missed the read deadline through when it can be forwarded whole, else keep the 400. → an observed leg waits for the body without cutting the read, which lifts the "no goroutine on this path" constraint for observed legs only. — `pkg/wafhop/body.go` — a cut body cannot be resumed on HTTP/1.1 or HTTP/2, so forwarding it whole is only possible without the cut.. Requester: not asked.
+
 
 ## Follow-up issues
 None.
@@ -51,7 +52,10 @@ None.
 Ticket 2027-01-01-observe-only on branch 2027-01-01-observe-only targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/344; CI not seen.
 
 ## Explore Decisions
-None.
+| Question | Rank | Decision | By |
+| --- | --- | --- | --- |
+| What is the header format of an observed verdict, alone, several at once, and with a later leg that blocks? | additive asked — new members on an existing dictionary, no existing value changes; Desired rule 6 | assumed — `would-<source>=<action>;r=<reason>...`, `a` stays what was done. Parameters over flat keys is a choice of style, cheap to change before release. | explore |
+
 
 ## Findings
 None.
@@ -66,7 +70,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | none | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 198bdc543d15b9ca50cb5b4b05521006799d67ec | Card must match the branch you measured |
+| Reviewed head | 7dac935177720ee621c1c3bde2f544a9647057bc | Card must match the branch you measured |
 
 ### Stored data model
 None.
