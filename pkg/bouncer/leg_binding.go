@@ -7,8 +7,7 @@ import (
 )
 
 const (
-	// msgConnectionUnavailable is the WARN line when a LAPI, AppSec, ModSec, or captcha leg this route subscribes
-	// to has no published connection: every request now gets that leg's failure action.
+	// msgConnectionUnavailable is the WARN line when a leg this route subscribes to has no published connection.
 	msgConnectionUnavailable = "crowdsec bouncer connection unavailable"
 	// msgConnectionAvailable is the INFO line when a connection binds after msgConnectionUnavailable.
 	msgConnectionAvailable = "crowdsec bouncer connection available"
@@ -102,35 +101,16 @@ func (b *Bouncer) traceBindingLocked(binding *legBinding, currentIncarnation str
 		if previousIncarnation == "" {
 			b.traceBouncerBinding(false, binding.leg, binding.instanceName, "")
 		}
-		b.logUnavailable(binding)
+		b.log.Warn(msgConnectionUnavailable, "leg", binding.leg, "instanceName", binding.instanceName)
 		return
 	}
 
 	// Bind the new Client.
 	if wasUnavailable {
-		b.logAvailable(binding)
+		b.log.Info(msgConnectionAvailable, "leg", binding.leg, "instanceName", binding.instanceName, "incarnation", currentIncarnation)
 	}
 	if onBind != nil {
 		onBind()
 	}
 	b.traceBouncerBinding(true, binding.leg, binding.instanceName, currentIncarnation)
-}
-
-// logUnavailable logs the WARN that binding has no connection. The rate limit has its own line: it applies no
-// failure action, its requests pass uncharged.
-func (b *Bouncer) logUnavailable(binding *legBinding) {
-	if binding == &b.rateLimitLeg {
-		b.log.Warn(msgRateLimitOwnerUnavailable, "instanceName", binding.instanceName)
-		return
-	}
-	b.log.Warn(msgConnectionUnavailable, "leg", binding.leg, "instanceName", binding.instanceName)
-}
-
-// logAvailable logs the INFO that ends logUnavailable's WARN.
-func (b *Bouncer) logAvailable(binding *legBinding) {
-	if binding == &b.rateLimitLeg {
-		b.log.Info(msgRateLimitOwnerAvailable, "instanceName", binding.instanceName, "incarnation", binding.tracedIncarnation)
-		return
-	}
-	b.log.Info(msgConnectionAvailable, "leg", binding.leg, "instanceName", binding.instanceName, "incarnation", binding.tracedIncarnation)
 }

@@ -629,8 +629,8 @@ func checkRateLimitOwnerTransitions(t *testing.T, emptyFirst bool) {
 	fixture.b.ReceiveRateLimit(reclaim.Published{Value: second})
 	fixture.b.ReceiveRateLimit(reclaim.Published{Value: newTestRateLimitClient(t, owner, counter)})
 	assertRateLimitOwnerLines(t, sink, "owner restored", wantWarn+1, wantWarn+1)
-	if got := countLogLines(sink.String(), `"msg":"`+msgRateLimitOwnerAvailable+`"`, `"incarnation":"`+second.Incarnation()+`"`); got != 1 {
-		t.Fatalf("INFO %q with incarnation %s lines=%d want 1: %s", msgRateLimitOwnerAvailable, second.Incarnation(), got, sink.String())
+	if got := countLogLines(sink.String(), `"msg":"`+msgConnectionAvailable+`"`, `"incarnation":"`+second.Incarnation()+`"`); got != 1 {
+		t.Fatalf("INFO %q with incarnation %s lines=%d want 1: %s", msgConnectionAvailable, second.Incarnation(), got, sink.String())
 	}
 }
 
@@ -639,12 +639,12 @@ func checkRateLimitOwnerTransitions(t *testing.T, emptyFirst bool) {
 func assertRateLimitOwnerLines(t *testing.T, sink *syncLogSink, step string, wantWarn, wantInfo int) {
 	t.Helper()
 	logged := sink.String()
-	ownerAttrs := []string{`"traefikName":"app-a"`, `"instanceName":"shared"`}
-	if got := countLogLines(logged, append([]string{`"level":"WARN"`, `"msg":"` + msgRateLimitOwnerUnavailable + `"`}, ownerAttrs...)...); got != wantWarn {
-		t.Fatalf("%s: WARN %q lines=%d want %d: %s", step, msgRateLimitOwnerUnavailable, got, wantWarn, logged)
+	ownerAttrs := []string{`"traefikName":"app-a"`, `"leg":"ratelimit"`, `"instanceName":"shared"`}
+	if got := countLogLines(logged, append([]string{`"level":"WARN"`, `"msg":"` + msgConnectionUnavailable + `"`}, ownerAttrs...)...); got != wantWarn {
+		t.Fatalf("%s: WARN %q lines=%d want %d: %s", step, msgConnectionUnavailable, got, wantWarn, logged)
 	}
-	if got := countLogLines(logged, append([]string{`"level":"INFO"`, `"msg":"` + msgRateLimitOwnerAvailable + `"`}, ownerAttrs...)...); got != wantInfo {
-		t.Fatalf("%s: INFO %q lines=%d want %d: %s", step, msgRateLimitOwnerAvailable, got, wantInfo, logged)
+	if got := countLogLines(logged, append([]string{`"level":"INFO"`, `"msg":"` + msgConnectionAvailable + `"`}, ownerAttrs...)...); got != wantInfo {
+		t.Fatalf("%s: INFO %q lines=%d want %d: %s", step, msgConnectionAvailable, got, wantInfo, logged)
 	}
 	if got := countLogLines(logged, `"level":"WARN"`); got != wantWarn {
 		t.Fatalf("%s: WARN lines=%d want %d: %s", step, got, wantWarn, logged)

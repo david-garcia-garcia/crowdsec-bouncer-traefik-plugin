@@ -218,7 +218,7 @@ Describe "Shared rate-limit leg" {
             $ownerWarningCounts = {
                 $counts = @{}
                 foreach ($subscriber in @("rl-shared-a", "rl-shared-b")) {
-                    $counts[$subscriber] = @(Get-SharedLogLines -Since $since -Contains @("crowdsec bouncer rate limit owner unavailable", '"level":"WARN"', "`"traefikName`":`"$subscriber", '"instanceName":"rl-shared"')).Count
+                    $counts[$subscriber] = @(Get-SharedLogLines -Since $since -Contains @("crowdsec bouncer connection unavailable", '"leg":"ratelimit"', '"level":"WARN"', "`"traefikName`":`"$subscriber", '"instanceName":"rl-shared"')).Count
                 }
                 return $counts
             }
@@ -266,8 +266,8 @@ Describe "Shared rate-limit leg" {
                 param([string]$Subscriber)
                 return @{
                     Bound     = @(Get-SharedLogLines -Since $since -Contains @("crowdsec bouncer bound", '"leg":"ratelimit"', "`"traefikName`":`"$Subscriber", '"instanceName":"rl-shared"')).Count
-                    Warned    = @(Get-SharedLogLines -Since $since -Contains @("crowdsec bouncer rate limit owner unavailable", '"level":"WARN"', "`"traefikName`":`"$Subscriber", '"instanceName":"rl-shared"')).Count
-                    Available = @(Get-SharedLogLines -Since $since -Contains @("crowdsec bouncer rate limit owner available", '"level":"INFO"', "`"traefikName`":`"$Subscriber", '"instanceName":"rl-shared"')).Count
+                    Warned    = @(Get-SharedLogLines -Since $since -Contains @("crowdsec bouncer connection unavailable", '"leg":"ratelimit"', '"level":"WARN"', "`"traefikName`":`"$Subscriber", '"instanceName":"rl-shared"')).Count
+                    Available = @(Get-SharedLogLines -Since $since -Contains @("crowdsec bouncer connection available", '"leg":"ratelimit"', '"level":"INFO"', "`"traefikName`":`"$Subscriber", '"instanceName":"rl-shared"')).Count
                 }
             }
             $script:MissingReturnLines = @()

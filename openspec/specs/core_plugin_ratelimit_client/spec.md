@@ -210,27 +210,27 @@ When the client is created with a gate, it SHALL log one WARN when `rateLimitBac
 - **THEN** the client has no gate and every take reaches the counter
 
 ### Requirement: A subscriber logs the loss and return of its rate-limit owner
-A rate-limit subscriber SHALL log WARN `crowdsec bouncer rate limit owner unavailable` (`traefikName`, `instanceName`) once each time it moves to no published rate-limit client. It SHALL log INFO `crowdsec bouncer rate limit owner available` (`traefikName`, `instanceName`, the bound client's `incarnation`) once, on the first bind after that WARN. Neither line SHALL be logged per request, on a repeated delivery of the same state, or when one client replaces another.
+A rate-limit subscriber SHALL log WARN `crowdsec bouncer connection unavailable` (`traefikName`, `leg` `ratelimit`, `instanceName`) once each time it moves to no published rate-limit client. It SHALL log INFO `crowdsec bouncer connection available` (`traefikName`, `leg` `ratelimit`, `instanceName`, the bound client's `incarnation`) once, on the first bind after that WARN. Neither line SHALL be logged per request, on a repeated delivery of the same state, or when one client replaces another.
 
 #### Scenario: Owner removed logs one WARN
 - **WHEN** subscriber `app-a` of instance `shared` is bound and the owner of `shared` is removed
 - **AND** three requests then reach `app-a`
-- **THEN** WARN `crowdsec bouncer rate limit owner unavailable` with `traefikName` `app-a` and `instanceName` `shared` is logged once
+- **THEN** WARN `crowdsec bouncer connection unavailable` with `traefikName` `app-a` and `instanceName` `shared` is logged once
 - **AND** the three requests reach the backend uncharged
 
 #### Scenario: Owner restored logs one INFO
 - **WHEN** the owner of `shared` publishes again after that WARN
-- **THEN** INFO `crowdsec bouncer rate limit owner available` with the new client's `incarnation` is logged once
+- **THEN** INFO `crowdsec bouncer connection available` with the new client's `incarnation` is logged once
 - **AND** publishing the same client again or replacing it by a new one logs neither line
 
 #### Scenario: Subscriber that starts before its owner
 - **WHEN** a subscriber of `shared` starts before any owner publishes `shared`, under Traefik's interpreter or compiled into Traefik
-- **THEN** it logs WARN `crowdsec bouncer rate limit owner unavailable` once, never twice
-- **AND** when the owner publishes, it logs INFO `crowdsec bouncer rate limit owner available` once
+- **THEN** it logs WARN `crowdsec bouncer connection unavailable` once, never twice
+- **AND** when the owner publishes, it logs INFO `crowdsec bouncer connection available` once
 
 #### Scenario: Reload rebuilds the subscriber during the outage
 - **WHEN** a Traefik reload builds a new `app-a` while `shared` is still unpublished
-- **THEN** the new `app-a` logs WARN `crowdsec bouncer rate limit owner unavailable` once
+- **THEN** the new `app-a` logs WARN `crowdsec bouncer connection unavailable` once
 - **AND** an `app-a` built after `shared` is published again logs neither line
 
 ### Requirement: Rate-limit Redis connections are capped and all kept

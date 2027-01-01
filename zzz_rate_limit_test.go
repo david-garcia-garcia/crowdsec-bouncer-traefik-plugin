@@ -400,7 +400,8 @@ func countRateLimitOwnerLines(t *testing.T, logPath, msg, level string) int {
 	total := 0
 	for _, entry := range readLogEntries(t, logPath, msg) {
 		// fmt.Sprint, not comma-ok assertions: yaegi runs this file.
-		if fmt.Sprint(entry["level"]) == level && fmt.Sprint(entry["traefikName"]) == "app-a" && fmt.Sprint(entry["instanceName"]) == "shared" {
+		if fmt.Sprint(entry["level"]) == level && fmt.Sprint(entry["traefikName"]) == "app-a" &&
+			fmt.Sprint(entry["leg"]) == legRateLimit && fmt.Sprint(entry["instanceName"]) == "shared" {
 			total++
 		}
 	}
@@ -408,15 +409,15 @@ func countRateLimitOwnerLines(t *testing.T, logPath, msg, level string) int {
 }
 
 // TestNew_RateLimitOwnerUnavailableWarnsOnTransitions proves, through New and the real Watch, that a
-// subscriber logs WARN "crowdsec bouncer rate limit owner unavailable" once when its owner is dropped and
-// INFO "crowdsec bouncer rate limit owner available" once when it returns, never per request. A subscriber
+// subscriber logs WARN "crowdsec bouncer connection unavailable" once when its owner is dropped and
+// INFO "crowdsec bouncer connection available" once when it returns, never per request. A subscriber
 // that starts before its owner warns once in both runtimes: Yaegi's Watch delivers the typed nil, and in compiled
 // Go, whose Watch skips it, New traces the undelivered leg (TraceUndeliveredBindings). The first bind
 // answers it. Each build logs its own lines: a reload that rebuilds app-a while the owner is gone warns again.
 func TestNew_RateLimitOwnerUnavailableWarnsOnTransitions(t *testing.T) {
 	logPath := newTestLogFile(t)
-	const warnMsg = "crowdsec bouncer rate limit owner unavailable"
-	const infoMsg = "crowdsec bouncer rate limit owner available"
+	const warnMsg = "crowdsec bouncer connection unavailable"
+	const infoMsg = "crowdsec bouncer connection available"
 	// The owner logs to the same captured file, so it logs JSON too.
 	jsonOwner := func() *configuration.Config {
 		config := cfgRateLimitOwnerOnly("shared", 3, http.StatusTooManyRequests)

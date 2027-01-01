@@ -12,15 +12,6 @@ func (b *Bouncer) loadedRateLimit() *ratelimit.Client {
 	return client
 }
 
-const (
-	// msgRateLimitOwnerUnavailable is the WARN line when this route's rate-limit owner stops being published:
-	// every request now passes uncharged. It replaces msgConnectionUnavailable on this leg.
-	msgRateLimitOwnerUnavailable = "crowdsec bouncer rate limit owner unavailable"
-	// msgRateLimitOwnerAvailable is the INFO line when a rate-limit client binds after
-	// msgRateLimitOwnerUnavailable.
-	msgRateLimitOwnerAvailable = "crowdsec bouncer rate limit owner available"
-)
-
 // ReceiveRateLimit stores the published rate-limit client and traces the pointer change.
 // published is a reclaim.Published. The same pointer is a no-op.
 // A move to no client logs WARN and the next bind INFO (traceBinding); a bind then runs the captcha check of

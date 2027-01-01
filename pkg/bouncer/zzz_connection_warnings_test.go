@@ -98,11 +98,6 @@ func TestConnection_unavailableLogsOnTransitions(t *testing.T) {
 	b.ReceiveLAPI(empty)
 	b.ReceiveLAPI(reclaim.Published{Value: newTestLAPIClient()})
 	assertConnectionLines(t, sink, "second outage", "lapi", 2, 2)
-
-	// The rate-limit lines are the rate-limit leg's alone.
-	if got := countLogLines(sink.String(), `"msg":"`+msgRateLimitOwnerUnavailable+`"`); got != 0 {
-		t.Fatalf("LAPI outage logged %d rate-limit owner lines, want 0: %s", got, sink.String())
-	}
 }
 
 // TestConnection_eachLegLogsItsOwnLines proves a router that misses two connections logs one WARN per leg, and each
