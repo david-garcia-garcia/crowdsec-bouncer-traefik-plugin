@@ -277,6 +277,7 @@ http:
           rateLimitEnabled: false
           rateLimitFailureAction: passthrough
           rateLimitInstanceName: ""
+          rateLimitQuotaHeaders: false
           rateLimitRedisDatabase: ""
           rateLimitRedisHost: "redis-primary:6379"
           rateLimitRedisMaxConnections: 64
@@ -546,7 +547,7 @@ Turn bans or captchas from specific origins into a captcha or a pass on this rou
 
 `bool` · default `false`
 
-Observe the rate limit: requests are counted as usual, and the answer of a bucket over its limit is reported in the verdict header and not served, without `Retry-After`. `rateLimitFailureAction` and `rateLimitBackOffAction` are reported the same way. Read on the router, not on the middleware that only holds the policy. Per router: another router that uses the same `rateLimitInstanceName` keeps its own mode. See [`bouncerObserveOnly`](#bouncerobserveonly).
+Observe the rate limit: requests are counted as usual, and the answer of a bucket over its limit is reported in the verdict header and not served, without `Retry-After` or the `X-RateLimit-*` headers of `rateLimitQuotaHeaders`. `rateLimitFailureAction` and `rateLimitBackOffAction` are reported the same way. Read on the router, not on the middleware that only holds the policy. Per router: another router that uses the same `rateLimitInstanceName` keeps its own mode. See [`bouncerObserveOnly`](#bouncerobserveonly).
 
 #### `bouncerRemediationHeadersCustomName`
 
@@ -979,6 +980,12 @@ HTTP status of a `ratelimit` answer, from `100` to `599`; use `200` or more, bec
 `bool` · default `true`
 
 Send `Retry-After` on a `ratelimit` answer. Read only on the middleware with `rateLimitEnabled`.
+
+#### `rateLimitQuotaHeaders`
+
+`bool` · default `false`
+
+Send `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Period`, and `X-RateLimit-Reset` on every response to a request that a `ratelimit` or `captcha` bucket counted, allowed or not. A router that observes the rate limit sends none. It does not change `Retry-After`. Read only on the middleware with `rateLimitEnabled`. See [Quota headers](rate-limit.md#quota-headers).
 
 #### `rateLimitSyncRate`
 

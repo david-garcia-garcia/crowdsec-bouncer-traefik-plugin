@@ -21,7 +21,7 @@ Constraints: the code runs under Yaegi v1 and v2; no goroutine on the body path;
 
 Alternative: a check at each of the 21 callers. Rejected, because a caller added later and forgotten would block in observe mode. Alternative: a response writer that discards. Rejected, because metrics, cookies and siteverify calls happen outside it.
 
-Two side effects sit before a writer and need their own check: `Retry-After` in `answerRateLimit`, and WARN `warnCaptchaSuperseded`.
+Three side effects sit before a writer and need their own check: `Retry-After` in `answerRateLimit`, the `X-RateLimit-*` headers of `rateLimitQuotaHeaders` (a router that observes the rate limit sends none: they would announce a limit that nobody is held to), and WARN `warnCaptchaSuperseded`.
 
 ### 2. One per-request record
 Today's `legStates` holds the states. It also gets the mode of the running step and the first observed verdict (`a`, `r`, `o` or `b`). It exists when there is a header name or the router observes something; otherwise it is a nil pointer. With observe mode and no header name it holds the mode, and nothing about the header is formatted.

@@ -19,7 +19,7 @@ The mode belongs to the router, so two routers on one shared connection can diff
 The states of the checks are always part of the header, so their setting is removed. The bucket action `log` is removed with its log line.
 
 ## What this changes
-**Operators.** Five new settings, all off by default: `bouncerObserveOnly`, `bouncerLapiObserveOnly`, `bouncerRateLimitObserveOnly`, `bouncerAppsecObserveOnly`, `bouncerModsecObserveOnly`. BREAKING: a bucket with `action: log` stops the middleware from starting; use `bouncerRateLimitObserveOnly`. BREAKING: `bouncerRemediationHeadersLegStates` is removed; a configuration that keeps it starts, the key is ignored, and with a header name every response carries the header with the states. Observed AppSec or ModSec events can still make CrowdSec ban a visitor.
+**Operators.** Five new settings, all off by default: `bouncerObserveOnly`, `bouncerLapiObserveOnly`, `bouncerRateLimitObserveOnly`, `bouncerAppsecObserveOnly`, `bouncerModsecObserveOnly`. BREAKING: a bucket with `action: log` stops the middleware from starting; use `bouncerRateLimitObserveOnly`. BREAKING: `bouncerRemediationHeadersLegStates` is removed; a configuration that keeps it starts, the key is ignored, and with a header name every response carries the header with the states. A router that observes the rate limit sends no `X-RateLimit-*` headers, also with `rateLimitQuotaHeaders` on. Observed AppSec or ModSec events can still make CrowdSec ban a visitor.
 
 **Admin users.** None.
 

@@ -44,3 +44,13 @@ description: Whether a plugin's ResponseController read deadline reaches the cli
 priority: normal
 local: ext_traefik_plugins_response-header/
 description: What the visitor and the access log get when a plugin sets a response header before next, with a backend that sends the same name, a 1xx answer, a WebSocket upgrade, or a headers middleware in front.
+
+## Backend and middleware response header merge
+priority: normal
+local: ext_traefik_proxy_response-header-merge/
+description: What the client receives when a plugin and the backend set the same response header, measured per Traefik version.
+
+## Distributed RateLimit response headers
+priority: normal
+local: ext_traefik_ratelimit_response-headers/
+description: What Traefik documents about the X-RateLimit-* headers of its Distributed RateLimit middleware, and what it leaves open.

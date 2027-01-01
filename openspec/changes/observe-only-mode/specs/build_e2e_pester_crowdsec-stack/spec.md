@@ -117,7 +117,7 @@ The Pester suite SHALL include domain `modsec` with `modsec.Tests.ps1`, `modsec_
 - **AND** Traefik logs exactly one `crowdsec modsec backoff started` and one `crowdsec modsec backoff ended` line for that outage
 
 ### Requirement: Real stack covers the Redis rate limit
-The real-stack Pester suite SHALL run the rate-limit leg inside Traefik's plugin loader against the stack's Dragonfly service, configured through the file provider (the bucket list is a list of objects with nested lists, which Docker labels do not decode). It SHALL prove: a `ratelimit` bucket answers `rateLimitStatusCode` with `Retry-After` and remediation header `a=ban,r=ratelimit,b=<bucket>` after `requests` hits; a different client address is not limited by that counter; a `bypassRateLimit` action rule lets the over-limit client through; a router with `bouncerRateLimitObserveOnly` lets the over-limit client through and reports the verdict with `m=observe`; an unreachable Redis with `rateLimitFailureAction: passthrough` lets the request through and with `ban` answers `a=ban,r=ratelimit-failure`; a `ratelimit` answer reaches `cscli metrics` as a drop with origin `plugin:ratelimit:<bucket>`; and an owner with `rateLimitAlgorithm: tokenBucket` admits `burst` requests at once, answers the next with 429 and a `Retry-After` equal to the refill time of one token, and admits again after that time. Each case SHALL use a client address no other case uses, so counters left in Dragonfly by an earlier run or case cannot change the result. The file SHALL be listed in one CI Pester domain.
+The real-stack Pester suite SHALL run the rate-limit leg inside Traefik's plugin loader against the stack's Dragonfly service, configured through the file provider (the bucket list is a list of objects with nested lists, which Docker labels do not decode). It SHALL prove: a `ratelimit` bucket answers `rateLimitStatusCode` with `Retry-After` and remediation header `a=ban,r=ratelimit,b=<bucket>` after `requests` hits; a different client address is not limited by that counter; a `bypassRateLimit` action rule lets the over-limit client through; a router with `bouncerRateLimitObserveOnly` lets the over-limit client through and reports the verdict with `m=observe`; an unreachable Redis with `rateLimitFailureAction: passthrough` lets the request through and with `ban` answers `a=ban,r=ratelimit-failure`; a `ratelimit` answer reaches `cscli metrics` as a drop with origin `plugin:ratelimit:<bucket>`; an owner with `rateLimitQuotaHeaders` true sends the four quota headers on allowed and denied responses under both algorithms, and one without it sends none; and an owner with `rateLimitAlgorithm: tokenBucket` admits `burst` requests at once, answers the next with 429 and a `Retry-After` equal to the refill time of one token, and admits again after that time. Each case SHALL use a client address no other case uses, so counters left in Dragonfly by an earlier run or case cannot change the result. The file SHALL be listed in one CI Pester domain.
 
 #### Scenario: Deny after the limit on real Traefik
 - **WHEN** a client sends `requests + 1` requests to a route whose `ratelimit` bucket allows `requests` per window
@@ -138,10 +138,22 @@ The real-stack Pester suite SHALL run the rate-limit leg inside Traefik's plugin
 - **WHEN** a `ratelimit` answer happens on a router with a LAPI client and a short metrics interval
 - **THEN** `cscli metrics` for that bouncer shows a dropped count under origin `plugin:ratelimit:<bucket>`
 
+#### Scenario: Quota headers on real Traefik
+- **WHEN** the owners of the sliding-window route (3 per minute) and of the token-bucket route (`burst` 3, `requests: 1`, `window: 5s`) set `rateLimitQuotaHeaders` true
+- **AND** a client sends requests to each route until it is denied
+- **THEN** the first response of each has `X-RateLimit-Limit: 3` and `X-RateLimit-Remaining: 2`, with `X-RateLimit-Period` `60` and `15`
+- **AND** the denied response of each has `X-RateLimit-Remaining: 0`
+- **AND** `X-RateLimit-Reset` is the time to the window end on the first route and the time to a full bucket on the second, within 1s
+
+#### Scenario: No quota headers on real Traefik
+- **WHEN** a client requests a `bypassRateLimit` path of a route with the setting on, or a route that counts with the setting off
+- **THEN** the response has none of the four headers
+
 #### Scenario: Observed rate limit on real Traefik
 - **WHEN** a client sends `requests + 1` requests to a router with `bouncerRateLimitObserveOnly: true`
 - **THEN** every response comes from the backend
 - **AND** the last one has `a=ban,r=ratelimit,b=<bucket>`, `rl=block`, and `m=observe` as its last member
+- **AND** none has a quota header, although the owner sets `rateLimitQuotaHeaders` true
 
 ### Requirement: Real stack covers the shared rate-limit leg
 The real-stack Pester suite SHALL run one rate-limit owner without `bouncerEnabled` and two subscribing middlewares on separate routers against Dragonfly, through the file provider. It SHALL prove one policy for both subscribers, a separate budget per subscriber, severance when the owner is removed and rebinding when it returns, and that an owner bucket edit binds a new client without resetting counters. Each case SHALL use its own client address.

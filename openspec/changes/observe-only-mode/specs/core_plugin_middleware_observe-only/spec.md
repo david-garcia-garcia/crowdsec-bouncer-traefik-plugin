@@ -38,7 +38,7 @@ An observed leg SHALL call its backend, charge its counters, and report to its g
 
 #### Scenario: Observed rate limit counts as when enforcing
 - **WHEN** the rate limit observes and `ratelimit` bucket `login`, first in the list, is over its limit
-- **THEN** the request continues with no `Retry-After`
+- **THEN** the request continues with no `Retry-After` and no `X-RateLimit-*` header
 - **AND** the buckets after `login` are not charged
 
 #### Scenario: Observed ModSec block

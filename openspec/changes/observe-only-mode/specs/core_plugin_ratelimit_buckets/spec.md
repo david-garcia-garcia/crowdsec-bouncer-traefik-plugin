@@ -50,6 +50,21 @@ For a request that reaches the rate-limit step, the plugin SHALL walk the bucket
 - **WHEN** a `captcha` bucket is over its limit and a later bucket's counter returns an error
 - **THEN** the rate-limit failure action answers the request, not the captcha bucket
 
+### Requirement: The quota values come from one bucket
+All four values SHALL come from the same bucket: the bucket that answers, or, when no bucket answers, the counted bucket with the lowest remaining count, the first in list order on a tie. A skipped bucket SHALL NOT supply them.
+
+#### Scenario: Fewest requests left wins
+- **WHEN** an allowed request leaves 5 of 1000 in bucket `per-hour` and 3 of 5 in bucket `per-second`
+- **THEN** `X-RateLimit-Limit` is `5` and `X-RateLimit-Remaining` is `3`
+
+#### Scenario: Tie goes to the first bucket
+- **WHEN** an allowed request leaves 2 in each of two buckets with different limits
+- **THEN** the values are those of the bucket that is first in the list
+
+#### Scenario: The answering bucket wins
+- **WHEN** a `captcha` bucket is over its limit and a later `ratelimit` bucket answers the request
+- **THEN** the values are those of the `ratelimit` bucket
+
 ## MODIFIED Requirements
 
 ### Requirement: Bucket algorithm, action, and store values are validated
@@ -135,9 +150,56 @@ This covers both captcha answers of the leg: a `captcha` bucket and failure acti
 - **WHEN** a router without a captcha instance name binds a rate-limit client with only `ratelimit` buckets and failure action `passthrough`
 - **THEN** no ERROR `crowdsec bouncer rate limit captcha unavailable` is logged
 
+### Requirement: Quota headers are opt-in and follow the counted request
+When the owner's `rateLimitQuotaHeaders` is true (default false), every response to a request that a `ratelimit` or `captcha` bucket counted SHALL carry `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Period`, and `X-RateLimit-Reset`, whatever answers it. The plugin SHALL add none of them to any other response, nor when a counter returned an error, nor on a router that observes the rate limit (`core_plugin_middleware_observe-only`). It SHALL NOT remove or replace the backend's own headers of those names.
+
+#### Scenario: Allowed request
+- **WHEN** `rateLimitQuotaHeaders` is true and a client's first request is within the limit of a `ratelimit` bucket
+- **THEN** the backend's response reaches the client with the four headers, each once
+
+#### Scenario: Denied request
+- **WHEN** `rateLimitQuotaHeaders` is true and a `ratelimit` bucket answers a request
+- **THEN** the answer has the four headers and `X-RateLimit-Remaining` is `0`
+
+#### Scenario: Setting off
+- **WHEN** the owner does not set `rateLimitQuotaHeaders`
+- **THEN** no allowed or denied response carries any of the four headers
+
+#### Scenario: Captcha challenge page
+- **WHEN** `rateLimitQuotaHeaders` is true and a `captcha` bucket over its limit serves the challenge page
+- **THEN** the page has that bucket's four headers, with `X-RateLimit-Remaining` `0`
+- **AND** it has no `Retry-After`
+
+#### Scenario: Later answer to a counted request
+- **WHEN** `rateLimitQuotaHeaders` is true, every bucket lets the request through, and AppSec, ModSecurity, or a `captcha` action rule then answers it
+- **THEN** that answer has the four headers, each once
+- **AND** when the relayed AppSec answer or the ModSecurity block has its own `X-RateLimit-Remaining: 77`, that value replaces the plugin's
+
+#### Scenario: Request that no bucket counted
+- **WHEN** `rateLimitQuotaHeaders` is true and a request is answered before the rate-limit step, matches a `bypassRateLimit` rule, matches no bucket, posts the captcha challenge form to the gate, or arrives while the owner is not published
+- **THEN** the response has none of the four headers
+
+#### Scenario: Counter error
+- **WHEN** `rateLimitQuotaHeaders` is true, a first bucket counts the request, and the counter of a second bucket returns an error
+- **THEN** the response has none of the four headers, whatever `rateLimitFailureAction` is
+
+#### Scenario: Backend sends the same names
+- **WHEN** `rateLimitQuotaHeaders` is true and the backend answers an allowed request with its own `X-RateLimit-Limit: 5`
+- **THEN** the client receives two `X-RateLimit-Limit` lines, the plugin's first and the backend's second (measured on Traefik v3.7.19 and v3.8.3)
+
+#### Scenario: Observed rate limit
+- **WHEN** `rateLimitQuotaHeaders` is true and a router with `bouncerRateLimitObserveOnly` serves a client within and then over the limit
+- **THEN** both requests are counted
+- **AND** no response carries any of the four headers
+
 ## REMOVED Requirements
 
 ### Requirement: Matching buckets are charged in list order
 **Reason**: The bucket action `log` is gone. Replaced by "Matching buckets are walked in list order".
 
 **Migration**: Use `bouncerRateLimitObserveOnly` on the router to try a rate-limit policy.
+
+### Requirement: One bucket supplies the quota values
+**Reason**: The bucket action `log` is gone. Replaced by "The quota values come from one bucket".
+
+**Migration**: None. A router that observes the rate limit sends no quota headers.

@@ -5,11 +5,18 @@ import (
 	"time"
 )
 
-// Status is what counting one hit returned, whatever the owner's algorithm: Allowed, and on a deny
-// RetryAfter (the time until one more hit on the key is admitted with no other traffic). Each counter
-// maps its library's status to it, so callers outside this package import neither vendored limiter.
+// Status is what counting one hit returned, whatever the owner's algorithm: Allowed, on a deny
+// RetryAfter (the time until one more hit on the key is admitted with no other traffic), and the quota:
+// Remaining whole requests of Limit after this hit. For the sliding window Limit is Requests, Period the
+// window, and Reset the time to the end of the current window. For the token bucket Limit is Burst, Period
+// the time to fill an empty bucket, and Reset the time until this bucket is full. Each counter maps its
+// library's status to it, so callers outside this package import neither vendored limiter.
 type Status struct {
 	Allowed    bool
+	Limit      int64
+	Period     time.Duration
+	Remaining  int64
+	Reset      time.Duration
 	RetryAfter time.Duration
 }
 

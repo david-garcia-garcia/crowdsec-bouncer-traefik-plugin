@@ -19,5 +19,12 @@ func (counter *slidingWindowCounter) Take(ctx context.Context, key string, limit
 	if err != nil {
 		return Status{}, err
 	}
-	return Status{Allowed: status.Allowed, RetryAfter: status.RetryAfter}, nil
+	return Status{
+		Allowed:    status.Allowed,
+		Limit:      status.Limit,
+		Period:     status.Period,
+		Remaining:  status.Remaining,
+		Reset:      status.Reset,
+		RetryAfter: status.RetryAfter,
+	}, nil
 }

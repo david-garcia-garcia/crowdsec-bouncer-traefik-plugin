@@ -173,6 +173,7 @@ func rateLimitSettings(config *configuration.Config) ratelimit.Settings {
 		Policy: ratelimit.Policy{
 			BackOffAction:   configuration.EffectiveRateLimitBackOffAction(config.RateLimitBackOffAction),
 			FailureAction:   configuration.EffectiveRateLimitFailureAction(config.RateLimitFailureAction),
+			QuotaHeaders:    config.RateLimitQuotaHeaders,
 			ResponseHeaders: config.RateLimitResponseHeaders,
 			StatusCode:      config.RateLimitStatusCode,
 		},

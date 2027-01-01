@@ -259,6 +259,7 @@ type Config struct {
 	RateLimitEnabled                       bool                         `json:"rateLimitEnabled,omitempty"`
 	RateLimitFailureAction                 string                       `json:"rateLimitFailureAction,omitempty"`
 	RateLimitInstanceName                  string                       `json:"rateLimitInstanceName,omitempty"`
+	RateLimitQuotaHeaders                  bool                         `json:"rateLimitQuotaHeaders,omitempty"`
 	RateLimitRedisDatabase                 string                       `json:"rateLimitRedisDatabase,omitempty"`
 	RateLimitRedisHost                     string                       `json:"rateLimitRedisHost,omitempty"`
 	RateLimitRedisMaxConnections           int64                        `json:"rateLimitRedisMaxConnections,omitempty"`
@@ -556,6 +557,7 @@ func New() *Config {
 		RateLimitEnabled:                       false,
 		RateLimitFailureAction:                 FailureActionPassthrough,
 		RateLimitInstanceName:                  "",
+		RateLimitQuotaHeaders:                  false,
 		RateLimitRedisDatabase:                 "",
 		RateLimitRedisHost:                     "redis:6379",
 		RateLimitRedisMaxConnections:           DefaultRateLimitRedisMaxConnections,
