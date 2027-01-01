@@ -17,7 +17,7 @@ The mode belongs to the router, so two routers on one shared connection can diff
 The states of the checks are always part of the header, so their setting is removed. The bucket action `log` is removed with its log line.
 
 ## What this changes
-**Operators.** Five new settings, all off by default: `bouncerObserveOnly`, `bouncerLapiObserveOnly`, `bouncerRateLimitObserveOnly`, `bouncerAppsecObserveOnly`, `bouncerModsecObserveOnly`. BREAKING: a bucket with `action: log` stops the middleware from starting; use `bouncerRateLimitObserveOnly`. BREAKING: `bouncerRemediationHeadersLegStates` is removed; a configuration that keeps it starts, the key is ignored, and with a header name every response carries the header with the states. A router that observes the rate limit sends no `X-RateLimit-*` headers, also with `rateLimitQuotaHeaders` on. Observed AppSec or ModSec events can still make CrowdSec ban a visitor.
+**Operators.** Five new settings, all off by default: `bouncerObserveOnly`, `bouncerLapiObserveOnly`, `bouncerRateLimitObserveOnly`, `bouncerAppsecObserveOnly`, `bouncerModsecObserveOnly`. **BREAKING, migration:** (1) **before upgrading**, change every rate-limit bucket that has `action: log`: until it is changed, the routers that use that middleware answer 404. To try a limit, use `bouncerRateLimitObserveOnly` on the router. (2) `bouncerRemediationHeadersLegStates` is removed. Traefik ignores the key, so it can be deleted at any time. (3) With `bouncerRemediationHeadersCustomName` set, requests that pass now carry the header too, and visitors see it. A dashboard that counts the presence of the header must filter on `a`. A router that observes the rate limit sends no `X-RateLimit-*` headers, also with `rateLimitQuotaHeaders` on. Observed AppSec or ModSec events can still make CrowdSec ban a visitor.
 
 **Admin users.** None.
 
@@ -26,17 +26,17 @@ The states of the checks are always part of the header, so their setting is remo
 **End users.** With a header name set, every response shows the verdict header, including which protections exist and which are down, unless the operator hides it.
 
 ## Merge readiness
-Ready for review. 0 items remain.
+In progress. 0 items remain.
 
 Priority: P2 — operators have no safe trial on real traffic; the workaround covers one check only
-Reviewed head: cdb90526
+Reviewed head: 22b233ce
 Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
-| Overall readiness | 6/6 | Ready |
-| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/53177672473 |
+| Overall readiness | 1/6 | Not ready |
+| CI proof | 1/6 | not seen |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -46,7 +46,7 @@ Owner decision: Required. See Explore Decisions.
 | Branch | 2027-01-01-observe-only pushed | `git` |
 | OpenSpec | observe-only-mode | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/344 | pr-host |
-| CI | build fc8bee20 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/53177672473 | https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/53177672473 |
+| CI | not seen | caller omitted CI snapshot |
 | Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
@@ -71,7 +71,7 @@ None.
 None.
 
 ## How this fits together
-Ticket 2027-01-01-observe-only on branch 2027-01-01-observe-only targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/344; CI build fc8bee20 succeeded https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/actions/runs/53177672473.
+Ticket 2027-01-01-observe-only on branch 2027-01-01-observe-only targeting master; PR https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/344; CI not seen.
 
 ## Explore Decisions
 | Question | Rank | Decision | By |
@@ -100,7 +100,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 1 added / 9 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | cdb905263d36a75d5b67179a22a748c1e4a4a1c1 | Card must match the branch you measured |
+| Reviewed head | 22b233ce9972b8f91980cb351cffb0b382df5126 | Card must match the branch you measured |
 
 ### Stored data model
 None.
