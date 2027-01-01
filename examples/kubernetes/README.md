@@ -47,7 +47,7 @@ kubectl -n crowdsec wait --for=condition=Available deployment --all --timeout=5m
 ```bash
 helm repo add traefik https://traefik.github.io/charts
 helm repo update
-helm upgrade --install traefik traefik/traefik --version 42.4.0 \
+helm upgrade --install traefik traefik/traefik --version 43.3.1 \
   --namespace traefik --values ./traefik/values.yml
 kubectl -n traefik rollout status deployment/traefik
 ```
@@ -120,4 +120,13 @@ Delete the kind cluster:
 
 ```bash
 kind delete cluster
+```
+
+On another cluster, remove only what this example installed:
+
+```bash
+kubectl delete -f whoami/ -f traefik/plugin.yml
+helm -n traefik uninstall traefik
+helm -n crowdsec uninstall crowdsec
+kubectl delete namespace traefik crowdsec
 ```

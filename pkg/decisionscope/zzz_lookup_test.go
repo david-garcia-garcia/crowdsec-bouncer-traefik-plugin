@@ -58,9 +58,6 @@ func TestCanonicalStreamScopes(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("CanonicalStreamScopes = %v, want %v", got, want)
 	}
-	if query := StreamScopeQuery([]string{"username", "country"}); query != "ip,range,country,username" {
-		t.Fatalf("StreamScopeQuery = %q", query)
-	}
 }
 
 func TestStreamScopeList(t *testing.T) {

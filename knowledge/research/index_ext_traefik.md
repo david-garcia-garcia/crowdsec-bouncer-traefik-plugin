@@ -40,6 +40,11 @@ priority: normal
 local: ext_traefik_plugins_body-read-deadline/
 description: Whether a plugin's ResponseController read deadline reaches the client connection through Traefik's writer chain per protocol, the read deadlines Traefik sets itself, and the HTTP/1.1 cut measured per Traefik version.
 
+## Plugin response header before next
+priority: normal
+local: ext_traefik_plugins_response-header/
+description: What the visitor and the access log get when a plugin sets a response header before next, with a backend that sends the same name, a 1xx answer, a WebSocket upgrade, or a headers middleware in front.
+
 ## Backend and middleware response header merge
 priority: normal
 local: ext_traefik_proxy_response-header-merge/

@@ -1,0 +1,21 @@
+http:
+  # Add the router
+  routers:
+    router0:
+      entryPoints:
+      - web
+      service: service-foo
+      rule: Path(`/foo`)
+
+    router1:
+      entryPoints:
+      - web
+      service: service-foo
+      rule: Path(`/bar`)
+
+  # Add the service
+  services:
+    service-foo:
+      loadBalancer:
+        servers:
+        - url: http://traefik:80

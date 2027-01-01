@@ -1,0 +1,118 @@
+<svg class="mno" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 372" width="760" height="372" role="img" aria-labelledby="mno-t mno-d" data-scenes="[{&quot;label&quot;:&quot;Ban in LAPI&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;The plugin asks LAPI on every request and waits for the answer. LAPI has a ban for the IP, so the visitor gets a 403.&quot;},{&quot;label&quot;:&quot;No decision&quot;,&quot;at&quot;:7.07,&quot;caption&quot;:&quot;LAPI has no decision for the IP, so the request goes on. Nothing is stored: the next request asks LAPI again.&quot;}]">
+<title id="mno-t">How decisions reach the plugin in none mode</title>
+<desc id="mno-d">The plugin asks LAPI on every request and waits for the answer. LAPI has a ban for the IP, so the visitor gets a 403. LAPI has no decision for the IP, so the request goes on. Nothing is stored: the next request asks LAPI again.</desc>
+<style>
+.mno{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+@media (prefers-color-scheme:dark){.mno{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}}
+[data-md-color-scheme=default] .mno{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5}
+[data-md-color-scheme=slate] .mno{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}
+.mno-bg{fill:var(--a-bg);stroke:var(--a-border)}
+.mno-frame{fill:var(--a-frame);stroke:var(--a-border);stroke-width:1.5}
+.mno-frame.mno-plugin{fill:var(--a-plugin);stroke:var(--a-main);stroke-width:2}
+.mno-title{fill:var(--a-muted);font-size:13px;font-weight:600}.mno-title.mno-plugin{fill:var(--a-main)}
+.mno-node{fill:var(--a-node);stroke:var(--a-edge);stroke-width:1.5}
+.mno-node.mno-log{fill:var(--a-log-bg);stroke:var(--a-log);stroke-width:2}
+.mno-name{fill:var(--a-text);font-size:14.5px;font-weight:600;text-anchor:middle}
+.mno-sub{fill:var(--a-muted);font-size:12px;text-anchor:middle}
+.mno-edge{fill:none;stroke:var(--a-edge);stroke-width:1.8}
+.mno-edge.mno-call{stroke-dasharray:5 4}
+.mno-edge.mno-log{stroke:var(--a-log);stroke-width:2.4;stroke-dasharray:1 6;stroke-linecap:round}
+.mno-edge.mno-decision{stroke:var(--a-bad);stroke-width:2}
+.mno-label{fill:var(--a-muted);font-size:12.5px}
+.mno-label.mno-log{fill:var(--a-log);font-weight:600}.mno-label.mno-decision{fill:var(--a-bad);font-weight:600}
+.mno-head-edge{fill:var(--a-edge)}.mno-head-log{fill:var(--a-log)}.mno-head-decision{fill:var(--a-bad)}
+.mno-slot{fill:var(--a-node);stroke:var(--a-bad);stroke-width:1.2}
+.mno-badge{fill:var(--a-on);font-size:13px;font-weight:700;text-anchor:middle}
+.mno-caption{fill:var(--a-text);font-size:17px;font-weight:600;text-anchor:middle}
+.mno-glow{fill-opacity:.13;stroke-width:3}.mno-trail{fill:none;stroke-width:6;stroke-linecap:round}
+.mno-glow.mno-ok,.mno-dot.mno-ok{fill:var(--a-ok)}.mno-glow.mno-ok,.mno-trail.mno-ok{stroke:var(--a-ok)}
+.mno-glow.mno-bad,.mno-dot.mno-bad{fill:var(--a-bad)}.mno-glow.mno-bad,.mno-trail.mno-bad{stroke:var(--a-bad)}
+.mno-glow.mno-log,.mno-dot.mno-log{fill:var(--a-log)}.mno-glow.mno-log,.mno-trail.mno-log{stroke:var(--a-log)}
+.mno-glow.mno-info,.mno-dot.mno-info{fill:var(--a-info)}.mno-glow.mno-info,.mno-trail.mno-info{stroke:var(--a-info)}
+.mno-anim{opacity:0;animation:13.76s linear infinite}.mno-still{opacity:0}
+@media (prefers-reduced-motion:reduce){.mno .mno-anim{animation:none}.mno-still{opacity:1}}
+.mno .mno-0{animation-name:mno-0}@keyframes mno-0{0%{opacity:0}3.561%{opacity:0}3.633%{opacity:1;transform:translate(144px,116px)}6.176%{opacity:1;transform:translate(287px,116px)}6.249%{opacity:0}100%{opacity:0}}
+.mno .mno-1{animation-name:mno-1}@keyframes mno-1{0%{opacity:0}3.561%{opacity:0}3.633%{opacity:0.5;stroke-dashoffset:60}7.244%{opacity:0.5;stroke-dashoffset:-143}7.316%{opacity:0}100%{opacity:0}}
+.mno .mno-2{animation-name:mno-2}@keyframes mno-2{0%{opacity:0}6.104%{opacity:0}6.176%{opacity:1;transform:translate(342px,140px)}8.72%{opacity:1;transform:translate(342px,230px)}8.792%{opacity:0}100%{opacity:0}}
+.mno .mno-3{animation-name:mno-3}@keyframes mno-3{0%{opacity:0}6.104%{opacity:0}6.176%{opacity:0.5;stroke-dashoffset:45}9.991%{opacity:0.5;stroke-dashoffset:-90}10.064%{opacity:0}100%{opacity:0}}
+.mno .mno-4{animation-name:mno-4}@keyframes mno-4{0%{opacity:0}9.374%{opacity:0}9.446%{opacity:1;transform:translate(342px,230px)}11.99%{opacity:1;transform:translate(342px,140px)}12.062%{opacity:0}100%{opacity:0}}
+.mno .mno-5{animation-name:mno-5}@keyframes mno-5{0%{opacity:0}9.374%{opacity:0}9.446%{opacity:0.5;stroke-dashoffset:45}13.261%{opacity:0.5;stroke-dashoffset:-90}13.334%{opacity:0}100%{opacity:0}}
+.mno .mno-6{animation-name:mno-6}@keyframes mno-6{0%{opacity:0}13.007%{opacity:0}13.08%{opacity:1;transform:translate(287px,116px)}15.623%{opacity:1;transform:translate(144px,116px)}15.696%{opacity:0}100%{opacity:0}}
+.mno .mno-7{animation-name:mno-7}@keyframes mno-7{0%{opacity:0}13.007%{opacity:0}13.08%{opacity:0.5;stroke-dashoffset:60}16.69%{opacity:0.5;stroke-dashoffset:-143}16.763%{opacity:0}100%{opacity:0}}
+.mno .mno-8{animation-name:mno-8}@keyframes mno-8{0%{opacity:0}8.356%{opacity:0}9.81%{opacity:1}49.931%{opacity:1}51.384%{opacity:0}100%{opacity:0}}
+.mno .mno-9{animation-name:mno-9}@keyframes mno-9{0%{opacity:0}11.626%{opacity:0}13.08%{opacity:1}49.931%{opacity:1}51.384%{opacity:0}100%{opacity:0}}
+.mno .mno-10{animation-name:mno-10}@keyframes mno-10{0%{opacity:0}15.26%{opacity:0}16.713%{opacity:1}49.931%{opacity:1}51.384%{opacity:0}100%{opacity:0}}
+.mno .mno-11{animation-name:mno-11}@keyframes mno-11{0%{opacity:0}1.453%{opacity:1}49.931%{opacity:1}51.384%{opacity:0}100%{opacity:0}}
+.mno .mno-12{animation-name:mno-12}@keyframes mno-12{0%{opacity:0}54.945%{opacity:0}55.017%{opacity:1;transform:translate(144px,116px)}57.561%{opacity:1;transform:translate(287px,116px)}57.633%{opacity:0}100%{opacity:0}}
+.mno .mno-13{animation-name:mno-13}@keyframes mno-13{0%{opacity:0}54.945%{opacity:0}55.017%{opacity:0.5;stroke-dashoffset:60}58.628%{opacity:0.5;stroke-dashoffset:-143}58.7%{opacity:0}100%{opacity:0}}
+.mno .mno-14{animation-name:mno-14}@keyframes mno-14{0%{opacity:0}57.488%{opacity:0}57.561%{opacity:1;transform:translate(342px,140px)}60.104%{opacity:1;transform:translate(342px,230px)}60.176%{opacity:0}100%{opacity:0}}
+.mno .mno-15{animation-name:mno-15}@keyframes mno-15{0%{opacity:0}57.488%{opacity:0}57.561%{opacity:0.5;stroke-dashoffset:45}61.375%{opacity:0.5;stroke-dashoffset:-90}61.448%{opacity:0}100%{opacity:0}}
+.mno .mno-16{animation-name:mno-16}@keyframes mno-16{0%{opacity:0}60.758%{opacity:0}60.83%{opacity:1;transform:translate(342px,230px)}63.374%{opacity:1;transform:translate(342px,140px)}63.446%{opacity:0}100%{opacity:0}}
+.mno .mno-17{animation-name:mno-17}@keyframes mno-17{0%{opacity:0}60.758%{opacity:0}60.83%{opacity:0.5;stroke-dashoffset:45}64.645%{opacity:0.5;stroke-dashoffset:-90}64.718%{opacity:0}100%{opacity:0}}
+.mno .mno-18{animation-name:mno-18}@keyframes mno-18{0%{opacity:0}63.301%{opacity:0}63.374%{opacity:1;transform:translate(287px,116px)}66.382%{opacity:1;transform:translate(465px,116px)}66.454%{opacity:0}100%{opacity:0}}
+.mno .mno-19{animation-name:mno-19}@keyframes mno-19{0%{opacity:0}63.301%{opacity:0}63.374%{opacity:0.5;stroke-dashoffset:60}67.396%{opacity:0.5;stroke-dashoffset:-178}67.468%{opacity:0}100%{opacity:0}}
+.mno .mno-20{animation-name:mno-20}@keyframes mno-20{0%{opacity:0}66.309%{opacity:0}66.382%{opacity:1;transform:translate(465px,116px)}68.933%{opacity:1;transform:translate(616px,116px)}69.006%{opacity:0}100%{opacity:0}}
+.mno .mno-21{animation-name:mno-21}@keyframes mno-21{0%{opacity:0}66.309%{opacity:0}66.382%{opacity:0.5;stroke-dashoffset:60}69.947%{opacity:0.5;stroke-dashoffset:-151}70.02%{opacity:0}100%{opacity:0}}
+.mno .mno-22{animation-name:mno-22}@keyframes mno-22{0%{opacity:0}59.74%{opacity:0}61.194%{opacity:1}98.547%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.mno .mno-23{animation-name:mno-23}@keyframes mno-23{0%{opacity:0}63.01%{opacity:0}64.464%{opacity:1}98.547%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.mno .mno-24{animation-name:mno-24}@keyframes mno-24{0%{opacity:0}66.018%{opacity:0}67.472%{opacity:1}98.547%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.mno .mno-25{animation-name:mno-25}@keyframes mno-25{0%{opacity:0}68.57%{opacity:0}70.023%{opacity:1}98.547%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.mno .mno-26{animation-name:mno-26}@keyframes mno-26{0%{opacity:0}68.57%{opacity:0}70.023%{opacity:1}98.547%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.mno .mno-27{animation-name:mno-27}@keyframes mno-27{0%{opacity:0}51.384%{opacity:0}52.837%{opacity:1}98.547%{opacity:1}100%{opacity:0}100%{opacity:0}}
+</style>
+<defs><marker id="mno-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="mno-head-edge" d="M0 0L10 5L0 10z"/></marker><marker id="mno-log" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="mno-head-log" d="M0 0L10 5L0 10z"/></marker><marker id="mno-decision" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="mno-head-decision" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="mno-bg" x="0.5" y="0.5" width="759" height="371" rx="14"/>
+<rect class="mno-frame" x="184" y="24" width="384" height="156" rx="14"/>
+<text class="mno-title" x="200" y="46">Traefik</text>
+<rect class="mno-frame mno-plugin" x="200" y="56" width="352" height="108" rx="14"/>
+<text class="mno-title mno-plugin" x="216" y="78">This plugin</text>
+<path class="mno-edge mno-request" d="M144 116L216 116" marker-end="url(#mno-edge)"/>
+<path class="mno-edge mno-request" d="M358 116L394 116" marker-end="url(#mno-edge)"/>
+<path class="mno-edge mno-request" d="M536 116L616 116" marker-end="url(#mno-edge)"/>
+<path class="mno-edge mno-call" d="M342 140L342 230" marker-start="url(#mno-edge)" marker-end="url(#mno-edge)"/>
+<text class="mno-label" x="350" y="210" text-anchor="start">asks on every request</text>
+<path class="mno-trail mno-info mno-anim mno-1" d="M144 116L287 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="mno-trail mno-info mno-anim mno-3" d="M342 140L342 230" pathLength="90" stroke-dasharray="45 180"/>
+<path class="mno-trail mno-bad mno-anim mno-5" d="M342 230L342 140" pathLength="90" stroke-dasharray="45 180"/>
+<path class="mno-trail mno-bad mno-anim mno-7" d="M287 116L144 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="mno-trail mno-info mno-anim mno-13" d="M144 116L287 116" pathLength="143" stroke-dasharray="60 286"/>
+<path class="mno-trail mno-info mno-anim mno-15" d="M342 140L342 230" pathLength="90" stroke-dasharray="45 180"/>
+<path class="mno-trail mno-ok mno-anim mno-17" d="M342 230L342 140" pathLength="90" stroke-dasharray="45 180"/>
+<path class="mno-trail mno-ok mno-anim mno-19" d="M287 116L465 116" pathLength="178" stroke-dasharray="60 356"/>
+<path class="mno-trail mno-ok mno-anim mno-21" d="M465 116L616 116" pathLength="151" stroke-dasharray="60 302"/>
+<rect class="mno-node" x="20" y="88" width="124" height="56" rx="10"/>
+<text class="mno-name" x="82" y="113">Visitor</text>
+<text class="mno-sub" x="82" y="130">browser or bot</text>
+<rect class="mno-node" x="616" y="88" width="124" height="56" rx="10"/>
+<text class="mno-name" x="678" y="113">Application</text>
+<text class="mno-sub" x="678" y="130">your service</text>
+<rect class="mno-node" x="216" y="92" width="142" height="48" rx="10"/>
+<text class="mno-name" x="287" y="113">Decisions check</text>
+<text class="mno-sub" x="287" y="130">ban or captcha</text>
+<rect class="mno-node" x="394" y="92" width="142" height="48" rx="10"/>
+<text class="mno-name" x="465" y="113">Later checks</text>
+<text class="mno-sub" x="465" y="130">rate limit, WAFs</text>
+<rect class="mno-node" x="222" y="230" width="150" height="52" rx="10"/>
+<text class="mno-name" x="297" y="253">LAPI :8080</text>
+<text class="mno-sub" x="297" y="270">stores the decisions</text>
+<circle class="mno-dot mno-info mno-anim mno-0" r="6.5"/>
+<circle class="mno-dot mno-info mno-anim mno-2" r="6.5"/>
+<circle class="mno-dot mno-bad mno-anim mno-4" r="6.5"/>
+<circle class="mno-dot mno-bad mno-anim mno-6" r="6.5"/>
+<rect class="mno-glow mno-bad mno-anim mno-8" x="222" y="230" width="150" height="52" rx="10"/>
+<rect class="mno-glow mno-bad mno-anim mno-9" x="216" y="92" width="142" height="48" rx="10"/>
+<text class="mno-caption mno-anim mno-11"><tspan x="380" y="327">The plugin asks LAPI on every request and waits for the answer. LAPI has a ban</tspan><tspan x="380" y="349">for the IP, so the visitor gets a 403.</tspan></text>
+<circle class="mno-dot mno-info mno-anim mno-12" r="6.5"/>
+<circle class="mno-dot mno-info mno-anim mno-14" r="6.5"/>
+<circle class="mno-dot mno-ok mno-anim mno-16" r="6.5"/>
+<circle class="mno-dot mno-ok mno-anim mno-18" r="6.5"/>
+<circle class="mno-dot mno-ok mno-anim mno-20" r="6.5"/>
+<rect class="mno-glow mno-ok mno-anim mno-22" x="222" y="230" width="150" height="52" rx="10"/>
+<rect class="mno-glow mno-ok mno-anim mno-23" x="216" y="92" width="142" height="48" rx="10"/>
+<rect class="mno-glow mno-ok mno-anim mno-24" x="394" y="92" width="142" height="48" rx="10"/>
+<rect class="mno-glow mno-ok mno-anim mno-25" x="616" y="88" width="124" height="56" rx="10"/>
+<text class="mno-caption mno-anim mno-27"><tspan x="380" y="327">LAPI has no decision for the IP, so the request goes on. Nothing is stored:</tspan><tspan x="380" y="349">the next request asks LAPI again.</tspan></text>
+<g class="mno-anim mno-10"><rect class="mno-dot mno-bad" x="61" y="75" width="42" height="24" rx="12"/><text class="mno-badge" x="82" y="92">403</text></g>
+<g class="mno-anim mno-26"><rect class="mno-dot mno-ok" x="657" y="75" width="42" height="24" rx="12"/><text class="mno-badge" x="678" y="92">200</text></g>
+<text class="mno-caption mno-still"><tspan x="380" y="327">The plugin asks LAPI on every request. There is no cache.</tspan></text>
+</svg>

@@ -35,7 +35,7 @@ services:
 
   # Inspect-only CRS sidecar. Not exposed: only Traefik talks to it.
   waf:
-    image: owasp/modsecurity-crs:4.3.0-apache-alpine-202406090906
+    image: owasp/modsecurity-crs:4.25.3-apache-alpine-202612220412-lts
     container_name: "waf"
     restart: unless-stopped
     environment:
@@ -58,7 +58,7 @@ services:
       - "traefik.enable=false"
 
   crowdsec:
-    image: crowdsecurity/crowdsec:v1.8.2
+    image: crowdsecurity/crowdsec:v1.8.3
     container_name: "crowdsec"
     restart: unless-stopped
     environment:

@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
+  "extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
   "gitAuthor": "Renovate Bot <9599352+david-garcia-garcia@users.noreply.github.com>",
   "fetchChangeLogs": "off",
   "labels": ["dependencies"],
@@ -25,6 +25,18 @@
     }
   ],
   "customManagers": [
+    {
+      "description": "Traefik version the e2e tests run, in the README badge and in the quick start. tests/docs fails when they differ",
+      "customType": "regex",
+      "managerFilePatterns": ["/^README\\.md$/", "/^docs/quick-start\\.md$/"],
+      "matchStrings": [
+        "Traefik tested: (?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)",
+        "Traefik_tested-(?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)-",
+        "Tested with Traefik (?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)"
+      ],
+      "depNameTemplate": "traefik",
+      "datasourceTemplate": "docker"
+    },
     {
       "description": "Plugin self-pin in docker-compose CLI args (--experimental.plugins.bouncer.version=vX)",
       "customType": "regex",
@@ -74,6 +86,14 @@
         "TRAEFIK_VERSION:-(?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)"
       ],
       "depNameTemplate": "traefik/traefik",
+      "datasourceTemplate": "github-releases"
+    },
+    {
+      "description": "golangci-lint pin in the main workflow (GOLANGCI_LINT_VERSION: vX)",
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/main\\.ya?ml$/"],
+      "matchStrings": ["GOLANGCI_LINT_VERSION:\\s*(?<currentValue>v[0-9]+\\.[0-9]+\\.[0-9]+)"],
+      "depNameTemplate": "golangci/golangci-lint",
       "datasourceTemplate": "github-releases"
     },
     {

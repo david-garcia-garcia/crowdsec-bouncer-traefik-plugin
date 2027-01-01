@@ -46,17 +46,21 @@
 - **AND** ModSec's read deadline does not start
 
 ### Requirement: Client-body failures are classified once
-A read failure while buffering SHALL be `ErrClientDisconnected` when the inbound request context is done or the error is `context.Canceled`, `context.DeadlineExceeded`, or `io.ErrUnexpectedEOF`; any other read failure SHALL wrap `ErrClientBodyRead`. When the leg's read deadline expired during the read, the result SHALL be `ErrBodyReadTimeout` whatever the read returned, and that check SHALL come before the client-disconnect check. `appsec.ErrClientDisconnected` and `appsec.ErrClientBodyRead` SHALL be these same values. For either leg the bouncer SHALL answer `ErrClientDisconnected` without writing (optional `a=error,r=client-disconnected` header), `ErrClientBodyRead` with HTTP 400 (optional `a=error,r=client-body-read` header), and `ErrBodyReadTimeout` with HTTP 400 (optional `a=error,r=body-read-timeout` header, `core_plugin_middleware_bouncer`), with no ban, no dropped metrics, no origin, and no leg fallback. Around the WAF call itself a leg SHALL use `wafhop.IsInboundCanceled`, so the WAF client's own timeout stays a WAF failure.
+A read failure that wraps `os.ErrDeadlineExceeded` (the server read timeout) SHALL be `ErrServerReadTimeout`, and that check SHALL come before the client-disconnect check. Any other read failure while buffering SHALL be `ErrClientDisconnected` when the inbound request context is done or the error is `context.Canceled`, `context.DeadlineExceeded`, or `io.ErrUnexpectedEOF`; any other read failure SHALL wrap `ErrClientBodyRead`. When the leg's read deadline expired during the read, the result SHALL be `ErrBodyReadTimeout` whatever the read returned, and that check SHALL come before the client-disconnect check. `appsec.ErrClientDisconnected`, `appsec.ErrServerReadTimeout`, and `appsec.ErrClientBodyRead` SHALL be these same values. For either leg the bouncer SHALL answer `ErrClientDisconnected` with HTTP 499 (optional `a=error,r=client-disconnected` header), `ErrServerReadTimeout` with HTTP 499 when the inbound context is canceled (HTTP/1.1) and HTTP 400 otherwise (optional `a=error,r=server-read-timeout` header), `ErrClientBodyRead` with HTTP 400 (optional `a=error,r=client-body-read` header), and `ErrBodyReadTimeout` with HTTP 400 (optional `a=error,r=body-read-timeout` header, `core_plugin_middleware_bouncer`), with no ban, no dropped metrics, no origin, and no leg fallback. Around the WAF call itself a leg SHALL use `wafhop.IsInboundCanceled`, so the WAF client's own timeout stays a WAF failure.
 
 #### Scenario: ModSec upload reset is not a failure
 - **WHEN** the client resets while ModSec buffers its body
 - **THEN** ModSec does not call the sidecar
-- **AND** the bouncer writes nothing and does not apply `bouncerModsecFailureAction`
+- **AND** the bouncer answers HTTP 499 and does not apply `bouncerModsecFailureAction`
 
 #### Scenario: Sidecar timeout is a WAF failure
 - **WHEN** the sidecar does not answer within `modsecHttpTimeout`
 - **THEN** the request follows `bouncerModsecFailureAction`
 - **AND** the gate records a failure
+
+#### Scenario: The server read timeout is not a disconnect
+- **WHEN** the server read timeout cuts an HTTP/1.1 body read and net/http cancels the inbound request context
+- **THEN** `ReadBody` returns `ErrServerReadTimeout`, not `ErrClientDisconnected`
 
 #### Scenario: A deadline cut is not a disconnect
 - **WHEN** the read deadline cuts an HTTP/1.1 chunked body read
@@ -64,7 +68,7 @@ A read failure while buffering SHALL be `ErrClientDisconnected` when the inbound
 - **THEN** `ReadBody` returns `ErrBodyReadTimeout`, not `ErrClientDisconnected`
 
 ### Requirement: The WAF copy omits a static hop-by-hop list
-Both legs SHALL build the WAF copy with `wafhop.CopyEndToEndHeaders`, omitting `Connection`, `Keep-Alive`, `Proxy-Authenticate`, `Proxy-Authorization`, `Proxy-Connection`, `TE`, `Trailer`, `Trailers`, `Transfer-Encoding`, `Upgrade`, and the client `Content-Length`. Names the client lists in its own `Connection` header MUST still be copied, and the list MUST NOT be a pattern, so a client cannot hide a header from the WAF. The AppSec verdict relay and the ModSec copied block SHALL use `wafhop.IsHopByHopHeader` for the same list.
+Both legs SHALL build the WAF copy with `wafhop.CopyEndToEndHeaders`, omitting `Connection`, `Keep-Alive`, `Proxy-Authenticate`, `Proxy-Authorization`, `Proxy-Connection`, `TE`, `Trailer`, `Transfer-Encoding`, `Upgrade`, and the client `Content-Length`. `Trailers` MUST be copied: it is an ordinary header (the hop-by-hop one is `Trailer`), and Traefik forwards it to the application. Names the client lists in its own `Connection` header MUST still be copied, and the list MUST NOT be a pattern, so a client cannot hide a header from the WAF. The AppSec verdict relay and the ModSec copied block SHALL use `wafhop.IsHopByHopHeader` for the same list.
 
 #### Scenario: Connection cannot hide Cookie
 - **WHEN** the client sends `Connection: Cookie` and a `Cookie` header
@@ -74,6 +78,20 @@ Both legs SHALL build the WAF copy with `wafhop.CopyEndToEndHeaders`, omitting `
 - **WHEN** a WebSocket handshake is inspected by ModSec
 - **THEN** the sidecar copy has no `Upgrade` or `Connection` header
 - **AND** the request passed to `next` keeps both
+
+### Requirement: Blocking Expect is a WAF rule, not a plugin fault
+Both legs SHALL copy the client `Expect` header to the WAF unchanged, because Traefik forwards it to the application. The plugin MUST NOT remove or rewrite `Expect` to avoid a block, and MUST NOT add a setting for it. Decision (2026-12-27): a 403 on a request with `Expect: 100-continue` is the expected result of OWASP CRS rule 920450, which restricts that header since CRS 4.20.0 to prevent Expect-based desync attacks (coreruleset/coreruleset#4298). It is not a defect of the plugin. An operator whose clients need `Expect` tunes that rule in CRS, as `docs/modsecurity.md` shows.
+
+#### Scenario: CRS blocks an upload with Expect
+- **WHEN** a client sends a POST with `Expect: 100-continue`
+- **AND** the sidecar runs CRS with rule 920450 at its defaults
+- **THEN** the sidecar copy carries `Expect`
+- **AND** the client gets the ModSec block (`a=ban,r=modsec`)
+
+#### Scenario: The operator allows Expect in CRS
+- **WHEN** the operator tunes CRS to allow `Expect` on a path
+- **AND** a clean POST with `Expect: 100-continue` arrives on that path
+- **THEN** the request reaches `next`, with no plugin change
 
 ### Requirement: Every WAF leg reads a body of any length
 AppSec and ModSec SHALL read every body they forward through `wafhop.ReadBody`. Neither leg SHALL skip, drop, or inspect headers only because a body has no `Content-Length` or because of the HTTP version: HTTP/1.1 chunked, HTTP/2, and HTTP/3 bodies of unknown length SHALL be inspected like a body with a declared length. A body MUST NOT select a leg's failure action. Neither leg SHALL keep a private copy of these rules.
@@ -155,3 +173,30 @@ Before the plugin calls `next` or answers a request, it SHALL have read at most 
 - **WHEN** a router runs AppSec with `appsecBodyLimit: 67108864`
 - **AND** a 33554432-byte POST arrives
 - **THEN** the whole body has been read when `next` is called
+
+### Requirement: A client that leaves gives up its place in the queue, not its connection
+When its queue setting (`appsecQueueEnabled`, `modsecQueueEnabled`) is true, a leg SHALL admit at most its connection limit (`appsecMaxConnections`, `modsecMaxConnections`) of calls at once and SHALL keep the others waiting in the plugin; the wait counts towards the leg's HTTP timeout. An AppSec or ModSec call that waits there SHALL end when the inbound context is canceled, and the WAF MUST NOT receive it. When it is false (default), the plugin SHALL NOT keep a queue for that leg: calls wait for a connection in the leg's `http.Transport`, and the inbound context MUST NOT end that wait. A gate probe SHALL keep waiting, so that it reports an outcome. Once a call is sent, the inbound context MUST NOT cut it: the call SHALL end when the WAF answers or at the leg's HTTP timeout (`appsecHttpTimeout`, `modsecHttpTimeout`), whether or not the client is still connected, so an answered call returns its connection for reuse. When a call fails after the inbound context was canceled, the leg SHALL return `ErrClientDisconnected` and MUST NOT Report to its gate.
+
+#### Scenario: Clients that leave share one connection
+- **WHEN** three clients, one after another, leave while the WAF holds their request
+- **AND** the WAF then answers each one within the leg's HTTP timeout
+- **THEN** the WAF sees no call cut
+- **AND** the leg opened one connection
+
+#### Scenario: A client that leaves the queue never reaches the WAF
+- **WHEN** the leg's queue setting is true and every connection of the leg is busy
+- **AND** a client leaves while its call waits for one
+- **THEN** the call ends at once with client disconnected
+- **AND** the WAF never receives it
+- **AND** the gate is not Recorded
+
+#### Scenario: Without the queue the WAF still gets the call
+- **WHEN** the leg's queue setting is false and every connection of the leg is busy
+- **AND** a client leaves while its call waits for one
+- **THEN** the WAF receives the call once a connection is free
+- **AND** the leg opens no connection over its limit
+
+#### Scenario: A probe outlives its client
+- **WHEN** the leg is backing off and the client of the probe leaves while the probe waits for a connection
+- **THEN** the WAF still receives the probe
+- **AND** a usable answer ends the backoff

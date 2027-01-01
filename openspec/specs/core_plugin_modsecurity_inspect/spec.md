@@ -40,7 +40,13 @@ When the sidecar is unreachable or answers 5xx, `Inspect` SHALL log ERROR `crowd
 - **AND** it contains neither `visitor-path` nor `visitor-secret`
 
 ### Requirement: Inspect copy reuses inbound identity owners
-The inspect copy SHALL set sidecar request `Host` to inbound `req.Host`. It SHALL copy Traefik's headers as Traefik left them, minus the shared hop-by-hop list and `Content-Length` (`core_plugin_wafhop_shared-request`). It MUST NOT set `X-Real-IP`. It MUST NOT append `RemoteAddr` to `X-Forwarded-For`. Plugin remediations and logs SHALL keep using `pkg/ip.GetRemoteIP` then `clientrequest.New`. Sidecar `REMOTE_ADDR` SHALL stay the Traefik-to-sidecar hop unless the CRS image is configured with `REMOTEIP_*` / `REAL_IP_*` (not this plugin).
+The inspect copy SHALL take its scheme, host and port only from `modsecUrl`. Its path SHALL be the path of `modsecUrl` followed by the path of the origin-form request URI (`core_plugin_clientrequest_inbound-request`), with the same encoding and without removing dot segments, and its query SHALL be the query of that URI. It SHALL set sidecar request `Host` to inbound `req.Host`. It SHALL copy Traefik's headers as Traefik left them, minus the shared hop-by-hop list and `Content-Length` (`core_plugin_wafhop_shared-request`). It MUST NOT set `X-Real-IP`. It MUST NOT append `RemoteAddr` to `X-Forwarded-For`. Plugin remediations and logs SHALL keep using `pkg/ip.GetRemoteIP` then `clientrequest.New`. Sidecar `REMOTE_ADDR` SHALL stay the Traefik-to-sidecar hop unless the CRS image is configured with `REMOTEIP_*` / `REAL_IP_*` (not this plugin).
+
+#### Scenario: A rewritten path cannot name another host
+- **GIVEN** `modsecUrl` is `http://waf:8080`
+- **WHEN** a middleware before the bouncer leaves the path `@other/x`
+- **THEN** the sidecar `waf:8080` gets the path `/@other/x`
+- **AND** the plugin does not call `other`
 
 #### Scenario: Host is inbound Host
 - **WHEN** the inbound request Host is `example.com:443`
@@ -63,12 +69,12 @@ The inspect copy SHALL set sidecar request `Host` to inbound `req.Host`. It SHAL
 - **THEN** the client response carries both
 
 ### Requirement: Failure action applies when the sidecar gives no verdict
-Per-router `bouncerModsecFailureAction` SHALL be `passthrough` (default, call `next`), `ban`, or `captcha`, validated like `bouncerLapiFailureAction` and `bouncerAppsecFailureAction` (`captcha` needs a captcha instance name). Empty SHALL be `passthrough` (`configuration.EffectiveModsecFailureAction`). It SHALL apply to `ErrUnavailable` and to a missing subscribed ModSec client. `ban` SHALL write the operator ban template with `bouncerRemediationStatusCode`, RemediationReason `MODSEC`, header `a=ban,r=modsec-failure`, and usage-metrics origin `plugin:modsec_failure`. `captcha` SHALL serve this router's captcha gate with header `a=captcha,r=modsec-failure` and the same origin. It MUST NOT apply to a copied 3xx/4xx, HTTP 413, a gate skip, a client-body error, or an expired body read deadline (`core_plugin_middleware_bouncer`). An inbound cancel before or during the sidecar hop SHALL be `wafhop.ErrClientDisconnected`: nothing written by ModSec, no gate Record, no failure action, no `next` (`core_plugin_wafhop_shared-request`).
+Per-router `bouncerModsecFailureAction` SHALL be `passthrough` (default, call `next`), `ban`, or `captcha`, validated like `bouncerLapiFailureAction` and `bouncerAppsecFailureAction` (`captcha` needs a captcha instance name). Empty SHALL be `passthrough` (`configuration.EffectiveModsecFailureAction`). It SHALL apply to `ErrUnavailable` and to a missing subscribed ModSec client. `ban` SHALL write the operator ban template with `bouncerRemediationStatusCode`, RemediationReason `MODSEC`, header `a=ban,r=modsec-failure`, and usage-metrics origin `plugin:modsec_failure`. `captcha` SHALL serve this router's captcha gate with header `a=captcha,r=modsec-failure` and the same origin; with no usable captcha client it SHALL ban with RemediationReason `MODSEC` and header `a=ban,r=captcha-downgrade`. It MUST NOT apply to a copied 3xx/4xx, HTTP 413, a gate skip, a client-body error, or an expired body read deadline (`core_plugin_middleware_bouncer`). An inbound cancel before or during the sidecar hop SHALL be `wafhop.ErrClientDisconnected`: nothing written by ModSec, no gate Record, no failure action, no `next` (`core_plugin_wafhop_shared-request`).
 
 #### Scenario: Default passthrough on sidecar 5xx
 - **WHEN** `bouncerModsecFailureAction` is omitted and the sidecar returns HTTP 500
 - **THEN** the request proceeds to `next`
-- **AND** no remediation header is set
+- **AND** no remediation header is set while `bouncerRemediationHeadersLegStates` is off
 
 #### Scenario: Ban on sidecar 5xx
 - **WHEN** `bouncerModsecFailureAction` is `ban` and the sidecar returns HTTP 500
@@ -85,8 +91,8 @@ Per-router `bouncerModsecFailureAction` SHALL be `passthrough` (default, call `n
 - **THEN** the response is the ban template with `a=ban,r=modsec-failure`
 
 #### Scenario: Inbound cancel is client disconnected
-- **WHEN** the inbound context is canceled before or during the sidecar hop
-- **THEN** ModSec writes nothing and the bouncer answers client disconnected
+- **WHEN** the inbound context is canceled before the sidecar hop or, with `modsecQueueEnabled`, while the call waits for a connection, or the hop fails after it was canceled
+- **THEN** ModSec writes nothing and the bouncer answers client disconnected (HTTP 499)
 - **AND** the gate is not Recorded
 - **AND** `next` is not called
 
@@ -106,7 +112,7 @@ When a matching action rule skipped ModSec, ServeHTTP SHALL NOT buffer the body 
 - **AND** the request continues
 
 ### Requirement: Inspect returns a verdict or a classified error and never writes the response
-`(*modsecurity.Client).Inspect(req, dl)` SHALL take the inbound request and its per-request read-deadline control, SHALL return `(*http.Response, error)`, and MUST NOT write the client response. `nil, nil` SHALL mean allow (sidecar 2xx). A non-nil response SHALL mean block (sidecar 3xx or 4xx); the bouncer SHALL set the remediation header `a=ban,r=modsec` (when `bouncerRemediationHeadersCustomName` is set), record one dropped request with origin `modsec` and remediation `ban`, and send it with `modsecurity.WriteBlock`, which closes it. An error SHALL be one of `modsecurity.ErrUnavailable` (no verdict), `modsecurity.ErrGateSkip`, `modsecurity.ErrBodyTooLarge` (the same value as `wafhop.ErrBodyTooLarge`), `wafhop.ErrClientDisconnected`, `wafhop.ErrClientBodyRead`, or `wafhop.ErrBodyReadTimeout`. `ErrUnavailable` SHALL cover a transport error or the sidecar client timeout, sidecar 5xx, a sidecar request that could not be built, and an admission error; it MUST NOT cover anything about the client body. A body on any method SHALL be read and forwarded whether or not it has a `Content-Length`. On `ErrBodyTooLarge` the bouncer SHALL answer HTTP 413 and the sidecar MUST NOT be called.
+`(*modsecurity.Client).Inspect(req, dl)` SHALL take the inbound request and its per-request read-deadline control, SHALL return `(*http.Response, error)`, and MUST NOT write the client response. `nil, nil` SHALL mean allow (sidecar 2xx). A non-nil response SHALL mean block (sidecar 3xx or 4xx); the bouncer SHALL set the remediation header `a=ban,r=modsec` (when `bouncerRemediationHeadersCustomName` is set), record one dropped request with origin `modsec` and remediation `ban`, and send it with `modsecurity.WriteBlock`, which closes it. An error SHALL be one of `modsecurity.ErrUnavailable` (no verdict), `modsecurity.ErrGateSkip`, `modsecurity.ErrBodyTooLarge` (the same value as `wafhop.ErrBodyTooLarge`), `wafhop.ErrClientDisconnected`, `wafhop.ErrServerReadTimeout`, `wafhop.ErrClientBodyRead`, or `wafhop.ErrBodyReadTimeout`. `ErrUnavailable` SHALL cover a transport error or the sidecar client timeout, sidecar 5xx, a sidecar request that could not be built, and an admission error; it MUST NOT cover anything about the client body. A body on any method SHALL be read and forwarded whether or not it has a `Content-Length`. On `ErrBodyTooLarge` the bouncer SHALL answer HTTP 413 and the sidecar MUST NOT be called.
 
 #### Scenario: Block is returned, not written
 - **WHEN** the sidecar returns HTTP 403
@@ -136,7 +142,7 @@ When the Client holds a Gate, `Inspect` SHALL `Admit` after the body is read and
 - **WHEN** `bouncerModsecFailureAction` is `ban` and the sidecar fails 5 times in a row
 - **AND** `bouncerModsecBackOffAction` is omitted
 - **THEN** those 5 requests answer `a=ban,r=modsec-failure`
-- **AND** the next request does not call the sidecar and reaches `next` with no remediation header
+- **AND** the next request does not call the sidecar and reaches `next`, with no remediation header while `bouncerRemediationHeadersLegStates` is off
 
 #### Scenario: Body limit still applies after the trip
 - **WHEN** the Gate is skipping
@@ -158,7 +164,7 @@ On `ErrGateSkip` the router SHALL apply its own `bouncerModsecBackOffAction` and
 
 #### Scenario: Failure action does not decide a skip
 - **WHEN** the ModSec Gate denies admission, `bouncerModsecFailureAction` is `ban`, and `bouncerModsecBackOffAction` is `passthrough`
-- **THEN** the request reaches `next` with no remediation header
+- **THEN** the request reaches `next`, with no remediation header while `bouncerRemediationHeadersLegStates` is off
 
 ### Requirement: Copied block defaults to no-store
 `modsecurity.WriteBlock` SHALL set `Cache-Control: no-cache, no-store` on the client response before it copies the sidecar headers. A `Cache-Control` the sidecar sends SHALL replace that value. It MUST NOT add other cache directives (`private`, `max-age`, `must-revalidate`, `Pragma`).

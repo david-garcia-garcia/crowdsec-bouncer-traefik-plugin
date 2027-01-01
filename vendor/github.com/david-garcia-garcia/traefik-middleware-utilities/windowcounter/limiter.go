@@ -68,6 +68,7 @@ type Limiter struct {
 
 	lastOutageErr error     // last failed flush or GET; buffered Take/Peek skip Redis for one sync_rate after lastOutageAt
 	lastOutageAt  time.Time // when lastOutageErr was stored; Take/Peek retry Redis once sync_rate has passed
+	outageSince   time.Time // when the first failure of the current outage was stored; zero while lastOutageErr is nil
 }
 
 // windowState is the buffered count for one Redis window key.
@@ -138,7 +139,7 @@ func (l *Limiter) slidingAt(key string, window time.Duration) (slidingWindow, er
 		return slidingWindow{}, errors.New("windowcounter: window must be a whole number of seconds")
 	}
 	windowSec := int64(window / time.Second)
-	// Keys and previous-window weight at the caller's clock (whole seconds).
+	// Window keys are whole seconds; the previous-window weight keeps the clock's fraction of a second.
 	now := l.now()
 	windowStart := now.Unix() / windowSec * windowSec
 	previousStart := windowStart - windowSec
@@ -146,7 +147,7 @@ func (l *Limiter) slidingAt(key string, window time.Duration) (slidingWindow, er
 	return slidingWindow{
 		currentKey:  redisWindowKey(key, windowStart),
 		previousKey: redisWindowKey(key, previousStart),
-		weight:      weightAt(now.Unix()-windowStart, windowSec),
+		weight:      weightAt(time.Duration(now.UnixNano()-windowStart*int64(time.Second)), windowSec),
 		ttlSec:      ttlSec,
 		expireAt:    windowStart + ttlSec,
 		now:         now,
@@ -155,10 +156,10 @@ func (l *Limiter) slidingAt(key string, window time.Duration) (slidingWindow, er
 	}, nil
 }
 
-// weightAt is the previous window's weight elapsedSec whole seconds into a window of windowSec seconds: 1 - elapsed/window,
-// never below 0. slidingAt and the retry-after search share it, so the retry rule is the admission rule.
-func weightAt(elapsedSec, windowSec int64) float64 {
-	elapsed := time.Duration(elapsedSec) * time.Second
+// weightAt is the previous window's weight elapsed into a window of windowSec seconds: 1 - elapsed/window, never below 0.
+// elapsed must not be rounded down to whole seconds: that counts up to one second too much of the previous window, which holds
+// a steady rate to limit/(window+1s). slidingAt and the retry-after search share it, so the retry rule is the admission rule.
+func weightAt(elapsed time.Duration, windowSec int64) float64 {
 	weight := 1 - float64(elapsed)/(float64(windowSec)*float64(time.Second))
 	if weight < 0 {
 		weight = 0
@@ -343,7 +344,7 @@ func (l *Limiter) readCountLocked(ctx context.Context, redisKey string, expireAt
 		state := l.seedUnreadWindowLocked(redisKey, expireAt)
 		return state.redisKnown + state.localDelta, false
 	}
-	l.lastOutageErr = nil
+	l.clearOutageLocked()
 	state := l.applyGetLocked(redisKey, known, expireAt)
 	return state.redisKnown + state.localDelta, true
 }
@@ -523,8 +524,7 @@ func (l *Limiter) flushPendingLocked(ctx context.Context) error {
 		}
 	}
 	if firstErr != nil {
-		l.lastOutageErr = firstErr
-		l.lastOutageAt = l.now()
+		l.rememberOutageLocked(firstErr)
 	}
 	return firstErr
 }
@@ -566,7 +566,7 @@ func (l *Limiter) applyFlushOutcomeLocked(job pendingFlush, redisCount int64, sl
 	state.redisKnown = redisCount
 	state.unread = false
 	state.localDelta -= job.delta
-	l.lastOutageErr = nil
+	l.clearOutageLocked()
 }
 
 // flushBatchEvalUnlocked drops l.mu for one batch flush EVAL then re-locks. batch is the caller's copy, so its KEYS and ARGV
@@ -601,9 +601,31 @@ func (l *Limiter) skipRedisContactLocked() bool {
 }
 
 // rememberOutageLocked stores err so buffered Take/Peek skip Redis for one sync_rate instead of retrying GET.
+// The first failure after a success also starts the outage that Outage reports.
 func (l *Limiter) rememberOutageLocked(err error) {
+	now := l.now()
+	if l.lastOutageErr == nil {
+		l.outageSince = now
+	}
 	l.lastOutageErr = err
-	l.lastOutageAt = l.now()
+	l.lastOutageAt = now
+}
+
+// clearOutageLocked ends the stored outage after a successful GET or flush. Caller holds l.mu.
+func (l *Limiter) clearOutageLocked() {
+	l.lastOutageErr = nil
+	l.outageSince = time.Time{}
+}
+
+// Outage reports the Redis outage buffered Take and Peek are riding out: when its first failed flush or GET was
+// stored (limiter clock), and the error of the last one. Both are zero once a GET or flush succeeded. It reads the
+// outcome of the last Redis call the limiter made and never calls Redis itself, so after Redis recovers it keeps
+// reporting the outage until the next flush or GET succeeds. Exact mode (sync_rate zero) returns Redis errors from
+// Take and Peek instead and never stores an outage.
+func (l *Limiter) Outage() (since time.Time, err error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.outageSince, l.lastOutageErr
 }
 
 // seedUnreadWindowLocked returns the buffer for redisKey, creating a zero unread one if missing.

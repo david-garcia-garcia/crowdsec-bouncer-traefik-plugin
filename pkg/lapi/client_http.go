@@ -162,7 +162,7 @@ func closeIdle(httpClient *http.Client) {
 
 // statusError is a LAPI/CAPI answer whose status is not 2xx. Error() is the pre-formatted text
 // sendQuery has always returned, so stream logs and message assertions do not change. Only the
-// live/none path reads code (liveQueryHealthy); stream, alone, and CAPI login ignore the type.
+// live/none path reads code (liveQueryHealthy, FailureCause); stream, alone, and CAPI login ignore the type.
 type statusError struct {
 	code int
 	msg  string
@@ -228,7 +228,7 @@ func (c *Client) getToken() error {
 		Path:   crowdsecCapiLoginRoute,
 	}
 	// Encode stored credentials; interpolation cannot keep quotes and backslashes valid JSON.
-	loginData, err := json.Marshal(loginRequest{
+	loginData, err := json.Marshal(loginRequest{ //nolint:gosec // G117 the CAPI login takes the password in the body
 		MachineID: c.crowdsecMachineID,
 		Password:  c.crowdsecPassword,
 		Scenarios: c.crowdsecScenarios,
@@ -326,7 +326,7 @@ func (c *Client) sendQuery(stringURL string, data []byte, mayRenewToken bool, pa
 
 	body, err := io.ReadAll(res.Body)
 	if err != nil {
-		return nil, fmt.Errorf("crowdsecQuery:readBody %w", err)
+		return nil, fmt.Errorf("crowdsecQuery:readBody %w: %w", errBadResponse, err)
 	}
 	return body, nil
 }

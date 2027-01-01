@@ -1,0 +1,47 @@
+{
+  "issueKey": "2026-12-23-captcha-redirect-same-origin",
+  "jobName": "2026-12-23-captcha-redirect-same-origin",
+  "startedAt": "2026-12-23T13:04:01.681Z",
+  "phases": {
+    "prepare": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-23T13:29:25.769Z"
+    },
+    "explore": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-23T13:29:25.931Z"
+    },
+    "propose": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-23T13:29:26.094Z"
+    },
+    "implement": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-23T13:29:26.255Z"
+    },
+    "codereview": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-23T13:29:26.431Z"
+    },
+    "devdocsimpact": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-23T13:29:26.591Z"
+    },
+    "archive": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-23T13:29:26.769Z"
+    },
+    "pullrequest": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-23T13:29:26.933Z"
+    }
+  }
+}

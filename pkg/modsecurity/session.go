@@ -26,6 +26,7 @@ type ownership struct {
 	BodyLimit                  int64         `json:"bodyLimit"`
 	BodyReadTimeout            time.Duration `json:"bodyReadTimeout"`
 	UnhealthyBackOffPeriodSecs int64         `json:"unhealthyBackOffPeriodSecs"`
+	QueueEnabled               bool          `json:"queueEnabled"`
 }
 
 func ownershipFrom(cfg *configuration.Config, middlewareName string) ownership {
@@ -40,6 +41,7 @@ func ownershipFrom(cfg *configuration.Config, middlewareName string) ownership {
 		BodyLimit:                  cfg.ModsecBodyLimit,
 		BodyReadTimeout:            bodyReadTimeout,
 		UnhealthyBackOffPeriodSecs: cfg.ModsecUnhealthyBackOffPeriodSecs,
+		QueueEnabled:               cfg.ModsecQueueEnabled,
 	}
 }
 

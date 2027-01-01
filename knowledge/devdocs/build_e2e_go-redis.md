@@ -3,7 +3,7 @@
 ## Language
 
 **Go-layer real Redis e2e**:
-`go test` sources tagged `realredis` that dial a live Dragonfly (Redis protocol) instead of the in-process RESP stand-in, asserting DecisionStore and rate-limit Client behavior below Traefik’s HTTP surface.
+`go test` sources tagged `realredis` that dial a live Dragonfly (Redis protocol) instead of the in-process RESP stand-in, asserting DecisionStore, rate-limit Client and captcha IP pass behavior below Traefik’s HTTP surface.
 _Avoid_: Pester real-stack, mock LAPI e2e, `testStoreRedis`
 
 ## Overview
@@ -13,7 +13,7 @@ Use this suite when Redis-protocol semantics (MSetEX, EX TTL, prefix isolation, 
 ## How to use
 
 - Add cases as `zzz_e2e_*_test.go` next to the package, with `//go:build realredis` on the file.
-- Start Dragonfly with `tests/e2e/go/docker-compose.yml` (same image as the Pester `dragonfly` service). Dial `REALREDIS_ADDR` or `127.0.0.1:6379`.
+- Start Dragonfly with `tests/e2e/go/docker-compose.yml` (same image as the Pester `dragonfly` service). Dial `REALREDIS_ADDR` or `127.0.0.1:6379`; the server that requires a password is `REALREDIS_AUTH_ADDR` or `127.0.0.1:6380`.
 - Run `make test_realredis` from the repo root. Do not add `-tags realredis` to `make test`.
 - CI job `e2e (go + dragonfly)` runs this suite. Real-stack Pester is `e2e (docker + pester / lapi)`, `e2e (docker + pester / appsec)`, and `e2e (docker + pester / lifecycle)`.
 
@@ -25,6 +25,7 @@ make test_realredis
 
 ## Key files
 
+- `pkg/captcha/zzz_e2e_realredis_test.go`
 - `pkg/decisionstore/zzz_e2e_realredis_test.go`
 - `pkg/ratelimit/zzz_e2e_realredis_test.go`
 - `tests/e2e/go/docker-compose.yml`

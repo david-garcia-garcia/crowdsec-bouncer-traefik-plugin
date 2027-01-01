@@ -169,7 +169,7 @@ When `appsecEnabled` is true, `ValidateParams` SHALL validate AppSec URL (effect
 - **THEN** `ValidateParams` returns an error that names `AppsecKey` and an invalid path
 
 ### Requirement: Provider set requires a loadable captcha template
-When `captchaEnabled` is true, `ValidateParams` MUST NOT fail `New` because `CaptchaFilePath` is empty or `GetTemplate` fails for that path. Site key, secret, and gate secret stay required when a captcha provider is set. The captcha owner SHALL emit one WARN `crowdsec captcha template unavailable` when the captcha file is empty (`reason` `empty`) or not loadable (`reason` `unloadable`), succeed, and leave the client not valid so a captcha remediation uses the ban path. The plugin MUST NOT invent a bundled default captcha template. Bounce-only (`captchaEnabled` false) MUST NOT read unused default `/captcha.html` and MUST NOT emit this WARN.
+When `captchaEnabled` is true, `ValidateParams` MUST NOT fail `New` because `CaptchaFilePath` is empty or `GetTemplate` fails for that path. Site key and secret, and in `captchaGateMode` `cookie` the gate secret, stay required when a captcha provider is set. The captcha owner SHALL emit one WARN `crowdsec captcha template unavailable` when the captcha file is empty (`reason` `empty`) or not loadable (`reason` `unloadable`), succeed, and leave the client not valid so a captcha remediation uses the ban path. The plugin MUST NOT invent a bundled default captcha template. Bounce-only (`captchaEnabled` false) MUST NOT read unused default `/captcha.html` and MUST NOT emit this WARN.
 
 #### Scenario: Provider set with empty captcha path
 - **WHEN** `captchaEnabled` is true, `captchaProvider` is set, site, secret, and gate resolve non-empty, and `CaptchaFilePath` is empty
@@ -395,7 +395,7 @@ A `ValidateParams` failure from this rule SHALL cause `plugin.New` to return a n
 - **THEN** `ValidateParams` returns no error from that field
 
 ### Requirement: Enabled ModSec requires an absolute URL and a positive body limit
-When `modsecEnabled` is true, `ValidateParams` SHALL reject an empty `modsecUrl` and any value that is not an absolute `http` or `https` URL, and SHALL reject `modsecBodyLimit` below 1 (`ModsecBodyLimit: cannot be less than 1`): the body is held in memory, so there is no unlimited value. Omitted `modsecBodyLimit` SHALL be 8388608. When `modsecEnabled` is false, `ValidateParams` MUST NOT fail solely because `modsecUrl` is empty or `modsecBodyLimit` is below 1.
+When `modsecEnabled` is true, `ValidateParams` SHALL reject an empty `modsecUrl`, any value that is not an absolute `http` or `https` URL, and one with a query, a fragment, or a user or password, and SHALL reject `modsecBodyLimit` below 1 (`ModsecBodyLimit: cannot be less than 1`): the body is held in memory, so there is no unlimited value. Omitted `modsecBodyLimit` SHALL be 8388608. When `modsecEnabled` is false, `ValidateParams` MUST NOT fail solely because `modsecUrl` is empty or `modsecBodyLimit` is below 1.
 
 #### Scenario: Enabled ModSec with empty URL is rejected
 - **WHEN** `modsecEnabled` is true and `modsecUrl` is empty
@@ -455,6 +455,8 @@ When `rateLimitEnabled` is true, `ValidateParams` SHALL fail, with an error that
 - `rateLimitAlgorithm` is not `slidingWindow` or `tokenBucket` (default `slidingWindow`).
 - `rateLimitSyncRate` is not a Go duration or is negative (default `200ms`; `0` is valid; validated under both algorithms, read only by `slidingWindow`).
 - `rateLimitFailureAction` is not `passthrough`, `ban`, or `captcha` (default `passthrough`), with the same stems as `bouncerLapiFailureAction`.
+- `rateLimitBackOffAction` is not `passthrough`, `ban`, or `captcha` (default `passthrough`), with the same stems; `captcha` passes as for `rateLimitFailureAction`.
+- `rateLimitUnhealthyBackOffPeriodSecs` is below 0 (default `10`; `0` turns the gate off).
 - `rateLimitStatusCode` is below 100 or 600 and above (default 429).
 - `rateLimitBuckets` is empty.
 - a bucket row fails. Inner errors SHALL be index-prefixed `bucket %d: …` and wrapped `RateLimitBuckets: %w`. A row SHALL fail when: `name` is empty after trim, contains `:`, or repeats another row's name; a `method`, `path`, `host`, `headers`, or `cookies` pattern is not valid Go RE2, or `method` is `!!` or a bare `!`; `requests` is below 1; `window` is not a Go duration, is below 1s, or is not a whole number of seconds; `action` is set and is not `ratelimit`, `captcha`, or `log`; `algorithm` is set to any value (the error names `rateLimitAlgorithm`); `burst` is below 0, or is set while `rateLimitAlgorithm` is `slidingWindow` (the error names `rateLimitAlgorithm`); with `tokenBucket`, the full refill `burst` × `window` / `requests` (`burst` defaulting to `requests`) exceeds 8760h; a key part has an unknown `from`; `name` is missing on a `header`, `cookie`, or `query` part or set on any other part; `ipv4Prefix` is outside 1–32 or `ipv6Prefix` outside 1–128, or either is set on a part that is not `from: ip`; `pattern` is not valid Go RE2 or has no capture group.
@@ -648,3 +650,41 @@ When `bouncerEnabled` is true and either `appsecEnabled` is true or `appsecInsta
 #### Scenario: A subscriber's leftover is ignored
 - **WHEN** `modsecEnabled` is false and `modsecMaxConnections` is 0
 - **THEN** `ValidateParams` returns no error from that setting
+
+### Requirement: Each WAF queue is opt-in
+`Config` SHALL expose `AppsecQueueEnabled` (`appsecQueueEnabled`) and `ModsecQueueEnabled` (`modsecQueueEnabled`), and `CreateConfig` SHALL default both to `false`. Each one SHALL apply only to its own leg.
+
+#### Scenario: Omitted means no queue
+- **WHEN** both settings are omitted
+- **THEN** neither WAF leg builds a queue
+
+#### Scenario: One leg does not turn on the other
+- **WHEN** only `modsecQueueEnabled` is true
+- **THEN** the ModSec leg builds a queue and the AppSec leg does not
+
+### Requirement: Enabled captcha requires a provider
+When `captchaEnabled` is true, `ValidateParams` SHALL reject an empty `captchaProvider` in every `lapiMode` with `CaptchaProvider: cannot be empty when CaptchaEnabled is true`, before it checks the captcha keys. `New` SHALL then return a nil handler and that error. When `captchaEnabled` is false, an empty `captchaProvider` SHALL pass.
+
+#### Scenario: Enabled captcha without a provider fails
+- **WHEN** `captchaEnabled` is true and `captchaProvider` is empty
+- **THEN** `ValidateParams` returns `CaptchaProvider: cannot be empty when CaptchaEnabled is true`
+- **AND** `New` returns a nil handler
+
+#### Scenario: Disabled captcha without a provider passes
+- **WHEN** `captchaEnabled` is false and `captchaProvider` is empty
+- **THEN** `ValidateParams` returns no error from the captcha checks
+
+### Requirement: Captcha gate mode validates only its own settings
+When `captchaEnabled` is true, `ValidateParams` SHALL reject a `captchaGateMode` other than `cookie` or `ip` with an error that names `CaptchaGateMode`. In mode `ip` it SHALL reject a blank `captchaRedisHost`, an unreadable `captchaRedisPasswordFile`, a `captchaRedisFailureAction` or `captchaRedisBackOffAction` other than `captcha`, `passthrough` or `ban`, and a negative `captchaRedisUnhealthyBackOffPeriodSecs`, and SHALL accept an empty password. In mode `cookie` it MUST NOT check `captchaRedis*`. An empty `captchaGateMode` SHALL mean `cookie`. The defaults SHALL be `cookie`, `redis:6379`, `captcha` for both actions, and 10 seconds.
+
+#### Scenario: Unknown mode
+- **WHEN** `captchaEnabled` is true and `captchaGateMode` is `redis`
+- **THEN** `ValidateParams` returns an error that names `CaptchaGateMode`
+
+#### Scenario: Mode ip without a host
+- **WHEN** `captchaGateMode` is `ip` and `captchaRedisHost` is blank
+- **THEN** `ValidateParams` returns an error that names `CaptchaRedisHost`
+
+#### Scenario: Mode cookie with Redis leftovers
+- **WHEN** `captchaGateMode` is `cookie` and `captchaRedisPasswordFile` names a path that does not exist
+- **THEN** `ValidateParams` returns no error from this rule

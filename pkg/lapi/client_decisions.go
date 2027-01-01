@@ -14,6 +14,7 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionscope"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionstore"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/failurecause"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 )
 
@@ -22,13 +23,13 @@ func (c *Client) streamStartup() bool {
 	return atomic.LoadInt64(&c.isCrowdsecStreamHealthy) == 0 || atomic.LoadInt64(&c.isCrowdsecStreamStartup) != 0
 }
 
-// streamQuery is the LAPI/CAPI stream RawQuery. LAPI adds scopes= when this is not CAPI.
+// streamQuery is the LAPI/CAPI stream RawQuery. LAPI adds scopes= and the decision filters when this is not CAPI.
 func (c *Client) streamQuery() string {
 	query := fmt.Sprintf("startup=%t", c.streamStartup())
 	if c.crowdsecStreamRoute != crowdsecLapiStreamRoute {
 		return query
 	}
-	return query + "&scopes=" + c.streamScopeQuery
+	return query + "&scopes=" + c.streamScopeQuery + c.decisionFilterQuery
 }
 
 // storeStreamDecision Puts one non-Range stream decision into the DecisionStore.
@@ -146,7 +147,7 @@ func (c *Client) traceInvalidValue(scope, value string) {
 	}
 }
 
-// queryLiveDecisions GETs LAPI decisions for rawQuery and returns the strongest kind and origin.
+// queryLiveDecisions GETs LAPI decisions for rawQuery plus the decision filters and returns the strongest kind and origin.
 // The live/none gate admits the GET first: a denial returns ErrGateSkip and sends nothing, and an
 // admitted GET records its health on the gate before the body is parsed.
 func (c *Client) queryLiveDecisions(rawQuery string) (liveResult, error) {
@@ -165,7 +166,7 @@ func (c *Client) queryLiveDecisions(rawQuery string) (liveResult, error) {
 		Scheme:   c.crowdsecScheme,
 		Host:     c.crowdsecHost,
 		Path:     c.crowdsecPath + crowdsecLapiRoute,
-		RawQuery: rawQuery,
+		RawQuery: rawQuery + c.decisionFilterQuery,
 	}
 	body, err := c.liveQuery(routeURL.String())
 	c.gate.Record(ticket, liveQueryHealthy(err))
@@ -180,7 +181,7 @@ func (c *Client) queryLiveDecisions(rawQuery string) (liveResult, error) {
 	var items []Decision
 	err = json.Unmarshal(body, &items)
 	if err != nil {
-		return liveResult{}, fmt.Errorf("handleNoStreamCache:parseBody %w", err)
+		return liveResult{}, fmt.Errorf("handleNoStreamCache:parseBody %w: %w", errBadResponse, err)
 	}
 	if len(items) == 0 {
 		return liveResult{kind: decisionscope.NoBannedValue}, nil
@@ -191,7 +192,7 @@ func (c *Client) queryLiveDecisions(rawQuery string) (liveResult, error) {
 	}
 	parsedDuration, err := time.ParseDuration(picked.Duration)
 	if err != nil {
-		return liveResult{}, fmt.Errorf("handleNoStreamCache:parseDuration %w", err)
+		return liveResult{}, fmt.Errorf("handleNoStreamCache:parseDuration %w: %w", errBadResponse, err)
 	}
 	origin := MetricsOrigin(picked.Origin, picked.Scenario)
 	return liveResult{
@@ -216,6 +217,21 @@ func liveQueryHealthy(err error) bool {
 		return false
 	}
 	return status.code >= http.StatusBadRequest && status.code < http.StatusInternalServerError && status.code != http.StatusTooManyRequests
+}
+
+// errBadResponse marks a LAPI answer that could not be read.
+var errBadResponse = errors.New("bad response")
+
+// FailureCause is the failurecause name of an error LiveLookup returned with no active remediation.
+func FailureCause(err error) string {
+	// A direct assertion, as in liveQueryHealthy.
+	if status, ok := err.(*statusError); ok { //nolint:errorlint // see liveQueryHealthy
+		return failurecause.Status(status.code)
+	}
+	if errors.Is(err, errBadResponse) {
+		return failurecause.BadReply
+	}
+	return failurecause.Down
 }
 
 // liveResult is one live/none LAPI query: kind, metrics origin, raw scenario, and decision TTL.

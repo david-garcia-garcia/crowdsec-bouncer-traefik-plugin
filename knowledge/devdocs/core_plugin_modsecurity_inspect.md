@@ -3,8 +3,8 @@
 ## Language
 
 **Inspect copy**:
-The sidecar HTTP request this plugin builds from the inbound request: same method and `RequestURI`, `Host` set to inbound `req.Host`, headers as Traefik left them minus the shared hop-by-hop list and `Content-Length` (`wafhop.CopyEndToEndHeaders`), and the buffered body (with or without a client `Content-Length`) with a `Content-Length` rebuilt from the forwarded bytes. Not an AppSec JSON forward.
-_Avoid_: `X-Crowdsec-Appsec-*`, setting `X-Real-IP`, appending `RemoteAddr` to `X-Forwarded-For`
+The sidecar HTTP request this plugin builds from the inbound request: same method, scheme, host and port of `modsecUrl`, the path and the query of `req.URL` after the path of `modsecUrl` (`appendRequestURI` sets the URL fields, adds a missing leading slash and does not clean the path; the result equals `clientrequest.Request.OriginFormURI`, which AppSec gets), `Host` set to inbound `req.Host`, headers as Traefik left them minus the shared hop-by-hop list and `Content-Length` (`wafhop.CopyEndToEndHeaders`), and the buffered body (with or without a client `Content-Length`) with a `Content-Length` rebuilt from the forwarded bytes. Not an AppSec JSON forward.
+_Avoid_: joining `modsecUrl` and the URI as text (the URI could change the host), `URL.JoinPath` (it removes `../`, which CRS has to see), `URL.RequestURI()`, `X-Crowdsec-Appsec-*`, setting `X-Real-IP`, appending `RemoteAddr` to `X-Forwarded-For`
 
 **Copied block**:
 Sidecar HTTP 3xx or 4xx copied to the client by `modsecurity.WriteBlock` (end-to-end headers except `Server`, status, body). `Cache-Control` defaults to `no-cache, no-store`; a sidecar `Cache-Control` replaces it. `next` is not called. Not a WAF failure.
@@ -27,21 +27,22 @@ _Avoid_: `bouncerModsecFailMode`, `open`/`close`, an empty 502
 - Call `serveModSec` after AppSec. True means the response was written. False means ServeHTTP calls `next`.
 - Skip inspect when `ActionMatch.SkipModsec` or the route did not subscribe. Do not buffer the body, do not consult the Gate, and do not call the sidecar.
 - A missing subscribed Client applies that router's failure action (`applyModsecFailureAction`).
-- `Inspect(req, ctrl)` returns `(*http.Response, error)`. `ctrl` is `http.NewResponseController(rw)` (`nil` in unit tests); the failure action is not an input. `nil, nil` is allow. A non-nil response is a block: set `a=ban,r=modsec` (when `bouncerRemediationHeadersCustomName` is set), `recordDropped` with origin `modsec` and remediation `ban`, then `modsecurity.WriteBlock(rw, resp)`, which closes it.
-- Errors: `modsecurity.ErrUnavailable` → failure action. `modsecurity.ErrGateSkip` → the router's backoff action `bouncerModsecBackOffAction` through `applyBackOffAction` (default `passthrough` → `next`; `ban` → `a=ban,r=modsec-backoff`, RemediationReason `MODSEC`, origin `plugin:modsec_failure`; `captcha` → `a=captcha,r=modsec-backoff`), never the failure action. `modsecurity.ErrBodyTooLarge` (= `wafhop.ErrBodyTooLarge`) → HTTP 413 with `Cache-Control: no-cache, no-store` (`writeNoStoreError`), sidecar not called. `wafhop.ErrBodyReadTimeout` → 400 `a=error,r=body-read-timeout` with the ModSec WARN (`handleBodyReadTimeoutServeHTTP`, timeout from `client.BodyReadTimeout()`), sidecar not called. `wafhop.ErrClientDisconnected` and `wafhop.ErrClientBodyRead` → the shared bouncer handlers. None of the three bans or applies the failure action or the backoff action.
+- `serveModSec` notes the leg state (`legStates.set`, `core_plugin_middleware.md`): skip by rule `bypass`, missing Client or `ErrUnavailable` `fail`, `ErrGateSkip` `backoff`, a returned response `block`, allow `ok`. `ErrBodyTooLarge` and the client body errors note nothing; the 413 carries `a=error,r=body-too-large` with leg states on.
+- `Inspect(req, ctrl)` returns `(*http.Response, error)`. `ctrl` is `http.NewResponseController(rw)` (`nil` in unit tests); the failure action is not an input. `nil, nil` is allow. A non-nil response is a block: set `a=ban,r=modsec` (when `bouncerRemediationHeadersCustomName` is set), `recordDropped` with origin `modsec` and remediation `ban`, then `modsecurity.WriteBlock(rw, resp)`, which closes it. A sidecar header with the remediation header's name replaces the plugin's value, leg states included.
+- Errors: `modsecurity.ErrUnavailable` → failure action. `modsecurity.ErrGateSkip` → the router's backoff action `bouncerModsecBackOffAction` through `applyBackOffAction` (default `passthrough` → `next`; `ban` → `a=ban,r=modsec-backoff`, RemediationReason `MODSEC`, origin `plugin:modsec_failure`; `captcha` → `a=captcha,r=modsec-backoff`), never the failure action. `modsecurity.ErrBodyTooLarge` (= `wafhop.ErrBodyTooLarge`) → HTTP 413 with `Cache-Control: no-cache, no-store` (`writeNoStoreError`), sidecar not called. `wafhop.ErrBodyReadTimeout` → 400 `a=error,r=body-read-timeout` with the ModSec WARN (`handleBodyReadTimeoutServeHTTP`, timeout from `client.BodyReadTimeout()`), sidecar not called. `wafhop.ErrClientDisconnected`, `wafhop.ErrServerReadTimeout`, and `wafhop.ErrClientBodyRead` → the shared bouncer handlers. None of these bans or applies the failure action or the backoff action.
 - Order inside Inspect: body (shared rules, `core_plugin_wafhop_shared-request.md`) → Gate `Admit` → sidecar hop. AppSec `Query` uses the same order.
 - Body: there is no method list and no length or HTTP-version check. Any body up to `modsecBodyLimit` goes to the sidecar, GET and OPTIONS included; CRS decides (920170/920171 block a body on GET/HEAD). Every body goes through `wafhop.ReadBody(req, c.bodyLimit, wafhop.RejectOverLimit, ctrl, c.bodyReadTimeout)`; a body without `Content-Length` is read under `modsecBodyReadTimeout`, so leaving the header out does not skip CRS. A whole body AppSec already buffered is reused with no timer.
 - Sidecar HTTP 2xx allows (drain, do not copy the sidecar body). Sidecar 3xx/4xx is a block. Sidecar 5xx is a WAF failure: drain, Record failure, return `ErrUnavailable`.
 - Failure action: `passthrough` returns false. `ban` writes the ban template with `bouncerRemediationStatusCode`, RemediationReason `MODSEC` (`configuration.ReasonMODSEC`), header `a=ban,r=modsec-failure`, origin `plugin:modsec_failure` (`lapi.OriginPluginModsecFailure`). `captcha` serves the router captcha with `a=captcha,r=modsec-failure`; a client that already cleared the gate continues.
 - Unreachable sidecar and sidecar 5xx log ERROR `crowdsec modsec sidecar unavailable` (`modsecurity.MsgUnavailable`) through `logger.Debounced` for 5 seconds, with `host` and `reason` (`unreachable` plus the transport error in `error`, or `status` plus `statusCode`). Keep that debounce: with `modsecUnhealthyBackOffPeriodSecs` `0` there is no gate, and nothing else bounds the line. The logged `error` is `transportCause(err)`, the `*url.Error` cause without the URL, because the sidecar URL carries the visitor's path and query. A Gate `Admit` error logs ERROR `fail to admit ModSec request` with `error`, like AppSec.
 - When the Client holds a Gate, `Admit` after the body is read and before the sidecar hop. A denied admission returns `ErrGateSkip`: no Record, no sidecar call, no failure action. A usable inspect (2xx or copied 3xx/4xx) Records success. Transport error or sidecar 5xx Records failure.
-- Inbound cancel (`wafhop.IsInboundCanceled`) before or during the sidecar hop returns `wafhop.ErrClientDisconnected`: nothing written, no Record, no failure action, no `next`.
+- A client that leaves ends the sidecar call only while it waits for a connection with `modsecQueueEnabled` (`core_plugin_wafhop_shared-request.md`). An inbound cancel (`wafhop.IsInboundCanceled`) before the hop or in that wait, or a hop that fails after the cancel, returns `wafhop.ErrClientDisconnected`: HTTP 499, no Record, no failure action, no `next`.
 - Set sidecar request `Host` to inbound `req.Host`. Copy Traefik headers with `wafhop.CopyEndToEndHeaders` (names the client lists in `Connection` are still copied). Do not set `X-Real-IP`. Do not append `RemoteAddr` to `X-Forwarded-For`. Plugin remediations and logs keep using `pkg/ip.GetRemoteIP` then `clientrequest.New`. Sidecar `REMOTE_ADDR` stays the Traefik-to-sidecar hop unless the CRS image sets `REMOTEIP_*` / `REAL_IP_*`.
 
 ## Pattern snippet
 
 ```go
-blocked, err := client.Inspect(req.Request, http.NewResponseController(rw))
+blocked, err := client.Inspect(req, http.NewResponseController(rw))
 switch {
 case err == nil && blocked == nil:
 	return false
@@ -58,7 +59,7 @@ case errors.Is(err, wafhop.ErrBodyReadTimeout):
 case errors.Is(err, modsecurity.ErrBodyTooLarge):
 	http.Error(rw, "Request body too large", http.StatusRequestEntityTooLarge)
 	return true
-// wafhop.ErrClientDisconnected, wafhop.ErrClientBodyRead: shared handlers
+// wafhop.ErrClientDisconnected, wafhop.ErrServerReadTimeout, wafhop.ErrClientBodyRead: shared handlers
 default:
 	return b.applyModsecFailureAction(rw, req, match)
 }

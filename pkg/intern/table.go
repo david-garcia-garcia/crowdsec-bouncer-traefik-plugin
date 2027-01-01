@@ -73,7 +73,7 @@ func (t *Table) FillUntilMaxForTest() {
 	byName := make(map[string]uint16, maxID)
 	for n := 1; n <= maxID; n++ {
 		name := strconv.Itoa(n)
-		id := uint16(n) //nolint:gosec // G115 loop is capped at maxID
+		id := uint16(n) // loop is capped at maxID
 		names[id] = name
 		byName[name] = id
 	}

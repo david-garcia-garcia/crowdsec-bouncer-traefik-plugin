@@ -22,9 +22,10 @@ A DecisionStore SHALL be `pkg/decisionstore.Store`, opened with `reclaim.OpenWit
 - **THEN** the second Close does not panic
 - **AND** later Lookup is unreachable
 
-#### Scenario: Store create sleeps wakes and closes at INFO
+#### Scenario: Store create and close log at INFO, sleep and wake at DEBUG
 - **WHEN** a DecisionStore is created, last-holder Sleeps, Open during grace Wakes, then Close runs
-- **THEN** INFO lines include `crowdsec decision store started`, `sleeping`, `waking`, and `closed`
+- **THEN** INFO lines include `crowdsec decision store started` and `closed`
+- **AND** `crowdsec decision store sleeping` and `waking` are DEBUG lines, absent at INFO
 - **AND** each line carries `storeKey`, `engine`, and `reason`
 - **AND** `reclaim_put` is absent at INFO
 

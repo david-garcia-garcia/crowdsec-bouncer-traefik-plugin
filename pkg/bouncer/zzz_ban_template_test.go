@@ -29,7 +29,7 @@ func newBouncerWithBanPath(t *testing.T, banPath string) (*Bouncer, string) {
 func assertBanServesEmptyBody(t *testing.T, b *Bouncer) {
 	t.Helper()
 	rw := httptest.NewRecorder()
-	b.handleBanServeHTTP(rw, testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/", nil), "192.0.2.1"), "TEST", headerReasonLAPI, "")
+	b.handleBanServeHTTP(rw, testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/", nil), "192.0.2.1"), nil, "TEST", headerReasonLAPI, "")
 	if rw.Code != http.StatusForbidden {
 		t.Fatalf("status = %d", rw.Code)
 	}

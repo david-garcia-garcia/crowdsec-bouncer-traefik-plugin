@@ -15,6 +15,7 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/admission"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	configuration "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/failurecause"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/wafhop"
 )
@@ -61,6 +62,9 @@ var ErrFailureCaptcha = errors.New("failureAction captcha")
 // Query MUST NOT call AppSec or apply FailureAction; the bouncer stops without a ban.
 var ErrClientDisconnected = wafhop.ErrClientDisconnected
 
+// ErrServerReadTimeout is wafhop.ErrServerReadTimeout: the entry point readTimeout cut the client body.
+var ErrServerReadTimeout = wafhop.ErrServerReadTimeout
+
 // ErrClientBodyRead is wafhop.ErrClientBodyRead: any other failure reading the client body.
 // Query does not call AppSec and does not apply FailureAction; the bouncer answers 400 without a ban.
 var ErrClientBodyRead = wafhop.ErrClientBodyRead
@@ -77,15 +81,23 @@ var ErrGateSkip = errors.New("appsecQuery:unhealthySkip")
 // errAppsecReadBody is the io failure from readCappedAppsecBody (not an oversized body).
 var errAppsecReadBody = errors.New("appsecQuery:readBody")
 
-// resultForFailureAction maps a configured fallback to allow, captcha, or an error ban.
-func resultForFailureAction(action, errMsg string) (*Response, error) {
+// failedResponse is the Response that goes with an error of a listener that gave no verdict: no action, only cause.
+func failedResponse(cause string) *Response {
+	return &Response{FailureCause: cause}
+}
+
+// resultForFailureAction maps a configured fallback to allow, captcha, or an error ban. The Response carries
+// cause (a failurecause name) in the three of them.
+func resultForFailureAction(action, cause, errMsg string) (*Response, error) {
 	switch configuration.EffectiveAppsecFailureAction(action) {
 	case configuration.FailureActionPassthrough:
-		return appsecAllow(), nil
+		decision := appsecAllow()
+		decision.FailureCause = cause
+		return decision, nil
 	case configuration.FailureActionCaptcha:
-		return nil, ErrFailureCaptcha
+		return failedResponse(cause), ErrFailureCaptcha
 	default:
-		return nil, errors.New(errMsg)
+		return failedResponse(cause), errors.New(errMsg)
 	}
 }
 
@@ -99,6 +111,10 @@ type Response struct {
 	UserBodyContent string              `json:"user_body_content,omitempty"`
 	UserCookies     []string            `json:"user_cookies,omitempty"`
 	UserHeaders     map[string][]string `json:"user_headers,omitempty"`
+	// FailureCause is the failurecause name when the listener gave no verdict, and empty for a verdict. With
+	// failure action passthrough it comes with an allow; otherwise with an error, and Action is empty.
+	// It is not part of the wire format: a listener body cannot set it.
+	FailureCause string `json:"-"`
 }
 
 // appsecAllow returns a pass-through decision so Query never uses (nil, nil).
@@ -123,6 +139,8 @@ func isMethodWithForwardableBody(method string) bool {
 // ctrl is the inbound request's response controller: a body without Content-Length is read under
 // appsecBodyReadTimeout, and ctrl cuts that read when the deadline fires (nil falls back to
 // closing the body, which cuts HTTP/2 only).
+//
+// With an error, the Response is nil or carries only FailureCause.
 func (c *Client) Query(req clientrequest.Request, pol Policy, ctrl *http.ResponseController) (*Response, error) {
 	appsecReq, err := c.newAppsecForwardRequest(req, pol.TransactionID, ctrl)
 	if err != nil {
@@ -133,7 +151,7 @@ func (c *Client) Query(req clientrequest.Request, pol Policy, ctrl *http.Respons
 		return nil, admitErr
 	}
 	if admitErr != nil {
-		return resultForFailureAction(pol.FailureAction, "appsecQuery:admission")
+		return resultForFailureAction(pol.FailureAction, failurecause.Down, "appsecQuery:admission")
 	}
 	if !ticket.Admitted {
 		return nil, ErrGateSkip
@@ -143,16 +161,16 @@ func (c *Client) Query(req clientrequest.Request, pol Policy, ctrl *http.Respons
 	if current == nil || current.httpClient == nil {
 		c.log.Error("appsecQuery:unreachable")
 		c.gate.Record(ticket, false)
-		return resultForFailureAction(pol.FailureAction, "appsecQuery:unreachable")
+		return resultForFailureAction(pol.FailureAction, failurecause.Down, "appsecQuery:unreachable")
 	}
-	res, err := current.httpClient.Do(appsecReq)
+	res, err := current.queue.Do(ticket.QueueContext(req.Context()), current.httpClient, appsecReq)
 	if err != nil {
 		if wafhop.IsInboundCanceled(req.Request, err) {
 			return nil, ErrClientDisconnected
 		}
 		c.log.Error("appsecQuery:unreachable", "error", err)
 		c.gate.Record(ticket, false)
-		return resultForFailureAction(pol.FailureAction, "appsecQuery:unreachable: "+err.Error())
+		return resultForFailureAction(pol.FailureAction, failurecause.Down, "appsecQuery:unreachable: "+err.Error())
 	}
 	// Drain every live response, including unexpected statuses, so keep-alive can reuse the slot.
 	defer c.drainResponse(res)
@@ -174,19 +192,19 @@ func (c *Client) Query(req clientrequest.Request, pol Policy, ctrl *http.Respons
 	if res.StatusCode == http.StatusInternalServerError {
 		logger.Debounced(c.log, slog.LevelInfo, 5*time.Second, "appsecQuery:failure", "statusCode", res.StatusCode)
 		c.gate.Record(ticket, false)
-		return resultForFailureAction(pol.FailureAction, "appsecQuery statusCode:500")
+		return resultForFailureAction(pol.FailureAction, failurecause.Status(res.StatusCode), "appsecQuery statusCode:500")
 	}
 	if res.StatusCode == http.StatusUnauthorized {
 		logger.Debounced(c.log, slog.LevelWarn, 5*time.Second, msgUnauthenticated)
 		// The listener answered: a wrong key is a configuration error, not an outage, so it does
 		// not spend the gate budget and FailureAction keeps applying on every request.
 		c.gate.Record(ticket, true)
-		return resultForFailureAction(pol.FailureAction, "appsecQuery statusCode:401")
+		return resultForFailureAction(pol.FailureAction, failurecause.Status(res.StatusCode), "appsecQuery statusCode:401")
 	}
 	if res.StatusCode != http.StatusOK && res.StatusCode != http.StatusForbidden {
 		logger.Debounced(c.log, slog.LevelWarn, 5*time.Second, msgUnexpectedListenerStatus, "statusCode", res.StatusCode)
 		c.gate.Record(ticket, false)
-		return resultForFailureAction(pol.FailureAction, fmt.Sprintf("appsecQuery statusCode:%d", res.StatusCode))
+		return resultForFailureAction(pol.FailureAction, failurecause.Status(res.StatusCode), fmt.Sprintf("appsecQuery statusCode:%d", res.StatusCode))
 	}
 
 	body, err := c.readCappedAppsecBody(res)
@@ -195,15 +213,15 @@ func (c *Client) Query(req clientrequest.Request, pol Policy, ctrl *http.Respons
 		if errors.Is(err, errAppsecReadBody) {
 			c.log.Info("appsecQuery:failure", "error", err)
 			c.gate.Record(ticket, false)
-			return resultForFailureAction(pol.FailureAction, err.Error())
+			return resultForFailureAction(pol.FailureAction, failurecause.BadReply, err.Error())
 		}
-		return nil, err
+		return failedResponse(failurecause.BadReply), err
 	}
 	c.gate.Record(ticket, true)
 	// Only 200 and 403 reach here. interpretAppsecBody turns a missing action into allow or a ban.
 	decision, err := interpretAppsecBody(res.StatusCode, body, c.log)
 	if err != nil {
-		return nil, err
+		return failedResponse(failurecause.BadReply), err
 	}
 	return decision, nil
 }

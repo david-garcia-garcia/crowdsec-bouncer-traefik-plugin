@@ -31,6 +31,7 @@ type identity struct {
 	HTTPTimeout                time.Duration `json:"httpTimeout"`
 	MaxConnections             int64         `json:"maxConnections"`
 	UnhealthyBackOffPeriodSecs int64         `json:"unhealthyBackOffPeriodSecs"`
+	QueueEnabled               bool          `json:"queueEnabled"`
 }
 
 func identityFrom(cfg *configuration.Config, middlewareName string) identity {
@@ -55,6 +56,7 @@ func identityFrom(cfg *configuration.Config, middlewareName string) identity {
 		HTTPTimeout:                httpTimeout,
 		MaxConnections:             cfg.AppsecMaxConnections,
 		UnhealthyBackOffPeriodSecs: cfg.AppsecUnhealthyBackOffPeriodSecs,
+		QueueEnabled:               cfg.AppsecQueueEnabled,
 	}
 }
 

@@ -60,7 +60,7 @@ services:
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.lapiKey=FIXME-LAPI-KEY-1="
 
   crowdsec:
-    image: crowdsecurity/crowdsec:v1.7.8
+    image: crowdsecurity/crowdsec:v1.8.3
     container_name: "crowdsec"
     restart: unless-stopped
     environment:

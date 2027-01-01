@@ -87,6 +87,7 @@ func testRateLimitOwnerSettings(cfg *configuration.Config) ratelimit.Settings {
 	return ratelimit.Settings{
 		Buckets: cfg.RateLimitBuckets,
 		Policy: ratelimit.Policy{
+			BackOffAction:   configuration.EffectiveRateLimitBackOffAction(cfg.RateLimitBackOffAction),
 			FailureAction:   configuration.EffectiveRateLimitFailureAction(cfg.RateLimitFailureAction),
 			QuotaHeaders:    cfg.RateLimitQuotaHeaders,
 			ResponseHeaders: cfg.RateLimitResponseHeaders,
@@ -384,6 +385,49 @@ func TestRateLimit_failureActions(t *testing.T) {
 	}
 }
 
+// TestRateLimit_backOffActions proves each rateLimitBackOffAction while the owner's Redis gate backs off
+// (ratelimit.ErrGateSkip), with header ratelimit-backoff and the plugin:ratelimit_failure drop, whatever
+// rateLimitFailureAction says, and no WARN or ERROR per request.
+func TestRateLimit_backOffActions(t *testing.T) {
+	for _, tc := range []struct {
+		name          string
+		backOffAction string
+		failureAction string
+		captcha       bool
+		wantNext      bool
+		wantStatus    int
+		wantHeader    string
+		wantDrop      string
+	}{
+		{name: "passthrough with failure action ban", backOffAction: configuration.FailureActionPassthrough, failureAction: configuration.FailureActionBan, wantNext: true, wantStatus: http.StatusOK},
+		{name: "empty is passthrough", backOffAction: "", failureAction: configuration.FailureActionBan, wantNext: true, wantStatus: http.StatusOK},
+		{name: "ban with failure action passthrough", backOffAction: configuration.FailureActionBan, failureAction: configuration.FailureActionPassthrough, wantStatus: http.StatusForbidden, wantHeader: "a=ban,r=ratelimit-backoff", wantDrop: "ban"},
+		{name: "captcha", backOffAction: configuration.FailureActionCaptcha, captcha: true, wantStatus: http.StatusOK, wantHeader: "a=captcha,r=ratelimit-backoff", wantDrop: "captcha"},
+		{name: "captcha without a captcha client", backOffAction: configuration.FailureActionCaptcha, wantStatus: http.StatusForbidden, wantHeader: "a=ban,r=captcha-downgrade", wantDrop: "ban"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fixture := newTestRateLimitFixture(t, []ratelimit.BucketRule{perIPTestBucket("per-ip", 100)}, func(cfg *configuration.Config) {
+				cfg.RateLimitBackOffAction = tc.backOffAction
+				cfg.RateLimitFailureAction = tc.failureAction
+			})
+			fixture.counter.err = ratelimit.ErrGateSkip
+			if tc.captcha {
+				bindTestCaptcha(fixture.b, testCaptchaClient(t, "/fast.js", "", "", nil))
+			}
+			log, sink := newTestLogSink(slog.LevelDebug)
+			fixture.b.log = log
+			rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP)
+			if fixture.next.called != tc.wantNext || rw.Code != tc.wantStatus || rw.Header().Get("X-Remediation") != tc.wantHeader {
+				t.Fatalf("next=%v status=%d header=%q, want next=%v status=%d header=%q", fixture.next.called, rw.Code, rw.Header().Get("X-Remediation"), tc.wantNext, tc.wantStatus, tc.wantHeader)
+			}
+			assertRateLimitFailureDrop(t, fixture.lapiClient, tc.wantDrop)
+			if logged := sink.String(); strings.Contains(logged, `"level":"ERROR"`) || strings.Contains(logged, `"level":"WARN"`) {
+				t.Fatalf("a gate skip must not log WARN or ERROR per request: %s", logged)
+			}
+		})
+	}
+}
+
 // assertRateLimitFailureDrop expects one plugin:ratelimit_failure drop of remediation wantDrop, and none
 // of the other remediation. Empty wantDrop expects no drop at all.
 func assertRateLimitFailureDrop(t *testing.T, lapiClient *lapi.Client, wantDrop string) {
@@ -424,6 +468,51 @@ func TestRateLimit_blockingCounterReturnsWithinTheBudget(t *testing.T) {
 	}
 	if !fixture.next.called {
 		t.Fatal("passthrough must reach the backend after the budget")
+	}
+}
+
+// TestRateLimit_clientThatLeftGets499 proves a client that cancels before the counter answers gets HTTP 499
+// a=error,r=client-disconnected whatever the owner's failure and backoff actions say: no ban page, no drop,
+// no backend call, and no WARN or ERROR.
+func TestRateLimit_clientThatLeftGets499(t *testing.T) {
+	for _, action := range []string{configuration.FailureActionPassthrough, configuration.FailureActionBan, configuration.FailureActionCaptcha} {
+		for name, counterErr := range map[string]error{"while the counter waits": nil, "while the gate backs off": ratelimit.ErrGateSkip} {
+			t.Run(action+" "+name, func(t *testing.T) {
+				fixture := newTestRateLimitFixture(t, []ratelimit.BucketRule{perIPTestBucket("per-ip", 100)}, func(cfg *configuration.Config) {
+					cfg.RateLimitFailureAction = action
+					cfg.RateLimitBackOffAction = action
+				})
+				fixture.counter.block = counterErr == nil
+				fixture.counter.err = counterErr
+				sink := &syncLogSink{}
+				fixture.b.log = slog.New(slog.NewJSONHandler(sink, &slog.HandlerOptions{Level: slog.LevelDebug}))
+				ctx, cancel := context.WithCancel(context.Background())
+				if counterErr == nil {
+					time.AfterFunc(20*time.Millisecond, cancel)
+				} else {
+					cancel()
+				}
+				defer cancel()
+				req := httptest.NewRequest(http.MethodGet, "http://example.com/", nil).WithContext(ctx)
+				req.RemoteAddr = testRateLimitClientIP + ":1"
+				rw := httptest.NewRecorder()
+				fixture.b.ServeHTTP(rw, req)
+
+				if rw.Code != statusClientClosedRequest {
+					t.Fatalf("status %d want %d", rw.Code, statusClientClosedRequest)
+				}
+				if got := rw.Header().Get("X-Remediation"); got != "a=error,r=client-disconnected" {
+					t.Fatalf("header %q", got)
+				}
+				if fixture.next.called {
+					t.Fatal("a request whose client left must not reach the backend")
+				}
+				assertRateLimitFailureDrop(t, fixture.lapiClient, "")
+				if logged := sink.String(); strings.Contains(logged, `"level":"ERROR"`) || strings.Contains(logged, `"level":"WARN"`) {
+					t.Fatalf("a client that left must not log WARN or ERROR: %s", logged)
+				}
+			})
+		}
 	}
 }
 

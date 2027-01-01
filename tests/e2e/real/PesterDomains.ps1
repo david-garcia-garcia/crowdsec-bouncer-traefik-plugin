@@ -19,6 +19,7 @@ $script:PesterDomainFiles = @{
         'trusted_ips.Tests.ps1'
         'custom_ban_page.Tests.ps1'
         'decision_scopes.Tests.ps1'
+        'decision_filters.Tests.ps1'
         'header_scopes.Tests.ps1'
         'failure_action.Tests.ps1'
         'usage_metrics.Tests.ps1'
@@ -27,6 +28,7 @@ $script:PesterDomainFiles = @{
     appsec = @(
         'appsec.Tests.ps1'
         'captcha.Tests.ps1'
+        'captcha_ip.Tests.ps1'
         'bypass_captcha.Tests.ps1'
         'rate_limit.Tests.ps1'
         'rate_limit_shared.Tests.ps1'
@@ -39,6 +41,7 @@ $script:PesterDomainFiles = @{
     )
     modsec = @(
         'modsec.Tests.ps1'
+        'modsec_engines.Tests.ps1'
         'waf_dual.Tests.ps1'
         'waf_backoff.Tests.ps1'
         'appsec_full_duplex.Tests.ps1'

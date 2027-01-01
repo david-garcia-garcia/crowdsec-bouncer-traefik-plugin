@@ -1,6 +1,6 @@
 # ModSec leg alone: inspect-only Apache CRS sidecar (waf), one failing address for each
-# bouncerModsecFailureAction, WebSocket, bypassModsec, and a 2 s body read deadline. Distinct
-# PathPrefix values.
+# bouncerModsecFailureAction, WebSocket, bypassModsec, a 2 s body read deadline, and a path rewrite
+# before the bouncer. Distinct PathPrefix values.
 http:
   routers:
     modsec-allow:
@@ -12,6 +12,16 @@ http:
       rule: PathPrefix(`/modsec-crs`)
       entryPoints: [web]
       middlewares: [bouncer-modsec]
+      service: whoami@docker
+    modsec-nginx:
+      rule: PathPrefix(`/modsec-nginx`)
+      entryPoints: [web]
+      middlewares: [bouncer-modsec-nginx]
+      service: whoami@docker
+    modsec-coraza:
+      rule: PathPrefix(`/modsec-coraza`)
+      entryPoints: [web]
+      middlewares: [bouncer-modsec-coraza]
       service: whoami@docker
     modsec-body:
       rule: PathPrefix(`/modsec-body`)
@@ -43,12 +53,22 @@ http:
       entryPoints: [web]
       middlewares: [bouncer-modsec-skip]
       service: whoami@docker
+    # /modsec-rewrite/x becomes /x, and /modsec-rewrite@host/x becomes @host/x, with no leading slash.
+    modsec-rewrite:
+      rule: PathPrefix(`/modsec-rewrite`)
+      entryPoints: [web]
+      middlewares: [modsec-rewrite-path, bouncer-modsec]
+      service: whoami@docker
     modsec-stall:
       rule: PathPrefix(`/modsec-stall`)
       entryPoints: [web]
       middlewares: [bouncer-modsec-stall]
       service: whoami@docker
   middlewares:
+    modsec-rewrite-path:
+      replacePathRegex:
+        regex: ^/modsec-rewrite(.*)
+        replacement: $1
     bouncer-modsec:
       plugin:
         bouncer:
@@ -63,6 +83,38 @@ http:
           modsecEnabled: "true"
           modsecHttpTimeout: "10s"
           modsecUrl: http://waf:8080
+          reclaimGraceSeconds: "2"
+    # The nginx sidecar (ModSecurity v3).
+    bouncer-modsec-nginx:
+      plugin:
+        bouncer:
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          lapiEnabled: "false"
+          logFormat: json
+          logLevel: DEBUG
+          modsecEnabled: "true"
+          modsecHttpTimeout: "10s"
+          modsecUrl: http://waf-nginx:8080
+          reclaimGraceSeconds: "2"
+    # The Caddy sidecar (Coraza).
+    bouncer-modsec-coraza:
+      plugin:
+        bouncer:
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          lapiEnabled: "false"
+          logFormat: json
+          logLevel: DEBUG
+          modsecEnabled: "true"
+          modsecHttpTimeout: "10s"
+          modsecUrl: http://waf-coraza:8080
           reclaimGraceSeconds: "2"
     bouncer-modsec-body:
       plugin:

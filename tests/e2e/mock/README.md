@@ -21,7 +21,8 @@ It is not the real WAF engine, so this suite exercises the plugin's AppSec
 *wiring* rather than the detection accuracy of OWASP CRS / virtual patching —
 that lives upstream in Crowdsec. The captcha scenario uses `captchaEnabled: true`
 plus `captchaProvider: custom` and mocklapi `POST /siteverify` (always `{"success":true}`) so curl can
-complete solve → `crowdsec_captcha_gate` cookie → backend without a real widget.
+complete solve → `crowdsec_captcha_gate` cookie → backend without a real widget. The
+captcha-ip scenario does the same with `captchaGateMode: ip`: the Redis stand-in keeps the solve.
 
 ## What runs
 

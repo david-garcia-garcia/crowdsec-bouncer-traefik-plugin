@@ -70,6 +70,11 @@ priority: normal
 local: core_plugin_lapi_scope-union.md
 description: How a stream Client polls opener-only lapiStreamScopes (ip,range plus extras).
 
+## LAPI decision filters
+priority: normal
+local: core_plugin_lapi_decision-filters.md
+description: How a LAPI Client asks only for chosen origins and scenarios (lapiOrigins, lapiScenariosContaining, lapiScenariosNotContaining).
+
 ## Stream single-flight
 priority: normal
 local: core_plugin_lapi_stream-single-flight.md
@@ -103,12 +108,12 @@ description: How one CrowdSec LAPI/CAPI exchange encodes the CAPI login body, re
 ## Captcha gate cookie
 priority: normal
 local: core_plugin_middleware_captcha-gate.md
-description: How captcha grace is stored in a signed HttpOnly cookie instead of the connection cache.
+description: How captchaGateMode stores captcha grace: in a signed HttpOnly cookie, or by client IP in Redis; never in the connection cache.
 
 ## Captcha request routing
 priority: normal
 local: core_plugin_middleware_captcha-routing.md
-description: How handleRemediationServeHTTP routes captcha-kind requests after the gate cookie.
+description: How handleRemediationServeHTTP routes captcha-kind requests after the captcha gate.
 
 ## Captcha siteverify
 priority: normal

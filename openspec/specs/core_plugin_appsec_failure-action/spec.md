@@ -115,7 +115,7 @@ HTTP 200 and HTTP 403 with parseable AppSec JSON `action` values (`allow`, `ban`
 - **THEN** Query returns an error and the client is forbidden regardless of `bouncerAppsecFailureAction`
 
 ### Requirement: Captcha failure action works in appsec mode
-`bouncerAppsecFailureAction: captcha` SHALL serve the captcha challenge from the subscribed published captcha client in every `lapiMode`, AppSec-only included. `bouncer.New` MUST NOT construct a local captcha client for that action. `handleRemediationServeHTTP` SHALL ban when the loaded captcha client is empty or not valid. AppSec-only with `captcha` action SHALL subscribe to `captchaInstanceName` the same way any other bouncing router does.
+`bouncerAppsecFailureAction: captcha` SHALL serve the captcha challenge from the subscribed published captcha client in every `lapiMode`, AppSec-only included. `bouncer.New` MUST NOT construct a local captcha client for that action. With no usable captcha client the router SHALL ban with RemediationReason `APPSEC` and header `a=ban,r=captcha-downgrade`. AppSec-only with `captcha` action SHALL subscribe to `captchaInstanceName` the same way any other bouncing router does.
 
 #### Scenario: AppSec failure in AppSec-only with captcha action
 - **WHEN** `lapiEnabled` is false, `appsecEnabled` is true, a captcha instance is published, `bouncerAppsecFailureAction` is `captcha`, and the AppSec listener returns HTTP 500

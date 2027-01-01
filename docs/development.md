@@ -6,23 +6,35 @@ Run the tests and load the plugin from a checkout.
 
 ## Testing
 
-Unit tests and lint:
+Unit tests and lint (need Go 1.22 or later and [golangci-lint v2](https://golangci-lint.run/)):
 
 ```bash
 make test
 make lint
 ```
 
-Mock end-to-end tests (Traefik binary and a mock LAPI, no CrowdSec):
+Traefik interprets the plugin with Yaegi, which does not support everything the Go compiler does. Run the tests through the interpreter too (needs the `yaegi` command). CI does it with the Yaegi version that Traefik ships:
+
+```bash
+make yaegi_test
+```
+
+Redis tests against a real server (need Docker):
+
+```bash
+make test_realredis
+```
+
+Mock end-to-end tests: a Traefik binary, which the script downloads, and a mock LAPI, no CrowdSec. See [their README](../tests/e2e/mock/README.md) for the tools they need and how to run one scenario:
 
 ```bash
 make e2e_mock
 ```
 
-Real-stack end-to-end tests (Traefik and CrowdSec in Docker, with Pester):
+Real-stack end-to-end tests: Traefik and CrowdSec in Docker, driven by Pester. They need Docker, Git and PowerShell 7; the script installs Pester if it is missing:
 
 ```bash
-./tests/e2e/real/Test-Integration.ps1
+pwsh -File ./tests/e2e/real/Test-Integration.ps1
 # or
 make e2e_pester
 ```
@@ -48,7 +60,7 @@ The Traefik static configuration declares the module name (see [Declare the plug
                     └── vendor/*
 ```
 
-For local development, `docker-compose.local.yml` reproduces this layout. Generate and set your LAPI key first (see [Generate a LAPI key](connect-to-crowdsec.md#generate-a-lapi-key)), then run:
+For local development, `docker-compose.local.yml` reproduces this layout: it mounts the checkout into the Traefik container. It comes with a LAPI key for development, so it needs no setup:
 
 ```bash
 docker compose -f docker-compose.local.yml up -d
@@ -60,9 +72,11 @@ Equivalent to
 make run_local
 ```
 
+The protected routes are `/foo`, `/bar`, `/bar2` and `/bar3` on <http://localhost:8000>. If CrowdSec is not ready at the first download, `/foo` and `/bar` answer 403 until a later one succeeds. `/bar2` and `/bar3` let requests through meanwhile, because their middleware sets `lapiUpdateMaxFailure: -1`. After changing the code, restart Traefik to load it: `make restart_local`.
+
 ## Documentation site
 
-The pages under `docs/` and the root `README.md` are also published as a site on GitHub Pages, built with [Zensical](https://zensical.org/). Write them for GitHub as usual: `docs-site/site.py` stages a copy for the site, turns the root README into the Introduction page, rewrites links (anything outside `docs/` points to GitHub), drops the breadcrumb line, turns GitHub alerts into admonitions, and leaves out anything between `<!-- docs-site:skip -->` and `<!-- /docs-site:skip -->` (such as the documentation banner in the README). A new page also goes in the `nav` of `docs-site/mkdocs.yml`.
+The pages under `docs/` are also published as a site on GitHub Pages, built with [Zensical](https://zensical.org/). Write them for GitHub as usual: `docs-site/site.py` stages a copy for the site, rewrites links (anything outside `docs/` points to GitHub), drops the breadcrumb line, and turns GitHub alerts into admonitions. The root `README.md` is not part of the site: keep it short, with the details in `docs/`. A new page also goes in the `nav` of `docs-site/mkdocs.yml`.
 
 Preview it with live reload on <http://localhost:8000> (needs [uv](https://docs.astral.sh/uv/)):
 
@@ -72,8 +86,11 @@ uv run --no-project --with-requirements docs-site/requirements.txt python docs-s
 
 `site.py build` builds the site into `docs-site/.site/` and fails on a link to a page or anchor that does not exist; the `Docs` workflow runs it on pull requests and publishes the site when a release lands on master.
 
+The charts have their data in `.assets/charts/*.json`. After changing it, run `python docs-site/charts.py` to redraw the SVG files; the site build fails if one does not match its data.
+
+The animated diagrams (`.assets/diagrams/*.svg`), such as the one of [Architecture](architecture.md), are drawn by `docs-site/diagrams.py`. After changing the boxes, connections or scenes of one, run `python docs-site/diagrams.py`; the site build fails if an SVG in `.assets/diagrams/` does not match it.
+
 ## Design notes
 
-- [LAPI modes in detail](modes.md): sequence diagrams for each `lapiMode`.
-- [reCAPTCHA Enterprise](recaptcha-enterprise.md): how checkbox and score keys are validated.
+- [LAPI modes](decisions.md#lapi-modes): an animated diagram for each `lapiMode`.
 - [traefikemulator](traefikemulator.md): the test helper that reproduces Traefik's router construction.

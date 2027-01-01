@@ -24,8 +24,23 @@ Each value counts per service and per Traefik replica. Set it on the middleware 
 ## What happens at the limit
 
 - A connection carries **one request at a time**. It opens when it is needed and **stays open for the next one**. A connection that is idle for 30 seconds is closed (90 seconds for ModSecurity).
+- The exception is a ModSecurity sidecar behind `https://` that speaks HTTP/2: its requests share connections, so `modsecMaxConnections` limits how many it inspects at once only with [`modsecQueueEnabled`](configuration.md#modsecqueueenabled).
 - A request that waits for a connection does not wait forever. The wait counts towards the timeout of the service (`appsecHttpTimeout`, `modsecHttpTimeout`, `lapiHttpTimeout`). For the rate limit, it is 200 ms at most.
-- When that time runs out, the check has failed, and the router's [failure action](failure-modes.md) decides what happens to the request.
+- A request that waits for AppSec or ModSecurity already holds its body in Traefik's memory, up to `appsecBodyLimit` or `modsecBodyLimit` each: the body is read before the wait. With large uploads and a slow WAF, plan the memory of Traefik for the waiting requests too.
+- When a client disconnects while its request waits for a connection to AppSec or to the ModSecurity sidecar, the WAF still inspects that request. With [`appsecQueueEnabled`](configuration.md#appsecqueueenabled) or [`modsecQueueEnabled`](configuration.md#modsecqueueenabled) it leaves the line, and the WAF never gets it. A call that was already sent is not cut: it ends when the WAF answers or at `appsecHttpTimeout` / `modsecHttpTimeout`, and after an answer the connection is reused.
+- When that time runs out, the check has failed, and the [failure action](failure-modes.md) of that check decides what happens to the request. By default, AppSec and ModSecurity let it through without inspecting it, and LAPI (`live` and `none`) **bans** it.
+- After 5 failures in a row, the service is not asked for 10 seconds, and the backoff action decides instead. It has the same defaults.
+- The rate limit does this only with the token bucket or with `rateLimitSyncRate: 0`, and lets the request through by default. The default sliding window does not fail: that Traefik replica counts on its own until Redis answers. See [When Redis is down](rate-limit.md).
+
+## Turn on the WAF queue
+
+[`appsecQueueEnabled`](configuration.md#appsecqueueenabled) and [`modsecQueueEnabled`](configuration.md#modsecqueueenabled) keep a saturated WAF from inspecting requests of clients that already left. Whether to turn them on depends on how Traefik runs the plugin:
+
+| The plugin runs on | Queue |
+| --- | --- |
+| Yaegi v2 (`experimental.defaultRuntimeVersion: v2`) | **Recommended:** set both to `true` |
+| Compiled into Traefik | **Recommended:** set both to `true` |
+| Yaegi v1, the default of Traefik v3.8 | **Leave both `false`.** With more than one queue in the same Traefik, requests can hang forever |
 
 ## Choose a value
 
@@ -116,8 +131,9 @@ A token bucket with too few connections does not only slow down. With 8 connecti
 | What you see | What it means |
 | --- | --- |
 | Log line `appsecQuery:unreachable` with `context deadline exceeded`, and AppSec has free CPU | Calls wait for a connection. Raise `appsecMaxConnections`. |
-| The same line, and AppSec or Traefik is out of CPU | More connections do not help. Add CPU or replicas. |
-| Requests over a rate limit go through, and Redis has free CPU | Requests are not counted in time. Raise `rateLimitRedisMaxConnections`. |
+| Log line `crowdsec modsec sidecar unavailable` with `context deadline exceeded`, and the sidecar has free CPU | Calls wait for a connection. Raise `modsecMaxConnections`. |
+| Either line, and the WAF or Traefik is out of CPU | More connections do not help. Add CPU or replicas. |
+| Requests over a rate limit go through, with the log line `crowdsec ratelimit redis unavailable`, and Redis has free CPU | Requests are not counted in time. Raise `rateLimitRedisMaxConnections`. |
 | Log line with `cannot assign requested address` | Traefik has no free local ports. Look for another client on the same host that opens many connections. |
 
-The [decision cache in Redis](configuration.md#redis-cache) (`lapiRedis*`) has no setting: it uses 8 connections per Redis host.
+The [decision cache in Redis](configuration.md#redis-cache) (`lapiRedis*`) has no setting: it uses 8 connections per Redis host. Neither have the [solved captchas by IP](configuration.md#captchagatemode) (`captchaRedis*`), with up to 64.

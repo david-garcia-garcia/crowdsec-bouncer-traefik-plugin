@@ -163,6 +163,7 @@ func TestOpen_connectionKnobsSplitClient(t *testing.T) {
 		"bodyLimit":       func(c *configuration.Config) { c.ModsecBodyLimit = 1024 },
 		"bodyReadTimeout": func(c *configuration.Config) { c.ModsecBodyReadTimeout = "5s" },
 		"maxConnections":  func(c *configuration.Config) { c.ModsecMaxConnections = 7 },
+		"queue":           func(c *configuration.Config) { c.ModsecQueueEnabled = true },
 	} {
 		cfg := testModsecConfig("http://127.0.0.1:1")
 		change(cfg)

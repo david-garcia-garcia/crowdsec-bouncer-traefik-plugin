@@ -135,8 +135,8 @@ func startHTTP1Upload(t *testing.T, front *httptest.Server) *net.TCPConn {
 
 // Test_appsecQuery_clientBodyReadOverRealProtocols drives real net/http servers through the body-read
 // failures a client can cause mid-upload. Upstream issue #395 / PR #401: a client that cancels an
-// HTTP/2 upload must not be banned. Only a read failure while the client is still connected is
-// ErrClientBodyRead (400); every disconnect is ErrClientDisconnected.
+// HTTP/2 upload must not be banned. An upload cut by the server read timeout is ErrServerReadTimeout on
+// both protocols, although HTTP/1.1 also cancels the context; every disconnect is ErrClientDisconnected.
 func Test_appsecQuery_clientBodyReadOverRealProtocols(t *testing.T) {
 	t.Run("HTTP/2 stream reset (RST_STREAM CANCEL) is a disconnect", func(t *testing.T) {
 		front, entered, outcomes, appsecHits := newQueryingFrontServer(t, true, 0)
@@ -147,12 +147,12 @@ func Test_appsecQuery_clientBodyReadOverRealProtocols(t *testing.T) {
 		assertBodyReadOutcome(t, waitQueryOutcome(t, outcomes), 2, ErrClientDisconnected, appsecHits)
 	})
 
-	t.Run("HTTP/2 read timeout on a slow upload is a client body read error", func(t *testing.T) {
+	t.Run("HTTP/2 read timeout on a slow upload is a server read timeout", func(t *testing.T) {
 		front, entered, outcomes, appsecHits := newQueryingFrontServer(t, true, 300*time.Millisecond)
 		cancel := startHTTP2Upload(t, front)
 		defer cancel()
 		waitEntered(t, entered)
-		assertBodyReadOutcome(t, waitQueryOutcome(t, outcomes), 2, ErrClientBodyRead, appsecHits)
+		assertBodyReadOutcome(t, waitQueryOutcome(t, outcomes), 2, ErrServerReadTimeout, appsecHits)
 	})
 
 	t.Run("HTTP/1.1 clean close (FIN) is a disconnect", func(t *testing.T) {
@@ -172,10 +172,10 @@ func Test_appsecQuery_clientBodyReadOverRealProtocols(t *testing.T) {
 		assertBodyReadOutcome(t, waitQueryOutcome(t, outcomes), 1, ErrClientDisconnected, appsecHits)
 	})
 
-	t.Run("HTTP/1.1 read timeout on a slow upload is a disconnect", func(t *testing.T) {
+	t.Run("HTTP/1.1 read timeout on a slow upload is a server read timeout", func(t *testing.T) {
 		front, entered, outcomes, appsecHits := newQueryingFrontServer(t, false, 300*time.Millisecond)
 		startHTTP1Upload(t, front)
 		waitEntered(t, entered)
-		assertBodyReadOutcome(t, waitQueryOutcome(t, outcomes), 1, ErrClientDisconnected, appsecHits)
+		assertBodyReadOutcome(t, waitQueryOutcome(t, outcomes), 1, ErrServerReadTimeout, appsecHits)
 	})
 }

@@ -16,19 +16,18 @@ import (
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 )
 
-// remediationHeaderCaptchaSolved is the Pass 302 and WriteSolvedRedirect header value (same dictionary format as the bouncer).
-const remediationHeaderCaptchaSolved = "a=captcha,r=solved"
-
 // msgValidateFailed is the debounced WARN when the provider cannot decide a submitted token.
 const msgValidateFailed = "captcha:ServeHTTP:validate"
 
 // Client is one published captcha widget, verifier, template, and gate. Not a Bouncer field.
 type Client struct {
-	Valid               bool
-	siteKey             string
-	gateSecret          []byte
-	gateBindIP          bool
-	gracePeriodSeconds  int64
+	Valid              bool
+	siteKey            string
+	gateSecret         []byte
+	gateBindIP         bool
+	gracePeriodSeconds int64
+	// ipPasses remembers solves by client IP in Redis (captchaGateMode ip). Nil means the gate cookie.
+	ipPasses            *ipPassStore
 	templateContentType string
 	template            *template.Template
 	httpClient          *http.Client
@@ -53,11 +52,13 @@ const msgCaptchaTemplateUnavailable = "crowdsec captcha template unavailable"
 // marker. The template still first-solves, but a leftover tab's second submit is forwarded to origin.
 const msgCaptchaTemplateMarkerMissing = "crowdsec captcha template missing challenge marker"
 
-// New fills widget, verifier, template, and gate fields. Empty provider leaves Valid false.
+// New fills widget, verifier, template, and gate fields. Empty provider leaves Valid false
+// and stores only the logger.
 // New is the only provider switch. Each named provider calls its pair function.
 // enterprise is the recaptcha-enterprise construction value. Custom also stores the
 // challenge URL and the asset paths the bouncer lets through.
 func (c *Client) New(log *slog.Logger, httpClient *http.Client, provider, js, challengeURL, key, response, validate, validateBody, siteKey, secretKey, gateSecret string, gateBindIP bool, captchaTemplatePath string, gracePeriodSeconds int64, enterprise Enterprise) error {
+	c.log = log
 	c.Valid = provider != ""
 	if !c.Valid {
 		return nil
@@ -65,7 +66,6 @@ func (c *Client) New(log *slog.Logger, httpClient *http.Client, provider, js, ch
 	c.siteKey = siteKey
 	c.gateSecret = []byte(gateSecret)
 	c.gateBindIP = gateBindIP
-	c.log = log
 	c.httpClient = httpClient
 	// Pair functions return Verifier. Yaegi v0.16.1 panics if this multi-value
 	// assignment receives the concrete verifier instead.
@@ -90,7 +90,6 @@ func (c *Client) New(log *slog.Logger, httpClient *http.Client, provider, js, ch
 	if err != nil {
 		c.Valid = false
 		c.gracePeriodSeconds = gracePeriodSeconds
-		c.log = log
 		c.httpClient = httpClient
 		// An empty path is a choice: WARN. A set path that cannot be read or parsed is a fault: ERROR.
 		reason := configuration.TemplateUnavailableReason(captchaTemplatePath, err)
@@ -126,8 +125,9 @@ func (c *Client) HTTPClientForTest() *http.Client {
 }
 
 // ServeHTTP handles captcha html page or validation.
-// remediationHeader is this router's name. challengeValue is the already-formatted challenge-page header.
-func (c *Client) ServeHTTP(rw http.ResponseWriter, req clientrequest.Request, remediationHeader, challengeValue string) {
+// remediationHeader is this router's name. challengeValue and solvedValue are the already-formatted headers
+// of the challenge page and of the Pass 302.
+func (c *Client) ServeHTTP(rw http.ResponseWriter, req clientrequest.Request, remediationHeader, challengeValue, solvedValue string) {
 	outcome, verdict, err := c.validate(req)
 	// An error is the provider failing, never a wrong solve; the solver retries the challenge.
 	// WARN at most once per 5 seconds so an outage does not log every submit.
@@ -136,11 +136,10 @@ func (c *Client) ServeHTTP(rw http.ResponseWriter, req clientrequest.Request, re
 	}
 	if outcome == Pass {
 		logger.Trace(c.log, "captcha:ServeHTTP captcha:valid")
-		value := mintGateValue(c.gateSecret, c.gateBindIP, req.IPAddrString(), time.Now())
-		setGateCookie(rw, req, value, c.gracePeriodSeconds)
-		writeRemediationHeader(rw, remediationHeader, remediationHeaderCaptchaSolved)
+		c.rememberSolve(rw, req)
+		writeRemediationHeader(rw, remediationHeader, solvedValue)
 		rw.Header().Set("Cache-Control", "no-cache, no-store")
-		http.Redirect(rw, req.Request, req.URL.String(), http.StatusFound)
+		http.Redirect(rw, req.Request, sameOriginLocation(req), http.StatusFound)
 		return
 	}
 	// status is the reason the page shows: empty on a first render, set after a refusal or a provider error.
@@ -186,10 +185,48 @@ func RequestDomain(req clientrequest.Request) string {
 	return name
 }
 
-// Check Verify if the captcha is already done via gate cookie.
-func (c *Client) Check(req clientrequest.Request) bool {
+// rememberSolve records that this client solved the captcha, where captchaGateMode says: the client IP in
+// Redis, or the gate cookie.
+func (c *Client) rememberSolve(rw http.ResponseWriter, req clientrequest.Request) {
+	if c.ipPasses != nil {
+		c.ipPasses.remember(req.IPAddrString(), time.Now())
+		return
+	}
+	value := mintGateValue(c.gateSecret, c.gateBindIP, req.IPAddrString(), time.Now())
+	setGateCookie(rw, req, value, c.gracePeriodSeconds)
+}
+
+// GateCheck is what Check knows about a client.
+type GateCheck struct {
+	// Passed means that the client solved the captcha within the grace period.
+	Passed bool
+	// OutageAction is the configured answer (configuration.FailureAction*) when Redis could not say whether the
+	// client solved the captcha. Empty when it could, and always in gate mode cookie.
+	OutageAction string
+	// BackingOff means that OutageAction is the backoff action: Redis was not called.
+	BackingOff bool
+}
+
+// Check reports whether this client already solved the captcha. In gate mode ip it calls Redis, so a caller
+// asks only when a captcha is due, and applies OutageAction when Redis could not answer.
+func (c *Client) Check(req clientrequest.Request) GateCheck {
+	if c.ipPasses != nil {
+		check := c.ipPasses.check(req.Context(), req.IPAddrString(), time.Now())
+		logger.Trace(c.log, "captcha:Check", "ip", req.IPAddrString(), "gateMode", configuration.CaptchaGateModeIP,
+			"pass", check.Passed, "outageAction", check.OutageAction)
+		return check
+	}
+	return GateCheck{Passed: c.CheckCookie(req)}
+}
+
+// CheckCookie reports whether the request carries a valid gate cookie. It never leaves the process: gate
+// mode ip has no cookie, so it is false there.
+func (c *Client) CheckCookie(req clientrequest.Request) bool {
+	if c.ipPasses != nil {
+		return false
+	}
 	passed := validateGateValue(c.gateSecret, c.gateBindIP, req.IPAddrString(), gateCookieValue(req.Request), time.Now(), c.gracePeriodSeconds)
-	logger.Trace(c.log, "captcha:Check", "ip", req.IPAddrString(), "pass", passed)
+	logger.Trace(c.log, "captcha:Check", "ip", req.IPAddrString(), "gateMode", configuration.CaptchaGateModeCookie, "pass", passed)
 	return passed
 }
 
@@ -237,11 +274,18 @@ func (*Client) HasChallengeMarker(r *http.Request) bool {
 	return formFieldValue(r.Header.Get("Content-Type"), body, challengeMarkerName) == challengeMarkerValue
 }
 
-// WriteSolvedRedirect issues 302 to the same URL without reminting the gate cookie.
-func (c *Client) WriteSolvedRedirect(rw http.ResponseWriter, r *http.Request, remediationHeader string) {
-	writeRemediationHeader(rw, remediationHeader, remediationHeaderCaptchaSolved)
+// WriteSolvedRedirect issues 302 to the same path and query without reminting the gate cookie.
+// solvedValue is the already-formatted header, as in ServeHTTP.
+func (c *Client) WriteSolvedRedirect(rw http.ResponseWriter, req clientrequest.Request, remediationHeader, solvedValue string) {
+	writeRemediationHeader(rw, remediationHeader, solvedValue)
 	rw.Header().Set("Cache-Control", "no-cache, no-store")
-	http.Redirect(rw, r, r.URL.String(), http.StatusFound)
+	http.Redirect(rw, req.Request, sameOriginLocation(req), http.StatusFound)
+}
+
+// sameOriginLocation is the Location of a captcha redirect: the path and query of the request, never another host.
+// A browser reads a value that starts with "//" as a host, so the leading slashes become one.
+func sameOriginLocation(req clientrequest.Request) string {
+	return "/" + strings.TrimLeft(req.OriginFormURI(), "/")
 }
 
 // writeRemediationHeader sets this router's captcha-kind header when a name is configured.
@@ -264,7 +308,7 @@ func (c *Client) storeCustomResourcePaths(jsURL, challengeURL string) {
 	}
 }
 
-// Close releases idle siteverify HTTP. Safe to call more than once.
+// Close releases idle siteverify HTTP and the Redis client of gate mode ip. Safe to call more than once.
 func (c *Client) Close() {
 	c.mu.Lock()
 	if c.closed {
@@ -278,6 +322,7 @@ func (c *Client) Close() {
 	if httpClient != nil {
 		httpClient.CloseIdleConnections()
 	}
+	c.ipPasses.close()
 	c.log.Info("crowdsec captcha instance closed", "incarnation", c.incarnation, "reason", "closed")
 }
 

@@ -50,6 +50,11 @@ priority: normal
 local: ext_crowdsec_lapi_stream-cursor/
 description: Where CrowdSec LAPI stores /v1/decisions/stream progress and which bouncer row owns it.
 
+## LAPI decision filters
+priority: normal
+local: ext_crowdsec_lapi_decision-filters/
+description: What the origins and scenario filters of the CrowdSec LAPI decision endpoints match, and what the stream omits when it keeps only the longest decision.
+
 ## LAPI usage-metrics
 priority: normal
 local: ext_crowdsec_lapi_usage-metrics/

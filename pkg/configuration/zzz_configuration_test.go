@@ -128,6 +128,15 @@ func Test_ValidateParams(t *testing.T) { //nolint:maintidx
 	cfg10 := getMinimalConfig()
 	cfg10.LogLevel = "Warning"
 	captchaTemplate := writeCaptchaTemplateFixture(t)
+	cfgCaptchaNoProvider := getMinimalConfig()
+	cfgCaptchaNoProvider.CaptchaEnabled = true
+	cfgCaptchaOffNoProvider := getMinimalConfig()
+	cfgCaptchaOffNoProvider.CaptchaProvider = ""
+	cfgAloneCaptchaNoProvider := getMinimalConfig()
+	cfgAloneCaptchaNoProvider.LapiMode = AloneMode
+	cfgAloneCaptchaNoProvider.LapiCapiMachineID = "machine"
+	cfgAloneCaptchaNoProvider.LapiCapiPassword = "password"
+	cfgAloneCaptchaNoProvider.CaptchaEnabled = true
 	cfgCaptchaNoInstance := getMinimalConfig()
 	cfgCaptchaNoInstance.BouncerLapiFailureAction = FailureActionCaptcha
 	cfgCaptchaOwnerOmit := getMinimalConfig()
@@ -401,6 +410,9 @@ func Test_ValidateParams(t *testing.T) { //nolint:maintidx
 		{name: "Invalid log level Warning", args: args{config: cfg10}, wantErr: true},
 		{name: "Captcha LAPI action without instance name", args: args{config: cfgCaptchaNoInstance}, wantErr: true},
 		{name: "Captcha LAPI action with owner omit fills name", args: args{config: cfgCaptchaOwnerOmit}, wantErr: false},
+		{name: "Enabled captcha without provider fails", args: args{config: cfgCaptchaNoProvider}, wantErr: true, wantErrContains: "CaptchaProvider: cannot be empty when CaptchaEnabled is true"},
+		{name: "Enabled captcha without provider fails in alone", args: args{config: cfgAloneCaptchaNoProvider}, wantErr: true, wantErrContains: "CaptchaProvider: cannot be empty when CaptchaEnabled is true"},
+		{name: "Disabled captcha without provider passes", args: args{config: cfgCaptchaOffNoProvider}, wantErr: false},
 		{name: "Set provider does not own captcha", args: args{config: cfgProviderDoesNotOwn}, wantErr: false},
 		{name: "Subscriber leftover captcha keys do not fail", args: args{config: cfgSubscriberLeftoverKeys}, wantErr: false},
 		{name: "Leftover captcha instance name with nothing enabled fails", args: args{config: cfgCaptchaE2LeftoverName}, wantErr: true},
@@ -415,6 +427,7 @@ func Test_ValidateParams(t *testing.T) { //nolint:maintidx
 		{name: "Enabled ModSec with an ftp URL fails", args: args{config: modsecURLCase("ftp://waf:8080")}, wantErr: true, wantErrContains: "ModsecURL"},
 		{name: "Enabled ModSec with a URL query fails", args: args{config: modsecURLCase("http://waf:8080?x=1")}, wantErr: true, wantErrContains: "ModsecURL"},
 		{name: "Enabled ModSec with a URL fragment fails", args: args{config: modsecURLCase("http://waf:8080#x")}, wantErr: true, wantErrContains: "ModsecURL"},
+		{name: "Enabled ModSec with URL credentials fails", args: args{config: modsecURLCase("http://user:pass@waf:8080")}, wantErr: true, wantErrContains: "ModsecURL: must not have a user"},
 		{name: "Enabled ModSec with a path prefix passes", args: args{config: modsecURLCase("https://waf:8443/inspect")}, wantErr: false},
 		{name: "ModSec HTTP timeout 0 fails", args: args{config: cfgModsecTimeoutZero}, wantErr: true, wantErrContains: "ModsecHTTPTimeout: "},
 		{name: "ModSec failure action captcha with a captcha owner passes", args: args{config: cfgModsecCaptchaOwner}, wantErr: false},

@@ -1,4 +1,4 @@
-package crowdsec_bouncer_traefik_plugin //nolint:revive,stylecheck
+package crowdsec_bouncer_traefik_plugin
 
 import (
 	"context"
@@ -17,7 +17,7 @@ import (
 // TestServeHTTP_AppsecClientBodyReadIsNotABan covers upstream issue #395 / PR #401 end to end, also
 // under Yaegi: a client body that fails while AppSec buffers it is never an AppSec ban. With the
 // client still connected it is a 400; once net/http canceled the request context (HTTP/2 stream
-// reset, HTTP/1.1 TCP reset) it is a silent disconnect, whatever the read error says.
+// reset, HTTP/1.1 TCP reset) it is a 499 disconnect, whatever the read error says.
 func TestServeHTTP_AppsecClientBodyReadIsNotABan(t *testing.T) {
 	reclaim.ResetForTestWith(0)
 	t.Cleanup(func() { reclaim.ResetForTest() })
@@ -67,7 +67,7 @@ func TestServeHTTP_AppsecClientBodyReadIsNotABan(t *testing.T) {
 		return rw
 	}
 
-	slow := upload(context.Background(), errors.New("i/o timeout"))
+	slow := upload(context.Background(), errors.New("malformed chunked encoding"))
 	if slow.Code != http.StatusBadRequest {
 		t.Fatalf("live client body read status=%d body=%q, want 400", slow.Code, slow.Body.String())
 	}
@@ -81,8 +81,8 @@ func TestServeHTTP_AppsecClientBodyReadIsNotABan(t *testing.T) {
 	if got := reset.Header().Get("X-Remediation"); got != "a=error,r=client-disconnected" {
 		t.Fatalf("stream reset X-Remediation=%q, want a=error,r=client-disconnected", got)
 	}
-	if reset.Code == http.StatusForbidden {
-		t.Fatalf("stream reset served a ban (status %d)", reset.Code)
+	if reset.Code != 499 {
+		t.Fatalf("stream reset status=%d, want 499", reset.Code)
 	}
 
 	if got := atomic.LoadInt64(&appsecHits); got != 0 {

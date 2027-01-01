@@ -15,6 +15,7 @@ import (
 	"bufio"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"io"
 	"log"
 	"net"
@@ -78,6 +79,7 @@ func list(m map[string]Decision) []Decision {
 // any other key is a miss ($-1). When verdicts is false it plays the primary
 // and answers every GET/MGET with a miss, so a scenario can prove reads are served
 // from the replica and not the primary. SET, DEL, AUTH, SELECT get +OK.
+// Both keep the keys of captchaPassPrefix.
 func serveRedis(addr string, verdicts bool) {
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
@@ -147,8 +149,17 @@ func readRedisCommand(rd *bufio.Reader) (string, []string, error) {
 	return strings.ToUpper(fields[0]), fields[1:], nil
 }
 
+// captchaPassPrefix starts the keys of captchaGateMode ip. The mock keeps them, without expiry.
+const captchaPassPrefix = "captcha:pass:"
+
+// captchaPasses holds the solved captchas by Redis key.
+var captchaPasses sync.Map
+
 // redisGetReply is one RESP bulk for a GET/MGET slot.
 func redisGetReply(key string, verdicts bool) []byte {
+	if value, found := captchaPasses.Load(key); found {
+		return []byte(fmt.Sprintf("$%d\r\n%s\r\n", len(value.(string)), value))
+	}
 	if verdicts && strings.Contains(key, "1.2.3.4") {
 		return []byte("$1\r\nf\r\n")
 	}
@@ -176,6 +187,11 @@ func redisMockReply(cmd string, args []string, verdicts bool) []byte {
 			b.Write(redisGetReply(key, verdicts))
 		}
 		return []byte(b.String())
+	case "SET":
+		if len(args) >= 2 && strings.HasPrefix(args[0], captchaPassPrefix) {
+			captchaPasses.Store(args[0], args[1])
+		}
+		return []byte("+OK\r\n")
 	default:
 		return []byte("+OK\r\n")
 	}

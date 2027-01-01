@@ -35,6 +35,7 @@ services:
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.LapiCapiMachineID=FIXME"
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.LapiCapiPassword=FIXME"
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.lapicapiscenarios=crowdsecurity/sshd,crowdsecurity/asterisk_bf,crowdsecurity/asterisk_user_enum,crowdsecurity/base-http-scenarios"
+      - "traefik.http.middlewares.crowdsec.plugin.bouncer.lapiEnabled=true"
       - "traefik.http.middlewares.crowdsec.plugin.bouncer.lapiMode=alone"
       # - "traefik.http.middlewares.crowdsec.plugin.bouncer.loglevel=DEBUG"
 

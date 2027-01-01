@@ -67,7 +67,7 @@ Scenario requests SHALL identify the client only via `X-Forwarded-For`. The stac
 - **THEN** the plugin remediates that request as that IP
 
 ### Requirement: Real stack includes a Dragonfly Redis-protocol cache
-`tests/e2e/real/config/docker-compose.test.yml` SHALL start Dragonfly (`docker.dragonflydb.io/dragonflydb/dragonfly:v1.40.2`, port 6379, `ulimits.memlock: -1`) in addition to Traefik and Crowdsec. At least one Pester route SHALL set `lapiRedisEnabled` and `lapiRedisHost` to that Dragonfly service. Pester SHALL prove live-mode cache hit/miss against Dragonfly. Client identity SHALL remain only `X-Forwarded-For` (Traefik forwarded headers plus plugin `bouncerForwardedHeadersTrustedIps`).
+`tests/e2e/real/config/docker-compose.test.yml` SHALL start Dragonfly (`docker.dragonflydb.io/dragonflydb/dragonfly:v2.2.1`, port 6379, `ulimits.memlock: -1`) in addition to Traefik and Crowdsec. At least one Pester route SHALL set `lapiRedisEnabled` and `lapiRedisHost` to that Dragonfly service. Pester SHALL prove live-mode cache hit/miss against Dragonfly. Client identity SHALL remain only `X-Forwarded-For` (Traefik forwarded headers plus plugin `bouncerForwardedHeadersTrustedIps`).
 
 #### Scenario: Live-mode Redis cache allow then ban after TTL
 - **WHEN** the Dragonfly-backed live-mode route is used, a request is allowed, then a ban is added for that `X-Forwarded-For`
@@ -176,12 +176,32 @@ The repository SHALL provide `tests/e2e/real/instance_severance.Tests.ps1` exerc
 - **THEN** the second `New` fails and logs `crowdsec instance name taken` at ERROR without the API key
 
 ### Requirement: Real stack covers ModSecurity CRS inspect
-The Pester suite SHALL include domain `modsec` with `modsec.Tests.ps1`, `waf_dual.Tests.ps1`, and `waf_backoff.Tests.ps1`. Compose SHALL start an inspect-only Apache CRS sidecar `waf` (OWASP CRS image, drain/inspect-only, not a reverse-proxy to a second origin) and a second one, `waf-flaky`, that only the ModSec backoff route uses. A Traefik route SHALL send traffic through this plugin with `modsecEnabled` / `modsecUrl` (or bounce `modsecInstanceName`). Client identity SHALL remain `X-Forwarded-For`. The partition in `PesterDomains.ps1` SHALL list every `*.Tests.ps1`, including the ModSec files. Nginx-drain MAY be added when the same whoami/Traefik harness can switch. Bombardier benches MUST NOT be product tests.
+The Pester suite SHALL include domain `modsec` with `modsec.Tests.ps1`, `modsec_engines.Tests.ps1`, `waf_dual.Tests.ps1`, and `waf_backoff.Tests.ps1`. Compose SHALL start an inspect-only Apache CRS sidecar `waf` (OWASP CRS image, drain/inspect-only, not a reverse-proxy to a second origin) and a second one, `waf-flaky`, that only the ModSec backoff route uses. A Traefik route SHALL send traffic through this plugin with `modsecEnabled` / `modsecUrl` (or bounce `modsecInstanceName`). Client identity SHALL remain `X-Forwarded-For`. The partition in `PesterDomains.ps1` SHALL list every `*.Tests.ps1`, including the ModSec files. Compose SHALL also start an inspect-only nginx CRS sidecar `waf-nginx` (ModSecurity v3) that mounts `examples/modsecurity/crs-nginx/inspect-only.conf`, and `modsec_engines.Tests.ps1` SHALL hold `waf` and `waf-nginx` to the same contract. Bombardier benches MUST NOT be product tests.
 
 #### Scenario: Clean GET is allowed
 - **WHEN** the ModSec route receives a benign GET
 - **THEN** the backend whoami response is allowed
 - **AND** the response has no remediation header
+
+#### Scenario: Each engine inspects an allowed request once
+- **WHEN** a request that matches CRS rule 920350 below the threshold goes through the Apache or the nginx sidecar
+- **THEN** the request is allowed
+- **AND** that sidecar's log names rule 920350 exactly once for that URI
+
+#### Scenario: Conditional and range headers are not a block
+- **WHEN** a clean request carries `If-Match`, `If-None-Match`, `If-Modified-Since`, `If-Unmodified-Since`, or `Range`
+- **THEN** it reaches whoami with either sidecar
+
+#### Scenario: CrowdSec counts both log formats
+- **WHEN** a CRS critical rule matches on the Apache (ModSecurity v2) or the nginx (ModSecurity v3) sidecar
+- **THEN** the logged line carries the rule id, the client address, and that engine's severity format
+- **AND** `cscli explain --type modsecurity` parses it and feeds scenario `crowdsecurity/modsecurity`
+- **AND** the `Access denied` line parses without feeding the scenario
+
+#### Scenario: The nginx sidecar inspects every path and survives a kill
+- **WHEN** a traversal is sent to `/healthz` on `waf-nginx`
+- **THEN** the sidecar answers 403
+- **AND** after `docker kill` and `docker start` it blocks again
 
 #### Scenario: CRS traversal is blocked
 - **WHEN** the ModSec route receives `?test=../etc`
@@ -371,3 +391,32 @@ The real-stack Pester suite SHALL run a subscriber that also subscribes to the s
 - **AND** the next request answers HTTP 403 with `a=ban,r=lapi-backoff` well under the 2 s LAPI timeout
 - **AND** after the container starts and the cooldown ends, a clean request reaches the origin
 - **AND** Traefik logs exactly one `crowdsec lapi backoff started` and one `crowdsec lapi backoff ended` line for that outage
+
+#### Scenario: Cause of a LAPI failure that passes
+- **WHEN** `bouncerRemediationHeadersLegStates` is on, `bouncerLapiFailureAction` is `passthrough`, and the router names an instance nobody shares, its `none` connection points to a closed port, or its key is not registered
+- **THEN** the request reaches the origin with `a=pass,l=fail` and `l-r=no-instance`, `l-r=down`, or `l-r=http-403`, in that order, followed by `rl=off,as=off,ms=off`
+
+### Requirement: Real stack covers the leg states in the verdict header
+`waf_backoff.Tests.ps1` SHALL cover `bouncerRemediationHeadersLegStates` on one route of `dynamic/waf-backoff.yml` that uses the four legs on its own connections: LAPI on `crowdsec`, the rate limit on `dragonfly`, AppSec through `appsec-flaky`, and ModSec through `waf-flaky`. Every failure and backoff action of the two WAF legs SHALL be the default `passthrough`, with a 10 s cooldown. The routes that leave the setting off SHALL keep their assertions unchanged.
+
+#### Scenario: Healthy request
+- **WHEN** a clean request hits the route with every container up
+- **THEN** the origin answers with header `a=pass,l=ok,rl=ok,as=ok,ms=ok`
+- **AND** Traefik's JSON access log carries that value for the request
+
+#### Scenario: Action rules are named
+- **WHEN** a clean request matches the `bypassModsec` rule `e2e-no-modsec` of the route
+- **THEN** the origin answers with header `a=pass,rules=e2e-no-modsec,l=ok,rl=ok,as=ok,ms=bypass`, and the access log carries that value
+- **AND** a request that matches the `ban` rule `e2e-deny` gets `a=ban,r=rules,rules=e2e-deny`
+- **AND** a client in `bouncerClientTrustedIps` that requests the path of that `ban` rule reaches the origin with `a=pass,r=trusted`
+
+#### Scenario: AppSec outage
+- **WHEN** `appsec-flaky-test` is stopped
+- **THEN** a clean request reaches the origin with `a=pass,l=ok,rl=ok,as=fail,as-r=down,ms=ok`
+- **AND** a CRS payload is blocked with `a=ban,r=modsec,l=ok,rl=ok,as=fail,as-r=down,ms=block`
+- **AND** once the gate has tripped, a clean request reaches the origin with `a=pass,l=ok,rl=ok,as=backoff,ms=ok`
+
+#### Scenario: ModSec outage
+- **WHEN** `waf-flaky-test` is stopped
+- **THEN** a clean request reaches the origin with `a=pass,l=ok,rl=ok,as=ok,ms=fail,ms-r=down`
+- **AND** once the gate has tripped, a clean request reaches the origin with `a=pass,l=ok,rl=ok,as=ok,ms=backoff`

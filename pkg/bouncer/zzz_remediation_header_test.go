@@ -27,6 +27,7 @@ func TestFormatRemediationHeader(t *testing.T) {
 		{name: "empty kind does not invent allow pass", kind: "", reason: headerReasonLAPI, origin: "crowdsec", want: ""},
 		{name: "empty reason does not invent allow pass", kind: headerKindBan, reason: "", origin: "crowdsec", want: ""},
 		{name: "disconnect exact", kind: headerKindError, reason: headerReasonClientDisconnected, origin: "", want: "a=error,r=client-disconnected"},
+		{name: "server read timeout exact", kind: headerKindError, reason: headerReasonServerReadTimeout, origin: "", want: "a=error,r=server-read-timeout"},
 		{name: "client body read exact", kind: headerKindError, reason: headerReasonClientBodyRead, origin: "", want: "a=error,r=client-body-read"},
 		{name: "captcha lapi origin", kind: headerKindCaptcha, reason: headerReasonLAPI, origin: "cscli", want: "a=captcha,r=lapi,o=cscli"},
 		{name: "rate-limit ratelimit answer carries the bucket name", kind: headerKindBan, reason: headerReasonRateLimit, origin: lapi.OriginPluginRateLimit("login"), want: "a=ban,r=ratelimit,b=login"},

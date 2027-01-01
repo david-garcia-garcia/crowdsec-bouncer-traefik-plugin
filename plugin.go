@@ -18,7 +18,7 @@
 //	               The bouncer stores that into its own binding and validates it.
 //	               Watch drops the subscriber when its ctx is done. The backend
 //	               stays up if another holder still Opened it.
-package crowdsec_bouncer_traefik_plugin //nolint:revive,stylecheck
+package crowdsec_bouncer_traefik_plugin
 
 import (
 	"context"
@@ -161,14 +161,17 @@ func prepareRateLimit(config *configuration.Config, _ *slog.Logger, traefikName 
 }
 
 // rateLimitSettings is what the owner's config puts on its rate-limit Client: algorithm, Redis, buckets,
-// policy, and instance name. Call it after prepareRateLimit, which resolved the password and parsed the sync rate.
+// policy, backoff period, and instance name. Call it after prepareRateLimit, which resolved the password and
+// parsed the sync rate.
 func rateLimitSettings(config *configuration.Config) ratelimit.Settings {
 	syncRate, _ := configuration.RateLimitSyncRateDuration(config) // prepareRateLimit returned its error
 	return ratelimit.Settings{
-		Algorithm:    config.RateLimitAlgorithm,
-		Buckets:      config.RateLimitBuckets,
-		InstanceName: config.RateLimitInstanceName,
+		Algorithm:         config.RateLimitAlgorithm,
+		BackOffPeriodSecs: config.RateLimitUnhealthyBackOffPeriodSecs,
+		Buckets:           config.RateLimitBuckets,
+		InstanceName:      config.RateLimitInstanceName,
 		Policy: ratelimit.Policy{
+			BackOffAction:   configuration.EffectiveRateLimitBackOffAction(config.RateLimitBackOffAction),
 			FailureAction:   configuration.EffectiveRateLimitFailureAction(config.RateLimitFailureAction),
 			QuotaHeaders:    config.RateLimitQuotaHeaders,
 			ResponseHeaders: config.RateLimitResponseHeaders,
