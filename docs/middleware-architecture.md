@@ -38,7 +38,7 @@ On a router, a leg runs only when the router names it:
 | ------------- | ------------------------ |
 | No instance name for the leg, and the middleware does not connect it | The leg does not run on this router. |
 | A name some loaded middleware shares | The leg runs with that connection. |
-| A name no loaded middleware shares (a typo, an owner not loaded yet, an owner removed) | The leg runs without a connection: LAPI, AppSec and ModSec apply their failure action, the captcha becomes a ban, the rate limit lets the request through. See [The connection is not there](failure-modes.md#the-connection-is-not-there). |
+| A name no loaded middleware shares (a typo, an owner not loaded yet, an owner removed) | The leg runs without a connection: LAPI, AppSec and ModSec apply their failure action, the captcha becomes a ban, the rate limit lets the request through. The router logs WARN `crowdsec bouncer connection unavailable` once, with `leg` and `instanceName`. See [The connection is not there](failure-modes.md#the-connection-is-not-there). |
 
 ![Animated diagram. In one Traefik process, the routers /api and /admin share a LAPI client and an AppSec client, both connected to CrowdSec engine A. The router /tenant-b uses its own LAPI client, connected to engine B.](../.assets/diagrams/shared-connections.svg)
 

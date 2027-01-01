@@ -133,10 +133,6 @@ func New(next http.Handler, name string, config *configuration.Config, trusted c
 	}
 	routeHandler.warnStricterBackOffActions(config, subscriptions)
 	routeHandler.warnObserveOnly(config, subscriptions)
-	// A router rebuilt without the rate limit drops the owner-unavailable WARN its name still has pending.
-	if !subscriptions.RateLimit {
-		pendingRateLimitOwnerWarnings.forget(name)
-	}
 	// JSON slog prints a nil []string as null; empty lists stay lists.
 	forwardedHeadersTrustedIPs := config.BouncerForwardedHeadersTrustedIPs
 	if forwardedHeadersTrustedIPs == nil {

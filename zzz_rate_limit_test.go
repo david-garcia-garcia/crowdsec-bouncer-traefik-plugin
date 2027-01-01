@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/admission"
-	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/bouncer"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/ratelimit"
@@ -401,7 +400,8 @@ func countRateLimitOwnerLines(t *testing.T, logPath, msg, level string) int {
 	total := 0
 	for _, entry := range readLogEntries(t, logPath, msg) {
 		// fmt.Sprint, not comma-ok assertions: yaegi runs this file.
-		if fmt.Sprint(entry["level"]) == level && fmt.Sprint(entry["traefikName"]) == "app-a" && fmt.Sprint(entry["instanceName"]) == "shared" {
+		if fmt.Sprint(entry["level"]) == level && fmt.Sprint(entry["traefikName"]) == "app-a" &&
+			fmt.Sprint(entry["leg"]) == legRateLimit && fmt.Sprint(entry["instanceName"]) == "shared" {
 			total++
 		}
 	}
@@ -409,17 +409,15 @@ func countRateLimitOwnerLines(t *testing.T, logPath, msg, level string) int {
 }
 
 // TestNew_RateLimitOwnerUnavailableWarnsOnTransitions proves, through New and the real Watch, that a
-// subscriber logs WARN "crowdsec bouncer rate limit owner unavailable" once when its owner is dropped and
-// INFO "crowdsec bouncer rate limit owner available" once when it returns, never per request. A subscriber
-// that starts before its owner warns once under Yaegi (Watch delivers the typed nil) and not in compiled
-// Go (Watch skips it); either way the first bind logs one INFO per WARN before it. The WARN is pending per
-// router name: a reload that rebuilds app-a while the owner is gone adds no WARN, and one INFO answers it.
+// subscriber logs WARN "crowdsec bouncer connection unavailable" once when its owner is dropped and
+// INFO "crowdsec bouncer connection available" once when it returns, never per request. A subscriber
+// that starts before its owner warns once in both runtimes: Yaegi's Watch delivers the typed nil, and in compiled
+// Go, whose Watch skips it, New traces the undelivered leg (TraceUndeliveredBindings). The first bind
+// answers it. Each build logs its own lines: a reload that rebuilds app-a while the owner is gone warns again.
 func TestNew_RateLimitOwnerUnavailableWarnsOnTransitions(t *testing.T) {
-	bouncer.ResetRateLimitOwnerWarningsForTest()
-	t.Cleanup(bouncer.ResetRateLimitOwnerWarningsForTest)
 	logPath := newTestLogFile(t)
-	const warnMsg = "crowdsec bouncer rate limit owner unavailable"
-	const infoMsg = "crowdsec bouncer rate limit owner available"
+	const warnMsg = "crowdsec bouncer connection unavailable"
+	const infoMsg = "crowdsec bouncer connection available"
 	// The owner logs to the same captured file, so it logs JSON too.
 	jsonOwner := func() *configuration.Config {
 		config := cfgRateLimitOwnerOnly("shared", 3, http.StatusTooManyRequests)
@@ -435,13 +433,12 @@ func TestNew_RateLimitOwnerUnavailableWarnsOnTransitions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	warnedBeforeOwner := countRateLimitOwnerLines(t, logPath, warnMsg, "WARN")
-	if warnedBeforeOwner > 1 {
-		t.Fatalf("subscribe before publish logged %d WARN lines, want at most one", warnedBeforeOwner)
+	const warnedBeforeOwner = 1
+	if got := countRateLimitOwnerLines(t, logPath, warnMsg, "WARN"); got != warnedBeforeOwner {
+		t.Fatalf("subscribe before publish logged %d WARN lines, want %d", got, warnedBeforeOwner)
 	}
-	t.Logf("subscribe before publish: %d WARN (1 under Yaegi, 0 in compiled Go)", warnedBeforeOwner)
 
-	// The owner publishes: one INFO per WARN before it.
+	// The owner publishes: one INFO answers the WARN.
 	if _, err := New(context.Background(), testNextOK(), jsonOwner(), "rl-owner"); err != nil {
 		t.Fatal(err)
 	}
@@ -463,24 +460,23 @@ func TestNew_RateLimitOwnerUnavailableWarnsOnTransitions(t *testing.T) {
 		t.Fatalf("owner dropped: WARN lines=%d want %d", got, warnedBeforeOwner+1)
 	}
 
-	// A reload rebuilds app-a while the owner is gone: under Yaegi its first delivery is the typed nil, which
-	// is the same outage, so no second WARN.
+	// A reload rebuilds app-a while the owner is gone: the new build warns too.
 	if _, err := New(context.Background(), testNextOK(), subscriberConfig, "app-a"); err != nil {
 		t.Fatal(err)
 	}
-	if got := countRateLimitOwnerLines(t, logPath, warnMsg, "WARN"); got != warnedBeforeOwner+1 {
-		t.Fatalf("app-a rebuilt without the owner: WARN lines=%d want %d", got, warnedBeforeOwner+1)
+	if got := countRateLimitOwnerLines(t, logPath, warnMsg, "WARN"); got != warnedBeforeOwner+2 {
+		t.Fatalf("app-a rebuilt without the owner: WARN lines=%d want %d", got, warnedBeforeOwner+2)
 	}
 
-	// The owner returns: one INFO although both app-a instances bind, and the limit answers again.
+	// The owner returns: one INFO from each of the two app-a builds this test keeps alive.
 	if _, err := New(context.Background(), testNextOK(), jsonOwner(), "rl-owner"); err != nil {
 		t.Fatal(err)
 	}
-	if got := countRateLimitOwnerLines(t, logPath, infoMsg, "INFO"); got != warnedBeforeOwner+1 {
-		t.Fatalf("owner restored: INFO lines=%d want %d", got, warnedBeforeOwner+1)
+	if got := countRateLimitOwnerLines(t, logPath, infoMsg, "INFO"); got != warnedBeforeOwner+2 {
+		t.Fatalf("owner restored: INFO lines=%d want %d", got, warnedBeforeOwner+2)
 	}
-	if got := countRateLimitOwnerLines(t, logPath, warnMsg, "WARN"); got != warnedBeforeOwner+1 {
-		t.Fatalf("owner restored: WARN lines=%d want %d", got, warnedBeforeOwner+1)
+	if got := countRateLimitOwnerLines(t, logPath, warnMsg, "WARN"); got != warnedBeforeOwner+2 {
+		t.Fatalf("owner restored: WARN lines=%d want %d", got, warnedBeforeOwner+2)
 	}
 }
 
