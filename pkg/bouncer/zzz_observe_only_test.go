@@ -364,6 +364,7 @@ func TestObserveOnly_challengePrefix(t *testing.T) {
 			runObservedRequestCases(t, []observedRequestCase{
 				{legStatesCase: legStatesCase{name: "challenge script", change: setting, prepare: appsecVerdict(forbidden, `{"action":"challenge","http_status":200,"user_body_content":"script"}`), request: script, wantStatus: http.StatusOK, wantHeader: "a=captcha,r=challenge,l=ok,rl=ok,as=block"}},
 				{legStatesCase: legStatesCase{name: "ban", change: setting, prepare: appsecVerdict(forbidden, `{"action":"ban","http_status":403}`), request: script, wantStatus: http.StatusNotFound, wantHeader: "a=error,r=challenge-unanswered,l=ok,rl=ok,as=block"}},
+				{legStatesCase: legStatesCase{name: "unknown action", change: setting, prepare: appsecVerdict(forbidden, `{"action":"tarpit","http_status":403,"user_body_content":"page"}`), request: script, wantStatus: http.StatusNotFound, wantHeader: "a=error,r=challenge-unanswered,l=ok,rl=ok,as=block"}},
 				{legStatesCase: legStatesCase{name: "allow", change: setting, request: script, wantStatus: http.StatusNotFound, wantHeader: "a=error,r=challenge-unanswered,l=ok,rl=ok,as=ok"}},
 				{legStatesCase: legStatesCase{name: "failure ban", change: withSettings(setting, func(cfg *configuration.Config) {
 					cfg.BouncerAppsecFailureAction = configuration.FailureActionBan
@@ -438,6 +439,8 @@ func TestObserveOnly_captchas(t *testing.T) {
 		{legStatesCase: legStatesCase{name: "bypassCaptcha rule", legs: Subscriptions{LAPI: true}, captcha: true, change: observeAll, rules: matchAllRule("api", httprule.ActionBypassCaptcha), prepare: captchaDecision, request: captchaFormRequest(false), wantHeader: "a=pass,rules=api,l=block,rl=off,as=off,ms=off"}},
 		{legStatesCase: legStatesCase{name: "router with no captcha", legs: Subscriptions{LAPI: true}, change: observeAll, request: captchaFormRequest(false), wantHeader: "a=pass,l=ok,rl=off,as=off,ms=off"}},
 		{legStatesCase: legStatesCase{name: "form with no Content-Length is not read for the marker", legs: Subscriptions{LAPI: true}, captcha: true, change: observeAll, prepare: captchaDecision, request: streamedForm, wantHeader: "a=captcha,r=lapi,o=cscli,l=block,rl=off,as=off,ms=off,m=observe"}},
+		{legStatesCase: legStatesCase{name: "form with no Content-Length and AppSec observed reports no captcha", legs: Subscriptions{AppSec: true}, captcha: true, change: observeAppsec, request: streamedForm, wantHeader: "a=pass,l=off,rl=off,as=ok,ms=off"}},
+		{legStatesCase: legStatesCase{name: "form with no Content-Length that the observed rate limit read", legs: Subscriptions{RateLimit: true}, captcha: true, change: withSettings(observeRateLimit, softBucket), request: streamedForm, wantStatus: found, wantHeader: unchecked + ",l=off,rl=bypass,as=off,ms=off"}, check: uncharged},
 		{legStatesCase: legStatesCase{name: "ordinary form", captcha: true, change: observeAll, request: postTestBody, wantHeader: "a=pass,l=ok,rl=ok,as=ok,ms=ok"}, check: assertNextReadTestBody},
 		{legStatesCase: legStatesCase{name: "a router that observes nothing forwards the form", legs: Subscriptions{LAPI: true}, captcha: true, request: captchaFormRequest(false), wantHeader: "a=pass,l=ok,rl=off,as=off,ms=off"}},
 	})
@@ -499,6 +502,26 @@ func TestObserveOnly_rateLimitChargesAsEnforcing(t *testing.T) {
 	}
 }
 
+// TestObserveOnly_rateLimitSendsNoQuotaHeaders proves an observed rate limit announces no limit, within it and over it.
+func TestObserveOnly_rateLimitSendsNoQuotaHeaders(t *testing.T) {
+	for _, observes := range []bool{false, true} {
+		testCase := legStatesCase{legs: Subscriptions{RateLimit: true}, change: func(cfg *configuration.Config) {
+			cfg.BouncerRateLimitObserveOnly = observes
+			cfg.RateLimitBuckets = []ratelimit.BucketRule{perIPTestBucket("login", 1)}
+			cfg.RateLimitQuotaHeaders = true
+		}}
+		fixture := newLegStatesFixture(t, testCase, withHeaderName())
+		for _, step := range []string{"within the limit", "over the limit"} {
+			answer := fixture.serve(t, testCase)
+			if observes {
+				assertNoQuotaHeaders(t, step, answer.header)
+				continue
+			}
+			assertQuotaHeaders(t, step, answer.header, "1", "0")
+		}
+	}
+}
+
 // TestObserveOnly_twoRoutersShareOneLeg proves the mode belongs to the router, not to the shared connection.
 func TestObserveOnly_twoRoutersShareOneLeg(t *testing.T) {
 	onlyLapi := legStatesCase{legs: Subscriptions{LAPI: true}, prepare: seedDecision(decisionscope.BannedValue, "CAPI")}
@@ -551,6 +574,7 @@ func TestObserveOnly_startupWarn(t *testing.T) {
 		{name: "two legs", legs: Subscriptions{LAPI: true, RateLimit: true, AppSec: true, ModSec: true}, change: withSettings(observeRateLimit, observeAppsec), wantObserved: []string{"ratelimit", "appsec"}},
 		{name: "no header name", legs: twoLegs, change: withSettings(observeLapi, func(cfg *configuration.Config) { cfg.BouncerRemediationHeadersCustomName = "" }), wantObserved: []string{"lapi"}, wantNote: true},
 		{name: "setting on a leg that is not used", legs: Subscriptions{LAPI: true}, change: observeModsec, wantObserved: []string{}, wantNotInUse: []string{"modsec"}},
+		{name: "settings on three legs that are not used", legs: Subscriptions{ModSec: true}, change: withSettings(observeLapi, observeRateLimit, observeAppsec), wantObserved: []string{}, wantNotInUse: []string{"lapi", "ratelimit", "appsec"}},
 		{name: "disabled bouncer", change: withSettings(observeAll, func(cfg *configuration.Config) { cfg.BouncerEnabled = false })},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
