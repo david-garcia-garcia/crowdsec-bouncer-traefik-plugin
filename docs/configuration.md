@@ -272,6 +272,7 @@ http:
           rateLimitEnabled: false
           rateLimitFailureAction: passthrough
           rateLimitInstanceName: ""
+          rateLimitQuotaHeaders: false
           rateLimitRedisDatabase: ""
           rateLimitRedisHost: "redis-primary:6379"
           rateLimitRedisMaxConnections: 64
@@ -943,6 +944,12 @@ HTTP status of a `ratelimit` answer, from `100` to `599`; use `200` or more, bec
 `bool` · default `true`
 
 Send `Retry-After` on a `ratelimit` answer. Read only on the middleware with `rateLimitEnabled`.
+
+#### `rateLimitQuotaHeaders`
+
+`bool` · default `false`
+
+Send `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Period`, and `X-RateLimit-Reset` on every response to a request that a `ratelimit` or `captcha` bucket counted, allowed or not. It does not change `Retry-After`. Read only on the middleware with `rateLimitEnabled`. See [Quota headers](rate-limit.md#quota-headers).
 
 #### `rateLimitSyncRate`
 
