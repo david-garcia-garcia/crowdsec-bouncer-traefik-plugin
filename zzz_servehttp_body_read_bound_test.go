@@ -159,7 +159,7 @@ func TestServeHTTP_BodyReadBound(t *testing.T) {
 			handler.ServeHTTP(rw, req)
 
 			if rw.Code != boundCase.wantStatus {
-				t.Fatalf("status=%d X-Remediation=%q, want %d", rw.Code, rw.Header().Get("X-Remediation"), boundCase.wantStatus)
+				t.Fatalf("status=%d X-Remediation=%q, want %d", rw.Code, testVerdict(rw.Header().Get("X-Remediation")), boundCase.wantStatus)
 			}
 			assertBodyReadBound(t, boundCase, limit, atNext, body.read)
 			if boundCase.appsec {

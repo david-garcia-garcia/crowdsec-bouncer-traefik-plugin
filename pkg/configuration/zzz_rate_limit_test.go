@@ -88,7 +88,8 @@ func Test_ValidateParams_rateLimit(t *testing.T) {
 		})},
 		{name: "burst with the sliding window", config: with(func(c *Config) { c.RateLimitBuckets[0].Burst = 20 }), wantErr: []string{"RateLimitBuckets", "bucket 0", "burst", "rateLimitAlgorithm"}},
 		{name: "captcha action", config: with(func(c *Config) { c.RateLimitBuckets[0].Action = "captcha" })},
-		{name: "deny action", config: with(func(c *Config) { c.RateLimitBuckets[0].Action = "deny" }), wantErr: []string{"RateLimitBuckets", "bucket 0", `"ratelimit"`, `"captcha"`, `"log"`}},
+		{name: "deny action", config: with(func(c *Config) { c.RateLimitBuckets[0].Action = "deny" }), wantErr: []string{"RateLimitBuckets", "bucket 0", `"ratelimit"`, `"captcha"`}},
+		{name: "log action", config: with(func(c *Config) { c.RateLimitBuckets[0].Action = "log" }), wantErr: []string{"RateLimitBuckets", "bucket 0", `"ratelimit"`, `"captcha"`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

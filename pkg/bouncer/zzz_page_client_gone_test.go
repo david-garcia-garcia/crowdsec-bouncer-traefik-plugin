@@ -83,7 +83,7 @@ func TestPage_clientGoneBeforeWriteAnswers499(t *testing.T) {
 			rec := httptest.NewRecorder()
 			page.write(b, rec, httptest.NewRequest(http.MethodGet, "http://example.com/", nil).WithContext(ctx), "PAGE")
 			assertNoStore(t, rec, statusClientClosedRequest)
-			if got := rec.Header().Get("X-Remediation"); got != page.header {
+			if got := testVerdict(rec.Header().Get("X-Remediation")); got != page.header {
 				t.Fatalf("X-Remediation=%q want %q", got, page.header)
 			}
 			if strings.Contains(rec.Body.String(), "PAGE") || rec.Header().Get("Set-Cookie") != "" {

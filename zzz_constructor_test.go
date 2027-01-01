@@ -163,7 +163,7 @@ func TestNew_AppsecCaptchaFailureActionServesChallenge(t *testing.T) {
 	rw := httptest.NewRecorder()
 	h.ServeHTTP(rw, reqForIP("203.0.113.7"))
 
-	if got := rw.Header().Get("X-Remediation"); got != "a=captcha,r=appsec-failure" {
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=captcha,r=appsec-failure" {
 		t.Fatalf("remediation %q want a=captcha,r=appsec-failure, body: %s", got, rw.Body.String())
 	}
 	if !strings.Contains(rw.Body.String(), "CAPTCHA_CHALLENGE_PAGE") {
@@ -244,7 +244,7 @@ func TestNew_CaptchaOwnerServesChallenge(t *testing.T) {
 	}
 	rw := httptest.NewRecorder()
 	h.ServeHTTP(rw, captchaForceReq())
-	if got := rw.Header().Get("X-Remediation"); got != "a=captcha,r=rules" {
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=captcha,r=rules" {
 		t.Fatalf("remediation %q want a=captcha,r=rules, body: %s", got, rw.Body.String())
 	}
 	if !strings.Contains(rw.Body.String(), "CAPTCHA_CHALLENGE_PAGE") {
@@ -311,7 +311,7 @@ func TestNew_CaptchaSubscriberUsesRouterHeader(t *testing.T) {
 	}
 	rw := httptest.NewRecorder()
 	h.ServeHTTP(rw, captchaForceReq())
-	if got := rw.Header().Get("X-Route"); got != "a=captcha,r=rules" {
+	if got := testVerdict(rw.Header().Get("X-Route")); got != "a=captcha,r=rules" {
 		t.Fatalf("subscriber remediation %q want a=captcha,r=rules on X-Route, body: %s", got, rw.Body.String())
 	}
 	if got := rw.Header().Get("X-Owner"); got != "" {

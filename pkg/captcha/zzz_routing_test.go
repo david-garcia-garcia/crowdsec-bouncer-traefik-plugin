@@ -386,11 +386,11 @@ func Test_ServeHTTP_challengeURLEmptyForBuiltinProvider(t *testing.T) {
 	}
 }
 
-func Test_WriteSolvedRedirect_noCookieRemint(t *testing.T) {
+func Test_WriteFormRedirect_noCookieRemint(t *testing.T) {
 	client := &Client{}
 	req := httptest.NewRequest(http.MethodPost, "http://example.com/protected?x=1", nil)
 	rw := httptest.NewRecorder()
-	client.WriteSolvedRedirect(rw, testCaptchaRequest(req, "1.2.3.4"), "X-Remediation", "a=captcha,r=solved")
+	client.WriteFormRedirect(rw, testCaptchaRequest(req, "1.2.3.4"), "X-Remediation", "a=captcha,r=solved")
 	if rw.Code != http.StatusFound {
 		t.Fatalf("want 302, got %d", rw.Code)
 	}

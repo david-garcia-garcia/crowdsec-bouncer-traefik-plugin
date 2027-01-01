@@ -48,8 +48,9 @@ func TestNewBucketSet_rejectsEachRowError(t *testing.T) {
 		{name: "window 1500ms", rules: with(func(b *BucketRule) { b.Window = "1500ms" }), wantErr: "bucket 0: window: must be a whole number of seconds"},
 		{name: "window abc", rules: with(func(b *BucketRule) { b.Window = "abc" }), wantErr: "bucket 0: window:"},
 		{name: "window empty", rules: with(func(b *BucketRule) { b.Window = "" }), wantErr: "bucket 0: window:"},
-		{name: "action deny", rules: with(func(b *BucketRule) { b.Action = "deny" }), wantErr: `bucket 0: action: must be one of "ratelimit", "captcha", or "log"`},
-		{name: "action unknown", rules: with(func(b *BucketRule) { b.Action = "block" }), wantErr: `bucket 0: action: must be one of "ratelimit", "captcha", or "log"`},
+		{name: "action deny", rules: with(func(b *BucketRule) { b.Action = "deny" }), wantErr: `bucket 0: action: must be "ratelimit" or "captcha"`},
+		{name: "action log", rules: with(func(b *BucketRule) { b.Action = "log" }), wantErr: `bucket 0: action: must be "ratelimit" or "captcha"`},
+		{name: "action unknown", rules: with(func(b *BucketRule) { b.Action = "block" }), wantErr: `bucket 0: action: must be "ratelimit" or "captcha"`},
 		{name: "row algorithm tokenBucket", rules: with(func(b *BucketRule) { b.Algorithm = AlgorithmTokenBucket }), wantErr: "bucket 0: algorithm: is not a bucket setting; set rateLimitAlgorithm"},
 		{name: "row algorithm slidingWindow", rules: with(func(b *BucketRule) { b.Algorithm = AlgorithmSlidingWindow }), wantErr: "bucket 0: algorithm: is not a bucket setting; set rateLimitAlgorithm"},
 		{name: "row algorithm under tokenBucket", rules: with(func(b *BucketRule) { b.Algorithm = AlgorithmTokenBucket }), algorithm: AlgorithmTokenBucket, wantErr: "bucket 0: algorithm: is not a bucket setting"},
@@ -87,7 +88,7 @@ func TestNewBucketSet_acceptsCatchAllAndDefaults(t *testing.T) {
 	set := mustNewTestBucketSet(t, []BucketRule{
 		{Name: "per-ip", Requests: 300, Window: "1m", Key: []KeyPart{{From: KeyFromIP}}},
 		{
-			Name: "login", Requests: 5, Window: "60s", Action: ActionLog, Final: true,
+			Name: "login", Requests: 5, Window: "60s", Action: ActionRateLimit, Final: true,
 			Rule: httprule.Rule{Method: "^POST$", Path: "^/login$"},
 			Key:  []KeyPart{{From: KeyFromIP, IPv4Prefix: 24, IPv6Prefix: 64}, {From: KeyFromPath, Pattern: "^/t/([^/]+)/"}},
 		},
@@ -98,21 +99,21 @@ func TestNewBucketSet_acceptsCatchAllAndDefaults(t *testing.T) {
 	if got := set.buckets[0]; got.action != ActionRateLimit || got.requests != 300 || got.burst != 300 || got.window.Seconds() != 60 || got.final {
 		t.Fatalf("bucket 0=%+v", got)
 	}
-	if got := set.buckets[1]; got.action != ActionLog || !got.final || len(got.key) != 2 || got.key[1].pattern == nil {
+	if got := set.buckets[1]; got.action != ActionRateLimit || !got.final || len(got.key) != 2 || got.key[1].pattern == nil {
 		t.Fatalf("bucket 1=%+v", got)
 	}
 	if _, err := NewBucketSet(nil, ""); err != nil {
 		t.Fatalf("empty list err=%v", err)
 	}
 	if set.HasCaptchaBucket() {
-		t.Fatal("a set of ratelimit and log buckets must not report a captcha bucket")
+		t.Fatal("a set of ratelimit buckets must not report a captcha bucket")
 	}
 }
 
-// TestNewBucketSet_acceptsEachAction proves ratelimit, captcha, and log compile as themselves, and that
+// TestNewBucketSet_acceptsEachAction proves ratelimit and captcha compile as themselves, and that
 // only a set with a captcha bucket reports one (a nil set reports none).
 func TestNewBucketSet_acceptsEachAction(t *testing.T) {
-	for _, action := range []string{ActionRateLimit, ActionCaptcha, ActionLog} {
+	for _, action := range []string{ActionRateLimit, ActionCaptcha} {
 		bucket := validTestBucket("b")
 		bucket.Action = " " + action + " "
 		set := mustNewTestBucketSet(t, []BucketRule{validTestBucket("first"), bucket})

@@ -35,13 +35,13 @@ func (allowingTestTransport) RoundTrip(req *http.Request) (*http.Response, error
 
 // newLegStatesBenchmarkRouter is a router that uses the four legs and opens no socket: LAPI, the rate limit,
 // and AppSec answer in process, and an action rule skips ModSec, which has its state noted all the same.
-func newLegStatesBenchmarkRouter(b *testing.B, legStates bool) *Bouncer {
+func newLegStatesBenchmarkRouter(b *testing.B, headerName string, observeOnly bool) *Bouncer {
 	b.Helper()
 	log := slog.New(slog.NewTextHandler(io.Discard, &slog.HandlerOptions{Level: slog.LevelError}))
 	cfg := configuration.New()
 	cfg.BouncerEnabled = true
-	cfg.BouncerRemediationHeadersCustomName = legStatesHeader
-	cfg.BouncerRemediationHeadersLegStates = legStates
+	cfg.BouncerRemediationHeadersCustomName = headerName
+	cfg.BouncerObserveOnly = observeOnly
 	cfg.BouncerActionRules = matchAllRule("no-modsec", httprule.ActionBypassModsec)
 	cfg.RateLimitBuckets = []ratelimit.BucketRule{perIPTestBucket("per-ip", 100)}
 	trusted, err := configuration.NewTrustedIPCheckers(cfg, log)
@@ -67,15 +67,19 @@ func newLegStatesBenchmarkRouter(b *testing.B, legStates bool) *Bouncer {
 	return router
 }
 
-// BenchmarkServeHTTP_legStates serves one allowed request on a router that uses the four legs, with the setting off and on.
+// BenchmarkServeHTTP_legStates serves one allowed request on a router that uses the four legs: without a header
+// name, with one, and with one while everything observes.
 func BenchmarkServeHTTP_legStates(b *testing.B) {
-	for _, legStates := range []bool{false, true} {
-		name := "off"
-		if legStates {
-			name = "on"
-		}
-		b.Run(name, func(b *testing.B) {
-			router := newLegStatesBenchmarkRouter(b, legStates)
+	for _, mode := range []struct {
+		name, headerName string
+		observeOnly      bool
+	}{
+		{name: "no header name"},
+		{name: "header name", headerName: legStatesHeader},
+		{name: "header name, observe only", headerName: legStatesHeader, observeOnly: true},
+	} {
+		b.Run(mode.name, func(b *testing.B) {
+			router := newLegStatesBenchmarkRouter(b, mode.headerName, mode.observeOnly)
 			req := legStatesRequest(http.MethodGet, "/")
 			b.ReportAllocs()
 			b.ResetTimer()

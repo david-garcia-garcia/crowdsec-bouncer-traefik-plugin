@@ -209,7 +209,7 @@ func TestServeHTTP_RedisUnreachableFailureAction(t *testing.T) {
 	if blockRW.Code != http.StatusForbidden {
 		t.Fatalf("redis unreachable block status = %d", blockRW.Code)
 	}
-	if got := blockRW.Header().Get("X-Remediation"); got != "a=ban,r=cache-fail" {
+	if got := testVerdict(blockRW.Header().Get("X-Remediation")); got != "a=ban,r=cache-fail" {
 		t.Fatalf("remediation %q want a=ban,r=cache-fail", got)
 	}
 }
@@ -305,7 +305,7 @@ func TestServeHTTP_RedisTimeoutFailureAction(t *testing.T) {
 	if blockRW.Code != http.StatusForbidden {
 		t.Fatalf("redis timeout block status = %d", blockRW.Code)
 	}
-	if got := blockRW.Header().Get("X-Remediation"); got != "a=ban,r=cache-fail" {
+	if got := testVerdict(blockRW.Header().Get("X-Remediation")); got != "a=ban,r=cache-fail" {
 		t.Fatalf("remediation %q want a=ban,r=cache-fail", got)
 	}
 }
@@ -373,7 +373,7 @@ func TestServeHTTP_RedisErrorReplyFailureAction(t *testing.T) {
 	if called {
 		t.Fatal("captcha on a Redis NOAUTH must not call next")
 	}
-	if got := captchaRW.Header().Get("X-Remediation"); got != "a=captcha,r=cache-fail" {
+	if got := testVerdict(captchaRW.Header().Get("X-Remediation")); got != "a=captcha,r=cache-fail" {
 		t.Fatalf("remediation %q want a=captcha,r=cache-fail, body: %s", got, captchaRW.Body.String())
 	}
 	if !strings.Contains(captchaRW.Body.String(), "CAPTCHA_CHALLENGE_PAGE") {
@@ -492,7 +492,7 @@ func TestServeHTTP_LiveCaptchaFailureAction(t *testing.T) {
 	if called {
 		t.Fatal("captcha on live LAPI 500 must not call next")
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "a=captcha,r=lapi-failure" {
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=captcha,r=lapi-failure" {
 		t.Fatalf("remediation %q want a=captcha,r=lapi-failure, body: %s", got, rw.Body.String())
 	}
 	if !strings.Contains(rw.Body.String(), "CAPTCHA_CHALLENGE_PAGE") {

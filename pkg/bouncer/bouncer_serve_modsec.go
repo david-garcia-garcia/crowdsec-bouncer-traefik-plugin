@@ -20,7 +20,8 @@ const legModsec = "modsec"
 const originModsec = "modsec"
 
 // serveModSec runs the CRS sidecar inspect after LAPI and AppSec. True means the response was written.
-// False means allow, or a failure or backoff action that lets the request through: ServeHTTP calls next.
+// False means allow, a failure or backoff action that lets the request through, or a leg that observes:
+// ServeHTTP calls next.
 func (b *Bouncer) serveModSec(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
 	if b.modsecLeg.skips(states, match.SkipModsec) {
 		return false
@@ -37,6 +38,10 @@ func (b *Bouncer) serveModSec(rw http.ResponseWriter, req clientrequest.Request,
 		return false
 	case err == nil:
 		states.set(&b.modsecLeg, legStateBlock)
+		if states.observe(headerKindBan, headerReasonModsec, "") {
+			client.DiscardBlock(blocked)
+			return false
+		}
 		b.recordDropped(req, originModsec, "ban")
 		b.setRemediationHeader(rw, states, headerKindBan, headerReasonModsec, "")
 		modsecurity.WriteBlock(rw, blocked)
@@ -50,7 +55,11 @@ func (b *Bouncer) serveModSec(rw http.ResponseWriter, req clientrequest.Request,
 		return true
 	case errors.Is(err, modsecurity.ErrBodyTooLarge):
 		b.log.Debug("serveModSec: request body over modsecBodyLimit", "ip", req.IPAddrString())
-		b.setLegStatesErrorHeader(rw, states, headerReasonBodyTooLarge)
+		// Inspect left the whole body on the request, so an observed one goes on uninspected.
+		if states.observe(headerKindError, headerReasonBodyTooLarge, "") {
+			return false
+		}
+		b.setRemediationHeader(rw, states, headerKindError, headerReasonBodyTooLarge, "")
 		writeNoStoreError(rw, "Request body too large", http.StatusRequestEntityTooLarge)
 		return true
 	case errors.Is(err, wafhop.ErrServerReadTimeout):
@@ -71,7 +80,7 @@ func (b *Bouncer) serveModSec(rw http.ResponseWriter, req clientrequest.Request,
 
 // applyModsecFailureAction applies bouncerModsecFailureAction when the sidecar gave no verdict
 // or no ModSec client is published. False means passthrough, a captcha gate the client cleared,
-// or a bypassCaptcha rule.
+// a bypassCaptcha rule, or a leg that observes.
 func (b *Bouncer) applyModsecFailureAction(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
 	switch b.modsecFailureAction {
 	case configuration.FailureActionPassthrough:
@@ -79,8 +88,7 @@ func (b *Bouncer) applyModsecFailureAction(rw http.ResponseWriter, req clientreq
 	case configuration.FailureActionCaptcha:
 		return b.captchaModsecFailure(rw, req, states, match)
 	default:
-		b.banWarnCaptchaRule(rw, req, states, match, configuration.ReasonMODSEC, headerReasonModsecFailure, lapi.OriginPluginModsecFailure)
-		return true
+		return b.banWarnCaptchaRule(rw, req, states, match, configuration.ReasonMODSEC, headerReasonModsecFailure, lapi.OriginPluginModsecFailure)
 	}
 }
 

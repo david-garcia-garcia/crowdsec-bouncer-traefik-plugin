@@ -12,7 +12,8 @@ import (
 )
 
 // handleRemediationServeHTTP writes captcha or ban for kind.
-// True means the response was written. A captcha kind returns false for a widget asset or a cleared gate.
+// True means the response was written. False means that the running step observes, or, for a captcha kind, a
+// widget asset or a cleared gate.
 //
 // Captcha kind serves a challenge only when this router subscribed and the
 // client is usable (every method, HEAD included). Unsubscribed captcha kind
@@ -23,28 +24,32 @@ func (b *Bouncer) handleRemediationServeHTTP(rw http.ResponseWriter, req clientr
 	if kind == decisionscope.CaptchaValue {
 		return b.handleCaptchaKindServeHTTP(rw, req, states, configuration.ReasonLAPI, headerReasonFromOrigin(origin), origin)
 	}
-	b.handleBanServeHTTP(rw, req, states, configuration.ReasonLAPI, headerReasonFromOrigin(origin), origin)
-	return true
+	return b.handleBanServeHTTP(rw, req, states, configuration.ReasonLAPI, headerReasonFromOrigin(origin), origin)
 }
 
 // handleBanServeHTTP writes the operator ban template for this client with bouncerRemediationStatusCode.
-func (b *Bouncer) handleBanServeHTTP(rw http.ResponseWriter, req clientrequest.Request, states *legStates, reason, headerReason, origin string) {
-	b.handleBanStatusServeHTTP(rw, req, states, reason, headerReason, origin, b.remediationStatusCode)
+// False means that the running step observes, and the caller continues.
+func (b *Bouncer) handleBanServeHTTP(rw http.ResponseWriter, req clientrequest.Request, states *legStates, reason, headerReason, origin string) bool {
+	return b.handleBanStatusServeHTTP(rw, req, states, reason, headerReason, origin, b.remediationStatusCode)
 }
 
 // handleBanStatusServeHTTP writes the operator ban template for this client with statusCode, or 499 when the client left.
-func (b *Bouncer) handleBanStatusServeHTTP(rw http.ResponseWriter, req clientrequest.Request, states *legStates, reason, headerReason, origin string, statusCode int) {
+// False means that the running step observes: the verdict is kept for the header and nothing is written.
+func (b *Bouncer) handleBanStatusServeHTTP(rw http.ResponseWriter, req clientrequest.Request, states *legStates, reason, headerReason, origin string, statusCode int) bool {
+	if states.observe(headerKindBan, headerReason, origin) {
+		return false
+	}
 	b.recordDropped(req, origin, "ban")
 
 	b.setRemediationHeader(rw, states, headerKindBan, headerReason, origin)
 	if answerPageClientGone(rw, req) {
-		return
+		return true
 	}
 	rw.Header().Set("Content-Type", b.banTemplateContentType)
 	rw.Header().Set("Cache-Control", "no-cache, no-store")
 	rw.WriteHeader(statusCode)
 	if b.banTemplate == nil || req.Method == http.MethodHead || !statusAllowsBody(statusCode) {
-		return
+		return true
 	}
 	templateData := map[string]string{
 		"RemediationReason": reason,
@@ -60,6 +65,7 @@ func (b *Bouncer) handleBanStatusServeHTTP(rw http.ResponseWriter, req clientreq
 	if err != nil && !pageWriteClientGone(rw, req, err) {
 		b.log.Warn("handleBanServeHTTP could not write template to ResponseWriter", "error", err)
 	}
+	return true
 }
 
 // writeNoStoreError writes a plain-text error the plugin answers itself (not a ban, not a captcha),

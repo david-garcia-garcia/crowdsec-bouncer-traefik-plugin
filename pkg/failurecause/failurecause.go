@@ -1,5 +1,5 @@
 // Package failurecause names why a check gave no verdict. The names are public: the verdict header carries
-// them as l-r, rl-r, as-r, and ms-r (bouncerRemediationHeadersLegStates).
+// them as l-r, rl-r, as-r, and ms-r (bouncerRemediationHeadersCustomName).
 package failurecause
 
 import "strconv"

@@ -90,7 +90,7 @@ func TestServeHTTP_ZonedIPv6StreamDecisions(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			rw := httptest.NewRecorder()
 			handler.ServeHTTP(rw, zonedReq(tc.remoteAddr, tc.xff))
-			remediation := rw.Header().Get("X-Remediation")
+			remediation := testVerdict(rw.Header().Get("X-Remediation"))
 			if tc.wantBan {
 				if rw.Code != http.StatusForbidden || !strings.HasPrefix(remediation, "a=ban,r=lapi") {
 					t.Fatalf("status=%d X-Remediation=%q, want 403 a=ban,r=lapi", rw.Code, remediation)
@@ -164,22 +164,22 @@ func TestServeHTTP_ZonedIPv6RateLimitKey(t *testing.T) {
 			for n, req := range tc.charges {
 				rw := httptest.NewRecorder()
 				handler.ServeHTTP(rw, req)
-				if rw.Code != http.StatusOK || rw.Header().Get("X-Remediation") != "" {
+				if rw.Code != http.StatusOK || testVerdict(rw.Header().Get("X-Remediation")) != "a=pass" {
 					t.Fatalf("charge %d (%s xff=%q): status=%d X-Remediation=%q, want 200 within the limit",
-						n+1, req.RemoteAddr, req.Header.Get("X-Forwarded-For"), rw.Code, rw.Header().Get("X-Remediation"))
+						n+1, req.RemoteAddr, req.Header.Get("X-Forwarded-For"), rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 				}
 			}
 			rw := httptest.NewRecorder()
 			handler.ServeHTTP(rw, tc.sixth)
-			if rw.Code != http.StatusTooManyRequests || rw.Header().Get("X-Remediation") != "a=ban,r=ratelimit,b=per-ip" {
+			if rw.Code != http.StatusTooManyRequests || testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=ratelimit,b=per-ip" {
 				t.Fatalf("sixth (%s): status=%d X-Remediation=%q, want 429 a=ban,r=ratelimit,b=per-ip (zones must share the key)",
-					tc.sixth.RemoteAddr, rw.Code, rw.Header().Get("X-Remediation"))
+					tc.sixth.RemoteAddr, rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 			}
 			other := httptest.NewRecorder()
 			handler.ServeHTTP(other, tc.other)
 			if other.Code != http.StatusOK {
 				t.Fatalf("other key (%s): status=%d X-Remediation=%q, want 200 on its own bucket",
-					tc.other.RemoteAddr, other.Code, other.Header().Get("X-Remediation"))
+					tc.other.RemoteAddr, other.Code, testVerdict(other.Header().Get("X-Remediation")))
 			}
 		})
 	}
@@ -202,7 +202,6 @@ func TestServeHTTP_ZonedIPv6TrustedClient(t *testing.T) {
 	cfg.LogLevel = "ERROR"
 	cfg.BouncerRemediationHeadersCustomName = "X-Remediation"
 	// The a=pass,r=trusted header needs leg states on.
-	cfg.BouncerRemediationHeadersLegStates = true
 	cfg.BouncerClientTrustedIPs = []string{"fe80::1", "2001:db8:2::/64"}
 	handler, err := New(context.Background(), testNextOK(), cfg, "zoned-ipv6-trusted")
 	if err != nil {
@@ -222,8 +221,8 @@ func TestServeHTTP_ZonedIPv6TrustedClient(t *testing.T) {
 			before := atomic.LoadInt64(&hits)
 			rw := httptest.NewRecorder()
 			handler.ServeHTTP(rw, zonedReq(tc.remoteAddr, tc.xff))
-			if rw.Code != http.StatusOK || rw.Header().Get("X-Remediation") != "a=pass,r=trusted" {
-				t.Fatalf("status=%d X-Remediation=%q, want 200 a=pass,r=trusted", rw.Code, rw.Header().Get("X-Remediation"))
+			if rw.Code != http.StatusOK || testVerdict(rw.Header().Get("X-Remediation")) != "a=pass,r=trusted" {
+				t.Fatalf("status=%d X-Remediation=%q, want 200 a=pass,r=trusted", rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 			}
 			if atomic.LoadInt64(&hits) != before {
 				t.Fatal("a trusted client must not reach LAPI")
@@ -235,7 +234,7 @@ func TestServeHTTP_ZonedIPv6TrustedClient(t *testing.T) {
 	rw := httptest.NewRecorder()
 	handler.ServeHTTP(rw, zonedReq("[fe80::3%eth0]:1234", ""))
 	if rw.Code != http.StatusForbidden {
-		t.Fatalf("untrusted banned zoned client status=%d X-Remediation=%q, want 403", rw.Code, rw.Header().Get("X-Remediation"))
+		t.Fatalf("untrusted banned zoned client status=%d X-Remediation=%q, want 403", rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 }
 
@@ -257,7 +256,6 @@ func TestServeHTTP_ZonedIPv6UnparseableClientFailsClosed(t *testing.T) {
 	cfg.LogLevel = "ERROR"
 	cfg.BouncerRemediationHeadersCustomName = "X-Remediation"
 	// The a=error,r=client-address header needs leg states on.
-	cfg.BouncerRemediationHeadersLegStates = true
 	// Trust everything as a client: a parse that fell back to any address would pass as trusted.
 	cfg.BouncerClientTrustedIPs = []string{"::/0", "0.0.0.0/0"}
 	var originHits int64
@@ -274,8 +272,8 @@ func TestServeHTTP_ZonedIPv6UnparseableClientFailsClosed(t *testing.T) {
 		t.Run(xff, func(t *testing.T) {
 			rw := httptest.NewRecorder()
 			handler.ServeHTTP(rw, zonedReq("127.0.0.1:9", xff))
-			if rw.Code != http.StatusBadGateway || rw.Header().Get("X-Remediation") != "a=error,r=client-address" {
-				t.Fatalf("status=%d X-Remediation=%q, want 502 a=error,r=client-address", rw.Code, rw.Header().Get("X-Remediation"))
+			if rw.Code != http.StatusBadGateway || testVerdict(rw.Header().Get("X-Remediation")) != "a=error,r=client-address" {
+				t.Fatalf("status=%d X-Remediation=%q, want 502 a=error,r=client-address", rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 			}
 		})
 	}

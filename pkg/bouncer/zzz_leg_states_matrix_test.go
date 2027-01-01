@@ -152,6 +152,7 @@ func newMatrixBackends(t *testing.T) *matrixBackends {
 // matrixRouter is what a case adds to the conditions of the legs.
 type matrixRouter struct {
 	withCaptcha bool
+	observeOnly bool
 	rules       []httprule.ActionRule
 }
 
@@ -162,7 +163,7 @@ func (backends *matrixBackends) serve(t *testing.T, mode legStatesMode, legs [4]
 	cfg := configuration.New()
 	cfg.BouncerEnabled = true
 	cfg.BouncerRemediationHeadersCustomName = mode.headerName
-	cfg.BouncerRemediationHeadersLegStates = mode.legStates
+	cfg.BouncerObserveOnly = router.observeOnly
 	cfg.RateLimitEnabled = true
 	cfg.RateLimitBuckets = []ratelimit.BucketRule{perIPTestBucket("login", 1)}
 	for i, leg := range legs {
@@ -278,16 +279,21 @@ func matrixMembers(legs [4]matrixLeg, last int) string {
 	return members.String()
 }
 
-// assertMatrixCase serves legs with the setting on and off and checks the status and the exact header.
-func (backends *matrixBackends) assertMatrixCase(t *testing.T, legs [4]matrixLeg, wantStatus int, wantOn, wantOff string) {
+// assertMatrixCase serves legs and checks the status and the exact header. With everything observed the same
+// request reaches next with the same verdict, the state of the four legs, and m=observe.
+func (backends *matrixBackends) assertMatrixCase(t *testing.T, legs [4]matrixLeg, wantStatus int, wantHeader string) {
 	t.Helper()
-	status, header := backends.serve(t, legStatesOn(), legs, matrixRouter{withCaptcha: true}, "")
-	if status != wantStatus || len(header) != 1 || header[0] != wantOn {
-		t.Errorf("%v: status=%d header=%q want %d %q", legs, status, header, wantStatus, wantOn)
+	status, header := backends.serve(t, withHeaderName(), legs, matrixRouter{withCaptcha: true}, "")
+	if status != wantStatus || len(header) != 1 || header[0] != wantHeader {
+		t.Errorf("%v: status=%d header=%q want %d %q", legs, status, header, wantStatus, wantHeader)
 	}
-	status, header = backends.serve(t, legStatesOff(), legs, matrixRouter{withCaptcha: true}, "")
-	if status != wantStatus || strings.Join(header, "|") != wantOff {
-		t.Errorf("%v, setting off: status=%d header=%q want %d %q", legs, status, header, wantStatus, wantOff)
+	wantObserved := "a=pass" + matrixMembers(legs, len(legs))
+	if wantStatus != 0 {
+		wantObserved = testVerdict(wantHeader) + matrixMembers(legs, len(legs)) + ",m=observe"
+	}
+	status, header = backends.serve(t, withHeaderName(), legs, matrixRouter{withCaptcha: true, observeOnly: true}, "")
+	if status != 0 || len(header) != 1 || header[0] != wantObserved {
+		t.Errorf("%v, observed: status=%d header=%q want next with %q", legs, status, header, wantObserved)
 	}
 }
 
@@ -303,7 +309,7 @@ func TestLegStates_matrix(t *testing.T) {
 		t.Helper()
 		if position == len(legs) {
 			cases++
-			backends.assertMatrixCase(t, legs, 0, "a=pass"+matrixMembers(legs, position), "")
+			backends.assertMatrixCase(t, legs, 0, "a=pass"+matrixMembers(legs, position))
 			return
 		}
 		for _, leg := range matrixAnswering() {
@@ -314,7 +320,7 @@ func TestLegStates_matrix(t *testing.T) {
 			}
 			cases++
 			status, verdict := matrixAnswer(position, leg)
-			backends.assertMatrixCase(t, answered, status, verdict+matrixMembers(answered, position), verdict)
+			backends.assertMatrixCase(t, answered, status, verdict+matrixMembers(answered, position))
 		}
 		for _, leg := range matrixPassing() {
 			legs[position] = leg
@@ -342,20 +348,17 @@ func TestLegStates_captchaActionMatrix(t *testing.T) {
 				router     matrixRouter
 				cookie     string
 				wantStatus int
-				wantOn     string
-				wantOff    string
+				wantHeader string
 			}{
-				{"unsolved", matrixRouter{withCaptcha: true}, "", http.StatusOK, "a=captcha,r=" + name + matrixReasonSuffix[state] + reached, "a=captcha,r=" + name + matrixReasonSuffix[state]},
-				{"solved", matrixRouter{withCaptcha: true}, backends.captchaCookie, 0, "a=pass" + all, ""},
-				{"bypassCaptcha rule", matrixRouter{withCaptcha: true, rules: matchAllRule("api", httprule.ActionBypassCaptcha)}, "", 0, "a=pass,rules=api" + all, ""},
-				{"router without a captcha", matrixRouter{}, "", http.StatusForbidden, "a=ban,r=captcha-downgrade" + reached, "a=ban,r=captcha-downgrade"},
+				{"unsolved", matrixRouter{withCaptcha: true}, "", http.StatusOK, "a=captcha,r=" + name + matrixReasonSuffix[state] + reached},
+				{"solved", matrixRouter{withCaptcha: true}, backends.captchaCookie, 0, "a=pass" + all},
+				{"bypassCaptcha rule", matrixRouter{withCaptcha: true, rules: matchAllRule("api", httprule.ActionBypassCaptcha)}, "", 0, "a=pass,rules=api" + all},
+				{"router without a captcha", matrixRouter{}, "", http.StatusForbidden, "a=ban,r=captcha-downgrade" + reached},
 			} {
 				t.Run(name+" "+state+", "+testCase.name, func(t *testing.T) {
-					for want, mode := range map[string]legStatesMode{"on " + testCase.wantOn: legStatesOn(), "off " + testCase.wantOff: legStatesOff()} {
-						status, header := backends.serve(t, mode, legs, testCase.router, testCase.cookie)
-						if got := mode.name + " " + strings.Join(header, "|"); status != testCase.wantStatus || got != want {
-							t.Errorf("status=%d header=%q want %d %q", status, got, testCase.wantStatus, want)
-						}
+					status, header := backends.serve(t, withHeaderName(), legs, testCase.router, testCase.cookie)
+					if status != testCase.wantStatus || len(header) != 1 || header[0] != testCase.wantHeader {
+						t.Errorf("status=%d header=%q want %d %q", status, header, testCase.wantStatus, testCase.wantHeader)
 					}
 				})
 			}
@@ -395,7 +398,7 @@ func TestLegStates_rulesMatrix(t *testing.T) {
 				{"captcha rule, solved", matchAllRule("gate", httprule.ActionCaptcha), backends.captchaCookie, 0, "a=pass,rules=" + skip + "gate" + members(len(legs))},
 			} {
 				t.Run(name+" "+leg.String()+", "+testCase.name, func(t *testing.T) {
-					status, header := backends.serve(t, legStatesOn(), legs, matrixRouter{withCaptcha: true, rules: testCase.rules}, testCase.cookie)
+					status, header := backends.serve(t, withHeaderName(), legs, matrixRouter{withCaptcha: true, rules: testCase.rules}, testCase.cookie)
 					if status != testCase.wantStatus || len(header) != 1 || header[0] != testCase.want {
 						t.Errorf("status=%d header=%q want %d %q", status, header, testCase.wantStatus, testCase.want)
 					}

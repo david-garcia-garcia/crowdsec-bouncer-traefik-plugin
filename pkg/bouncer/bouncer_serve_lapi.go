@@ -15,7 +15,7 @@ import (
 
 // serveLAPI reports whether LAPI wrote the response.
 // False means ServeHTTP continues with AppSec. A cleared captcha gate, a widget asset, and a captcha
-// on a request a bypassCaptcha rule matched do not write.
+// on a request a bypassCaptcha rule matched do not write, nor does a leg that observes.
 func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
 	if b.lapiLeg.skips(states, match.SkipLapi) {
 		return false
@@ -88,7 +88,7 @@ func (b *Bouncer) serveLAPI(rw http.ResponseWriter, req clientrequest.Request, s
 // noteStreamMiss notes the LAPI state of a stream or alone miss while the stream counts as healthy: ok once
 // a stream load has finished, failure before that, when an empty store says nothing about the client.
 func (b *Bouncer) noteStreamMiss(states *legStates, lapiClient *lapi.Client) {
-	if states == nil {
+	if !states.reported() {
 		return
 	}
 	if !lapiClient.StreamLoaded() {
@@ -130,8 +130,7 @@ func (b *Bouncer) applyFailureAction(rw http.ResponseWriter, req clientrequest.R
 		// A LAPI failure captcha downgrade keeps RemediationReason LAPI, stream-unhealthy included.
 		return b.captchaUnlessBypassed(rw, req, states, match, configuration.ReasonLAPI, headerReason, origin)
 	default:
-		b.banWarnCaptchaRule(rw, req, states, match, banReason, headerReason, origin)
-		return true
+		return b.banWarnCaptchaRule(rw, req, states, match, banReason, headerReason, origin)
 	}
 }
 

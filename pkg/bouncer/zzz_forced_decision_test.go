@@ -177,7 +177,7 @@ func TestServeHTTP_forcedDecisionBanSkipsStream(t *testing.T) {
 	if rw.Code != http.StatusForbidden || !strings.Contains(rw.Body.String(), "banned") {
 		t.Fatalf("status=%d body=%q", rw.Code, rw.Body.String())
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "a=ban,r=rules" {
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=ban,r=rules" {
 		t.Fatalf("remediation %q want a=ban,r=rules", got)
 	}
 	if got := lapiClient.TestDroppedCount(lapi.OriginPluginRules("decision-ban"), "ipv4", "ban"); got != 1 {

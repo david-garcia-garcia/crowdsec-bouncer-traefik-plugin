@@ -33,12 +33,25 @@ func (b *Bouncer) isCaptchaFormAnswer(req clientrequest.Request) bool {
 	return captchaClient != nil && captchaClient.HasChallengeMarker(req.Request)
 }
 
+// redirectLeftoverCaptchaForm answers a captcha form that no step answered, on a router where something
+// observes, with a 302 to the same path: the visitor opened the page before the router observed. Nothing
+// validates the form, and it never reaches next. A body without Content-Length is not read for the marker.
+func (b *Bouncer) redirectLeftoverCaptchaForm(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
+	if !b.observed.any() || req.ContentLength <= 0 || match.BypassCaptchaName != "" || !b.isCaptchaFormAnswer(req) {
+		return false
+	}
+	b.usableCaptcha().WriteFormRedirect(rw, req, b.remediationCustomHeader, states.appendTo(headerValueCaptchaUnchecked))
+	return true
+}
+
 // applyCaptchaRuleServeHTTP queries AppSec unless this rule skips it, then serves the captcha gate when AppSec did not write.
-// False means the gate did not write, and ServeHTTP calls next.
+// The rule is no part of the AppSec leg: it observes with bouncerObserveOnly alone.
+// False means the gate did not write, and the request continues.
 func (b *Bouncer) applyCaptchaRuleServeHTTP(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
 	if !b.appsecLeg.skips(states, match.SkipAppsec) && b.applyAppsecServeHTTP(rw, req, states, match) {
 		return true
 	}
+	states.startStep(b.observed.global)
 	return b.handleRemediationServeHTTP(rw, req, states, decisionscope.CaptchaValue, lapi.OriginPluginRules(match.CaptchaName))
 }
 
@@ -75,17 +88,16 @@ func (b *Bouncer) serveAppsecCaptchaGate(rw http.ResponseWriter, req clientreque
 // handleCaptchaKindServeHTTP writes a challenge, a solved-form redirect, or a downgrade ban.
 // Parameters follow handleBanServeHTTP: banReason is the ban template reason on a downgrade, headerReason names the challenge page.
 // When the captcha Redis cannot answer, the captcha owner's action decides: the challenge, a ban, or false.
-// False means a widget asset, a cleared gate, or that passthrough, and the caller continues.
+// False means a widget asset, a cleared gate, that passthrough, or a step that observes, and the caller
+// continues. A step that observes still asks whether the client solved the captcha, and does not validate a form.
 func (b *Bouncer) handleCaptchaKindServeHTTP(rw http.ResponseWriter, req clientrequest.Request, states *legStates, banReason, headerReason, origin string) bool {
 	if !b.captchaLeg.subscribed {
 		b.log.Warn(msgCaptchaUnsubscribed, "leg", "captcha", "instanceName", b.captchaLeg.instanceName)
-		b.handleBanServeHTTP(rw, req, states, banReason, headerReasonCaptchaDowngrade, origin)
-		return true
+		return b.handleBanServeHTTP(rw, req, states, banReason, headerReasonCaptchaDowngrade, origin)
 	}
 	captchaClient := b.usableCaptcha()
 	if captchaClient == nil {
-		b.handleBanServeHTTP(rw, req, states, banReason, headerReasonCaptchaDowngrade, origin)
-		return true
+		return b.handleBanServeHTTP(rw, req, states, banReason, headerReasonCaptchaDowngrade, origin)
 	}
 
 	// Same-origin widget assets must load while the visitor is still unsolved.
@@ -96,8 +108,8 @@ func (b *Bouncer) handleCaptchaKindServeHTTP(rw http.ResponseWriter, req clientr
 	// A solved client that posts the challenge marker is a second-tab submit, not origin traffic.
 	gateCheck := captchaClient.Check(req)
 	if gateCheck.Passed {
-		if captchaClient.HasChallengeMarker(req.Request) {
-			captchaClient.WriteSolvedRedirect(rw, req, b.remediationCustomHeader, states.appendTo(headerValueCaptchaSolved))
+		if !states.observes() && captchaClient.HasChallengeMarker(req.Request) {
+			captchaClient.WriteFormRedirect(rw, req, b.remediationCustomHeader, states.appendTo(headerValueCaptchaSolved))
 			return true
 		}
 		return false
@@ -115,19 +127,21 @@ func (b *Bouncer) handleCaptchaKindServeHTTP(rw http.ResponseWriter, req clientr
 		if gateCheck.BackingOff {
 			outageReason = headerReasonCaptchaBackoff
 		}
-		b.handleBanServeHTTP(rw, req, states, banReason, outageReason, origin)
-		return true
+		return b.handleBanServeHTTP(rw, req, states, banReason, outageReason, origin)
 	}
 
+	if states.observe(headerKindCaptcha, headerReason, origin) {
+		return false
+	}
 	b.recordDropped(req, origin, "captcha")
 	challengeValue := states.appendTo(formatRemediationHeader(headerKindCaptcha, headerReason, origin))
 	captchaClient.ServeHTTP(rw, req, b.remediationCustomHeader, challengeValue, states.appendTo(headerValueCaptchaSolved))
 	return true
 }
 
-// warnCaptchaSuperseded logs when a captcha rule lost to a ban from another leg.
-func (b *Bouncer) warnCaptchaSuperseded(req clientrequest.Request, match httprule.ActionMatch) {
-	if match.CaptchaName == "" {
+// warnCaptchaSuperseded logs when a captcha rule lost to a ban from another leg. An observed ban wins over nothing.
+func (b *Bouncer) warnCaptchaSuperseded(req clientrequest.Request, states *legStates, match httprule.ActionMatch) {
+	if match.CaptchaName == "" || states.observes() {
 		return
 	}
 	b.log.Warn("warnCaptchaSuperseded", "ip", req.IPAddrString(), "name", match.CaptchaName)
@@ -136,11 +150,12 @@ func (b *Bouncer) warnCaptchaSuperseded(req clientrequest.Request, match httprul
 // remediateUnderActionRules writes kind and origin as the matched action rules allow.
 // When kind is a ban and a captcha action rule also matched, it warns that the rule lost.
 // When kind is a captcha and a bypassCaptcha rule matched, it writes nothing.
-// False means a captcha kind did not write: a widget asset, a cleared gate, or a bypassCaptcha rule.
+// False means that the step observes, or that a captcha kind did not write: a widget asset, a cleared gate,
+// or a bypassCaptcha rule.
 func (b *Bouncer) remediateUnderActionRules(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, kind, origin string) bool {
 	switch decisionscope.RemediationKind(kind) {
 	case decisionscope.BannedValue:
-		b.warnCaptchaSuperseded(req, match)
+		b.warnCaptchaSuperseded(req, states, match)
 	case decisionscope.CaptchaValue:
 		if b.bypassesCaptcha(req, match) {
 			return false
@@ -150,7 +165,8 @@ func (b *Bouncer) remediateUnderActionRules(rw http.ResponseWriter, req clientre
 }
 
 // banWarnCaptchaRule writes a ban. When a captcha action rule also matched, it warns that the rule lost.
-func (b *Bouncer) banWarnCaptchaRule(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, reason, headerReason, origin string) {
-	b.warnCaptchaSuperseded(req, match)
-	b.handleBanServeHTTP(rw, req, states, reason, headerReason, origin)
+// False means that the step observes, and the caller continues.
+func (b *Bouncer) banWarnCaptchaRule(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, reason, headerReason, origin string) bool {
+	b.warnCaptchaSuperseded(req, states, match)
+	return b.handleBanServeHTTP(rw, req, states, reason, headerReason, origin)
 }

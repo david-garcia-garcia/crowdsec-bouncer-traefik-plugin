@@ -105,8 +105,8 @@ func TestServeHTTP_appsecFailureDropCountsUnderFailureOrigin(t *testing.T) {
 	b.appsecLeg.subscribed = true
 	lapiClient := withTestMetrics(b)
 	rw := serveModsecAfterLAPI(b, "/")
-	if rw.Header().Get("X-Remediation") != "a=ban,r=appsec-failure" {
-		t.Fatalf("header=%q want a=ban,r=appsec-failure", rw.Header().Get("X-Remediation"))
+	if testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=appsec-failure" {
+		t.Fatalf("header=%q want a=ban,r=appsec-failure", testVerdict(rw.Header().Get("X-Remediation")))
 	}
 	if got := lapiClient.TestDroppedCount(lapi.OriginPluginAppsecFailure, "ipv4", "ban"); got != 1 {
 		t.Fatalf("%s ban count=%d want 1", lapi.OriginPluginAppsecFailure, got)
@@ -133,8 +133,8 @@ func TestServeHTTP_wafFailureCaptchaDowngradeNamesItsLeg(t *testing.T) {
 		b, _ := testModsecBouncer(t, configuration.FailureActionPassthrough, nil)
 		tc.setup(b)
 		rw := serveModsecAfterLAPI(b, "/")
-		if rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "a=ban,r=captcha-downgrade" {
-			t.Fatalf("%s: status=%d header=%q want 403 a=ban,r=captcha-downgrade", tc.reason, rw.Code, rw.Header().Get("X-Remediation"))
+		if rw.Code != http.StatusForbidden || testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=captcha-downgrade" {
+			t.Fatalf("%s: status=%d header=%q want 403 a=ban,r=captcha-downgrade", tc.reason, rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 		}
 		if body := rw.Body.String(); body != "banned "+tc.reason {
 			t.Fatalf("body=%q want RemediationReason %s", body, tc.reason)
@@ -176,8 +176,8 @@ func TestServeHTTP_bypassSkipsModsec(t *testing.T) {
 	bindTestModSec(b, countingModsec(t, &hits))
 	rw := httptest.NewRecorder()
 	b.ServeHTTP(rw, testModsecRequest("/skip?test=../etc"))
-	if !*passed || hits.Load() != 0 || rw.Header().Get("X-Remediation") != "" {
-		t.Fatalf("bypass must skip the sidecar: passed=%v hits=%d header=%q", *passed, hits.Load(), rw.Header().Get("X-Remediation"))
+	if !*passed || hits.Load() != 0 || testVerdict(rw.Header().Get("X-Remediation")) != "a=pass" {
+		t.Fatalf("bypass must skip the sidecar: passed=%v hits=%d header=%q", *passed, hits.Load(), testVerdict(rw.Header().Get("X-Remediation")))
 	}
 }
 
@@ -209,8 +209,8 @@ func TestServeHTTP_unsolvedCaptchaRuleDoesNotCallModsec(t *testing.T) {
 	bindTestModSec(b, countingModsec(t, &hits))
 	rw := httptest.NewRecorder()
 	b.ServeHTTP(rw, testModsecRequest("/?test=../etc"))
-	if *passed || hits.Load() != 0 || rw.Header().Get("X-Remediation") != "a=captcha,r=rules" {
-		t.Fatalf("unsolved captcha: passed=%v sidecar=%d header=%q", *passed, hits.Load(), rw.Header().Get("X-Remediation"))
+	if *passed || hits.Load() != 0 || testVerdict(rw.Header().Get("X-Remediation")) != "a=captcha,r=rules" {
+		t.Fatalf("unsolved captcha: passed=%v sidecar=%d header=%q", *passed, hits.Load(), testVerdict(rw.Header().Get("X-Remediation")))
 	}
 }
 
@@ -256,7 +256,7 @@ func TestServeModSec_clientBodyErrorsAreNotBans(t *testing.T) {
 // assertClientBodyErrorAnswer checks the status and the verdict header.
 func assertClientBodyErrorAnswer(t *testing.T, rw *httptest.ResponseRecorder, wantStatus int, wantHeader string) {
 	t.Helper()
-	if got := rw.Header().Get("X-Remediation"); got != wantHeader {
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != wantHeader {
 		t.Fatalf("header=%q want %q", got, wantHeader)
 	}
 	if rw.Code != wantStatus {

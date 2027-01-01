@@ -267,8 +267,8 @@ func TestNew_RateLimitTokenBucketDeadRedisAppliesFailureAction(t *testing.T) {
 	}
 	rw := httptest.NewRecorder()
 	handler.ServeHTTP(rw, reqForIP("203.0.113.47"))
-	if rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "a=ban,r=ratelimit-failure" {
-		t.Fatalf("status %d header %q, want 403 a=ban,r=ratelimit-failure", rw.Code, rw.Header().Get("X-Remediation"))
+	if rw.Code != http.StatusForbidden || testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=ratelimit-failure" {
+		t.Fatalf("status %d header %q, want 403 a=ban,r=ratelimit-failure", rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 }
 
@@ -307,8 +307,8 @@ func TestNew_RateLimitDeadRedisFailureAction(t *testing.T) {
 	}
 	rw := httptest.NewRecorder()
 	passthrough.ServeHTTP(rw, reqForIP("203.0.113.41"))
-	if rw.Code != http.StatusOK || rw.Header().Get("X-Remediation") != "" {
-		t.Fatalf("passthrough: status %d header %q", rw.Code, rw.Header().Get("X-Remediation"))
+	if rw.Code != http.StatusOK || testVerdict(rw.Header().Get("X-Remediation")) != "a=pass" {
+		t.Fatalf("passthrough: status %d header %q", rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 
 	banCfg := cfgRateLimitDeadRedis()
@@ -320,8 +320,8 @@ func TestNew_RateLimitDeadRedisFailureAction(t *testing.T) {
 	}
 	rw = httptest.NewRecorder()
 	ban.ServeHTTP(rw, reqForIP("203.0.113.42"))
-	if rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "a=ban,r=ratelimit-failure" {
-		t.Fatalf("ban: status %d header %q, want 403 a=ban,r=ratelimit-failure", rw.Code, rw.Header().Get("X-Remediation"))
+	if rw.Code != http.StatusForbidden || testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=ratelimit-failure" {
+		t.Fatalf("ban: status %d header %q, want 403 a=ban,r=ratelimit-failure", rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 }
 
@@ -340,14 +340,14 @@ func TestNew_RateLimitDeadRedisBufferedKeepsTheLocalLimit(t *testing.T) {
 	for hit := 1; hit <= 5; hit++ {
 		rw := httptest.NewRecorder()
 		handler.ServeHTTP(rw, reqForIP("203.0.113.43"))
-		if rw.Code != http.StatusOK || rw.Header().Get("X-Remediation") != "" {
-			t.Fatalf("hit %d: status %d header %q, want 200 within the local limit", hit, rw.Code, rw.Header().Get("X-Remediation"))
+		if rw.Code != http.StatusOK || testVerdict(rw.Header().Get("X-Remediation")) != "a=pass" {
+			t.Fatalf("hit %d: status %d header %q, want 200 within the local limit", hit, rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 		}
 	}
 	rw := httptest.NewRecorder()
 	handler.ServeHTTP(rw, reqForIP("203.0.113.43"))
-	if rw.Code != http.StatusTooManyRequests || rw.Header().Get("X-Remediation") != "a=ban,r=ratelimit,b=per-ip" {
-		t.Fatalf("hit 6: status %d header %q, want 429 a=ban,r=ratelimit,b=per-ip", rw.Code, rw.Header().Get("X-Remediation"))
+	if rw.Code != http.StatusTooManyRequests || testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=ratelimit,b=per-ip" {
+		t.Fatalf("hit 6: status %d header %q, want 429 a=ban,r=ratelimit,b=per-ip", rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 }
 
@@ -491,7 +491,7 @@ func TestNew_RateLimitRedisOutageBacksOffAtDefaultLevel(t *testing.T) {
 	if got := countRateLimitClientWarns(t, logFilePath, loadWarn, "rl-exact-ban"); got != 0 {
 		t.Fatalf("exact ban: %d load WARN lines, want 0", got)
 	}
-	assertRateLimitTripThenBackoff(t, exact, "203.0.113.48", http.StatusOK, "")
+	assertRateLimitTripThenBackoff(t, exact, "203.0.113.48", http.StatusOK, "a=pass")
 
 	backOffBanCfg := withLog(cfgRateLimitDeadRedis())
 	backOffBanCfg.RateLimitSyncRate = "0"
@@ -529,15 +529,15 @@ func assertRateLimitTripThenBackoff(t *testing.T, handler http.Handler, clientIP
 	for range make([]struct{}, admission.TripFailures) {
 		rw := httptest.NewRecorder()
 		handler.ServeHTTP(rw, reqForIP(clientIP))
-		if rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "a=ban,r=ratelimit-failure" {
-			t.Fatalf("before the trip: status %d header %q, want 403 a=ban,r=ratelimit-failure", rw.Code, rw.Header().Get("X-Remediation"))
+		if rw.Code != http.StatusForbidden || testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=ratelimit-failure" {
+			t.Fatalf("before the trip: status %d header %q, want 403 a=ban,r=ratelimit-failure", rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 		}
 	}
 	for range make([]struct{}, 2) {
 		rw := httptest.NewRecorder()
 		handler.ServeHTTP(rw, reqForIP(clientIP))
-		if rw.Code != wantStatus || rw.Header().Get("X-Remediation") != wantHeader {
-			t.Fatalf("after the trip: status %d header %q, want %d %q", rw.Code, rw.Header().Get("X-Remediation"), wantStatus, wantHeader)
+		if rw.Code != wantStatus || testVerdict(rw.Header().Get("X-Remediation")) != wantHeader {
+			t.Fatalf("after the trip: status %d header %q, want %d %q", rw.Code, testVerdict(rw.Header().Get("X-Remediation")), wantStatus, wantHeader)
 		}
 	}
 }

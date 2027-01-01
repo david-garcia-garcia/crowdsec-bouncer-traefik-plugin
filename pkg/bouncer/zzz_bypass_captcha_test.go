@@ -52,7 +52,7 @@ func serveBypassCaptchaRequest(b *Bouncer, target string) *httptest.ResponseReco
 }
 
 // TestBypassCaptcha_lapiCaptchaDecisionReachesOrigin proves a CrowdSec captcha decision lets a /api/
-// request through, with no header and no dropped count, while a request outside the rule still gets the captcha.
+// request through, with a=pass and no dropped count, while a request outside the rule still gets the captcha.
 func TestBypassCaptcha_lapiCaptchaDecisionReachesOrigin(t *testing.T) {
 	b, passed, lapiClient := testBypassCaptchaLapiBouncer(t, testCaptchaClient(t, "/fast.js", "", "", nil), nil, decisionscope.CaptchaValue, "crowdsec")
 
@@ -60,8 +60,8 @@ func TestBypassCaptcha_lapiCaptchaDecisionReachesOrigin(t *testing.T) {
 	if !*passed {
 		t.Fatalf("a captcha decision on a bypassCaptcha request must reach the backend, got %d %q", rw.Code, rw.Body.String())
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "" {
-		t.Fatalf("a bypassed captcha must not set X-Remediation, got %q", got)
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=pass" {
+		t.Fatalf("a bypassed captcha must report a=pass, got %q", got)
 	}
 	if got := lapiClient.TestDroppedCount("crowdsec", "ipv4", "captcha"); got != 0 {
 		t.Fatalf("dropped crowdsec/captcha=%d want 0", got)
@@ -75,7 +75,7 @@ func TestBypassCaptcha_lapiCaptchaDecisionReachesOrigin(t *testing.T) {
 	if !strings.Contains(rw.Body.String(), "CAPTCHA_CHALLENGE_PAGE") {
 		t.Fatalf("want the captcha page outside the rule, got %d %q", rw.Code, rw.Body.String())
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "a=captcha,r=lapi,o=crowdsec" {
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=captcha,r=lapi,o=crowdsec" {
 		t.Fatalf("X-Remediation=%q want a=captcha,r=lapi,o=crowdsec", got)
 	}
 }
@@ -88,8 +88,8 @@ func TestBypassCaptcha_lapiBanStillBans(t *testing.T) {
 	if *passed {
 		t.Fatal("a ban decision must not reach the backend")
 	}
-	if rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "a=ban,r=lapi,o=crowdsec" {
-		t.Fatalf("want 403 a=ban,r=lapi,o=crowdsec, got %d %q", rw.Code, rw.Header().Get("X-Remediation"))
+	if rw.Code != http.StatusForbidden || testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=lapi,o=crowdsec" {
+		t.Fatalf("want 403 a=ban,r=lapi,o=crowdsec, got %d %q", rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 }
 
@@ -129,13 +129,13 @@ func TestBypassCaptcha_remappedBanStaysBan(t *testing.T) {
 	if *passed {
 		t.Fatal("a ban softened to a captcha must not pass on a bypassCaptcha request")
 	}
-	if rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "a=ban,r=lapi,o=CAPI" {
-		t.Fatalf("want 403 a=ban,r=lapi,o=CAPI, got %d %q", rw.Code, rw.Header().Get("X-Remediation"))
+	if rw.Code != http.StatusForbidden || testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=lapi,o=CAPI" {
+		t.Fatalf("want 403 a=ban,r=lapi,o=CAPI, got %d %q", rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 
 	rw = serveBypassCaptchaRequest(b, "/catalog")
-	if *passed || rw.Header().Get("X-Remediation") != "a=captcha,r=lapi,o=CAPI" {
-		t.Fatalf("outside the rule the remap still applies, got %d %q passed=%v", rw.Code, rw.Header().Get("X-Remediation"), *passed)
+	if *passed || testVerdict(rw.Header().Get("X-Remediation")) != "a=captcha,r=lapi,o=CAPI" {
+		t.Fatalf("outside the rule the remap still applies, got %d %q passed=%v", rw.Code, testVerdict(rw.Header().Get("X-Remediation")), *passed)
 	}
 
 	passRemap := map[string]map[string]string{"CAPI": {"ban": "pass"}}
@@ -161,8 +161,8 @@ func TestBypassCaptcha_lapiFailureActionCaptchaReachesOrigin(t *testing.T) {
 
 	*passed = false
 	rw := serveBypassCaptchaRequest(b, "/catalog")
-	if *passed || rw.Header().Get("X-Remediation") != "a=captcha,r=lapi-failure" {
-		t.Fatalf("outside the rule want a=captcha,r=lapi-failure, got %d %q passed=%v", rw.Code, rw.Header().Get("X-Remediation"), *passed)
+	if *passed || testVerdict(rw.Header().Get("X-Remediation")) != "a=captcha,r=lapi-failure" {
+		t.Fatalf("outside the rule want a=captcha,r=lapi-failure, got %d %q passed=%v", rw.Code, testVerdict(rw.Header().Get("X-Remediation")), *passed)
 	}
 }
 
@@ -192,8 +192,8 @@ func TestBypassCaptcha_appsecVerdicts(t *testing.T) {
 			if next.called != tc.wantNext {
 				t.Fatalf("next called=%v want %v (status %d body %q)", next.called, tc.wantNext, rw.Code, rw.Body.String())
 			}
-			if rw.Code != tc.wantStatus || rw.Header().Get("X-Remediation") != tc.wantHeader {
-				t.Fatalf("got %d %q want %d %q", rw.Code, rw.Header().Get("X-Remediation"), tc.wantStatus, tc.wantHeader)
+			if rw.Code != tc.wantStatus || testVerdict(rw.Header().Get("X-Remediation")) != tc.wantHeader {
+				t.Fatalf("got %d %q want %d %q", rw.Code, testVerdict(rw.Header().Get("X-Remediation")), tc.wantStatus, tc.wantHeader)
 			}
 			if tc.wantBody != "" && rw.Body.String() != tc.wantBody {
 				t.Fatalf("body=%q want %q", rw.Body.String(), tc.wantBody)
@@ -223,8 +223,8 @@ func TestBypassCaptcha_appsecFailureActionCaptchaReachesOrigin(t *testing.T) {
 	next.called = false
 	rw = httptest.NewRecorder()
 	continueAfterLAPIForTest(b, rw, testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/catalog", nil), testCaptchaRemoteIP))
-	if next.called || rw.Header().Get("X-Remediation") != "a=captcha,r=appsec-failure" {
-		t.Fatalf("outside the rule want a=captcha,r=appsec-failure, got %d %q next=%v", rw.Code, rw.Header().Get("X-Remediation"), next.called)
+	if next.called || testVerdict(rw.Header().Get("X-Remediation")) != "a=captcha,r=appsec-failure" {
+		t.Fatalf("outside the rule want a=captcha,r=appsec-failure, got %d %q next=%v", rw.Code, testVerdict(rw.Header().Get("X-Remediation")), next.called)
 	}
 }
 
@@ -246,8 +246,8 @@ func TestBypassCaptcha_winsOverCaptchaRule(t *testing.T) {
 	next.called = false
 	rw = httptest.NewRecorder()
 	continueAfterLAPIForTest(b, rw, testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/catalog", nil), testCaptchaRemoteIP))
-	if next.called || rw.Header().Get("X-Remediation") != "a=captcha,r=rules" {
-		t.Fatalf("outside the bypass the captcha rule still applies, got %d %q next=%v", rw.Code, rw.Header().Get("X-Remediation"), next.called)
+	if next.called || testVerdict(rw.Header().Get("X-Remediation")) != "a=captcha,r=rules" {
+		t.Fatalf("outside the bypass the captcha rule still applies, got %d %q next=%v", rw.Code, testVerdict(rw.Header().Get("X-Remediation")), next.called)
 	}
 
 	challenge := `{"action":"challenge","http_status":200,"user_body_content":"<html>challenge</html>"}`
@@ -363,7 +363,7 @@ func TestBypassCaptcha_liveLookup(t *testing.T) {
 		wantPassed   bool
 		wantHeader   string
 	}{
-		{name: "captcha decision continues", decisionType: "captcha", origin: "crowdsec", target: "/api/items", wantPassed: true},
+		{name: "captcha decision continues", decisionType: "captcha", origin: "crowdsec", target: "/api/items", wantPassed: true, wantHeader: "a=pass"},
 		{name: "captcha decision outside the rule", decisionType: "captcha", origin: "crowdsec", target: "/catalog", wantHeader: "a=captcha,r=lapi,o=crowdsec"},
 		{name: "softened ban stays a ban", remap: softened, decisionType: "ban", origin: "CAPI", target: "/api/items", wantHeader: "a=ban,r=lapi,o=CAPI"},
 		{name: "softened ban outside the rule", remap: softened, decisionType: "ban", origin: "CAPI", target: "/catalog", wantHeader: "a=captcha,r=lapi,o=CAPI"},
@@ -371,8 +371,8 @@ func TestBypassCaptcha_liveLookup(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			b, passed := testBypassCaptchaLiveBouncer(t, tc.remap, tc.decisionType, tc.origin)
 			rw := serveBypassCaptchaRequest(b, tc.target)
-			if *passed != tc.wantPassed || rw.Header().Get("X-Remediation") != tc.wantHeader {
-				t.Fatalf("passed=%v header=%q status=%d, want passed=%v header=%q", *passed, rw.Header().Get("X-Remediation"), rw.Code, tc.wantPassed, tc.wantHeader)
+			if *passed != tc.wantPassed || testVerdict(rw.Header().Get("X-Remediation")) != tc.wantHeader {
+				t.Fatalf("passed=%v header=%q status=%d, want passed=%v header=%q", *passed, testVerdict(rw.Header().Get("X-Remediation")), rw.Code, tc.wantPassed, tc.wantHeader)
 			}
 		})
 	}

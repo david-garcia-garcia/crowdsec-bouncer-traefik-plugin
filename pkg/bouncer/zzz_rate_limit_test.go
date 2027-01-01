@@ -167,8 +167,8 @@ func (fixture *testRateLimitFixture) serve(method, target, clientIP string) *htt
 // the ban template with RATE_LIMIT, Retry-After, Cache-Control, the header, and one drop.
 func TestRateLimit_ratelimitAnswersWithStatusRetryAfterAndHeader(t *testing.T) {
 	fixture := newTestRateLimitFixture(t, []ratelimit.BucketRule{perIPTestBucket("login", 1)}, nil)
-	if rw := fixture.serve(http.MethodGet, "/login", testRateLimitClientIP); !fixture.next.called || rw.Header().Get("X-Remediation") != "" {
-		t.Fatalf("first request must pass without a header, got %d %q", rw.Code, rw.Header().Get("X-Remediation"))
+	if rw := fixture.serve(http.MethodGet, "/login", testRateLimitClientIP); !fixture.next.called || testVerdict(rw.Header().Get("X-Remediation")) != "a=pass" {
+		t.Fatalf("first request must pass with a=pass, got %d %q", rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 	rw := fixture.serve(http.MethodGet, "/login", testRateLimitClientIP)
 	if fixture.next.called || rw.Code != http.StatusTooManyRequests {
@@ -180,7 +180,7 @@ func TestRateLimit_ratelimitAnswersWithStatusRetryAfterAndHeader(t *testing.T) {
 	if got := rw.Header().Get("Retry-After"); got != "8" {
 		t.Fatalf("Retry-After=%q want 8: the counter's 7.3s rounded up", got)
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "a=ban,r=ratelimit,b=login" {
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=ban,r=ratelimit,b=login" {
 		t.Fatalf("X-Remediation=%q", got)
 	}
 	if got := rw.Header().Get("Cache-Control"); got != "no-cache, no-store" {
@@ -226,8 +226,8 @@ func TestRateLimit_requestsThatNeverReachTheStepAreNotCharged(t *testing.T) {
 	})
 	lapi.SeedLiveSnapshotForTest(fixture.store, testRateLimitClientIP, decisionscope.BannedValue, "crowdsec", 60)
 	for range 3 {
-		if rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP); rw.Header().Get("X-Remediation") != "a=ban,r=lapi,o=crowdsec" {
-			t.Fatalf("LAPI ban: header %q", rw.Header().Get("X-Remediation"))
+		if rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP); testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=lapi,o=crowdsec" {
+			t.Fatalf("LAPI ban: header %q", testVerdict(rw.Header().Get("X-Remediation")))
 		}
 		if fixture.serve(http.MethodGet, "/", "198.51.100.77"); !fixture.next.called {
 			t.Fatal("a trusted client must reach the backend")
@@ -258,12 +258,12 @@ func TestRateLimit_captchaRuleComesAfterTheRateLimit(t *testing.T) {
 	bindTestCaptcha(fixture.b, testCaptchaClient(t, "/fast.js", "", "", nil))
 	log, sink := newTestLogSink(slog.LevelWarn)
 	fixture.b.log = log
-	if rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP); rw.Header().Get("X-Remediation") != "a=captcha,r=rules" {
-		t.Fatalf("first request: header %q want a=captcha,r=rules", rw.Header().Get("X-Remediation"))
+	if rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP); testVerdict(rw.Header().Get("X-Remediation")) != "a=captcha,r=rules" {
+		t.Fatalf("first request: header %q want a=captcha,r=rules", testVerdict(rw.Header().Get("X-Remediation")))
 	}
 	rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP)
-	if rw.Code != http.StatusTooManyRequests || rw.Header().Get("X-Remediation") != "a=ban,r=ratelimit,b=per-ip" {
-		t.Fatalf("second request: %d %q want the ratelimit answer", rw.Code, rw.Header().Get("X-Remediation"))
+	if rw.Code != http.StatusTooManyRequests || testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=ratelimit,b=per-ip" {
+		t.Fatalf("second request: %d %q want the ratelimit answer", rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 	if logged := sink.String(); !strings.Contains(logged, `"msg":"warnCaptchaSuperseded"`) || !strings.Contains(logged, `"name":"site-captcha"`) {
 		t.Fatalf("want WARN warnCaptchaSuperseded naming site-captcha, got %s", logged)
@@ -290,40 +290,12 @@ func TestRateLimit_actionRuleSkips(t *testing.T) {
 	if got := queries.Load(); got != 3 {
 		t.Fatalf("AppSec queried %d times on bypassRateLimit, want 3", got)
 	}
-	if rw := fixture.serve(http.MethodGet, "/health", "198.51.100.66"); rw.Header().Get("X-Remediation") != "a=ban,r=lapi,o=crowdsec" {
-		t.Fatalf("LAPI must still run on bypassRateLimit, got %q", rw.Header().Get("X-Remediation"))
+	if rw := fixture.serve(http.MethodGet, "/health", "198.51.100.66"); testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=lapi,o=crowdsec" {
+		t.Fatalf("LAPI must still run on bypassRateLimit, got %q", testVerdict(rw.Header().Get("X-Remediation")))
 	}
 	fixture.serve(http.MethodGet, "/api/items", "198.51.100.30")
 	if rw := fixture.serve(http.MethodGet, "/api/items", "198.51.100.30"); rw.Code != http.StatusTooManyRequests {
 		t.Fatalf("bypass must not skip the rate limit, got %d", rw.Code)
-	}
-}
-
-// TestRateLimit_logBucketNeverAnswers proves a log bucket logs INFO over its limit, sets no header, and drops nothing.
-func TestRateLimit_logBucketNeverAnswers(t *testing.T) {
-	logBucket := perIPTestBucket("dry-run", 1)
-	logBucket.Action = ratelimit.ActionLog
-	fixture := newTestRateLimitFixture(t, []ratelimit.BucketRule{logBucket}, nil)
-	log, sink := newTestLogSink(slog.LevelInfo)
-	fixture.b.log = log
-	for request := range 3 {
-		if rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP); !fixture.next.called || rw.Header().Get("X-Remediation") != "" {
-			t.Fatalf("request %d: next=%v header %q", request, fixture.next.called, rw.Header().Get("X-Remediation"))
-		}
-	}
-	if got := strings.Count(sink.String(), `"msg":"`+msgRateLimitExceeded+`"`); got != 2 {
-		t.Fatalf("INFO %q logged %d times, want 2: %s", msgRateLimitExceeded, got, sink.String())
-	}
-	for _, attr := range []string{`"bucket":"dry-run"`, `"requests":1`, `"window":"1m0s"`, `"ip":"` + testRateLimitClientIP + `"`} {
-		if !strings.Contains(sink.String(), attr) {
-			t.Fatalf("INFO line lacks %s: %s", attr, sink.String())
-		}
-	}
-	if got := fixture.lapiClient.TestDroppedCount(lapi.OriginPluginRateLimit("dry-run"), "ipv4", "ban"); got != 0 {
-		t.Fatalf("a log bucket counted %d drops", got)
-	}
-	if got := fixture.lapiClient.TestProcessedCount("ipv4"); got != 3 {
-		t.Fatalf("processed=%d want 3", got)
 	}
 }
 
@@ -339,11 +311,11 @@ func TestRateLimit_failureActions(t *testing.T) {
 		wantHeader        string
 		wantDrop          string
 	}{
-		{name: "passthrough", action: configuration.FailureActionPassthrough, wantNext: true, wantStatus: http.StatusOK},
-		{name: "empty is passthrough", action: "", wantNext: true, wantStatus: http.StatusOK},
+		{name: "passthrough", action: configuration.FailureActionPassthrough, wantNext: true, wantStatus: http.StatusOK, wantHeader: "a=pass"},
+		{name: "empty is passthrough", action: "", wantNext: true, wantStatus: http.StatusOK, wantHeader: "a=pass"},
 		{name: "ban", action: configuration.FailureActionBan, wantStatus: http.StatusForbidden, wantHeader: "a=ban,r=ratelimit-failure", wantDrop: "ban"},
 		{name: "captcha", action: configuration.FailureActionCaptcha, captcha: true, wantStatus: http.StatusOK, wantHeader: "a=captcha,r=ratelimit-failure", wantDrop: "captcha"},
-		{name: "captcha with bypassCaptcha", action: configuration.FailureActionCaptcha, captcha: true, bypassCaptchaRule: true, wantNext: true, wantStatus: http.StatusOK},
+		{name: "captcha with bypassCaptcha", action: configuration.FailureActionCaptcha, captcha: true, bypassCaptchaRule: true, wantNext: true, wantStatus: http.StatusOK, wantHeader: "a=pass"},
 		{name: "captcha without a captcha client", action: configuration.FailureActionCaptcha, wantStatus: http.StatusForbidden, wantHeader: "a=ban,r=captcha-downgrade", wantDrop: "ban"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -360,8 +332,8 @@ func TestRateLimit_failureActions(t *testing.T) {
 			log, sink := newTestLogSink(slog.LevelDebug)
 			fixture.b.log = log
 			rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP)
-			if fixture.next.called != tc.wantNext || rw.Code != tc.wantStatus || rw.Header().Get("X-Remediation") != tc.wantHeader {
-				t.Fatalf("next=%v status=%d header=%q, want next=%v status=%d header=%q", fixture.next.called, rw.Code, rw.Header().Get("X-Remediation"), tc.wantNext, tc.wantStatus, tc.wantHeader)
+			if fixture.next.called != tc.wantNext || rw.Code != tc.wantStatus || testVerdict(rw.Header().Get("X-Remediation")) != tc.wantHeader {
+				t.Fatalf("next=%v status=%d header=%q, want next=%v status=%d header=%q", fixture.next.called, rw.Code, testVerdict(rw.Header().Get("X-Remediation")), tc.wantNext, tc.wantStatus, tc.wantHeader)
 			}
 			assertRateLimitFailureDrop(t, fixture.lapiClient, tc.wantDrop)
 			assertRateLimitFailureLoggedAtDebug(t, sink.String())
@@ -383,8 +355,8 @@ func TestRateLimit_backOffActions(t *testing.T) {
 		wantHeader    string
 		wantDrop      string
 	}{
-		{name: "passthrough with failure action ban", backOffAction: configuration.FailureActionPassthrough, failureAction: configuration.FailureActionBan, wantNext: true, wantStatus: http.StatusOK},
-		{name: "empty is passthrough", backOffAction: "", failureAction: configuration.FailureActionBan, wantNext: true, wantStatus: http.StatusOK},
+		{name: "passthrough with failure action ban", backOffAction: configuration.FailureActionPassthrough, failureAction: configuration.FailureActionBan, wantNext: true, wantStatus: http.StatusOK, wantHeader: "a=pass"},
+		{name: "empty is passthrough", backOffAction: "", failureAction: configuration.FailureActionBan, wantNext: true, wantStatus: http.StatusOK, wantHeader: "a=pass"},
 		{name: "ban with failure action passthrough", backOffAction: configuration.FailureActionBan, failureAction: configuration.FailureActionPassthrough, wantStatus: http.StatusForbidden, wantHeader: "a=ban,r=ratelimit-backoff", wantDrop: "ban"},
 		{name: "captcha", backOffAction: configuration.FailureActionCaptcha, captcha: true, wantStatus: http.StatusOK, wantHeader: "a=captcha,r=ratelimit-backoff", wantDrop: "captcha"},
 		{name: "captcha without a captcha client", backOffAction: configuration.FailureActionCaptcha, wantStatus: http.StatusForbidden, wantHeader: "a=ban,r=captcha-downgrade", wantDrop: "ban"},
@@ -401,8 +373,8 @@ func TestRateLimit_backOffActions(t *testing.T) {
 			log, sink := newTestLogSink(slog.LevelDebug)
 			fixture.b.log = log
 			rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP)
-			if fixture.next.called != tc.wantNext || rw.Code != tc.wantStatus || rw.Header().Get("X-Remediation") != tc.wantHeader {
-				t.Fatalf("next=%v status=%d header=%q, want next=%v status=%d header=%q", fixture.next.called, rw.Code, rw.Header().Get("X-Remediation"), tc.wantNext, tc.wantStatus, tc.wantHeader)
+			if fixture.next.called != tc.wantNext || rw.Code != tc.wantStatus || testVerdict(rw.Header().Get("X-Remediation")) != tc.wantHeader {
+				t.Fatalf("next=%v status=%d header=%q, want next=%v status=%d header=%q", fixture.next.called, rw.Code, testVerdict(rw.Header().Get("X-Remediation")), tc.wantNext, tc.wantStatus, tc.wantHeader)
 			}
 			assertRateLimitFailureDrop(t, fixture.lapiClient, tc.wantDrop)
 			if logged := sink.String(); strings.Contains(logged, `"level":"ERROR"`) || strings.Contains(logged, `"level":"WARN"`) {
@@ -485,7 +457,7 @@ func TestRateLimit_clientThatLeftGets499(t *testing.T) {
 				if rw.Code != statusClientClosedRequest {
 					t.Fatalf("status %d want %d", rw.Code, statusClientClosedRequest)
 				}
-				if got := rw.Header().Get("X-Remediation"); got != "a=error,r=client-disconnected" {
+				if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=error,r=client-disconnected" {
 					t.Fatalf("header %q", got)
 				}
 				if fixture.next.called {
@@ -501,7 +473,7 @@ func TestRateLimit_clientThatLeftGets499(t *testing.T) {
 }
 
 // TestRateLimit_offLeavesThePathUnchanged proves a router that does not subscribe to the rate limit, and
-// one whose owner is not published, pass every request with no header, no drop, and no charge.
+// one whose owner is not published, pass every request with a=pass, no drop, and no charge.
 func TestRateLimit_offLeavesThePathUnchanged(t *testing.T) {
 	unsubscribed := newTestRateLimitFixture(t, []ratelimit.BucketRule{perIPTestBucket("per-ip", 1)}, nil)
 	bindTestRateLimit(unsubscribed.b, nil)
@@ -512,8 +484,8 @@ func TestRateLimit_offLeavesThePathUnchanged(t *testing.T) {
 	}
 	for _, fixture := range []*testRateLimitFixture{unsubscribed, unpublished} {
 		for request := range 3 {
-			if rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP); !fixture.next.called || rw.Header().Get("X-Remediation") != "" {
-				t.Fatalf("request %d: next=%v header %q, want the backend and no header", request, fixture.next.called, rw.Header().Get("X-Remediation"))
+			if rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP); !fixture.next.called || testVerdict(rw.Header().Get("X-Remediation")) != "a=pass" {
+				t.Fatalf("request %d: next=%v header %q, want the backend and a=pass", request, fixture.next.called, testVerdict(rw.Header().Get("X-Remediation")))
 			}
 		}
 		if got := fixture.counter.takes.Load(); got != 0 {
@@ -578,8 +550,8 @@ func TestRateLimit_ownerPolicyAnswersOnSubscriber(t *testing.T) {
 		t.Fatalf("over the owner's limit: status %d Retry-After %q, want 503 and 8", rw.Code, rw.Header().Get("Retry-After"))
 	}
 	counter.err = errors.New("redis: unreachable")
-	if rw := subscriber.serve(http.MethodGet, "/", "198.51.100.21"); !subscriber.next.called || rw.Header().Get("X-Remediation") != "" {
-		t.Fatalf("counter error: next=%v header %q, want the owner's passthrough", subscriber.next.called, rw.Header().Get("X-Remediation"))
+	if rw := subscriber.serve(http.MethodGet, "/", "198.51.100.21"); !subscriber.next.called || testVerdict(rw.Header().Get("X-Remediation")) != "a=pass" {
+		t.Fatalf("counter error: next=%v header %q, want the owner's passthrough", subscriber.next.called, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 }
 
@@ -628,8 +600,8 @@ func checkRateLimitOwnerTransitions(t *testing.T, emptyFirst bool) {
 	fixture.b.ReceiveRateLimit(empty)
 	fixture.b.ReceiveRateLimit(empty)
 	for range 3 {
-		if rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP); !fixture.next.called || rw.Header().Get("X-Remediation") != "" {
-			t.Fatalf("no owner: next=%v header %q, want the request through", fixture.next.called, rw.Header().Get("X-Remediation"))
+		if rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP); !fixture.next.called || testVerdict(rw.Header().Get("X-Remediation")) != "a=pass" {
+			t.Fatalf("no owner: next=%v header %q, want the request through", fixture.next.called, testVerdict(rw.Header().Get("X-Remediation")))
 		}
 	}
 	if takes := counter.takes.Load(); takes != 0 {

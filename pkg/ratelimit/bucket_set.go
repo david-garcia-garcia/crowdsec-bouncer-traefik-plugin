@@ -172,16 +172,16 @@ func compileBurst(burst int, requests int64, window time.Duration, algorithm str
 	return compiled, nil
 }
 
-// compileBucketAction maps empty to ratelimit and rejects anything but ratelimit, captcha, and log
-// (the former deny value included), naming the accepted values.
+// compileBucketAction maps empty to ratelimit and rejects anything but ratelimit and captcha, naming the
+// accepted values.
 func compileBucketAction(raw string) (string, error) {
 	switch action := strings.TrimSpace(raw); action {
 	case "":
 		return ActionRateLimit, nil
-	case ActionRateLimit, ActionCaptcha, ActionLog:
+	case ActionRateLimit, ActionCaptcha:
 		return action, nil
 	default:
-		return "", fmt.Errorf("action: must be one of %q, %q, or %q", ActionRateLimit, ActionCaptcha, ActionLog)
+		return "", fmt.Errorf("action: must be %q or %q", ActionRateLimit, ActionCaptcha)
 	}
 }
 

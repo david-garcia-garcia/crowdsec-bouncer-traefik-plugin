@@ -60,8 +60,8 @@ func TestNew_ModsecOwnerBlocksCRSPath(t *testing.T) {
 	if block.Code != http.StatusForbidden {
 		t.Fatalf("block status=%d want 403", block.Code)
 	}
-	if block.Header().Get("X-Remediation") != "a=ban,r=modsec" {
-		t.Fatalf("header=%q", block.Header().Get("X-Remediation"))
+	if testVerdict(block.Header().Get("X-Remediation")) != "a=ban,r=modsec" {
+		t.Fatalf("header=%q", testVerdict(block.Header().Get("X-Remediation")))
 	}
 }
 
