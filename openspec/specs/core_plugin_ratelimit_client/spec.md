@@ -5,9 +5,9 @@ The rate-limit leg keeps its sliding-window counters in Redis so every Traefik r
 ## Requirements
 
 ### Requirement: The rate-limit client is opened on the owner with its policy
-When `rateLimitEnabled` is true, `New` SHALL open one rate-limit client on the bind context it already uses for the other legs, before it returns the handler. That middleware is the owner. The client SHALL hold the Redis counter, the owner's compiled `rateLimitBuckets`, and the owner's `rateLimitFailureAction`, `rateLimitStatusCode`, and `rateLimitResponseHeaders` (the policy). It SHALL be held in the process reclaim table under an ownership key built from the owner's Traefik middleware name, `rateLimitRedisHost`, the resolved Redis password, `rateLimitRedisDatabase`, the parsed `rateLimitSyncRate`, `rateLimitAlgorithm`, the bucket rows, and the three policy settings. `rateLimitInstanceName` and `bouncerEnabled` MUST NOT be part of that key. A reload that keeps those values SHALL reuse the same client within the table grace. A change to any of them SHALL open a new client; it SHALL NOT reset the Redis counters, so a bucket keeps its count unless it is renamed.
+When `rateLimitEnabled` is true, `New` SHALL open one rate-limit client on the bind context it already uses for the other legs, before it returns the handler. That middleware is the owner. The client SHALL hold the Redis counter, the owner's compiled `rateLimitBuckets`, and the owner's `rateLimitFailureAction`, `rateLimitStatusCode`, `rateLimitResponseHeaders`, and `rateLimitQuotaHeaders` (the policy). It SHALL be held in the process reclaim table under an ownership key built from the owner's Traefik middleware name, `rateLimitRedisHost`, the resolved Redis password, `rateLimitRedisDatabase`, the parsed `rateLimitSyncRate`, `rateLimitAlgorithm`, the bucket rows, and the four policy settings. `rateLimitInstanceName` and `bouncerEnabled` MUST NOT be part of that key. A reload that keeps those values SHALL reuse the same client within the table grace. A change to any of them SHALL open a new client; it SHALL NOT reset the Redis counters, so a bucket keeps its count unless it is renamed.
 
-The client SHALL be published under the owner's `rateLimitInstanceName` (`core_plugin_middleware_instance-slots`). Every router that subscribes to that name SHALL charge the owner's buckets and answer with the owner's policy. A router SHALL read its own `rateLimitBuckets`, `rateLimitFailureAction`, `rateLimitStatusCode`, `rateLimitResponseHeaders`, and `rateLimitRedis*` only when it has `rateLimitEnabled`; on any other router they SHALL be ignored.
+The client SHALL be published under the owner's `rateLimitInstanceName` (`core_plugin_middleware_instance-slots`). Every router that subscribes to that name SHALL charge the owner's buckets and answer with the owner's policy. A router SHALL read its own `rateLimitBuckets`, `rateLimitFailureAction`, `rateLimitStatusCode`, `rateLimitResponseHeaders`, `rateLimitQuotaHeaders`, and `rateLimitRedis*` only when it has `rateLimitEnabled`; on any other router they SHALL be ignored.
 
 When `rateLimitEnabled` is false, `New` SHALL NOT open a client, SHALL NOT dial Redis, and SHALL NOT read `rateLimitRedisPasswordFile`.
 
@@ -59,6 +59,11 @@ When the client cannot be created (invalid Redis settings), `New` SHALL fail and
 - **THEN** `New` returns a handler
 - **AND** the client logs WARN `crowdsec ratelimit failure action does not apply to a redis outage` once, when it is created, with `failureAction`, `backOffAction`, `algorithm`, `syncRate`, and a hint naming `rateLimitSyncRate: 0` and `rateLimitAlgorithm: tokenBucket`
 - **AND** with both actions `passthrough`, with `rateLimitSyncRate: 0`, or with `tokenBucket` that WARN is not logged
+
+#### Scenario: Quota headers follow the owner's setting
+- **WHEN** the owner leaves `rateLimitQuotaHeaders` false and a subscriber without `rateLimitEnabled` sets it to true
+- **THEN** responses through the subscriber carry no quota header
+- **AND** when an owner reload sets it to true, the owner publishes a new client, the bucket counts are kept, and responses through the subscriber carry the headers
 
 ### Requirement: Counters are shared across replicas through Redis keys
 Each bucket counter SHALL live in Redis under the key `rl:<middleware name>:<bucket name>:<key hash>` followed by the suffix of the owner's algorithm: `:<window start>` (one string per window) with `slidingWindow`, `:tb` (one hash holding the tokens and the last refill time) with `tokenBucket`. The two key sets SHALL NOT overlap, so switching `rateLimitAlgorithm` starts every bucket from zero and never reads the other algorithm's value. `<middleware name>` SHALL be the Traefik name of the subscribing middleware that charges the request, not the owner's name. `<key hash>` SHALL be the first 16 hexadecimal characters of the SHA-256 of the bucket's key parts joined with a NUL byte. A bucket with an empty `key` list SHALL hash the empty string and so has one counter. Raw header, cookie, query, or path values SHALL NOT appear in Redis keys.
@@ -116,7 +121,7 @@ With `tokenBucket` there is no buffered mode: every take is one Redis round trip
 
 When counting a hit returns an error (in exact mode or with `tokenBucket`: Redis unreachable or timeout; in every mode: the deadline) and the client has not canceled the request, the step SHALL stop evaluating buckets and SHALL apply the owner's `rateLimitFailureAction`, even when a `captcha` bucket was already over its limit in that walk:
 
-- `passthrough` (default): the request continues to the AppSec step as if no bucket answered. No remediation header while `bouncerRemediationHeadersLegStates` is off (`core_plugin_middleware_bouncer`). No drop is counted.
+- `passthrough` (default): the request continues to the AppSec step as if no bucket answered. The verdict header stays `a=pass` (`core_plugin_middleware_bouncer`). No drop is counted.
 - `ban`: the ban page with `bouncerRemediationStatusCode`, remediation header `a=ban,r=ratelimit-failure`, drop origin `plugin:ratelimit_failure`.
 - `captcha`: the subscribing router's captcha gate, remediation header `a=captcha,r=ratelimit-failure`, drop origin `plugin:ratelimit_failure`. A valid gate cookie lets the request continue. A request matched by a `bypassCaptcha` action rule continues. A router without a usable captcha client serves a ban (`a=ban,r=captcha-downgrade`) and logs it as `core_plugin_ratelimit_buckets` "Rate-limit captcha downgrades log on transitions" says, never WARN `crowdsec bouncer captcha unsubscribed`.
 
@@ -168,7 +173,7 @@ Each failing request SHALL log at DEBUG with the client address and the error. T
 ### Requirement: A Redis that keeps failing is skipped by the owner's backoff gate
 In exact mode (`rateLimitSyncRate` `0`) and with `tokenBucket`, where a successful take proves that Redis answered, the owner's client SHALL hold one `pkg/admission` gate (key `ratelimit`) with cooldown `rateLimitUnhealthyBackOffPeriodSecs` (default `10`), shared by every subscriber of that client. Every take SHALL be admitted by the gate before it calls Redis and reported after it: success when the counter answered or Redis rejected the password (`simpleredis.ErrNoAuth`, a setting to fix, as AppSec reports a 401), failure on any other counter error. A take whose request context was canceled SHALL NOT be reported. The trip rule, the probe, and the fixed cooldown SHALL be the AppSec and ModSec gate's (`admission.TripFailures`, `admission.FailureRatio`).
 
-While the gate backs off, a take SHALL NOT call Redis and SHALL return `ratelimit.ErrGateSkip`. The subscribing router SHALL then stop evaluating buckets and apply the owner's `rateLimitBackOffAction` instead of `rateLimitFailureAction`, with the same three answers and remediation headers `a=ban,r=ratelimit-backoff` / `a=captcha,r=ratelimit-backoff`, drop origin `plugin:ratelimit_failure`. `passthrough` (default) continues to the AppSec step with no drop and, while `bouncerRemediationHeadersLegStates` is off, with no header (`core_plugin_middleware_bouncer`).
+While the gate backs off, a take SHALL NOT call Redis and SHALL return `ratelimit.ErrGateSkip`. The subscribing router SHALL then stop evaluating buckets and apply the owner's `rateLimitBackOffAction` instead of `rateLimitFailureAction`, with the same three answers and remediation headers `a=ban,r=ratelimit-backoff` / `a=captcha,r=ratelimit-backoff`, drop origin `plugin:ratelimit_failure`. `passthrough` (default) continues to the AppSec step with no drop and with verdict header `a=pass` (`core_plugin_middleware_bouncer`).
 
 The gate SHALL log WARN `crowdsec ratelimit backoff started` (with `retryIn`) when it starts skipping and INFO `crowdsec ratelimit backoff ended` when a probe succeeds, once per transition and per client.
 
@@ -205,43 +210,28 @@ When the client is created with a gate, it SHALL log one WARN when `rateLimitBac
 - **THEN** the client has no gate and every take reaches the counter
 
 ### Requirement: A subscriber logs the loss and return of its rate-limit owner
-A rate-limit subscriber SHALL log WARN `crowdsec bouncer rate limit owner unavailable` (`traefikName`, `instanceName`) once each time it moves to no published rate-limit client. It SHALL log INFO `crowdsec bouncer rate limit owner available` (`traefikName`, `instanceName`, the bound client's `incarnation`) once, on the first bind after that WARN. Neither line SHALL be logged per request, on a repeated delivery of the same state, or when one client replaces another.
+A rate-limit subscriber SHALL log WARN `crowdsec bouncer connection unavailable` (`traefikName`, `leg` `ratelimit`, `instanceName`) once each time it moves to no published rate-limit client. It SHALL log INFO `crowdsec bouncer connection available` (`traefikName`, `leg` `ratelimit`, `instanceName`, the bound client's `incarnation`) once, on the first bind after that WARN. Neither line SHALL be logged per request, on a repeated delivery of the same state, or when one client replaces another.
 
 #### Scenario: Owner removed logs one WARN
 - **WHEN** subscriber `app-a` of instance `shared` is bound and the owner of `shared` is removed
 - **AND** three requests then reach `app-a`
-- **THEN** WARN `crowdsec bouncer rate limit owner unavailable` with `traefikName` `app-a` and `instanceName` `shared` is logged once
+- **THEN** WARN `crowdsec bouncer connection unavailable` with `traefikName` `app-a` and `instanceName` `shared` is logged once
 - **AND** the three requests reach the backend uncharged
 
 #### Scenario: Owner restored logs one INFO
 - **WHEN** the owner of `shared` publishes again after that WARN
-- **THEN** INFO `crowdsec bouncer rate limit owner available` with the new client's `incarnation` is logged once
+- **THEN** INFO `crowdsec bouncer connection available` with the new client's `incarnation` is logged once
 - **AND** publishing the same client again or replacing it by a new one logs neither line
 
 #### Scenario: Subscriber that starts before its owner
-- **WHEN** under Traefik's interpreter a subscriber of `shared` starts before any owner publishes `shared`
-- **THEN** it logs WARN `crowdsec bouncer rate limit owner unavailable` once
-- **AND** when the owner publishes, it logs INFO `crowdsec bouncer rate limit owner available` once
-- **AND** compiled Go, which does not deliver that first empty value, logs neither line
-
-### Requirement: The owner-unavailable WARN is pending per middleware name across reloads
-The owner-unavailable WARN SHALL stay pending per Traefik middleware name for the process lifetime, not per router instance. While it is pending, no instance of that name SHALL log a second WARN for the same rate-limit instance name, and the first bind of any instance of that name SHALL log the INFO that answers it. A rebuild on another instance name or without the rate limit follows the scenarios below.
+- **WHEN** a subscriber of `shared` starts before any owner publishes `shared`, under Traefik's interpreter or compiled into Traefik
+- **THEN** it logs WARN `crowdsec bouncer connection unavailable` once, never twice
+- **AND** when the owner publishes, it logs INFO `crowdsec bouncer connection available` once
 
 #### Scenario: Reload rebuilds the subscriber during the outage
-- **WHEN** subscriber `app-a` of instance `shared` has logged WARN `crowdsec bouncer rate limit owner unavailable` and a Traefik reload builds a new `app-a` instance while `shared` is still unpublished
-- **THEN** the new instance logs no second WARN, also under Traefik's interpreter where its first delivery is the empty value
-- **AND** when a reload publishes `shared` again and builds `app-a` after the owner, the new instance's first bind logs INFO `crowdsec bouncer rate limit owner available` once with the bound client's `incarnation`
-- **AND** a later bind of any other `app-a` instance logs neither line, and the next loss of `shared` logs WARN again
-
-#### Scenario: Reload moves the subscriber to another instance name
-- **WHEN** `app-a` has a WARN pending for `shared` and a reload builds `app-a` on instance `other`, also unpublished
-- **THEN** WARN `crowdsec bouncer rate limit owner unavailable` with `instanceName` `other` is logged once
-- **AND** when `other` publishes, INFO `crowdsec bouncer rate limit owner available` with `instanceName` `other` is logged once, and a later `app-a` bound to `shared` logs no INFO
-
-#### Scenario: Reload drops the rate limit from the subscriber
-- **WHEN** `app-a` has a WARN pending and a reload builds `app-a` without `rateLimitInstanceName`
-- **THEN** no line is logged and the pending WARN is dropped
-- **AND** a later `app-a` that binds a rate-limit client logs no INFO
+- **WHEN** a Traefik reload builds a new `app-a` while `shared` is still unpublished
+- **THEN** the new `app-a` logs WARN `crowdsec bouncer connection unavailable` once
+- **AND** an `app-a` built after `shared` is published again logs neither line
 
 ### Requirement: Rate-limit Redis connections are capped and all kept
 The rate-limit Redis client SHALL open at most `rateLimitRedisMaxConnections` connections at once and keep every one of them for the next command. The value SHALL be on the ownership key, so an edit opens a new client.

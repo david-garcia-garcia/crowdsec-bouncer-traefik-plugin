@@ -20,14 +20,18 @@ Ban kind (and captcha fallbacks that ban) share one writer. Pass `headerReason` 
 - Do not set `Retry-After` in `handleBanStatusServeHTTP`, and do not carry a decision end to it: a decision's time left is not a retry time (spec `core_plugin_middleware_bouncer`, "Bans carry no Retry-After", a design decision already evaluated). The only `Retry-After` on a ban page is the one `answerRateLimit` sets before calling it.
 - A client that left does not get the page: `answerPageClientGone` answers 499 before the status line, after `recordDropped` and the remediation header, so the verdict stays countable. When the page write fails, `pageWriteClientGone` calls `WriteHeader(499)` again (only the access log sees it; Traefik's `compress` listed before the bouncer swallows it) and nothing is logged. A write deadline (`os.ErrDeadlineExceeded`) or a request context still alive keeps the WARN. The AppSec relay uses the same two functions (`pkg/bouncer/bouncer_serve_waf.go`).
 - The AppSec envelope relay does not go through this writer: it sets its own `Cache-Control: no-cache, no-store` default before copying `user_headers`, so a CrowdSec `Cache-Control` replaces it (`core_plugin_appsec`).
-- Pass an explicit `headerReason` into `handleBanServeHTTP` next to template `reason` and metrics `origin`. Write the header with `setRemediationHeader(rw, headerKindBan, headerReason, origin)`: it does nothing without a header name, and it adds the leg states when they are on (`core_plugin_middleware.md`). Do not set `formatRemediationHeader` output on `rw` directly. Only `lapi` (with a non-empty origin, `o=<origin>`) and `ratelimit` (with a bucket, `a=ban,r=ratelimit,b=<bucket>`) add a member to `a=ban,r=<reason>`. Do not infer captcha-downgrade / `appsec` / `appsec-challenge-empty` / `appsec-action-empty` from origin alone.
+- Pass an explicit `headerReason` into `handleBanServeHTTP` next to template `reason` and metrics `origin`. Ask `states.observe` first, and return false when it is true (`core_plugin_middleware_observe-only.md`). Write the header with `setRemediationHeader(rw, states, headerKindBan, headerReason, origin)`: it does nothing without a header name, and it adds the leg states. Do not set `formatRemediationHeader` output on `rw` directly. Only `lapi` (with a non-empty origin, `o=<origin>`) and `ratelimit` (with a bucket, `a=ban,r=ratelimit,b=<bucket>`) add a member to `a=ban,r=<reason>`. Do not infer captcha-downgrade / `appsec` / `appsec-challenge-empty` / `appsec-action-empty` from origin alone.
 - `{{ .TraceID }}` is set only when `bouncerTraceHeadersCustomName` is non-empty, from `b.traceID(req)` (`pkg/bouncer/trustedtraceid.go`): the first value of that header when it passes `trustedTraceID` (`^[A-Za-z0-9_.:-]{1,200}$`), else empty. `applyAppsecServeHTTP` passes the same `b.traceID(req)` as `appsec.Policy.TransactionID`, so the ban page and the AppSec `request_uuid` always match. Do not read the header or call `trustedTraceID` anywhere else.
 - Do not share a helper package with captcha `ServeHTTP`. Captcha does not import the closed table; the bouncer formats the challenge-page value.
 
 ## Pattern snippet
 
 ```go
-b.setRemediationHeader(rw, headerKindBan, headerReason, origin)
+if states.observe(headerKindBan, headerReason, origin) {
+	return false
+}
+b.recordDropped(req, origin, "ban")
+b.setRemediationHeader(rw, states, headerKindBan, headerReason, origin)
 rw.Header().Set("Content-Type", b.banTemplateContentType)
 rw.Header().Set("Cache-Control", "no-cache, no-store")
 rw.WriteHeader(statusCode)

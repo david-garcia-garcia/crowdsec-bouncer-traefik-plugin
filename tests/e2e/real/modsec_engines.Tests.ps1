@@ -99,7 +99,7 @@ Describe "CRS sidecar <Name>" -Tag "modsec" -ForEach @(
         $uri = "$Route/once-$(Get-Random)"
         $response = Invoke-Engine -Endpoint $uri
         $response.StatusCode | Should -Be 200
-        Get-ResponseHeader $response $script:Header | Should -BeNullOrEmpty
+        Get-Verdict (Get-ResponseHeader $response $script:Header) | Should -Be "a=pass"
         $lines = Get-EngineLog -Sidecar $Sidecar -Marker $Marker -Quote $Quote -Since $since -Uri $uri -Rule "920350"
         @($lines | Where-Object { $_.Contains("[id ${Quote}920350$Quote]") }).Count | Should -Be 1 -Because "a second pass through CRS would log the rule again:`n$($lines -join "`n")"
     }
@@ -119,12 +119,12 @@ Describe "CRS sidecar <Name>" -Tag "modsec" -ForEach @(
     It "Should block an attack in the URI and in the body" {
         $uri = Invoke-Engine -Endpoint "$Route/lfi?file=../../etc/passwd"
         $uri.StatusCode | Should -Be 403
-        Get-ResponseHeader $uri $script:Header | Should -Be "a=ban,r=modsec"
+        Get-Verdict (Get-ResponseHeader $uri $script:Header) | Should -Be "a=ban,r=modsec"
         $uri.Content | Should -Match "Forbidden" -Because "the visitor must not get a blank page"
         $body = Invoke-Engine -Endpoint "$Route/xss" -Method POST -Body "q=%3Cscript%3Ealert(1)%3C%2Fscript%3E" `
             -Headers @{ "Content-Type" = "application/x-www-form-urlencoded" }
         $body.StatusCode | Should -Be 403
-        Get-ResponseHeader $body $script:Header | Should -Be "a=ban,r=modsec"
+        Get-Verdict (Get-ResponseHeader $body $script:Header) | Should -Be "a=ban,r=modsec"
     }
 
     It "Should log the rules and the client in its own format, and CrowdSec should count them" {

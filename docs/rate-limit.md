@@ -15,6 +15,7 @@ There are two ways to count, and they treat a client over the limit very differe
 - [Buckets](#buckets): which requests count, per what, and what happens over the limit
 - [Captcha before a hard limit](#captcha-before-a-hard-limit)
 - [The `ratelimit` answer](#the-ratelimit-answer)
+- [Quota headers](#quota-headers)
 - [One policy for several routers](#one-policy-for-several-routers)
 - [When Redis is down](#when-redis-is-down)
 - [Recommendations](#recommendations)
@@ -63,7 +64,6 @@ rateLimitBuckets:
   - name: per-network
     requests: 1000
     window: 1m
-    action: log
     key:
       - from: ip
         ipv4Prefix: 24
@@ -196,7 +196,7 @@ What each one costs in CPU and response time is in [What each check costs](cost-
 
 `pattern` (a regular expression with a capture group) keeps only group 1 of the value. An empty `key` gives the whole bucket one counter. When a part has no value (no such header, no match), the bucket is skipped for that request.
 
-**What a bucket does over its limit.** `action` is `ratelimit` (default: the [`ratelimit` answer](#the-ratelimit-answer)), `captcha` (the router's [captcha](#captcha-before-a-hard-limit)), or `log` (only logs INFO `crowdsec bouncer rate limit exceeded`, which lets you try a limit before enforcing it). Any other value, including `deny`, fails at startup.
+**What a bucket does over its limit.** `action` is `ratelimit` (default: the [`ratelimit` answer](#the-ratelimit-answer)) or `captcha` (the router's [captcha](#captcha-before-a-hard-limit)). Any other value fails at startup.
 
 **Order.** Buckets are checked in list order and every matching bucket counts the request. A `ratelimit` bucket over its limit answers at once, and later buckets are not counted. A `captcha` bucket over its limit does not stop the check: a `ratelimit` bucket over its limit anywhere in the list wins over it. `final: true` stops after that bucket.
 
@@ -231,9 +231,29 @@ The captcha page's own requests are not counted while the router has a usable ca
 
 HTTP `rateLimitStatusCode` (default 429) with the ban page, `Retry-After`, and the verdict header `a=ban,r=ratelimit,b=<bucket>`. `Retry-After` is the number of seconds, rounded up and at least 1, until the counter would admit one more request from that client, if it sends nothing else meantime. With the sliding window it takes the previous window's weight into account, so it can be later than the end of the current window, and requests sent before then get the same answer and still count, which pushes the time further out. With the token bucket it is the time until one token is back (`window` / `requests` from an empty bucket), and requests sent before then do not change it. The answer is reported to CrowdSec as a drop under `plugin:ratelimit:<bucket>`; the captcha page of a `captcha` bucket is a captcha drop under the same origin. `bypassRateLimit` in a [`bouncerActionRules`](configuration.md#bounceractionrules) rule exempts matching requests, for example a health check. `bypass` does not skip the rate limit.
 
+## Quota headers
+
+With [`rateLimitQuotaHeaders: true`](configuration.md#ratelimitquotaheaders) (default `false`), every response to a request that a `ratelimit` or `captcha` bucket counted tells the client how much of its limit is left, allowed or not:
+
+| Header | `slidingWindow` | `tokenBucket` |
+| ------ | --------------- | ------------- |
+| `X-RateLimit-Limit` | `requests` | `burst` |
+| `X-RateLimit-Remaining` | Whole requests left after this one. | Whole tokens left after this one. |
+| `X-RateLimit-Period` | `window`, in seconds. | Seconds an empty bucket takes to fill (`burst` × `window` / `requests`). |
+| `X-RateLimit-Reset` | Seconds to the end of the current window. The previous window still weighs after it, so the full limit may not be back yet. | Seconds until this bucket is full. |
+
+Period and Reset are rounded up to whole seconds. The names are those of the distributed rate limit of Traefik Hub.
+
+- **When to retry.** Use `Retry-After`, not `X-RateLimit-Reset`. With the sliding window, the reset can come before the next request is admitted; with the token bucket, one token can be back long before the bucket is full. `Retry-After` follows `rateLimitResponseHeaders` alone.
+- **Several buckets.** All four values come from one bucket: the one that answers, or, when none does, the one with the fewest requests left (the first in the list on a tie).
+- **Which responses.** The backend's response, the `ratelimit` answer, the captcha page of a `captcha` bucket (which has no `Retry-After`), and the answer of a later check: AppSec, ModSecurity, or a `captcha` rule.
+- **When there are none.** The request was not counted (answered before the rate limit, exempted by `bypassRateLimit`, no matching bucket, the posted captcha form, a policy that is not loaded), the router observes the rate limit ([`bouncerRateLimitObserveOnly`](configuration.md#bouncerratelimitobserveonly) or [`bouncerObserveOnly`](configuration.md#bouncerobserveonly)), or Redis could not answer and `rateLimitFailureAction` or `rateLimitBackOffAction` applied.
+- **Several replicas.** With the default `rateLimitSyncRate` of the sliding window, the values are what this replica knows, so two replicas can send different ones.
+- **A backend that sends the same names.** The client receives both lines, the plugin's first. On such a route, leave the setting off or stop the backend from sending them. Traefik's `headers` middleware cannot keep one of the two: an empty value removes both. In an answer relayed from AppSec or a ModSecurity block, a header of the same name from the WAF replaces the plugin's line.
+
 ## One policy for several routers
 
-The middleware with `rateLimitEnabled: true` opens the Redis connection and holds the whole policy: `rateLimitAlgorithm`, `rateLimitBuckets`, `rateLimitStatusCode`, `rateLimitResponseHeaders`, `rateLimitFailureAction`, and the Redis settings. It shares it as `rateLimitInstanceName` (default: its own name) and does not need `bouncerEnabled`. A router applies that policy with `bouncerEnabled: true` and the same `rateLimitInstanceName`; its own `rateLimit*` settings are not read. Attach the middleware that holds the policy to a router, as for any connection; with `bouncerEnabled: false` it lets every request of that router through.
+The middleware with `rateLimitEnabled: true` opens the Redis connection and holds the whole policy: `rateLimitAlgorithm`, `rateLimitBuckets`, `rateLimitStatusCode`, `rateLimitResponseHeaders`, `rateLimitQuotaHeaders`, `rateLimitFailureAction`, and the Redis settings. It shares it as `rateLimitInstanceName` (default: its own name) and does not need `bouncerEnabled`. A router applies that policy with `bouncerEnabled: true` and the same `rateLimitInstanceName`; its own `rateLimit*` settings are not read. Attach the middleware that holds the policy to a router, as for any connection; with `bouncerEnabled: false` it lets every request of that router through.
 
 ```yaml
 http:
@@ -264,7 +284,7 @@ http:
 
 **Counters per router.** Each middleware that applies the policy counts under its own name: a client that used its 100 requests through `api` still has 100 through `admin`. Routers that must share one budget use the same middleware.
 
-**When the policy is not loaded.** A router whose `rateLimitInstanceName` no loaded middleware shares (removed, `rateLimitEnabled` turned off, or not loaded yet after a reload) lets every request through: nothing is counted and no verdict header is set, unless [`bouncerRemediationHeadersLegStates`](configuration.md#bouncerremediationheaderslegstates) is on: the header then says `rl=fail,rl-r=no-instance`. The router logs WARN `crowdsec bouncer rate limit owner unavailable` (with `instanceName`) once when it loses the policy, and INFO `crowdsec bouncer rate limit owner available` once when it gets one back. Traefik rebuilds routers on every reload; the WARN belongs to the middleware name (`traefikName`), not to one build, so a rebuild while the policy is still missing does not repeat it, and the INFO comes from whichever build of that name gets the policy back first, also one Traefik builds after the policy returns. If `rateLimitInstanceName` changes in between, the INFO names the new instance. A router that Traefik builds while no middleware shares the policy yet (at startup, or on a reload that builds it before the owner) logs the WARN, then the INFO as soon as the policy is there. A change to the buckets, the status code, the `Retry-After` switch, the failure or backoff action, the backoff period, the algorithm, or the Redis settings opens a new connection; counts already in Redis are kept for every bucket whose name did not change, and a renamed bucket starts from zero. A change of `rateLimitAlgorithm` starts every bucket from zero: the two algorithms keep separate Redis keys. Renaming `rateLimitInstanceName` keeps the connection.
+**When the policy is not loaded.** A router whose `rateLimitInstanceName` no loaded middleware shares (removed, `rateLimitEnabled` turned off, or not loaded yet after a reload) lets every request through: nothing is counted, and the verdict header says `rl=fail,rl-r=no-instance`. The router logs WARN `crowdsec bouncer connection unavailable` (with `leg` `ratelimit` and `instanceName`) once when it loses the policy, and INFO `crowdsec bouncer connection available` once when it gets one back. Traefik rebuilds routers on a reload, and each build logs its own lines: a build that finds the policy missing logs the WARN again, and a build that finds it there logs neither line. A router that Traefik builds while no middleware shares the policy yet (at startup, or on a reload that builds it before the owner) logs the WARN, then the INFO as soon as the policy is there. A change to the buckets, the status code, the `Retry-After` switch, the quota headers switch, the failure or backoff action, the backoff period, the algorithm, or the Redis settings opens a new connection; counts already in Redis are kept for every bucket whose name did not change, and a renamed bucket starts from zero. A change of `rateLimitAlgorithm` starts every bucket from zero: the two algorithms keep separate Redis keys. Renaming `rateLimitInstanceName` keeps the connection.
 
 ## When Redis is down
 
@@ -305,7 +325,7 @@ Every Redis error that reaches the plugin logs ERROR `crowdsec ratelimit redis u
 
 ## Recommendations
 
-**Start with `action: log`.** It answers nobody and logs `crowdsec bouncer rate limit exceeded`, so you see which clients a limit would stop before you enforce it.
+**Observe a limit before you enforce it.** Set [`bouncerRateLimitObserveOnly: true`](configuration.md#bouncerratelimitobserveonly) on the router. Requests are counted and nobody is stopped, and the [verdict header](how-to/verdict-in-access-logs.md) shows which requests a bucket would stop: `a=ban,r=ratelimit,b=login`, with `m=observe` at the end. It applies to every bucket of the router.
 
 **Choose the numbers from real traffic.** One page load can send dozens of requests for scripts, images and API calls. Count only what costs (`path`, `method`), or leave room for whole pages.
 
@@ -342,11 +362,11 @@ for i in 1 2 3 4 5 6; do curl -s -o /dev/null -w "%{http_code}\n" -X POST https:
 curl -s -D - -o /dev/null -X POST https://app.example/login   # shows Retry-After
 ```
 
-Set [`bouncerRemediationHeadersCustomName`](how-to/verdict-in-access-logs.md) to see the name of the bucket that answered. If the limit never applies, look for `crowdsec bouncer rate limit owner unavailable` and `crowdsec ratelimit redis unavailable` in the Traefik log. If all visitors share one counter, the plugin sees your proxy's address: see [Remediate the visitor, not the proxy](how-to/behind-proxy.md).
+Set [`bouncerRemediationHeadersCustomName`](how-to/verdict-in-access-logs.md) to see the name of the bucket that answered. If the limit never applies, look for `crowdsec bouncer connection unavailable` (`leg` `ratelimit`) and `crowdsec ratelimit redis unavailable` in the Traefik log. If all visitors share one counter, the plugin sees your proxy's address: see [Remediate the visitor, not the proxy](how-to/behind-proxy.md).
 
 ## Limits of this version
 
-- Only Redis: `rateLimitStore: memory` fails at startup. No `RateLimit-*` headers are sent. A request that would wait for a token is answered at once, never queued.
+- Only Redis: `rateLimitStore: memory` fails at startup. The `RateLimit` and `RateLimit-Policy` headers of the IETF draft are not sent; see [Quota headers](#quota-headers) for the `X-RateLimit-*` ones. A request that would wait for a token is answered at once, never queued.
 - A `path` condition is matched on the path Traefik passes to the plugin, as for `ban` and `captcha` rules: an encoded path can miss it (see [Keep captchas off API routes](how-to/captcha-off-api-routes.md), "How the path is matched"). An encoded path can also match a `final` bucket with a `path` condition and so skip the buckets after it, including buckets without `path`.
 - Header, cookie, and query values come from the client. A key on them limits that value, not the client: a client that changes the value gets a new counter. They also create one Redis key per distinct value; prefer sources with few values.
 - The bucket list has been tested with Traefik's file provider. Docker labels and the Kubernetes CRD may not carry a list of objects with a nested list.

@@ -75,7 +75,7 @@ func TestHeaderReasonFromOrigin(t *testing.T) {
 	}
 }
 
-func TestFormatAppsecRelayHeader(t *testing.T) {
+func TestAppsecRelayVerdict(t *testing.T) {
 	tests := []struct {
 		name   string
 		action string
@@ -86,11 +86,12 @@ func TestFormatAppsecRelayHeader(t *testing.T) {
 		{name: "unknown action with a colon stays a token", action: "foo:bar", want: "a=foo:bar,r=appsec"},
 		{name: "unknown action that is not a token is quoted", action: "foo bar", want: `a="foo bar",r=appsec`},
 		{name: "unknown trimmed and ctl stripped", action: "  foo\r:\nbar\t  ", want: "a=foo:bar,r=appsec"},
-		{name: "blank unknown action omits the header", action: " \t ", want: ""},
+		{name: "blank unknown action", action: " \t ", want: "a=unknown,r=appsec"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := formatAppsecRelayHeader(tt.action)
+			kind, reason := appsecRelayVerdict(tt.action)
+			got := formatRemediationHeader(kind, reason, "")
 			if got != tt.want {
 				t.Fatalf("got %q want %q", got, tt.want)
 			}

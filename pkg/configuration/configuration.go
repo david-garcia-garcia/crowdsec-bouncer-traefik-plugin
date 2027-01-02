@@ -149,6 +149,7 @@ type Config struct {
 	BouncerActionRules                     []httprule.ActionRule        `json:"bouncerActionRules,omitempty"`
 	BouncerAppsecBackOffAction             string                       `json:"bouncerAppsecBackOffAction,omitempty"`
 	BouncerAppsecFailureAction             string                       `json:"bouncerAppsecFailureAction,omitempty"`
+	BouncerAppsecObserveOnly               bool                         `json:"bouncerAppsecObserveOnly,omitempty"`
 	BouncerBanFilePath                     string                       `json:"bouncerBanFilePath,omitempty"`
 	BouncerClientTrustedIPs                []string                     `json:"bouncerClientTrustedIps,omitempty"`
 	BouncerDecisionScopeHeaders            map[string]string            `json:"bouncerDecisionScopeHeaders,omitempty"`
@@ -158,12 +159,15 @@ type Config struct {
 	BouncerForwardedHeadersTrustedIPs      []string                     `json:"bouncerForwardedHeadersTrustedIps,omitempty"`
 	BouncerLapiBackOffAction               string                       `json:"bouncerLapiBackOffAction,omitempty"`
 	BouncerLapiFailureAction               string                       `json:"bouncerLapiFailureAction,omitempty"`
+	BouncerLapiObserveOnly                 bool                         `json:"bouncerLapiObserveOnly,omitempty"`
 	BouncerLapiRedisFailureAction          string                       `json:"bouncerLapiRedisFailureAction,omitempty"`
 	BouncerModsecBackOffAction             string                       `json:"bouncerModsecBackOffAction,omitempty"`
 	BouncerModsecFailureAction             string                       `json:"bouncerModsecFailureAction,omitempty"`
+	BouncerModsecObserveOnly               bool                         `json:"bouncerModsecObserveOnly,omitempty"`
+	BouncerObserveOnly                     bool                         `json:"bouncerObserveOnly,omitempty"`
 	BouncerOriginBasedDecisionRemap        map[string]map[string]string `json:"bouncerOriginBasedDecisionRemap,omitempty"`
+	BouncerRateLimitObserveOnly            bool                         `json:"bouncerRateLimitObserveOnly,omitempty"`
 	BouncerRemediationHeadersCustomName    string                       `json:"bouncerRemediationHeadersCustomName,omitempty"`
-	BouncerRemediationHeadersLegStates     bool                         `json:"bouncerRemediationHeadersLegStates,omitempty"`
 	BouncerRemediationStatusCode           int                          `json:"bouncerRemediationStatusCode,omitempty"`
 	BouncerTraceHeadersCustomName          string                       `json:"bouncerTraceHeadersCustomName,omitempty"`
 	CaptchaCustomChallengeURL              string                       `json:"captchaCustomChallengeUrl,omitempty"`
@@ -255,6 +259,7 @@ type Config struct {
 	RateLimitEnabled                       bool                         `json:"rateLimitEnabled,omitempty"`
 	RateLimitFailureAction                 string                       `json:"rateLimitFailureAction,omitempty"`
 	RateLimitInstanceName                  string                       `json:"rateLimitInstanceName,omitempty"`
+	RateLimitQuotaHeaders                  bool                         `json:"rateLimitQuotaHeaders,omitempty"`
 	RateLimitRedisDatabase                 string                       `json:"rateLimitRedisDatabase,omitempty"`
 	RateLimitRedisHost                     string                       `json:"rateLimitRedisHost,omitempty"`
 	RateLimitRedisMaxConnections           int64                        `json:"rateLimitRedisMaxConnections,omitempty"`
@@ -464,6 +469,7 @@ func New() *Config {
 		BouncerActionRules:                  []httprule.ActionRule{},
 		BouncerAppsecBackOffAction:          FailureActionPassthrough,
 		BouncerAppsecFailureAction:          FailureActionPassthrough,
+		BouncerAppsecObserveOnly:            false,
 		BouncerBanFilePath:                  "",
 		BouncerClientTrustedIPs:             []string{},
 		BouncerDecisionScopeHeaders:         map[string]string{},
@@ -473,12 +479,15 @@ func New() *Config {
 		BouncerForwardedHeadersTrustedIPs:   []string{},
 		BouncerLapiBackOffAction:            FailureActionBan,
 		BouncerLapiFailureAction:            FailureActionBan,
+		BouncerLapiObserveOnly:              false,
 		BouncerLapiRedisFailureAction:       FailureActionBan,
 		BouncerModsecBackOffAction:          FailureActionPassthrough,
 		BouncerModsecFailureAction:          FailureActionPassthrough,
+		BouncerModsecObserveOnly:            false,
+		BouncerObserveOnly:                  false,
 		BouncerOriginBasedDecisionRemap:     map[string]map[string]string{},
+		BouncerRateLimitObserveOnly:         false,
 		BouncerRemediationHeadersCustomName: "",
-		BouncerRemediationHeadersLegStates:  false,
 		BouncerRemediationStatusCode:        http.StatusForbidden,
 		BouncerTraceHeadersCustomName:       "",
 		CaptchaCustomChallengeURL:           "",
@@ -548,6 +557,7 @@ func New() *Config {
 		RateLimitEnabled:                       false,
 		RateLimitFailureAction:                 FailureActionPassthrough,
 		RateLimitInstanceName:                  "",
+		RateLimitQuotaHeaders:                  false,
 		RateLimitRedisDatabase:                 "",
 		RateLimitRedisHost:                     "redis:6379",
 		RateLimitRedisMaxConnections:           DefaultRateLimitRedisMaxConnections,

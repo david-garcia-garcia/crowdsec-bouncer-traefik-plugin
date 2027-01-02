@@ -52,16 +52,16 @@ Describe "Captcha remembered by IP in Redis" -Tag "captcha" {
 
     # More requests than the 5 failures that start the backoff: the answer is the same before and after.
     It "Should answer <Action> while Redis is down" -ForEach @(
-        @{ Action = "captcha"; Status = 200; Body = "E2E captcha challenge"; Header = "^a=captcha,r=rules$" }
-        @{ Action = "passthrough"; Status = 200; Body = "Hostname:"; Header = "^$" }
-        @{ Action = "ban"; Status = 403; Body = ""; Header = "^a=ban,r=captcha-(failure|backoff)$" }
+        @{ Action = "captcha"; Status = 200; Body = "E2E captcha challenge"; Header = "a=captcha,r=rules" }
+        @{ Action = "passthrough"; Status = 200; Body = "Hostname:"; Header = "a=pass" }
+        @{ Action = "ban"; Status = 403; Body = ""; Header = "a=ban,r=captcha-(failure|backoff)" }
     ) {
         $ip = New-TestIP
         foreach ($attempt in 1..8) {
             $response = Test-HttpRequest -Endpoint "/captcha-ip-down-$Action" -IP $ip -TraefikUrl $script:TraefikUrl
             $response.StatusCode | Should -Be $Status
             $response.Content | Should -Match $Body
-            [string]$response.Headers["X-Crowdsec-Remediation"] | Should -Match $Header
+            Get-Verdict ([string]$response.Headers["X-Crowdsec-Remediation"]) | Should -Match "^$Header$"
         }
     }
 }

@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/admission"
-	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/bouncer"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/ratelimit"
@@ -169,6 +168,49 @@ func TestNew_RateLimitSubscribersShareTheOwnerPolicy(t *testing.T) {
 	}
 }
 
+// TestNew_RateLimitQuotaHeadersFollowTheOwner proves only the owner's rateLimitQuotaHeaders counts: a
+// subscriber that sets it gets no quota header while the owner leaves it off, and once the owner's reload
+// turns it on, the owner publishes a new Client and a subscriber that leaves it off gets the headers.
+func TestNew_RateLimitQuotaHeadersFollowTheOwner(t *testing.T) {
+	reclaim.ResetForTestWith(0)
+	t.Cleanup(func() { reclaim.ResetForTest() })
+
+	if _, err := New(context.Background(), testNextOK(), cfgRateLimitOwnerOnly("quota", 3, http.StatusTooManyRequests), "rl-quota-owner"); err != nil {
+		t.Fatal(err)
+	}
+	subscriberOn := cfgRateLimitSubscriber("quota")
+	subscriberOn.RateLimitQuotaHeaders = true
+	appOn, err := New(context.Background(), testNextOK(), subscriberOn, "app-quota-on")
+	if err != nil {
+		t.Fatal(err)
+	}
+	appOff, err := New(context.Background(), testNextOK(), cfgRateLimitSubscriber("quota"), "app-quota-off")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rw := httptest.NewRecorder()
+	appOn.ServeHTTP(rw, reqForIP("203.0.113.60"))
+	if rw.Code != http.StatusOK || rw.Header().Get("X-Ratelimit-Limit") != "" {
+		t.Fatalf("owner off, subscriber on: status %d X-RateLimit-Limit %q, want 200 and none", rw.Code, rw.Header().Get("X-Ratelimit-Limit"))
+	}
+
+	// Owner reload with the setting on: a new Client under the same alias.
+	before := publishedRateLimitIncarnation("quota")
+	ownerOn := cfgRateLimitOwnerOnly("quota", 3, http.StatusTooManyRequests)
+	ownerOn.RateLimitQuotaHeaders = true
+	if _, err := New(context.Background(), testNextOK(), ownerOn, "rl-quota-owner"); err != nil {
+		t.Fatal(err)
+	}
+	if after := publishedRateLimitIncarnation("quota"); after == "" || after == before {
+		t.Fatalf("turning the setting on must publish a new Client, before %s after %s", before, after)
+	}
+	rw = httptest.NewRecorder()
+	appOff.ServeHTTP(rw, reqForIP("203.0.113.61"))
+	if rw.Header().Get("X-Ratelimit-Limit") != "3" || rw.Header().Get("X-Ratelimit-Remaining") != "2" || rw.Header().Get("X-Ratelimit-Period") != "60" || rw.Header().Get("X-Ratelimit-Reset") == "" {
+		t.Fatalf("owner on, subscriber off: headers %v, want limit 3, remaining 2, period 60, and a reset", rw.Header())
+	}
+}
+
 // TestNew_RateLimitSubscriberWithoutNameDoesNotCharge proves bouncerEnabled without rateLimitEnabled or
 // rateLimitInstanceName neither fills a name nor charges a published owner.
 func TestNew_RateLimitSubscriberWithoutNameDoesNotCharge(t *testing.T) {
@@ -267,8 +309,8 @@ func TestNew_RateLimitTokenBucketDeadRedisAppliesFailureAction(t *testing.T) {
 	}
 	rw := httptest.NewRecorder()
 	handler.ServeHTTP(rw, reqForIP("203.0.113.47"))
-	if rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "a=ban,r=ratelimit-failure" {
-		t.Fatalf("status %d header %q, want 403 a=ban,r=ratelimit-failure", rw.Code, rw.Header().Get("X-Remediation"))
+	if rw.Code != http.StatusForbidden || testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=ratelimit-failure" {
+		t.Fatalf("status %d header %q, want 403 a=ban,r=ratelimit-failure", rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 }
 
@@ -307,8 +349,8 @@ func TestNew_RateLimitDeadRedisFailureAction(t *testing.T) {
 	}
 	rw := httptest.NewRecorder()
 	passthrough.ServeHTTP(rw, reqForIP("203.0.113.41"))
-	if rw.Code != http.StatusOK || rw.Header().Get("X-Remediation") != "" {
-		t.Fatalf("passthrough: status %d header %q", rw.Code, rw.Header().Get("X-Remediation"))
+	if rw.Code != http.StatusOK || testVerdict(rw.Header().Get("X-Remediation")) != "a=pass" {
+		t.Fatalf("passthrough: status %d header %q", rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 
 	banCfg := cfgRateLimitDeadRedis()
@@ -320,8 +362,8 @@ func TestNew_RateLimitDeadRedisFailureAction(t *testing.T) {
 	}
 	rw = httptest.NewRecorder()
 	ban.ServeHTTP(rw, reqForIP("203.0.113.42"))
-	if rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "a=ban,r=ratelimit-failure" {
-		t.Fatalf("ban: status %d header %q, want 403 a=ban,r=ratelimit-failure", rw.Code, rw.Header().Get("X-Remediation"))
+	if rw.Code != http.StatusForbidden || testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=ratelimit-failure" {
+		t.Fatalf("ban: status %d header %q, want 403 a=ban,r=ratelimit-failure", rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 }
 
@@ -340,14 +382,14 @@ func TestNew_RateLimitDeadRedisBufferedKeepsTheLocalLimit(t *testing.T) {
 	for hit := 1; hit <= 5; hit++ {
 		rw := httptest.NewRecorder()
 		handler.ServeHTTP(rw, reqForIP("203.0.113.43"))
-		if rw.Code != http.StatusOK || rw.Header().Get("X-Remediation") != "" {
-			t.Fatalf("hit %d: status %d header %q, want 200 within the local limit", hit, rw.Code, rw.Header().Get("X-Remediation"))
+		if rw.Code != http.StatusOK || testVerdict(rw.Header().Get("X-Remediation")) != "a=pass" {
+			t.Fatalf("hit %d: status %d header %q, want 200 within the local limit", hit, rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 		}
 	}
 	rw := httptest.NewRecorder()
 	handler.ServeHTTP(rw, reqForIP("203.0.113.43"))
-	if rw.Code != http.StatusTooManyRequests || rw.Header().Get("X-Remediation") != "a=ban,r=ratelimit,b=per-ip" {
-		t.Fatalf("hit 6: status %d header %q, want 429 a=ban,r=ratelimit,b=per-ip", rw.Code, rw.Header().Get("X-Remediation"))
+	if rw.Code != http.StatusTooManyRequests || testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=ratelimit,b=per-ip" {
+		t.Fatalf("hit 6: status %d header %q, want 429 a=ban,r=ratelimit,b=per-ip", rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 }
 
@@ -358,7 +400,8 @@ func countRateLimitOwnerLines(t *testing.T, logPath, msg, level string) int {
 	total := 0
 	for _, entry := range readLogEntries(t, logPath, msg) {
 		// fmt.Sprint, not comma-ok assertions: yaegi runs this file.
-		if fmt.Sprint(entry["level"]) == level && fmt.Sprint(entry["traefikName"]) == "app-a" && fmt.Sprint(entry["instanceName"]) == "shared" {
+		if fmt.Sprint(entry["level"]) == level && fmt.Sprint(entry["traefikName"]) == "app-a" &&
+			fmt.Sprint(entry["leg"]) == legRateLimit && fmt.Sprint(entry["instanceName"]) == "shared" {
 			total++
 		}
 	}
@@ -366,17 +409,15 @@ func countRateLimitOwnerLines(t *testing.T, logPath, msg, level string) int {
 }
 
 // TestNew_RateLimitOwnerUnavailableWarnsOnTransitions proves, through New and the real Watch, that a
-// subscriber logs WARN "crowdsec bouncer rate limit owner unavailable" once when its owner is dropped and
-// INFO "crowdsec bouncer rate limit owner available" once when it returns, never per request. A subscriber
-// that starts before its owner warns once under Yaegi (Watch delivers the typed nil) and not in compiled
-// Go (Watch skips it); either way the first bind logs one INFO per WARN before it. The WARN is pending per
-// router name: a reload that rebuilds app-a while the owner is gone adds no WARN, and one INFO answers it.
+// subscriber logs WARN "crowdsec bouncer connection unavailable" once when its owner is dropped and
+// INFO "crowdsec bouncer connection available" once when it returns, never per request. A subscriber
+// that starts before its owner warns once in both runtimes: Yaegi's Watch delivers the typed nil, and in compiled
+// Go, whose Watch skips it, New traces the undelivered leg (TraceUndeliveredBindings). The first bind
+// answers it. Each build logs its own lines: a reload that rebuilds app-a while the owner is gone warns again.
 func TestNew_RateLimitOwnerUnavailableWarnsOnTransitions(t *testing.T) {
-	bouncer.ResetRateLimitOwnerWarningsForTest()
-	t.Cleanup(bouncer.ResetRateLimitOwnerWarningsForTest)
 	logPath := newTestLogFile(t)
-	const warnMsg = "crowdsec bouncer rate limit owner unavailable"
-	const infoMsg = "crowdsec bouncer rate limit owner available"
+	const warnMsg = "crowdsec bouncer connection unavailable"
+	const infoMsg = "crowdsec bouncer connection available"
 	// The owner logs to the same captured file, so it logs JSON too.
 	jsonOwner := func() *configuration.Config {
 		config := cfgRateLimitOwnerOnly("shared", 3, http.StatusTooManyRequests)
@@ -392,13 +433,12 @@ func TestNew_RateLimitOwnerUnavailableWarnsOnTransitions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	warnedBeforeOwner := countRateLimitOwnerLines(t, logPath, warnMsg, "WARN")
-	if warnedBeforeOwner > 1 {
-		t.Fatalf("subscribe before publish logged %d WARN lines, want at most one", warnedBeforeOwner)
+	const warnedBeforeOwner = 1
+	if got := countRateLimitOwnerLines(t, logPath, warnMsg, "WARN"); got != warnedBeforeOwner {
+		t.Fatalf("subscribe before publish logged %d WARN lines, want %d", got, warnedBeforeOwner)
 	}
-	t.Logf("subscribe before publish: %d WARN (1 under Yaegi, 0 in compiled Go)", warnedBeforeOwner)
 
-	// The owner publishes: one INFO per WARN before it.
+	// The owner publishes: one INFO answers the WARN.
 	if _, err := New(context.Background(), testNextOK(), jsonOwner(), "rl-owner"); err != nil {
 		t.Fatal(err)
 	}
@@ -420,24 +460,23 @@ func TestNew_RateLimitOwnerUnavailableWarnsOnTransitions(t *testing.T) {
 		t.Fatalf("owner dropped: WARN lines=%d want %d", got, warnedBeforeOwner+1)
 	}
 
-	// A reload rebuilds app-a while the owner is gone: under Yaegi its first delivery is the typed nil, which
-	// is the same outage, so no second WARN.
+	// A reload rebuilds app-a while the owner is gone: the new build warns too.
 	if _, err := New(context.Background(), testNextOK(), subscriberConfig, "app-a"); err != nil {
 		t.Fatal(err)
 	}
-	if got := countRateLimitOwnerLines(t, logPath, warnMsg, "WARN"); got != warnedBeforeOwner+1 {
-		t.Fatalf("app-a rebuilt without the owner: WARN lines=%d want %d", got, warnedBeforeOwner+1)
+	if got := countRateLimitOwnerLines(t, logPath, warnMsg, "WARN"); got != warnedBeforeOwner+2 {
+		t.Fatalf("app-a rebuilt without the owner: WARN lines=%d want %d", got, warnedBeforeOwner+2)
 	}
 
-	// The owner returns: one INFO although both app-a instances bind, and the limit answers again.
+	// The owner returns: one INFO from each of the two app-a builds this test keeps alive.
 	if _, err := New(context.Background(), testNextOK(), jsonOwner(), "rl-owner"); err != nil {
 		t.Fatal(err)
 	}
-	if got := countRateLimitOwnerLines(t, logPath, infoMsg, "INFO"); got != warnedBeforeOwner+1 {
-		t.Fatalf("owner restored: INFO lines=%d want %d", got, warnedBeforeOwner+1)
+	if got := countRateLimitOwnerLines(t, logPath, infoMsg, "INFO"); got != warnedBeforeOwner+2 {
+		t.Fatalf("owner restored: INFO lines=%d want %d", got, warnedBeforeOwner+2)
 	}
-	if got := countRateLimitOwnerLines(t, logPath, warnMsg, "WARN"); got != warnedBeforeOwner+1 {
-		t.Fatalf("owner restored: WARN lines=%d want %d", got, warnedBeforeOwner+1)
+	if got := countRateLimitOwnerLines(t, logPath, warnMsg, "WARN"); got != warnedBeforeOwner+2 {
+		t.Fatalf("owner restored: WARN lines=%d want %d", got, warnedBeforeOwner+2)
 	}
 }
 
@@ -491,7 +530,7 @@ func TestNew_RateLimitRedisOutageBacksOffAtDefaultLevel(t *testing.T) {
 	if got := countRateLimitClientWarns(t, logFilePath, loadWarn, "rl-exact-ban"); got != 0 {
 		t.Fatalf("exact ban: %d load WARN lines, want 0", got)
 	}
-	assertRateLimitTripThenBackoff(t, exact, "203.0.113.48", http.StatusOK, "")
+	assertRateLimitTripThenBackoff(t, exact, "203.0.113.48", http.StatusOK, "a=pass")
 
 	backOffBanCfg := withLog(cfgRateLimitDeadRedis())
 	backOffBanCfg.RateLimitSyncRate = "0"
@@ -529,15 +568,15 @@ func assertRateLimitTripThenBackoff(t *testing.T, handler http.Handler, clientIP
 	for range make([]struct{}, admission.TripFailures) {
 		rw := httptest.NewRecorder()
 		handler.ServeHTTP(rw, reqForIP(clientIP))
-		if rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "a=ban,r=ratelimit-failure" {
-			t.Fatalf("before the trip: status %d header %q, want 403 a=ban,r=ratelimit-failure", rw.Code, rw.Header().Get("X-Remediation"))
+		if rw.Code != http.StatusForbidden || testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=ratelimit-failure" {
+			t.Fatalf("before the trip: status %d header %q, want 403 a=ban,r=ratelimit-failure", rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 		}
 	}
 	for range make([]struct{}, 2) {
 		rw := httptest.NewRecorder()
 		handler.ServeHTTP(rw, reqForIP(clientIP))
-		if rw.Code != wantStatus || rw.Header().Get("X-Remediation") != wantHeader {
-			t.Fatalf("after the trip: status %d header %q, want %d %q", rw.Code, rw.Header().Get("X-Remediation"), wantStatus, wantHeader)
+		if rw.Code != wantStatus || testVerdict(rw.Header().Get("X-Remediation")) != wantHeader {
+			t.Fatalf("after the trip: status %d header %q, want %d %q", rw.Code, testVerdict(rw.Header().Get("X-Remediation")), wantStatus, wantHeader)
 		}
 	}
 }

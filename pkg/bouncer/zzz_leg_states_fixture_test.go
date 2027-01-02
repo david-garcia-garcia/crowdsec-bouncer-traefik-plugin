@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"text/template"
 	"time"
@@ -30,22 +31,16 @@ const legStatesHeader = "X-Remediation"
 type legStatesMode struct {
 	name       string
 	headerName string
-	legStates  bool
 }
 
-// legStatesOn is the setting on, with a header name.
-func legStatesOn() legStatesMode {
-	return legStatesMode{name: "on", headerName: legStatesHeader, legStates: true}
+// withHeaderName is a router that reports its verdicts.
+func withHeaderName() legStatesMode {
+	return legStatesMode{name: "header name", headerName: legStatesHeader}
 }
 
-// legStatesOff is the setting off, with a header name.
-func legStatesOff() legStatesMode {
-	return legStatesMode{name: "off", headerName: legStatesHeader}
-}
-
-// legStatesNoName is the setting on without a header name.
-func legStatesNoName() legStatesMode {
-	return legStatesMode{name: "on without a header name", legStates: true}
+// withoutHeaderName is a router that reports nothing.
+func withoutHeaderName() legStatesMode {
+	return legStatesMode{name: "no header name"}
 }
 
 // legStatesCase is one request to one router. The zero value is a clean GET / to a router that uses the four
@@ -60,8 +55,7 @@ type legStatesCase struct {
 	request func(t *testing.T, fixture *legStatesFixture) *http.Request
 
 	wantStatus int    // 0 when the request reaches next
-	wantOn     string // verdict header with the setting on
-	wantOff    string // verdict header with the setting off; empty means no header
+	wantHeader string // verdict header of a router with a header name
 }
 
 // legStatesFixture is the router of one case with the healthy clients it was bound to.
@@ -72,6 +66,8 @@ type legStatesFixture struct {
 	lapiClient    *lapi.Client
 	store         *decisionstore.Store
 	passed        bool
+	passedBody    string // the request body as next read it
+	siteverify    atomic.Int32
 	passedHeader  http.Header // the response header map as next received it
 }
 
@@ -81,7 +77,6 @@ func newLegStatesFixture(t *testing.T, testCase legStatesCase, mode legStatesMod
 	cfg := configuration.New()
 	cfg.BouncerEnabled = true
 	cfg.BouncerRemediationHeadersCustomName = mode.headerName
-	cfg.BouncerRemediationHeadersLegStates = mode.legStates
 	cfg.BouncerActionRules = testCase.rules
 	cfg.RateLimitEnabled = true
 	cfg.RateLimitBuckets = []ratelimit.BucketRule{perIPTestBucket("per-ip", 100)}
@@ -95,8 +90,10 @@ func newLegStatesFixture(t *testing.T, testCase legStatesCase, mode legStatesMod
 	legs.Captcha = testCase.captcha
 
 	fixture := &legStatesFixture{counter: &testRateLimitCounter{counts: map[string]int64{}}}
-	next := http.HandlerFunc(func(rw http.ResponseWriter, _ *http.Request) {
+	next := http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
 		fixture.passed = true
+		body, _ := io.ReadAll(req.Body)
+		fixture.passedBody = string(body)
 		fixture.passedHeader = rw.Header().Clone()
 		_, _ = rw.Write([]byte("origin"))
 	})
@@ -113,6 +110,7 @@ func newLegStatesFixture(t *testing.T, testCase legStatesCase, mode legStatesMod
 		fixture.lapiClient, fixture.store = lapi.NewTestClient(logger.New("ERROR"))
 		fixture.lapiClient.SetStreamHealthyForTest(true)
 		fixture.store.MarkStreamReady()
+		lapi.AttachTestMetricsReporter(fixture.lapiClient)
 		bindTestLAPI(b, fixture.lapiClient)
 	}
 	if legs.RateLimit {
@@ -125,9 +123,10 @@ func newLegStatesFixture(t *testing.T, testCase legStatesCase, mode legStatesMod
 		fixture.bindModsec(t, func(http.ResponseWriter, *http.Request) {})
 	}
 	if legs.Captcha {
-		captchaClient := testSiteverifyCaptchaClient(t)
+		captchaClient := countingSiteverifyCaptchaClient(t, &fixture.siteverify)
 		bindTestCaptcha(b, captchaClient)
 		fixture.captchaCookie = solveTestGateCookie(t, captchaClient)
+		fixture.siteverify.Store(0)
 	}
 	if testCase.prepare != nil {
 		testCase.prepare(t, fixture)
@@ -222,28 +221,25 @@ func legStatesBodyRequest(body io.Reader) *http.Request {
 	return req
 }
 
-// runLegStatesCase runs testCase in the three modes. With the setting on, the header as sent is one finished
-// value and exactly wantOn. With it off it is exactly wantOff. Without a header name there is none. Status,
-// body, and every other header are the same in the three modes.
+// runLegStatesCase runs testCase with and without a header name. With one, the header as sent is one finished
+// value and exactly wantHeader. Without one there is none. Status, body, and every other header are the same.
 func runLegStatesCase(t *testing.T, testCase legStatesCase) {
 	t.Helper()
 	t.Run(testCase.name, func(t *testing.T) {
-		on := newLegStatesFixture(t, testCase, legStatesOn()).serve(t, testCase)
-		assertFinishedVerdict(t, on.header, testCase.wantOn)
-		off := newLegStatesFixture(t, testCase, legStatesOff()).serve(t, testCase)
-		assertVerdictWithoutLegStates(t, off.header, testCase.wantOff)
-		noName := newLegStatesFixture(t, testCase, legStatesNoName()).serve(t, testCase)
+		named := newLegStatesFixture(t, testCase, withHeaderName()).serve(t, testCase)
+		assertFinishedVerdict(t, named.header, testCase.wantHeader)
+		noName := newLegStatesFixture(t, testCase, withoutHeaderName()).serve(t, testCase)
 		if values, ok := noName.header[""]; ok {
 			t.Fatalf("no name: header with an empty name, values=%q", values)
 		}
-		for mode, answer := range map[string]legStatesAnswer{"on": on, "off": off, "no name": noName} {
+		for mode, answer := range map[string]legStatesAnswer{"header name": named, "no header name": noName} {
 			if answer.status != testCase.wantStatus {
 				t.Fatalf("%s: status=%d want %d (0 is next)", mode, answer.status, testCase.wantStatus)
 			}
-			if answer.body != on.body {
-				t.Fatalf("%s: body=%q, with the setting on %q", mode, answer.body, on.body)
+			if answer.body != named.body {
+				t.Fatalf("%s: body=%q, with a header name %q", mode, answer.body, named.body)
 			}
-			assertSameOtherHeaders(t, mode, answer.header, on.header)
+			assertSameOtherHeaders(t, mode, answer.header, named.header)
 		}
 	})
 }
@@ -274,18 +270,6 @@ func assertFinishedVerdict(t *testing.T, header http.Header, want string) {
 	}
 }
 
-// assertVerdictWithoutLegStates checks the header as sent with the setting off: exactly want, or none when empty.
-func assertVerdictWithoutLegStates(t *testing.T, header http.Header, want string) {
-	t.Helper()
-	values := header.Values(legStatesHeader)
-	if want == "" && len(values) == 0 {
-		return
-	}
-	if len(values) != 1 || values[0] != want {
-		t.Fatalf("setting off: header values=%q want %q", values, want)
-	}
-}
-
 // assertSameOtherHeaders checks that got and want differ in the verdict header at most. The gate cookie and
 // Date carry the time, so only their presence counts.
 func assertSameOtherHeaders(t *testing.T, mode string, got, want http.Header) {
@@ -303,7 +287,7 @@ func assertSameOtherHeaders(t *testing.T, mode string, got, want http.Header) {
 		return text.String()
 	}
 	if rendered(got) != rendered(want) {
-		t.Fatalf("%s: headers\n%s\nwith the setting on\n%s", mode, rendered(got), rendered(want))
+		t.Fatalf("%s: headers\n%s\nwith a header name\n%s", mode, rendered(got), rendered(want))
 	}
 }
 

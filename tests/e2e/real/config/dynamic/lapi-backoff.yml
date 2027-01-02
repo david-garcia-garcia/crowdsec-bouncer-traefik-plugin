@@ -38,7 +38,6 @@ http:
             - "172.28.0.1/32"
           bouncerLapiFailureAction: passthrough
           bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
-          bouncerRemediationHeadersLegStates: "true"
           lapiInstanceName: nobody-shares-this
           logFormat: json
           logLevel: DEBUG
@@ -53,7 +52,6 @@ http:
           bouncerLapiBackOffAction: passthrough
           bouncerLapiFailureAction: passthrough
           bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
-          bouncerRemediationHeadersLegStates: "true"
           lapiEnabled: "true"
           lapiHost: 127.0.0.1:9
           lapiHttpTimeout: "2s"
@@ -73,7 +71,6 @@ http:
           bouncerLapiBackOffAction: passthrough
           bouncerLapiFailureAction: passthrough
           bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
-          bouncerRemediationHeadersLegStates: "true"
           lapiEnabled: "true"
           lapiHost: crowdsec:8080
           lapiHttpTimeout: "2s"

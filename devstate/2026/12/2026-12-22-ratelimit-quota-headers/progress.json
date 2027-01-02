@@ -1,0 +1,47 @@
+{
+  "issueKey": "2026-12-22-ratelimit-quota-headers",
+  "jobName": "2026-12-22-ratelimit-quota-headers",
+  "startedAt": "2026-12-22T08:28:30.408Z",
+  "phases": {
+    "prepare": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-22T08:30:28.819Z"
+    },
+    "explore": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-22T08:35:22.246Z"
+    },
+    "propose": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-22T08:38:41.285Z"
+    },
+    "implement": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-22T08:50:27.634Z"
+    },
+    "codereview": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-22T09:04:58.460Z"
+    },
+    "devdocsimpact": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-22T09:07:38.918Z"
+    },
+    "archive": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-22T09:11:09.244Z"
+    },
+    "pullrequest": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-22T09:13:11.939Z"
+    }
+  }
+}

@@ -16,11 +16,13 @@ The sidecar only inspects. After the CRS request phases (headers and body), it a
 
 | Sidecar answer | What the plugin does | Verdict header |
 | --- | --- | --- |
-| 2xx | Continues to your application. | none, or `ms=ok` with `bouncerRemediationHeadersLegStates` on |
+| 2xx | Continues to your application. | `a=pass`, with `ms=ok` |
 | 3xx or 4xx | Blocks. The visitor gets the sidecar's response: its status, its page, and its headers except hop-by-hop ones and `Server`. When the sidecar sends no `Cache-Control`, the response carries `Cache-Control: no-cache, no-store`, so a cache in front of Traefik does not store the block. Redirects are not followed. | `a=ban,r=modsec` |
-| 5xx, timeout, or unreachable | No verdict: applies `bouncerModsecFailureAction`, or `bouncerModsecBackOffAction` while the backoff gate skips the sidecar (see [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff)). | `a=ban,r=modsec-failure`, `a=captcha,r=modsec-failure`, `a=ban,r=modsec-backoff`, `a=captcha,r=modsec-backoff`, or none with `passthrough`. With [`bouncerRemediationHeadersLegStates`](configuration.md#bouncerremediationheaderslegstates) on, always `ms=fail` with its cause in `ms-r` (`down` or `http-<code>`), or `ms=backoff` |
-| Not called: body over `modsecBodyLimit` | HTTP 413 with `Cache-Control: no-cache, no-store`. | none, or `a=error,r=body-too-large` with `bouncerRemediationHeadersLegStates` on |
+| 5xx, timeout, or unreachable | No verdict: applies `bouncerModsecFailureAction`, or `bouncerModsecBackOffAction` while the backoff gate skips the sidecar (see [When a WAF is down](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff)). | `a=ban,r=modsec-failure`, `a=captcha,r=modsec-failure`, `a=ban,r=modsec-backoff`, `a=captcha,r=modsec-backoff`, or `a=pass` with `passthrough`. Always with `ms=fail` and its cause in `ms-r` (`down` or `http-<code>`), or with `ms=backoff` |
+| Not called: body over `modsecBodyLimit` | HTTP 413 with `Cache-Control: no-cache, no-store`. | `a=error,r=body-too-large` |
 | Not called: a body without `Content-Length` that does not arrive within `modsecBodyReadTimeout` | HTTP 400 with `Cache-Control: no-cache, no-store`, whatever `bouncerModsecFailureAction` says. | `a=error,r=body-read-timeout` |
+
+To see what CRS would block without blocking it, for example while you tune it, set [`bouncerModsecObserveOnly: true`](configuration.md#bouncermodsecobserveonly) on the router: the verdict header says `a=ban,r=modsec` and ends with `m=observe`, and the request goes on to your application. When CrowdSec reads the log of the sidecar, it can still ban the visitor for what CRS finds (see [Observe before enforcing](how-to/observe-before-enforcing.md)).
 
 Request bodies:
 
@@ -306,8 +308,8 @@ The ModSec leg works without LAPI or AppSec too: keep `bouncerEnabled: true` and
 **4. Check it.** With the ports of [examples/modsecurity](../examples/modsecurity/README.md):
 
 ```bash
-curl -i "http://localhost:8000/?file=../../etc/passwd"   # 403, X-Crowdsec-Remediation: a=ban,r=modsec
-curl -i http://localhost:8000/                          # 200, no header
+curl -i "http://localhost:8000/?file=../../etc/passwd"   # 403, X-Crowdsec-Remediation: a=ban,r=modsec,...
+curl -i http://localhost:8000/                          # 200, X-Crowdsec-Remediation: a=pass,...
 ```
 
 ## Tune CRS
@@ -425,6 +427,6 @@ Its scenario, `barnoux/crs-anomaly-score`, counts the `Access denied` line of ru
 
 A 5xx, a timeout, or an unreachable sidecar is a failure, not a block: the router applies `bouncerModsecFailureAction` (default `passthrough`). After 5 failures in a row, the backoff gate (`modsecUnhealthyBackOffPeriodSecs`, 10 seconds by default, `0` to turn it off) stops calling the sidecar for the cooldown, and the router applies `bouncerModsecBackOffAction` (default `passthrough`).
 
-With the defaults, an outage therefore lets requests through without CRS and without a verdict header; the Traefik log is where you notice it. With [`bouncerRemediationHeadersLegStates`](configuration.md#bouncerremediationheaderslegstates) on, those requests carry `ms=fail` or `ms=backoff` in the verdict header. Alert on ERROR `crowdsec modsec sidecar unavailable` (at most every 5 seconds, with the `reason`) and on WARN `crowdsec modsec backoff started`. INFO `crowdsec modsec backoff ended` marks the recovery.
+With the defaults, an outage therefore lets requests through without CRS. Those requests carry `ms=fail` or `ms=backoff` in the [verdict header](how-to/verdict-in-access-logs.md). Alert on ERROR `crowdsec modsec sidecar unavailable` (at most every 5 seconds, with the `reason`) and on WARN `crowdsec modsec backoff started`. INFO `crowdsec modsec backoff ended` marks the recovery.
 
 See [When a WAF is down: failure action and backoff](failure-modes.md#when-a-waf-is-down-failure-action-and-backoff) and the [ModSecurity settings](configuration.md#modsecurity).

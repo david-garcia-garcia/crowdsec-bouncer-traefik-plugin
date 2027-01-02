@@ -274,10 +274,10 @@ func (*Client) HasChallengeMarker(r *http.Request) bool {
 	return formFieldValue(r.Header.Get("Content-Type"), body, challengeMarkerName) == challengeMarkerValue
 }
 
-// WriteSolvedRedirect issues 302 to the same path and query without reminting the gate cookie.
-// solvedValue is the already-formatted header, as in ServeHTTP.
-func (c *Client) WriteSolvedRedirect(rw http.ResponseWriter, req clientrequest.Request, remediationHeader, solvedValue string) {
-	writeRemediationHeader(rw, remediationHeader, solvedValue)
+// WriteFormRedirect answers a captcha form with a 302 to the same path and query. It does not validate the
+// form and sets no gate cookie. headerValue is the already-formatted header, as in ServeHTTP.
+func (c *Client) WriteFormRedirect(rw http.ResponseWriter, req clientrequest.Request, remediationHeader, headerValue string) {
+	writeRemediationHeader(rw, remediationHeader, headerValue)
 	rw.Header().Set("Cache-Control", "no-cache, no-store")
 	http.Redirect(rw, req.Request, sameOriginLocation(req), http.StatusFound)
 }

@@ -1,0 +1,61 @@
+# Observe mode (observe_only.Tests.ps1). Both routers ask LAPI in none mode and the CRS sidecar waf. The origin is
+# echo-ws, which echoes the request it got, body included.
+#
+# observe-all: bouncerObserveOnly, with a ban action rule on /observe-all/deny. It connects to LAPI with its own
+#   bouncer key and shares the connection as observe-lapi-connection.
+# observe-lapi: uses that LAPI connection with bouncerLapiObserveOnly, while ModSec enforces.
+http:
+  routers:
+    observe-all:
+      rule: PathPrefix(`/observe-all/`)
+      entryPoints: [web]
+      middlewares: [bouncer-observe-all]
+      service: echo-ws@docker
+    observe-lapi:
+      rule: PathPrefix(`/observe-lapi/`)
+      entryPoints: [web]
+      middlewares: [bouncer-observe-lapi]
+      service: echo-ws@docker
+  middlewares:
+    bouncer-observe-all:
+      plugin:
+        bouncer:
+          bouncerActionRules:
+            - name: e2e-deny
+              path: ^/observe-all/deny
+              action:
+                - ban
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerObserveOnly: "true"
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          lapiEnabled: "true"
+          lapiHost: crowdsec:8080
+          lapiInstanceName: observe-lapi-connection
+          lapiKey: c51a1c70000000000000000000000023
+          lapiMetricsUpdateIntervalSeconds: "0"
+          lapiMode: none
+          logFormat: json
+          logLevel: DEBUG
+          modsecEnabled: "true"
+          modsecHttpTimeout: "10s"
+          modsecUrl: http://waf:8080
+          reclaimGraceSeconds: "2"
+    bouncer-observe-lapi:
+      plugin:
+        bouncer:
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerLapiObserveOnly: "true"
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          lapiInstanceName: observe-lapi-connection
+          logFormat: json
+          logLevel: DEBUG
+          modsecEnabled: "true"
+          modsecHttpTimeout: "10s"
+          modsecUrl: http://waf:8080
+          reclaimGraceSeconds: "2"

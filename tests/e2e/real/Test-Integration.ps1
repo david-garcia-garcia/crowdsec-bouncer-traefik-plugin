@@ -225,7 +225,7 @@ try {
         Write-Step "Waiting for services to become ready..."
         
         $servicesReady = @(
-            (Wait-ForCondition -Description "CrowdSec LAPI" -TimeoutSeconds 180 -RetryIntervalSeconds 3 -Condition {
+            (Wait-ForCondition -Description "CrowdSec LAPI" -TimeoutSeconds 360 -RetryIntervalSeconds 3 -Condition {
                 Invoke-CrowdSecAPI -Endpoint "/v1/decisions?limit=1" -TimeoutSec 5 -ApiKey $env:BOUNCER_API_KEY
                 return $true
             }).Success,

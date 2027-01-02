@@ -47,13 +47,13 @@ Describe "bypassCaptcha action rule" {
             $web = Test-HttpRequest -Endpoint "/bypass-captcha/web" -IP $IP -TraefikUrl $script:TraefikUrl
             $web.StatusCode | Should -Be 200
             $web.Content | Should -Match $script:CaptchaMarker -Because "a path the rule does not match still gets the captcha"
-            [string]$web.Headers["X-Crowdsec-Remediation"] | Should -Be "a=captcha,r=lapi,o=cscli"
+            Get-Verdict ([string]$web.Headers["X-Crowdsec-Remediation"]) | Should -Be "a=captcha,r=lapi,o=cscli"
 
             $api = Test-HttpRequest -Endpoint "/bypass-captcha/api/items" -IP $IP -TraefikUrl $script:TraefikUrl
             $api.StatusCode | Should -Be 200
             $api.Content | Should -Match "Hostname:" -Because "an API client cannot solve a captcha, so the rule sends the request to the application"
             $api.Content | Should -Not -Match $script:CaptchaMarker
-            [string]$api.Headers["X-Crowdsec-Remediation"] | Should -BeNullOrEmpty -Because "a bypassed captcha is not a remediation"
+            Get-Verdict ([string]$api.Headers["X-Crowdsec-Remediation"]) | Should -Be "a=pass" -Because "a bypassed captcha lets the request through"
         }
 
         It "Should still block an attack on the API path with AppSec" {
@@ -62,7 +62,7 @@ Describe "bypassCaptcha action rule" {
 
             $attack = Test-HttpRequest -Endpoint "/bypass-captcha/api/items?$($script:SqlInjection)" -IP $ip -TraefikUrl $script:TraefikUrl
             $attack.StatusCode | Should -Be 403 -Because "the rule skips no check: AppSec inspects the request that got no captcha"
-            [string]$attack.Headers["X-Crowdsec-Remediation"] | Should -Be "a=ban,r=appsec"
+            Get-Verdict ([string]$attack.Headers["X-Crowdsec-Remediation"]) | Should -Be "a=ban,r=appsec"
         }
 
         It "Should still ban on the API path and on a web path for a ban decision" {
@@ -72,7 +72,7 @@ Describe "bypassCaptcha action rule" {
             foreach ($endpoint in @("/bypass-captcha/api/items", "/bypass-captcha/web")) {
                 $response = Test-HttpRequest -Endpoint $endpoint -IP $ip -TraefikUrl $script:TraefikUrl
                 $response.StatusCode | Should -Be 403 -Because "bypassCaptcha weakens only the captcha; $endpoint must stay banned"
-                [string]$response.Headers["X-Crowdsec-Remediation"] | Should -Be "a=ban,r=lapi,o=cscli"
+                Get-Verdict ([string]$response.Headers["X-Crowdsec-Remediation"]) | Should -Be "a=ban,r=lapi,o=cscli"
             }
         }
 
@@ -110,7 +110,7 @@ Describe "bypassCaptcha action rule" {
             $web = Test-HttpRequest -Endpoint "/bypass-captcha/captcha-verdict" -IP $ip -TraefikUrl $script:TraefikUrl
             $web.StatusCode | Should -Be 200
             $web.Content | Should -Match $script:CaptchaMarker
-            [string]$web.Headers["X-Crowdsec-Remediation"] | Should -Be "a=captcha,r=appsec"
+            Get-Verdict ([string]$web.Headers["X-Crowdsec-Remediation"]) | Should -Be "a=captcha,r=appsec"
 
             $api = Test-HttpRequest -Endpoint "/bypass-captcha/api/captcha-verdict" -IP $ip -TraefikUrl $script:TraefikUrl
             $api.StatusCode | Should -Be 200
@@ -163,7 +163,7 @@ Describe "bypassCaptcha action rule" {
         ) {
             $response = Invoke-RawHttpGet -RequestTarget $Target -IP $script:PathIP
             $response.StatusCode | Should -Be 403 -Because "the captcha is bypassed, and AppSec then bans the encoded traversal"
-            [string]$response.Headers["X-Crowdsec-Remediation"] | Should -Be "a=ban,r=appsec"
+            Get-Verdict ([string]$response.Headers["X-Crowdsec-Remediation"]) | Should -Be "a=ban,r=appsec"
         }
     }
 }

@@ -676,6 +676,13 @@ function Invoke-WebSocketEcho {
     }
 }
 
+# The verdict of a verdict header: what was done, why, the origin or the bucket, and m=observe. Leaves out the
+# names of the action rules and the state of every leg, which most cases do not test.
+function Get-Verdict {
+    param([string]$Value)
+    return @($Value -split ',' | Where-Object { $_ -match '^(a|r|o|b|m)=' }) -join ','
+}
+
 # First value of a response header as a string, or "" when the response does not carry it.
 function Get-ResponseHeader {
     param(

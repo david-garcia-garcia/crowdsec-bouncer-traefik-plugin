@@ -143,7 +143,7 @@ func assertStalledBodyIs400(t *testing.T, leg, failureAction string) {
 	if rw.Code != http.StatusBadRequest {
 		t.Fatalf("status=%d want 400", rw.Code)
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "a=error,r=body-read-timeout" {
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=error,r=body-read-timeout" {
 		t.Fatalf("X-Remediation=%q want a=error,r=body-read-timeout", got)
 	}
 	if *passed {
@@ -235,7 +235,7 @@ func TestServeHTTP_resticShapeReachesOrigin(t *testing.T) {
 		req.URL.RawQuery = "create=true"
 		continueAfterLAPIForTest(b, rw, testClientRequest(req, "203.0.113.40"))
 		if !*passed {
-			t.Fatalf("modsec failure action %q: restic init must reach origin, status=%d header=%q", modsecFailureAction, rw.Code, rw.Header().Get("X-Remediation"))
+			t.Fatalf("modsec failure action %q: restic init must reach origin, status=%d header=%q", modsecFailureAction, rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 		}
 		if appsecHits.Load() != 1 || modsecHits.Load() != 1 {
 			t.Fatalf("modsec failure action %q: AppSec calls=%d ModSec calls=%d want 1 and 1", modsecFailureAction, appsecHits.Load(), modsecHits.Load())
@@ -262,7 +262,7 @@ func TestServeHTTP_bodyReadTimeoutCutsHTTP1Chunked(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 				started := time.Now()
 				continueAfterLAPIForTest(b, rw, testClientRequest(r, "203.0.113.40"))
-				outcomes <- stalledHTTP1Outcome{elapsed: time.Since(started), header: rw.Header().Get("X-Remediation"), passed: *passed}
+				outcomes <- stalledHTTP1Outcome{elapsed: time.Since(started), header: testVerdict(rw.Header().Get("X-Remediation")), passed: *passed}
 			}))
 			defer server.Close()
 			bodyReader, bodyWriter := io.Pipe()

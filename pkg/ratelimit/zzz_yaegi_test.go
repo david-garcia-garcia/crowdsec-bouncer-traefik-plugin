@@ -11,7 +11,7 @@ import (
 // sliding window in exact and buffered mode and for the token bucket, against a dead address (exact mode
 // and the token bucket return the counter error, buffered mode keeps the local limit), the Client's
 // buckets, policy, and incarnation, a nil Client's empty incarnation, a Charge on an interpreted counter
-// whose ratelimit bucket must answer, the interpreted counter seeing each bucket's burst, stacked captcha
+// whose ratelimit bucket must answer, the quota of that bucket, the interpreted counter seeing each bucket's burst, stacked captcha
 // and ratelimit buckets with and without a cleared gate, and Close.
 func TestYaegi_OpenChargeClose(t *testing.T) {
 	yaegitest.Run(t, yaegitest.GoPath(t), yaegiRateLimitProgram)
@@ -41,7 +41,7 @@ func (counter *inMemoryCounter) Take(ctx context.Context, key string, limit rate
 	counter.hits[key]++
 	counter.lastBurst = limit.Burst
 	allowed := counter.hits[key] <= limit.Requests
-	status := ratelimit.Status{Allowed: allowed}
+	status := ratelimit.Status{Allowed: allowed, Limit: limit.Requests, Period: limit.Window, Reset: 7300 * time.Millisecond}
 	if !allowed {
 		status.RetryAfter = 2500 * time.Millisecond
 	}
@@ -60,7 +60,7 @@ func main() {
 		Window:   "1m",
 		Key:      []ratelimit.KeyPart{{From: ratelimit.KeyFromIP, IPv4Prefix: 24}},
 	}}
-	policy := ratelimit.Policy{FailureAction: "ban", ResponseHeaders: true, StatusCode: 503}
+	policy := ratelimit.Policy{FailureAction: "ban", QuotaHeaders: true, ResponseHeaders: true, StatusCode: 503}
 	clientIP := net.ParseIP("198.51.100.7")
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 	if (*ratelimit.Client)(nil).Incarnation() != "" {
@@ -90,7 +90,7 @@ func main() {
 		var verdicts [2]ratelimit.Verdict
 		for i := range verdicts {
 			ctx, cancel := context.WithTimeout(context.Background(), ratelimit.StepBudget)
-			verdicts[i] = set.Charge(ctx, counter, "yaegi", clientrequest.New(httptest.NewRequest("GET", "http://example.com/", nil), clientIP.String(), clientIP), false)
+			verdicts[i] = set.Charge(ctx, counter, "yaegi", clientrequest.New(httptest.NewRequest("GET", "http://example.com/", nil), clientIP.String(), clientIP), false, true)
 			cancel()
 		}
 		if algorithm == ratelimit.AlgorithmTokenBucket {
@@ -103,18 +103,24 @@ func main() {
 			}
 		} else if verdicts[0].Err != nil || verdicts[1].Err != nil || verdicts[0].RateLimit.Name != "" || verdicts[1].RateLimit.Name != "per-ip" {
 			exitWithFailure("buffered Charge against a dead address must keep the local limit without an error")
+		} else if verdicts[0].Quota.Limit != 1 || verdicts[0].Quota.Period != time.Minute || verdicts[0].Quota.Reset < time.Second {
+			exitWithFailure("buffered Charge must return the quota of the counted bucket")
 		}
 		client.Close()
 	}
 	burstCounter := &inMemoryCounter{hits: map[string]int64{}}
 	var fake ratelimit.Counter = burstCounter
-	first := set.Charge(context.Background(), fake, "yaegi", clientrequest.New(httptest.NewRequest("GET", "http://example.com/", nil), clientIP.String(), clientIP), false)
+	first := set.Charge(context.Background(), fake, "yaegi", clientrequest.New(httptest.NewRequest("GET", "http://example.com/", nil), clientIP.String(), clientIP), false, true)
 	if burstCounter.lastBurst != 1 {
 		exitWithFailure("the counter must see the bucket's burst (requests when unset)")
 	}
-	second := set.Charge(context.Background(), fake, "yaegi", clientrequest.New(httptest.NewRequest("GET", "http://example.com/", nil), clientIP.String(), clientIP), false)
+	second := set.Charge(context.Background(), fake, "yaegi", clientrequest.New(httptest.NewRequest("GET", "http://example.com/", nil), clientIP.String(), clientIP), false, true)
 	if first.RateLimit.Name != "" || second.RateLimit.Name != "per-ip" || second.RateLimit.RetryAfter != 3*time.Second {
 		exitWithFailure("interpreted counter: want the second request answered by per-ip")
+	}
+	wantQuota := ratelimit.Quota{Limit: 1, Period: time.Minute, Reset: 8 * time.Second}
+	if first.Quota != wantQuota || second.Quota != wantQuota {
+		exitWithFailure("interpreted counter: want the bucket's quota rounded up on both requests")
 	}
 
 	// Stacked: soft (captcha, 1) before hard (ratelimit, 2). Unsolved: request 2 keeps soft, request 3
@@ -130,7 +136,7 @@ func main() {
 		fake = &inMemoryCounter{hits: map[string]int64{}}
 		var answers [3]ratelimit.Verdict
 		for i := range answers {
-			answers[i] = stacked.Charge(context.Background(), fake, "yaegi", clientrequest.New(httptest.NewRequest("GET", "http://example.com/", nil), clientIP.String(), clientIP), gateCleared)
+			answers[i] = stacked.Charge(context.Background(), fake, "yaegi", clientrequest.New(httptest.NewRequest("GET", "http://example.com/", nil), clientIP.String(), clientIP), gateCleared, true)
 		}
 		wantCaptcha := "soft"
 		if gateCleared {

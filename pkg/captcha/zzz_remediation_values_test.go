@@ -7,7 +7,7 @@ import (
 )
 
 // TestRemediationHeaderValues_areTheCallersUnchanged proves the challenge page carries challengeValue, and the
-// Pass 302 and WriteSolvedRedirect carry solvedValue, each exactly as the caller formatted it.
+// Pass 302 and WriteFormRedirect carry solvedValue, each exactly as the caller formatted it.
 func TestRemediationHeaderValues_areTheCallersUnchanged(t *testing.T) {
 	const (
 		challengeValue = "a=captcha,r=lapi,o=cscli,l=block"
@@ -24,7 +24,7 @@ func TestRemediationHeaderValues_areTheCallersUnchanged(t *testing.T) {
 	solve := httptest.NewRecorder()
 	client.ServeHTTP(solve, testCaptchaRequest(solverPOST(), "192.0.2.10"), "X-Remediation", challengeValue, solvedValue)
 	redirect := httptest.NewRecorder()
-	client.WriteSolvedRedirect(redirect, testCaptchaRequest(solverPOST(), "192.0.2.10"), "X-Remediation", solvedValue)
+	client.WriteFormRedirect(redirect, testCaptchaRequest(solverPOST(), "192.0.2.10"), "X-Remediation", solvedValue)
 	for _, answer := range []struct {
 		name       string
 		rw         *httptest.ResponseRecorder

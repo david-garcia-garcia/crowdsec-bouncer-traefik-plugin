@@ -61,7 +61,8 @@ func FailureCause(err error) string {
 // Inspect copies req to the CRS sidecar and classifies its status. It never writes the client response.
 //
 //   - nil, nil: allow (sidecar 2xx). The caller continues to next.
-//   - resp, nil: block (sidecar 3xx or 4xx). The caller sends it with WriteBlock, which closes it.
+//   - resp, nil: block (sidecar 3xx or 4xx). The caller sends it with WriteBlock or drops it with
+//     DiscardBlock. Both close it.
 //   - nil, err: ErrUnavailable, ErrGateSkip, ErrBodyTooLarge, wafhop.ErrBodyReadTimeout,
 //     wafhop.ErrClientDisconnected, or wafhop.ErrClientBodyRead.
 //
@@ -157,6 +158,12 @@ func WriteBlock(rw http.ResponseWriter, resp *http.Response) {
 	wafhop.CopyEndToEndHeaders(dst, resp.Header, "Server")
 	rw.WriteHeader(resp.StatusCode)
 	_, _ = io.Copy(rw, resp.Body)
+}
+
+// DiscardBlock closes a sidecar block that is not sent to the visitor, and drains it first so its connection
+// can be reused.
+func (c *Client) DiscardBlock(resp *http.Response) {
+	c.closeSidecarBody(resp.Body)
 }
 
 // closeSidecarBody drains leftover sidecar bytes and closes the body so the HTTP slot can be reused.

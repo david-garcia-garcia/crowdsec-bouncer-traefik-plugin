@@ -274,12 +274,12 @@ func publishedIncarnation(fixture testLegFixture) string {
 }
 
 // assertBeforePublishTraces checks what a subscriber traced before any owner published. Under Yaegi
-// (Traefik) Watch delivers the typed nil and the subscriber traces one unbound line without
-// incarnation; compiled Go skips that delivery, so nothing is traced.
+// (Traefik) Watch delivers the typed nil; compiled Go skips that delivery and New traces the undelivered
+// leg (TraceUndeliveredBindings). Both trace exactly one unbound line without incarnation.
 func assertBeforePublishTraces(t *testing.T, traces []testBindingTrace, subscriberName, leg string) {
 	t.Helper()
-	if len(traces) > 1 {
-		t.Fatalf("subscribe before publish traced %+v, want at most one line", traces)
+	if len(traces) != 1 {
+		t.Fatalf("subscribe before publish traced %+v, want one line", traces)
 	}
 	for _, trace := range traces {
 		if !trace.isFor("crowdsec bouncer unbound", subscriberName, leg) || trace.hasIncarnation {

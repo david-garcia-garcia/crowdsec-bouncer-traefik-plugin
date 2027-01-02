@@ -36,7 +36,6 @@ type Bouncer struct {
 	lapiFailureAction        string     // per-router LAPI fallback (not on Client identity)
 	lapiBackOffAction        string     // per-router answer while the shared live/none LAPI gate backs off
 	lapiRedisFailureAction   string     // per-router action when the LAPI Redis cache read fails
-	legStatesInHeader        bool       // bouncerRemediationHeadersLegStates with a header name: the verdict header reports every leg
 	modsecFailureAction      string
 	modsecBackOffAction      string // per-router answer while the shared ModSec gate backs off
 	defaultDecisionSeconds   int64  // per-router live-cache TTL passed into LiveLookup
@@ -44,7 +43,8 @@ type Bouncer struct {
 	bindingMu                sync.Mutex // serializes bind / unbind traces of every leg
 	name                     string
 	next                     http.Handler
-	rateLimitLeg             legBinding // *ratelimit.Client: the owner's counter, buckets, and policy
+	observed                 observedSteps // what this router evaluates without answering
+	rateLimitLeg             legBinding    // *ratelimit.Client: the owner's counter, buckets, and policy
 	remediationCustomHeader  string
 	remediationStatusCode    int
 	trustedHops              *ip.PoolStrategy // hops allowed to set the forwarded client header
@@ -119,12 +119,12 @@ func New(next http.Handler, name string, config *configuration.Config, trusted c
 		lapiBackOffAction:        configuration.EffectiveLapiBackOffAction(config.BouncerLapiBackOffAction),
 		modsecFailureAction:      configuration.EffectiveModsecFailureAction(config.BouncerModsecFailureAction),
 		lapiRedisFailureAction:   configuration.EffectiveLapiRedisFailureAction(config.BouncerLapiRedisFailureAction),
-		legStatesInHeader:        config.BouncerRemediationHeadersLegStates && config.BouncerRemediationHeadersCustomName != "",
 		modsecBackOffAction:      configuration.EffectiveModsecBackOffAction(config.BouncerModsecBackOffAction),
 		defaultDecisionSeconds:   config.LapiDefaultDecisionSeconds,
 		log:                      log,
 		name:                     name,
 		next:                     next,
+		observed:                 newObservedSteps(config, subscriptions),
 		remediationCustomHeader:  config.BouncerRemediationHeadersCustomName,
 		remediationStatusCode:    config.BouncerRemediationStatusCode,
 		trustedHops:              &ip.PoolStrategy{Checker: trusted.ForwardedHeaders},
@@ -132,10 +132,7 @@ func New(next http.Handler, name string, config *configuration.Config, trusted c
 		originBasedDecisionRemap: copyOriginBasedDecisionRemap(config.BouncerOriginBasedDecisionRemap),
 	}
 	routeHandler.warnStricterBackOffActions(config, subscriptions)
-	// A router rebuilt without the rate limit drops the owner-unavailable WARN its name still has pending.
-	if !subscriptions.RateLimit {
-		pendingRateLimitOwnerWarnings.forget(name)
-	}
+	routeHandler.warnObserveOnly(config, subscriptions)
 	// JSON slog prints a nil []string as null; empty lists stay lists.
 	forwardedHeadersTrustedIPs := config.BouncerForwardedHeadersTrustedIPs
 	if forwardedHeadersTrustedIPs == nil {
@@ -158,6 +155,8 @@ func New(next http.Handler, name string, config *configuration.Config, trusted c
 // stream: LAPI stream ticker writes the cache; request path only reads it.
 // alone: same as stream, but the ticker is CAPI (no local CrowdSec).
 // A router that did not subscribe to LAPI still runs AppSec.
+//
+// A step that observes (observedSteps) runs, and its writers keep the verdict instead of answering.
 func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 	if !b.enabled {
 		b.next.ServeHTTP(rw, httpReq)
@@ -175,7 +174,14 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 	remoteIP, ipAddr, err := ip.GetRemoteIP(httpReq, b.trustedHops, b.forwardedCustomHeader, b.forwardedHeadersInsecure)
 	if err != nil {
 		b.log.Error("ServeHTTP:getRemoteIp", "remoteAddr", httpReq.RemoteAddr, "ip", remoteIP, "error", err)
-		b.setLegStatesErrorHeader(rw, states, headerReasonClientAddress)
+		states.startStep(b.observed.global)
+		if states.observe(headerKindError, headerReasonClientAddress, "") {
+			// No leg or rule can run without an address, and none is guessed.
+			b.setHeaderBeforeNext(rw, states)
+			b.next.ServeHTTP(rw, httpReq)
+			return
+		}
+		b.setRemediationHeader(rw, states, headerKindError, headerReasonClientAddress, "")
 		http.Error(rw, http.StatusText(http.StatusBadGateway), http.StatusBadGateway)
 		return
 	}
@@ -186,7 +192,7 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 	logger.Trace(b.log, "ServeHTTP", "ip", req.IPAddrString(), "isTrusted", isTrusted)
 	if isTrusted {
 		// A trusted client never reaches a leg or an action rule, so its header has no leg state: a=pass,r=trusted.
-		b.setLegStatesHeader(rw, states, headerKindPass, headerReasonTrusted)
+		b.setRemediationHeader(rw, states, headerKindPass, headerReasonTrusted, "")
 		b.next.ServeHTTP(rw, req.Request)
 		return
 	}
@@ -199,26 +205,38 @@ func (b *Bouncer) ServeHTTP(rw http.ResponseWriter, httpReq *http.Request) {
 	// Return ASAP a ban that comes from an action rule
 	match := b.foldActionRules(req)
 	states.setRules(match.RuleNames)
+	states.startStep(b.observed.global)
 	if match.BanName != "" {
 		logger.Trace(b.log, "ServeHTTP", "ip", req.IPAddrString(), "actionRule", match.BanName)
-		b.handleRemediationServeHTTP(rw, req, states, decisionscope.BannedValue, lapi.OriginPluginRules(match.BanName))
-		return
+		if b.handleRemediationServeHTTP(rw, req, states, decisionscope.BannedValue, lapi.OriginPluginRules(match.BanName)) {
+			return
+		}
 	}
 
+	// The legs, each in its own mode
+	states.startStep(b.observed.lapi)
 	if b.serveLAPI(rw, req, states, match) {
 		return
 	}
+	states.startStep(b.observed.rateLimit)
 	if b.serveRateLimit(rw, req, states, match) {
 		return
 	}
+	states.startStep(b.observed.appsec)
 	if b.serveAppSec(rw, req, states, match) {
 		return
 	}
+	states.startStep(b.observed.modsec)
 	if b.serveModSec(rw, req, states, match) {
 		return
 	}
+
+	// Nothing answered
+	if b.redirectLeftoverCaptchaForm(rw, req, states, match) {
+		return
+	}
 	b.enableFullDuplexForUnreadClientBody(rw, req)
-	b.setLegStatesPassHeader(rw, states)
+	b.setHeaderBeforeNext(rw, states)
 	b.next.ServeHTTP(rw, req.Request)
 }
 

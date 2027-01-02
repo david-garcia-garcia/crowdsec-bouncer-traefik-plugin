@@ -33,6 +33,9 @@ func Test_New_rateLimitDefaults(t *testing.T) {
 	if cfg.RateLimitRedisHost != "redis:6379" || cfg.RateLimitRedisDatabase != "" || cfg.RateLimitRedisPassword != "" || cfg.RateLimitRedisPasswordFile != "" {
 		t.Fatalf("redis host=%q database=%q", cfg.RateLimitRedisHost, cfg.RateLimitRedisDatabase)
 	}
+	if cfg.RateLimitQuotaHeaders {
+		t.Fatal("rateLimitQuotaHeaders must default to false")
+	}
 	if !cfg.RateLimitResponseHeaders || cfg.RateLimitStatusCode != http.StatusTooManyRequests || cfg.RateLimitSyncRate != "200ms" {
 		t.Fatalf("responseHeaders=%v status=%d syncRate=%q", cfg.RateLimitResponseHeaders, cfg.RateLimitStatusCode, cfg.RateLimitSyncRate)
 	}
@@ -88,7 +91,8 @@ func Test_ValidateParams_rateLimit(t *testing.T) {
 		})},
 		{name: "burst with the sliding window", config: with(func(c *Config) { c.RateLimitBuckets[0].Burst = 20 }), wantErr: []string{"RateLimitBuckets", "bucket 0", "burst", "rateLimitAlgorithm"}},
 		{name: "captcha action", config: with(func(c *Config) { c.RateLimitBuckets[0].Action = "captcha" })},
-		{name: "deny action", config: with(func(c *Config) { c.RateLimitBuckets[0].Action = "deny" }), wantErr: []string{"RateLimitBuckets", "bucket 0", `"ratelimit"`, `"captcha"`, `"log"`}},
+		{name: "deny action", config: with(func(c *Config) { c.RateLimitBuckets[0].Action = "deny" }), wantErr: []string{"RateLimitBuckets", "bucket 0", `"ratelimit"`, `"captcha"`}},
+		{name: "log action", config: with(func(c *Config) { c.RateLimitBuckets[0].Action = "log" }), wantErr: []string{"RateLimitBuckets", "bucket 0", `"ratelimit"`, `"captcha"`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

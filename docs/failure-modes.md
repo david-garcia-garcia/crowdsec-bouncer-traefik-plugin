@@ -13,6 +13,7 @@ Every [leg](how-it-works.md#legs) depends on something outside Traefik: LAPI (or
 - [The rate-limit Redis](#the-rate-limit-redis)
 - [The captcha provider](#the-captcha-provider)
 - [The connection is not there](#the-connection-is-not-there)
+- [A router that observes](#a-router-that-observes)
 - [How you notice an outage](#how-you-notice-an-outage)
 
 ## At a glance
@@ -168,7 +169,7 @@ The failure action covers only a WAF that gave no verdict. The client's own body
 - The budget: each failure spends one unit out of 5, each answered request earns back 0.3/0.7 of one. Five failures in a row trip it from a full budget; a steady failure rate above about 30% trips it over time. The request that spends the last unit still gets the failure action; skipping starts with the next one.
 - The probe: when the cooldown ends, one request calls the backend; the others keep skipping until it answers. A probe that answers closes the gate with a full budget. A probe that fails starts another cooldown, without a new log line.
 - The cooldown does not grow: every trip waits the same `*UnhealthyBackOffPeriodSecs`.
-- A gate that sees no request for 60 seconds is forgotten: the next request calls the WAF as if it were healthy.
+- A gate that sees no request for 60 seconds is forgotten: the next request calls the backend as if it were healthy, with a full budget. No ended line is logged for a forgotten gate, and its next trip logs the started line again.
 - A reload keeps the gate when the connection is kept. Changing the cooldown, the host, the timeout or the body limit opens a new connection with a closed gate. Changing only a router's failure or backoff action keeps it.
 
 **Both WAFs on one router.** They run one after the other (AppSec first) and fail independently. With AppSec's gate skipping, ModSec still inspects the request, and the other way round. With AppSec down and `bouncerAppsecFailureAction: ban`, the ban answers before ModSec runs. With ModSec down and `bouncerModsecFailureAction: ban`, an AppSec allow does not save the request.
@@ -220,17 +221,23 @@ When the provider does not answer, answers with an error page, or answers someth
 
 A router that names an instance no loaded middleware shares runs that leg without a connection. That happens with a typo in the name, before the middleware that connects is loaded (at startup, on a reload, or from another provider), and after it is removed from the configuration (once [`reclaimGraceSeconds`](configuration.md#reclaimgraceseconds) runs out).
 
-| Leg | What the request gets | Verdict header (`r=`) | [Leg state](how-to/verdict-in-access-logs.md#report-the-state-of-every-check) | Log |
+| Leg | What the request gets | Verdict header (`r=`) | [Leg state](how-to/verdict-in-access-logs.md#the-state-of-every-check) | Log |
 | --- | --------------------- | --------------------- | --------- | --- |
-| LAPI | `bouncerLapiFailureAction` (default ban) | `lapi-failure`, or none when the action is `passthrough` | `l=fail,l-r=no-instance` | None per request |
-| AppSec | `bouncerAppsecFailureAction` (default pass) | `appsec-failure`, or none when the action is `passthrough` | `as=fail,as-r=no-instance` | None per request |
-| ModSec | `bouncerModsecFailureAction` (default pass) | `modsec-failure`, or none when the action is `passthrough` | `ms=fail,ms-r=no-instance` | None per request |
-| Captcha | Any captcha this router should serve becomes a ban | `captcha-downgrade` | None of its own: the check that asked for the captcha keeps its state | None per request; ERROR `crowdsec bouncer rate limit captcha unavailable` at most every 5 seconds when the rate limit asks for the captcha |
-| Rate limit | Passes: nothing is counted, no failure action | None | `rl=fail,rl-r=no-instance` | WARN `crowdsec bouncer rate limit owner unavailable` once, INFO `crowdsec bouncer rate limit owner available` when it is back |
+| LAPI | `bouncerLapiFailureAction` (default ban) | `lapi-failure`; `a=pass` without `r=` when the action is `passthrough` | `l=fail,l-r=no-instance` | WARN `crowdsec bouncer connection unavailable` once per router build, INFO `crowdsec bouncer connection available` when it is back |
+| AppSec | `bouncerAppsecFailureAction` (default pass) | `appsec-failure`; `a=pass` without `r=` when the action is `passthrough` | `as=fail,as-r=no-instance` | WARN `crowdsec bouncer connection unavailable` once per router build, INFO `crowdsec bouncer connection available` when it is back |
+| ModSec | `bouncerModsecFailureAction` (default pass) | `modsec-failure`; `a=pass` without `r=` when the action is `passthrough` | `ms=fail,ms-r=no-instance` | WARN `crowdsec bouncer connection unavailable` once per router build, INFO `crowdsec bouncer connection available` when it is back |
+| Captcha | Any captcha this router should serve becomes a ban | `captcha-downgrade` | None of its own: the check that asked for the captcha keeps its state | WARN `crowdsec bouncer connection unavailable` once per router build, INFO `crowdsec bouncer connection available` when it is back; ERROR `crowdsec bouncer rate limit captcha unavailable` at most every 5 seconds when the rate limit asks for the captcha |
+| Rate limit | Passes: nothing is counted, no failure action | None: `a=pass` | `rl=fail,rl-r=no-instance` | WARN `crowdsec bouncer connection unavailable` once per router build, INFO `crowdsec bouncer connection available` when it is back |
 
 The rate limit differs because its failure action is part of the policy, and without the middleware that holds the policy there is none to apply.
 
-A misspelled `lapiInstanceName` bans every request of that router with the default failure action, and only the verdict header says why. A misspelled `appsecInstanceName` or `modsecInstanceName` lets every request through unchecked by that WAF, with no verdict header unless [`bouncerRemediationHeadersLegStates`](configuration.md#bouncerremediationheaderslegstates) is on: the header then says `as=fail,as-r=no-instance` or `ms=fail,ms-r=no-instance`. When you add a router, set `bouncerRemediationHeadersCustomName` and check its first responses. [Share connections between routers](middleware-architecture.md) shows how to keep the window after startup short.
+The connection lines carry `traefikName` (the router's middleware), `leg` (`lapi`, `ratelimit`, `appsec`, `modsec` or `captcha`) and `instanceName` (the name it looks for); the INFO line also carries the `incarnation` it bound. They are logged when the connection goes missing, never per request. Traefik rebuilds routers on a reload, and each build logs its own lines: a build that finds the connection missing logs the WARN again, and a build that finds it there logs neither line. A router that Traefik builds before the middleware that connects (at startup, or on a reload that builds it first) logs the WARN, then the INFO as soon as the connection is there.
+
+A misspelled `lapiInstanceName` bans every request of that router with the default failure action. A misspelled `appsecInstanceName` or `modsecInstanceName` lets every request through unchecked by that WAF: the verdict header says `a=pass` with `as=fail,as-r=no-instance` or `ms=fail,ms-r=no-instance`. In each case the WARN `crowdsec bouncer connection unavailable` with that `instanceName` is logged each time the router is built, and no INFO follows it. When you add a router, look for that line, or set `bouncerRemediationHeadersCustomName` and check its first responses. [Share connections between routers](middleware-architecture.md) shows how to keep the window after startup short.
+
+## A router that observes
+
+With [`bouncerObserveOnly`](configuration.md#bouncerobserveonly), or the setting of one check, a failure or backoff action `ban` or `captcha` does not stop the request either. The verdict header says what the action would have done, with `m=observe` at the end: `a=ban,r=lapi-failure,l=fail,l-r=down,rl=ok,as=ok,ms=ok,m=observe`. See [Observe before enforcing](how-to/observe-before-enforcing.md).
 
 ## How you notice an outage
 
@@ -245,10 +252,10 @@ A misspelled `lapiInstanceName` bans every request of that router with the defau
 | Captcha Redis (`captchaGateMode: ip`) | ERROR `crowdsec captcha redis unavailable` at most every 5 seconds, with the reason in `error`; WARN `crowdsec captcha redis backoff started` and INFO `crowdsec captcha redis backoff ended` per trip | `captcha-failure`, `captcha-backoff` with the action `ban` | None of its own: the origin of the check that asked for the captcha |
 | Captcha provider | WARN `captcha:ServeHTTP:validate` at most every 5 seconds while submits fail (unreachable, 5xx, non-JSON, undecodable JSON), with the reason in `error`; WARN `captcha:ServeHTTP:rejected:<code>` at most every 5 seconds per code when the keys or the domain are wrong (`SECRET_INVALID`, `KEY_MISMATCH`, …) | None | None |
 
-- The verdict header is only sent when [`bouncerRemediationHeadersCustomName`](configuration.md#bouncerremediationheaderscustomname) is set, and only when the failure or backoff action is `ban` or `captcha`. A `passthrough` carries no header, unless [`bouncerRemediationHeadersLegStates`](configuration.md#bouncerremediationheaderslegstates) is on: every response then has the header, with `failure` and its cause, or `backoff`, for the check that gave no verdict (`as=fail,as-r=down`). See [See the verdict in access logs](how-to/verdict-in-access-logs.md).
+- The verdict header is only sent when [`bouncerRemediationHeadersCustomName`](configuration.md#bouncerremediationheaderscustomname) is set. The reasons in the table need a failure or backoff action `ban` or `captcha`. With `passthrough` the value starts with `a=pass`, and the state of the check that gave no verdict is `fail` with its cause (`as=fail,as-r=down`), or `backoff`. See [See the verdict in access logs](how-to/verdict-in-access-logs.md).
 - A backoff answer counts under its leg's failure origin (`plugin:lapi_failure`, `plugin:appsec_failure`, `plugin:modsec_failure`, `plugin:ratelimit_failure`); only the verdict header tells `-backoff` from `-failure`.
 - In every LAPI mode, a metrics report that LAPI does not accept logs ERROR `handleMetricsTicker:reportMetrics`, once per `lapiMetricsUpdateIntervalSeconds` (default 10 minutes). The counts are kept and sent with the next report.
 - Metrics are reported to CrowdSec only by a router that has a LAPI connection. A failure counts as a dropped request only when its action is `ban` or `captcha`; with `passthrough` the request counts only as processed. See [CrowdSec metrics](how-to/metrics.md).
 - The ban template gets `{{ .RemediationReason }}`: `TECHNICAL_ISSUE` for an unhealthy stream or a Redis cache failure whose action is `ban` (`LAPI` when the action is `captcha` and the router serves a ban instead), `LAPI`, `APPSEC`, `MODSEC` or `RATE_LIMIT` for the failure or backoff action of that leg. See [Put a request id on the ban page](how-to/request-id-on-ban-page.md).
 - On Yaegi v2, the plugin's log lines appear only when Traefik runs with `log.level: DEBUG` (see [`logLevel`](configuration.md#loglevel)).
-- Alert on the WARN backoff lines (LAPI, AppSec, ModSec, rate limit, captcha Redis), on the `stream became unhealthy` line, and on `crowdsec ratelimit redis unavailable`. For LAPI failures in `live` or `none` that do not trip the gate, alert on the metric or on the verdict header in your access logs.
+- Alert on the WARN backoff lines (LAPI, AppSec, ModSec, rate limit, captcha Redis), on the `stream became unhealthy` line, on `crowdsec ratelimit redis unavailable`, and on a WARN `crowdsec bouncer connection unavailable` that no INFO `crowdsec bouncer connection available` follows within a few seconds (see [The connection is not there](#the-connection-is-not-there)). The INFO can be missing when a reload rebuilds the router after the connection is back; the verdict header then no longer says `no-instance`. For LAPI failures in `live` or `none` that do not trip the gate, alert on the metric or on the verdict header in your access logs.

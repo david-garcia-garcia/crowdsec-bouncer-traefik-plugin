@@ -114,7 +114,7 @@ When the provider is `eucaptcha`, captcha construction SHALL pair a Widget with 
 - **AND** the verifier is not called
 
 ### Requirement: Challenge HTML sets Cache-Control
-When ServeHTTP renders the captcha challenge at HTTP 200, the response SHALL set `Cache-Control` to `no-cache, no-store`. The Pass 302 and `WriteSolvedRedirect` SHALL set the same value. The header MUST be set before `WriteHeader`.
+When ServeHTTP renders the captcha challenge at HTTP 200, the response SHALL set `Cache-Control` to `no-cache, no-store`. The Pass 302 and `WriteFormRedirect` SHALL set the same value. The header MUST be set before `WriteHeader`.
 
 #### Scenario: GET challenge includes Cache-Control
 - **WHEN** `Validate` returns `None`
@@ -132,7 +132,7 @@ When ServeHTTP renders the captcha challenge at HTTP 200, the response SHALL set
 - **AND** `Cache-Control` is `no-cache, no-store`
 
 #### Scenario: Second-tab redirect sets Cache-Control
-- **WHEN** `WriteSolvedRedirect` answers a captcha-form POST that already has a valid gate cookie
+- **WHEN** `WriteFormRedirect` answers a captcha-form POST that already has a valid gate cookie
 - **THEN** the response status is 302
 - **AND** `Cache-Control` is `no-cache, no-store`
 - **AND** no new gate cookie is set

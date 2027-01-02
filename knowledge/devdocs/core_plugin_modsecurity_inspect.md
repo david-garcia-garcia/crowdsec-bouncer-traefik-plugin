@@ -27,8 +27,8 @@ _Avoid_: `bouncerModsecFailMode`, `open`/`close`, an empty 502
 - Call `serveModSec` after AppSec. True means the response was written. False means ServeHTTP calls `next`.
 - Skip inspect when `ActionMatch.SkipModsec` or the route did not subscribe. Do not buffer the body, do not consult the Gate, and do not call the sidecar.
 - A missing subscribed Client applies that router's failure action (`applyModsecFailureAction`).
-- `serveModSec` notes the leg state (`legStates.set`, `core_plugin_middleware.md`): skip by rule `bypass`, missing Client or `ErrUnavailable` `fail`, `ErrGateSkip` `backoff`, a returned response `block`, allow `ok`. `ErrBodyTooLarge` and the client body errors note nothing; the 413 carries `a=error,r=body-too-large` with leg states on.
-- `Inspect(req, ctrl)` returns `(*http.Response, error)`. `ctrl` is `http.NewResponseController(rw)` (`nil` in unit tests); the failure action is not an input. `nil, nil` is allow. A non-nil response is a block: set `a=ban,r=modsec` (when `bouncerRemediationHeadersCustomName` is set), `recordDropped` with origin `modsec` and remediation `ban`, then `modsecurity.WriteBlock(rw, resp)`, which closes it. A sidecar header with the remediation header's name replaces the plugin's value, leg states included.
+- `serveModSec` notes the leg state (`legStates.set`, `core_plugin_middleware.md`): skip by rule `bypass`, missing Client or `ErrUnavailable` `fail`, `ErrGateSkip` `backoff`, a returned response `block`, allow `ok`. `ErrBodyTooLarge` and the client body errors note nothing; the 413 carries `a=error,r=body-too-large`. With ModSec observed it is not written: `Inspect` left the whole body on the request, and it goes on to `next`.
+- `Inspect(req, ctrl)` returns `(*http.Response, error)`. `ctrl` is `http.NewResponseController(rw)` (`nil` in unit tests); the failure action is not an input. `nil, nil` is allow. A non-nil response is a block: set `a=ban,r=modsec` (when `bouncerRemediationHeadersCustomName` is set), `recordDropped` with origin `modsec` and remediation `ban`, then `modsecurity.WriteBlock(rw, resp)`, which closes it. A block that is observed is dropped with `client.DiscardBlock(resp)`, which drains and closes it, so the sidecar connection is reused. A sidecar header with the remediation header's name replaces the plugin's value, leg states included.
 - Errors: `modsecurity.ErrUnavailable` → failure action. `modsecurity.ErrGateSkip` → the router's backoff action `bouncerModsecBackOffAction` through `applyBackOffAction` (default `passthrough` → `next`; `ban` → `a=ban,r=modsec-backoff`, RemediationReason `MODSEC`, origin `plugin:modsec_failure`; `captcha` → `a=captcha,r=modsec-backoff`), never the failure action. `modsecurity.ErrBodyTooLarge` (= `wafhop.ErrBodyTooLarge`) → HTTP 413 with `Cache-Control: no-cache, no-store` (`writeNoStoreError`), sidecar not called. `wafhop.ErrBodyReadTimeout` → 400 `a=error,r=body-read-timeout` with the ModSec WARN (`handleBodyReadTimeoutServeHTTP`, timeout from `client.BodyReadTimeout()`), sidecar not called. `wafhop.ErrClientDisconnected`, `wafhop.ErrServerReadTimeout`, and `wafhop.ErrClientBodyRead` → the shared bouncer handlers. None of these bans or applies the failure action or the backoff action.
 - Order inside Inspect: body (shared rules, `core_plugin_wafhop_shared-request.md`) → Gate `Admit` → sidecar hop. AppSec `Query` uses the same order.
 - Body: there is no method list and no length or HTTP-version check. Any body up to `modsecBodyLimit` goes to the sidecar, GET and OPTIONS included; CRS decides (920170/920171 block a body on GET/HEAD). Every body goes through `wafhop.ReadBody(req, c.bodyLimit, wafhop.RejectOverLimit, ctrl, c.bodyReadTimeout)`; a body without `Content-Length` is read under `modsecBodyReadTimeout`, so leaving the header out does not skip CRS. A whole body AppSec already buffered is reused with no timer.
@@ -47,21 +47,30 @@ switch {
 case err == nil && blocked == nil:
 	return false
 case err == nil:
+	states.set(&b.modsecLeg, legStateBlock)
+	if states.observe(headerKindBan, headerReasonModsec, "") {
+		client.DiscardBlock(blocked)
+		return false
+	}
 	b.recordDropped(req, originModsec, "ban")
-	b.setRemediationHeader(rw, headerKindBan, headerReasonModsec, "")
+	b.setRemediationHeader(rw, states, headerKindBan, headerReasonModsec, "")
 	modsecurity.WriteBlock(rw, blocked)
 	return true
 case errors.Is(err, modsecurity.ErrGateSkip):
 	return false
 case errors.Is(err, wafhop.ErrBodyReadTimeout):
-	b.handleBodyReadTimeoutServeHTTP(rw, req, legModsec, msgModsecBodyReadTimeout, client.BodyReadTimeout())
+	b.handleBodyReadTimeoutServeHTTP(rw, req, states, legModsec, msgModsecBodyReadTimeout, client.BodyReadTimeout())
 	return true
 case errors.Is(err, modsecurity.ErrBodyTooLarge):
-	http.Error(rw, "Request body too large", http.StatusRequestEntityTooLarge)
+	if states.observe(headerKindError, headerReasonBodyTooLarge, "") {
+		return false
+	}
+	b.setRemediationHeader(rw, states, headerKindError, headerReasonBodyTooLarge, "")
+	writeNoStoreError(rw, "Request body too large", http.StatusRequestEntityTooLarge)
 	return true
 // wafhop.ErrClientDisconnected, wafhop.ErrServerReadTimeout, wafhop.ErrClientBodyRead: shared handlers
 default:
-	return b.applyModsecFailureAction(rw, req, match)
+	return b.applyModsecFailureAction(rw, req, states, match)
 }
 ```
 

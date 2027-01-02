@@ -1,0 +1,12 @@
+# Knowledge
+- updated knowledge/research/std_go_net-http_body-read-deadline/
+- updated knowledge/research/ext_traefik_plugins_config-decode/
+- added knowledge/devdocs/core_plugin_middleware_observe-only.md
+- updated knowledge/devdocs/index_core_plugin.md
+- updated knowledge/devdocs/core_plugin_middleware.md
+- updated knowledge/devdocs/core_plugin_middleware_action-rules.md
+- updated knowledge/devdocs/core_plugin_middleware_ban-page.md
+- updated knowledge/devdocs/core_plugin_modsecurity_inspect.md
+- updated knowledge/devdocs/core_plugin_ratelimit.md
+- updated knowledge/devdocs/core_plugin_appsec.md
+- updated knowledge/devdocs/core_plugin_lapi_usage-metrics.md

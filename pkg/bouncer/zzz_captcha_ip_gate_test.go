@@ -103,8 +103,8 @@ func TestCaptchaRedisOutage_action(t *testing.T) {
 				next.called = false
 				rw := httptest.NewRecorder()
 				continueAfterLAPIForTest(b, rw, testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/protected", nil), testCaptchaRemoteIP))
-				if rw.Code != testCase.wantCode || next.called != testCase.wantNext || rw.Header().Get("X-Remediation") != wantHeader {
-					t.Fatalf("status %d, next %v, header %q; want %d, %v, %q", rw.Code, next.called, rw.Header().Get("X-Remediation"), testCase.wantCode, testCase.wantNext, wantHeader)
+				if rw.Code != testCase.wantCode || next.called != testCase.wantNext || testVerdict(rw.Header().Get("X-Remediation")) != wantHeader {
+					t.Fatalf("status %d, next %v, header %q; want %d, %v, %q", rw.Code, next.called, testVerdict(rw.Header().Get("X-Remediation")), testCase.wantCode, testCase.wantNext, wantHeader)
 				}
 			}
 			visit(testCase.wantHeader)
