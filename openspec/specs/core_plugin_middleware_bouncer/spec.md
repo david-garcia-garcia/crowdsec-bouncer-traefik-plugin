@@ -795,13 +795,13 @@ A backoff-action `ban` on any leg SHALL prevail over a matching `captcha` action
 - **AND** WARN `warnCaptchaSuperseded` is logged with `name` `gate`
 
 ### Requirement: A captcha action rule answers after the checks that can ban
-ServeHTTP SHALL serve the captcha gate of a matching `captcha` action rule after the LAPI, rate-limit, and AppSec steps, and before ModSec. It MUST NOT serve it next to the `ban` action rules, before LAPI.
+ServeHTTP SHALL serve the captcha gate of a matching `captcha` action rule after the LAPI, rate-limit, and AppSec steps, and before ModSec. It MUST NOT serve it next to the `ban` action rules, before LAPI. The order of each step is owned by "Action rules fold every matching row", "The rate limit runs between the LAPI step and the AppSec step", and "ServeHTTP runs ModSec after AppSec and captcha write"; this requirement records why the captcha rule sits there.
 
 Reasons for this order:
 
 - A ban is a firmer decision than a captcha. A client that LAPI or AppSec bans gets the ban, not a captcha that leads to the same ban once it is solved.
 - The rate limit charges a request for the captcha page of a rule, so it bounds how often a client asks for that page. The requests of the captcha page itself that `core_plugin_ratelimit_buckets` exempts stay exempt.
-- AppSec inspects the requests of a visitor who has not solved the captcha.
+- AppSec inspects the requests of a visitor who has not solved the captcha, unless an earlier step answered them. A posted captcha form that the gate answers for the rate limit (`core_plugin_ratelimit_buckets`) is one of those.
 
 The cost is one AppSec query for each such request that no earlier step answered. A matching `bypass` or `bypassAppsec` avoids it.
 
@@ -814,6 +814,7 @@ ModSec is the exception: it runs after the gate, so a request that only ModSec w
 #### Scenario: The captcha page of a rule is charged by the rate limit
 - **WHEN** a `captcha` action rule matches, the client has not solved the captcha, and LAPI has no decision for it
 - **AND** a `ratelimit` bucket that matches the request is under its limit
+- **AND** no other bucket answers, and AppSec does not ban the request
 - **THEN** that bucket charges the request
 - **AND** the response is the captcha page with `a=captcha,r=rules`
 
