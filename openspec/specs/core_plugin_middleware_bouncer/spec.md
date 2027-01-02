@@ -794,6 +794,35 @@ A backoff-action `ban` on any leg SHALL prevail over a matching `captcha` action
 - **THEN** the response is a ban with `a=ban,r=lapi-backoff` and origin `plugin:lapi_failure`
 - **AND** WARN `warnCaptchaSuperseded` is logged with `name` `gate`
 
+### Requirement: A captcha action rule answers after the checks that can ban
+ServeHTTP SHALL serve the captcha gate of a matching `captcha` action rule after the LAPI, rate-limit, and AppSec steps, and before ModSec. It MUST NOT serve it next to the `ban` action rules, before LAPI. The order of each step is owned by "Action rules fold every matching row", "The rate limit runs between the LAPI step and the AppSec step", and "ServeHTTP runs ModSec after AppSec and captcha write"; this requirement records why the captcha rule sits there.
+
+Reasons for this order:
+
+- A ban is a firmer decision than a captcha. A client that LAPI or AppSec bans gets the ban, not a captcha that leads to the same ban once it is solved.
+- The rate limit charges a request for the captcha page of a rule, so it bounds how often a client asks for that page. The requests of the captcha page itself that `core_plugin_ratelimit_buckets` exempts stay exempt.
+- AppSec inspects the requests of a visitor who has not solved the captcha, unless an earlier step answered them. A posted captcha form that the gate answers for the rate limit (`core_plugin_ratelimit_buckets`) is one of those.
+
+The cost is one AppSec query for each such request that no earlier step answered. A matching `bypass` or `bypassAppsec` avoids it.
+
+ModSec is the exception: it runs after the gate, so a request that only ModSec would block gets the captcha first, and the block once the captcha is solved.
+
+#### Scenario: A ban wins over the captcha of a rule
+- **WHEN** a `captcha` action rule matches, the client has not solved the captcha, and LAPI or AppSec bans the request
+- **THEN** the response is the ban, with the origin of the step that banned
+
+#### Scenario: The captcha page of a rule is charged by the rate limit
+- **WHEN** a `captcha` action rule matches, the client has not solved the captcha, and LAPI has no decision for it
+- **AND** a `ratelimit` bucket that matches the request is under its limit
+- **AND** no other bucket answers, and AppSec does not ban the request
+- **THEN** that bucket charges the request
+- **AND** the response is the captcha page with `a=captcha,r=rules`
+
+#### Scenario: ModSec blocks once the captcha is solved
+- **WHEN** a `captcha` action rule matches a request that only ModSec would block
+- **THEN** a client that has not solved the captcha gets the captcha page, and ModSec is not called
+- **AND** a client that has solved it gets the ModSec block
+
 ### Requirement: A backoff action stricter than the failure action warns at startup
 `bouncer.New` SHALL log one WARN `crowdsec bouncer backoff action stricter than failure action` per subscribed leg (LAPI, AppSec, ModSec) when that leg's effective backoff action ranks above its effective failure action (passthrough < captcha < ban). Attrs SHALL be `leg`, `failureAction`, `backOffAction`. It MUST NOT fail `New`. A router that opens LAPI itself in `stream` or `alone` SHALL NOT warn for LAPI.
 
