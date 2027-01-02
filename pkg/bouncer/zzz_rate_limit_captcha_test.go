@@ -88,7 +88,7 @@ func countLogLines(logged string, attrs ...string) int {
 }
 
 // TestRateLimit_captchaBucketServesTheChallenge proves a captcha bucket over its limit serves the
-// router's challenge page with captcha:ratelimit:<bucket>, counts a captcha drop, and does not warn
+// router's challenge page with a=captcha,r=ratelimit,b=<bucket>, counts a captcha drop, and does not warn
 // warnCaptchaSuperseded although a captcha action rule also matched.
 func TestRateLimit_captchaBucketServesTheChallenge(t *testing.T) {
 	fixture := newTestRateLimitFixture(t, []ratelimit.BucketRule{perIPSoftTestCaptchaBucket(1)}, nil)
@@ -104,8 +104,8 @@ func TestRateLimit_captchaBucketServesTheChallenge(t *testing.T) {
 		if fixture.next.called || rw.Body.String() != "CAPTCHA_CHALLENGE_PAGE" {
 			t.Fatalf("%s: next=%v body %q, want the challenge page", target, fixture.next.called, rw.Body.String())
 		}
-		if got := rw.Header().Get("X-Remediation"); got != "captcha:ratelimit:per-ip-soft" {
-			t.Fatalf("%s: X-Remediation=%q want captcha:ratelimit:per-ip-soft", target, got)
+		if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=captcha,r=ratelimit,b=per-ip-soft" {
+			t.Fatalf("%s: X-Remediation=%q want a=captcha,r=ratelimit,b=per-ip-soft", target, got)
 		}
 	}
 	if got := fixture.lapiClient.TestDroppedCount(lapi.OriginPluginRateLimit("per-ip-soft"), "ipv4", "captcha"); got != 2 {
@@ -130,8 +130,8 @@ func TestRateLimit_captchaBucketWithBypassCaptchaAnswersAsRateLimit(t *testing.T
 	if fixture.next.called || rw.Code != http.StatusTooManyRequests || rw.Header().Get("Retry-After") != "8" {
 		t.Fatalf("next=%v status %d Retry-After %q, want 429 and 8", fixture.next.called, rw.Code, rw.Header().Get("Retry-After"))
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "ban:ratelimit:per-ip-soft" {
-		t.Fatalf("X-Remediation=%q want ban:ratelimit:per-ip-soft", got)
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=ban,r=ratelimit,b=per-ip-soft" {
+		t.Fatalf("X-Remediation=%q want a=ban,r=ratelimit,b=per-ip-soft", got)
 	}
 	if got := fixture.lapiClient.TestDroppedCount(lapi.OriginPluginRateLimit("per-ip-soft"), "ipv4", "ban"); got != 1 {
 		t.Fatalf("ban drops=%d want 1", got)
@@ -142,7 +142,7 @@ func TestRateLimit_captchaBucketWithBypassCaptchaAnswersAsRateLimit(t *testing.T
 }
 
 // TestRateLimit_captchaBucketWithoutUsableCaptcha proves a captcha bucket on a router without a usable
-// captcha gives the ratelimit answer (not ban:captcha-downgrade) on every downgraded request, logs DEBUG
+// captcha gives the ratelimit answer (not a=ban,r=captcha-downgrade) on every downgraded request, logs DEBUG
 // each time, logs the unusable ERROR at most once in the window, and never warns captcha unsubscribed.
 func TestRateLimit_captchaBucketWithoutUsableCaptcha(t *testing.T) {
 	for _, tc := range []struct {
@@ -170,8 +170,8 @@ func TestRateLimit_captchaBucketWithoutUsableCaptcha(t *testing.T) {
 			fixture.serve(http.MethodGet, "/", testRateLimitClientIP)
 			for request := 2; request <= 4; request++ {
 				rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP)
-				if fixture.next.called || rw.Code != http.StatusTooManyRequests || rw.Header().Get("X-Remediation") != "ban:ratelimit:per-ip-soft" {
-					t.Fatalf("request %d: next=%v status %d header %q, want 429 ban:ratelimit:per-ip-soft", request, fixture.next.called, rw.Code, rw.Header().Get("X-Remediation"))
+				if fixture.next.called || rw.Code != http.StatusTooManyRequests || testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=ratelimit,b=per-ip-soft" {
+					t.Fatalf("request %d: next=%v status %d header %q, want 429 a=ban,r=ratelimit,b=per-ip-soft", request, fixture.next.called, rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 				}
 			}
 			logged := sink.String()
@@ -195,7 +195,7 @@ func TestRateLimit_captchaBucketWithoutUsableCaptcha(t *testing.T) {
 }
 
 // TestRateLimit_failureCaptchaWithoutUsableCaptcha proves the failure action captcha on a router without
-// a usable captcha writes ban:captcha-downgrade through the leg's downgrade logging: no WARN captcha
+// a usable captcha writes a=ban,r=captcha-downgrade through the leg's downgrade logging: no WARN captcha
 // unsubscribed, DEBUG each request, and the unusable ERROR at most once in the window.
 func TestRateLimit_failureCaptchaWithoutUsableCaptcha(t *testing.T) {
 	for _, tc := range []struct {
@@ -221,8 +221,8 @@ func TestRateLimit_failureCaptchaWithoutUsableCaptcha(t *testing.T) {
 			fixture.b.log = log.With("traefikName", fixture.b.name)
 			for request := range 3 {
 				rw := fixture.serve(http.MethodGet, "/", testRateLimitClientIP)
-				if fixture.next.called || rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "ban:captcha-downgrade" {
-					t.Fatalf("request %d: next=%v status %d header %q, want 403 ban:captcha-downgrade", request, fixture.next.called, rw.Code, rw.Header().Get("X-Remediation"))
+				if fixture.next.called || rw.Code != http.StatusForbidden || testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=captcha-downgrade" {
+					t.Fatalf("request %d: next=%v status %d header %q, want 403 a=ban,r=captcha-downgrade", request, fixture.next.called, rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 				}
 			}
 			logged := sink.String()
@@ -255,11 +255,7 @@ func TestRateLimit_bindLogsCaptchaUnavailableOncePerBind(t *testing.T) {
 	}{
 		{name: "captcha bucket", buckets: []ratelimit.BucketRule{perIPSoftTestCaptchaBucket(1)}, wantErrors: 1},
 		{name: "failure action captcha", buckets: []ratelimit.BucketRule{perIPTestBucket("per-ip", 1)}, failureAction: configuration.FailureActionCaptcha, wantErrors: 1},
-		{name: "ratelimit and log buckets with passthrough", buckets: []ratelimit.BucketRule{perIPTestBucket("per-ip", 1), func() ratelimit.BucketRule {
-			bucket := perIPTestBucket("dry-run", 1)
-			bucket.Action = ratelimit.ActionLog
-			return bucket
-		}()}, failureAction: configuration.FailureActionPassthrough},
+		{name: "ratelimit buckets with passthrough", buckets: []ratelimit.BucketRule{perIPTestBucket("per-ip", 1), perIPTestBucket("site", 2)}, failureAction: configuration.FailureActionPassthrough},
 		{name: "captcha bucket on a router with a captcha", buckets: []ratelimit.BucketRule{perIPSoftTestCaptchaBucket(1)}, captcha: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -319,9 +315,9 @@ func TestRateLimit_captchaPageRequestsAreNotCharged(t *testing.T) {
 		chargedBefore := fixture.counter.takes.Load()
 		for _, req := range []*http.Request{challengeMarkerPost(), httptest.NewRequest(http.MethodGet, "http://example.com"+testCaptchaWidgetAsset, nil)} {
 			rw := fixture.serveRequest(req, testRateLimitClientIP)
-			answeredByBucket := strings.HasPrefix(rw.Header().Get("X-Remediation"), "ban:ratelimit:") || strings.HasPrefix(rw.Header().Get("X-Remediation"), "captcha:ratelimit:")
+			answeredByBucket := strings.HasPrefix(testVerdict(rw.Header().Get("X-Remediation")), "a=ban,r=ratelimit,b=") || strings.HasPrefix(testVerdict(rw.Header().Get("X-Remediation")), "a=captcha,r=ratelimit,b=")
 			if answeredByBucket == usable {
-				t.Fatalf("usable=%v %s %s: header %q, want answered by a bucket only without a usable captcha", usable, req.Method, req.URL.Path, rw.Header().Get("X-Remediation"))
+				t.Fatalf("usable=%v %s %s: header %q, want answered by a bucket only without a usable captcha", usable, req.Method, req.URL.Path, testVerdict(rw.Header().Get("X-Remediation")))
 			}
 		}
 		charged := fixture.counter.takes.Load() - chargedBefore
@@ -344,14 +340,14 @@ func TestRateLimit_stackedCaptchaAndRateLimitBuckets(t *testing.T) {
 	unsolved.bindUsableTestCaptcha(t)
 	for request := 1; request <= 5; request++ {
 		rw := unsolved.serve(http.MethodGet, "/", testCaptchaRemoteIP)
-		wantHeader := ""
+		wantHeader := "a=pass"
 		switch {
 		case request == 5:
-			wantHeader = "ban:ratelimit:per-ip-hard"
+			wantHeader = "a=ban,r=ratelimit,b=per-ip-hard"
 		case request >= 3:
-			wantHeader = "captcha:ratelimit:per-ip-soft"
+			wantHeader = "a=captcha,r=ratelimit,b=per-ip-soft"
 		}
-		if got := rw.Header().Get("X-Remediation"); got != wantHeader || unsolved.next.called != (wantHeader == "") {
+		if got := testVerdict(rw.Header().Get("X-Remediation")); got != wantHeader || unsolved.next.called != (wantHeader == "a=pass") {
 			t.Fatalf("unsolved request %d: next=%v header %q, want %q", request, unsolved.next.called, got, wantHeader)
 		}
 	}
@@ -362,11 +358,11 @@ func TestRateLimit_stackedCaptchaAndRateLimitBuckets(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "http://example.com/", nil)
 		req.AddCookie(&http.Cookie{Name: "crowdsec_captcha_gate", Value: gateCookie})
 		rw := solved.serveRequest(req, testCaptchaRemoteIP)
-		wantHeader := ""
+		wantHeader := "a=pass"
 		if request == 5 {
-			wantHeader = "ban:ratelimit:per-ip-hard"
+			wantHeader = "a=ban,r=ratelimit,b=per-ip-hard"
 		}
-		if got := rw.Header().Get("X-Remediation"); got != wantHeader || solved.next.called != (wantHeader == "") {
+		if got := testVerdict(rw.Header().Get("X-Remediation")); got != wantHeader || solved.next.called != (wantHeader == "a=pass") {
 			t.Fatalf("solved request %d: next=%v header %q, want %q", request, solved.next.called, got, wantHeader)
 		}
 	}
@@ -386,7 +382,7 @@ func solvedChallengeFormPost() *http.Request {
 // TestRateLimit_challengeFormPostGoesToTheCaptchaGate proves a challenge-form POST on a router with a usable
 // captcha and no AppSec is not charged only when the captcha gate answers it, that is when the policy can
 // answer with a captcha and no bypassCaptcha rule matched: a valid answer gets the solved redirect and the
-// gate cookie, a missing answer gets the challenge page again with captcha:ratelimit and a captcha drop under
+// gate cookie, a missing answer gets the challenge page again with a=captcha,r=ratelimit and a captcha drop under
 // plugin:ratelimit. With a bypassCaptcha rule, a policy without a captcha answer, or no usable captcha, it is
 // charged like any request, so an over-limit client gets the ratelimit answer.
 func TestRateLimit_challengeFormPostGoesToTheCaptchaGate(t *testing.T) {
@@ -404,12 +400,12 @@ func TestRateLimit_challengeFormPostGoesToTheCaptchaGate(t *testing.T) {
 		wantGate      bool
 		wantCharged   bool
 	}{
-		{name: "valid answer", buckets: captchaPolicy, captcha: true, form: solvedChallengeFormPost, wantStatus: http.StatusFound, wantHeader: "captcha:solved", wantGate: true},
-		{name: "missing answer", buckets: captchaPolicy, captcha: true, form: challengeMarkerPost, wantStatus: http.StatusOK, wantHeader: "captcha:ratelimit"},
-		{name: "failure action captcha without captcha buckets", buckets: []ratelimit.BucketRule{perIPTestBucket("per-ip", 1)}, failureAction: configuration.FailureActionCaptcha, captcha: true, form: solvedChallengeFormPost, wantStatus: http.StatusFound, wantHeader: "captcha:solved", wantGate: true},
-		{name: "bypassCaptcha rule", buckets: captchaPolicy, captcha: true, bypassCaptcha: true, form: solvedChallengeFormPost, wantStatus: http.StatusTooManyRequests, wantHeader: "ban:ratelimit:per-ip-hard", wantCharged: true},
-		{name: "policy without a captcha answer", buckets: []ratelimit.BucketRule{perIPTestBucket("per-ip", 1)}, failureAction: configuration.FailureActionPassthrough, captcha: true, form: solvedChallengeFormPost, wantStatus: http.StatusTooManyRequests, wantHeader: "ban:ratelimit:per-ip", wantCharged: true},
-		{name: "no usable captcha", buckets: captchaPolicy, form: solvedChallengeFormPost, wantStatus: http.StatusTooManyRequests, wantHeader: "ban:ratelimit:per-ip-hard", wantCharged: true},
+		{name: "valid answer", buckets: captchaPolicy, captcha: true, form: solvedChallengeFormPost, wantStatus: http.StatusFound, wantHeader: "a=captcha,r=solved", wantGate: true},
+		{name: "missing answer", buckets: captchaPolicy, captcha: true, form: challengeMarkerPost, wantStatus: http.StatusOK, wantHeader: "a=captcha,r=ratelimit"},
+		{name: "failure action captcha without captcha buckets", buckets: []ratelimit.BucketRule{perIPTestBucket("per-ip", 1)}, failureAction: configuration.FailureActionCaptcha, captcha: true, form: solvedChallengeFormPost, wantStatus: http.StatusFound, wantHeader: "a=captcha,r=solved", wantGate: true},
+		{name: "bypassCaptcha rule", buckets: captchaPolicy, captcha: true, bypassCaptcha: true, form: solvedChallengeFormPost, wantStatus: http.StatusTooManyRequests, wantHeader: "a=ban,r=ratelimit,b=per-ip-hard", wantCharged: true},
+		{name: "policy without a captcha answer", buckets: []ratelimit.BucketRule{perIPTestBucket("per-ip", 1)}, failureAction: configuration.FailureActionPassthrough, captcha: true, form: solvedChallengeFormPost, wantStatus: http.StatusTooManyRequests, wantHeader: "a=ban,r=ratelimit,b=per-ip", wantCharged: true},
+		{name: "no usable captcha", buckets: captchaPolicy, form: solvedChallengeFormPost, wantStatus: http.StatusTooManyRequests, wantHeader: "a=ban,r=ratelimit,b=per-ip-hard", wantCharged: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fixture := newTestRateLimitFixture(t, tc.buckets, func(cfg *configuration.Config) {
@@ -427,8 +423,8 @@ func TestRateLimit_challengeFormPostGoesToTheCaptchaGate(t *testing.T) {
 			}
 			chargedBefore := fixture.counter.takes.Load()
 			rw := fixture.serveRequest(tc.form(), testRateLimitClientIP)
-			if rw.Code != tc.wantStatus || rw.Header().Get("X-Remediation") != tc.wantHeader || fixture.next.called != tc.wantNext {
-				t.Fatalf("status %d header %q next=%v, want %d %q next=%v (body %q)", rw.Code, rw.Header().Get("X-Remediation"), fixture.next.called, tc.wantStatus, tc.wantHeader, tc.wantNext, rw.Body.String())
+			if rw.Code != tc.wantStatus || testVerdict(rw.Header().Get("X-Remediation")) != tc.wantHeader || fixture.next.called != tc.wantNext {
+				t.Fatalf("status %d header %q next=%v, want %d %q next=%v (body %q)", rw.Code, testVerdict(rw.Header().Get("X-Remediation")), fixture.next.called, tc.wantStatus, tc.wantHeader, tc.wantNext, rw.Body.String())
 			}
 			if hasGateCookie(rw) != tc.wantGate {
 				t.Fatalf("gate cookie=%v want %v", hasGateCookie(rw), tc.wantGate)
@@ -436,7 +432,7 @@ func TestRateLimit_challengeFormPostGoesToTheCaptchaGate(t *testing.T) {
 			if charged := fixture.counter.takes.Load() - chargedBefore; (charged != 0) != tc.wantCharged {
 				t.Fatalf("charged %d times, want charged=%v", charged, tc.wantCharged)
 			}
-			if tc.wantHeader == "captcha:ratelimit" {
+			if tc.wantHeader == "a=captcha,r=ratelimit" {
 				assertChallengeFormChallengedAgain(t, fixture, rw)
 			}
 		})
@@ -486,10 +482,10 @@ func TestRateLimit_challengeFormBodyReadOnlyWhenTheGateAnswers(t *testing.T) {
 			rw := fixture.serveRequest(req, testRateLimitClientIP)
 			charged := fixture.counter.takes.Load() != 0
 			if (body.reads != 0) != tc.wantRead || charged == tc.wantRead {
-				t.Fatalf("body reads %d charged=%v, want read=%v charged=%v (status %d header %q)", body.reads, charged, tc.wantRead, !tc.wantRead, rw.Code, rw.Header().Get("X-Remediation"))
+				t.Fatalf("body reads %d charged=%v, want read=%v charged=%v (status %d header %q)", body.reads, charged, tc.wantRead, !tc.wantRead, rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 			}
 			if !tc.wantRead && !fixture.next.called {
-				t.Fatalf("an under-limit marker POST no gate answers must reach next: status %d header %q", rw.Code, rw.Header().Get("X-Remediation"))
+				t.Fatalf("an under-limit marker POST no gate answers must reach next: status %d header %q", rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 			}
 		})
 	}

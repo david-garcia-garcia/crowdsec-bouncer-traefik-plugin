@@ -1,0 +1,16 @@
+issueKey: 2027-01-01-observe-only
+jobName: 2027-01-01-observe-only
+issueHost: local
+issueRef: none
+prHost: github
+ciHost: github
+repoSlug: crowdsec-bouncer-traefik-plugin
+destBranch: master
+qualify: qualified
+src: fc3d8438036eac771fa6416f5b60de24c885330f72345e86c57bff19c0715821
+localTests: passed
+requirement: requirement.md
+comments: none
+explore: explore.md
+change: observe-only-mode
+pr: { id: 344, url: https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/344 }

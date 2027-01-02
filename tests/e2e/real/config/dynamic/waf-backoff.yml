@@ -10,14 +10,20 @@
 #   The AppSec connection is published as instance appsec-cycle.
 #
 # appsec-backoff-ban: a second router on the appsec-cycle AppSec instance (shared gate) with
-#   bouncerAppsecBackOffAction: ban. While the gate backs off it answers ban:appsec-backoff,
+#   bouncerAppsecBackOffAction: ban. While the gate backs off it answers a=ban,r=appsec-backoff,
 #   while appsec-cycle (default backoff action passthrough) lets the request through.
 #
 # modsec-cycle: ModSec through waf-flaky (second CRS sidecar) plus the healthy AppSec
 #   listener 7424 (no CRS, drops "appsec-drop" paths). The test stops and starts waf-flaky-test.
 #
+# leg-states: the four legs on one router, each on a
+#   connection of its own: LAPI in none mode (own bouncer key, metrics off), a rate limit the test
+#   never reaches (exact sync), AppSec through appsec-flaky and ModSec through waf-flaky with the
+#   default passthrough actions. The test stops and starts both flaky containers. Two action rules
+#   (bypassModsec and ban) on their own paths show that the header names the rule.
+#
 # Both cycle routes use a 10 s cooldown and the ban failure action, so each admitted failure
-# shows as ban:<leg>-failure until the gate trips.
+# shows as a=ban,r=<leg>-failure until the gate trips.
 http:
   routers:
     waf-backoff-default:
@@ -40,13 +46,18 @@ http:
       entryPoints: [web]
       middlewares: [bouncer-modsec-cycle]
       service: whoami@docker
+    leg-states:
+      rule: PathPrefix(`/leg-states`)
+      entryPoints: [web]
+      middlewares: [bouncer-leg-states]
+      service: whoami@docker
   middlewares:
     bouncer-waf-backoff-default:
       plugin:
         bouncer:
           appsecEnabled: "true"
           appsecHost: waf-5xx:80
-          appsecHttpTimeoutSeconds: "2"
+          appsecHttpTimeout: "2s"
           appsecKey: c51a1c70000000000000000000000005
           appsecPath: /waf-backoff-default
           bouncerEnabled: "true"
@@ -63,7 +74,7 @@ http:
         bouncer:
           appsecEnabled: "true"
           appsecHost: appsec-flaky:80
-          appsecHttpTimeoutSeconds: "2"
+          appsecHttpTimeout: "2s"
           appsecInstanceName: appsec-cycle
           appsecKey: c51a1c70000000000000000000000005
           appsecUnhealthyBackOffPeriodSecs: "10"
@@ -77,7 +88,7 @@ http:
           logFormat: json
           logLevel: DEBUG
           modsecEnabled: "true"
-          modsecHttpTimeoutSeconds: "10"
+          modsecHttpTimeout: "10s"
           modsecUrl: http://waf:8080
           reclaimGraceSeconds: "2"
     bouncer-appsec-backoff-ban:
@@ -99,7 +110,7 @@ http:
         bouncer:
           appsecEnabled: "true"
           appsecHost: crowdsec:7424
-          appsecHttpTimeoutSeconds: "10"
+          appsecHttpTimeout: "10s"
           appsecKey: c51a1c70000000000000000000000005
           appsecUnhealthyBackOffPeriodSecs: "0"
           bouncerEnabled: "true"
@@ -112,7 +123,52 @@ http:
           logFormat: json
           logLevel: DEBUG
           modsecEnabled: "true"
-          modsecHttpTimeoutSeconds: "2"
+          modsecHttpTimeout: "2s"
           modsecUnhealthyBackOffPeriodSecs: "10"
           modsecUrl: http://waf-flaky:8080
+          reclaimGraceSeconds: "2"
+    bouncer-leg-states:
+      plugin:
+        bouncer:
+          appsecEnabled: "true"
+          appsecHost: appsec-flaky:80
+          appsecHttpTimeout: "2s"
+          appsecKey: c51a1c70000000000000000000000005
+          appsecUnhealthyBackOffPeriodSecs: "10"
+          bouncerActionRules:
+            - name: e2e-no-modsec
+              path: ^/leg-states/no-modsec
+              action:
+                - bypassModsec
+            - name: e2e-deny
+              path: ^/leg-states/deny
+              action:
+                - ban
+          bouncerClientTrustedIps:
+            - "10.82.0.41/32"
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          lapiEnabled: "true"
+          lapiHost: crowdsec:8080
+          lapiKey: c51a1c70000000000000000000000022
+          lapiMetricsUpdateIntervalSeconds: "0"
+          lapiMode: none
+          logFormat: json
+          logLevel: DEBUG
+          modsecEnabled: "true"
+          modsecHttpTimeout: "2s"
+          modsecUnhealthyBackOffPeriodSecs: "10"
+          modsecUrl: http://waf-flaky:8080
+          rateLimitBuckets:
+            - name: leg-states
+              requests: "100000"
+              window: 1m
+              key:
+                - from: ip
+          rateLimitEnabled: "true"
+          rateLimitRedisHost: dragonfly:6379
+          rateLimitSyncRate: "0"
           reclaimGraceSeconds: "2"

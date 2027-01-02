@@ -1,4 +1,4 @@
-package crowdsec_bouncer_traefik_plugin //nolint:revive,stylecheck
+package crowdsec_bouncer_traefik_plugin
 
 import (
 	"context"
@@ -149,6 +149,17 @@ func TestNew_RejectsBeforeOpeningLAPI(t *testing.T) {
 			},
 			want: "BouncerActionRules",
 		},
+		{
+			name:       "trace header in the AppSec namespace on an AppSec router",
+			middleware: "invalid-appsec-trace-header",
+			mutate: func(cfg *configuration.Config) {
+				cfg.BouncerEnabled = true
+				cfg.AppsecEnabled = true
+				cfg.AppsecHost = "crowdsec:7422"
+				cfg.BouncerTraceHeadersCustomName = "X-Crowdsec-Appsec-Request-Id"
+			},
+			want: "BouncerTraceHeadersCustomName",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -206,8 +217,8 @@ func TestNew_EmptyCaptchaFilePathWarnsAndBans(t *testing.T) {
 
 		rw := httptest.NewRecorder()
 		h.ServeHTTP(rw, captchaForceReq())
-		if got := rw.Header().Get("X-Remediation"); got != "ban:captcha-downgrade" {
-			t.Fatalf("remediation %q want ban:captcha-downgrade, body: %s", got, rw.Body.String())
+		if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=ban,r=captcha-downgrade" {
+			t.Fatalf("remediation %q want a=ban,r=captcha-downgrade, body: %s", got, rw.Body.String())
 		}
 		if rw.Body.Len() != 0 {
 			t.Fatalf("captcha remediation must use empty ban body, got %q", rw.Body.String())

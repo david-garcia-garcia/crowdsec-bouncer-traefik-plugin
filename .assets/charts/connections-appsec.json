@@ -1,0 +1,35 @@
+{
+  "title": "Requests answered by AppSec as concurrent clients grow, by how connections are handled",
+  "note": "Plugin compiled into Traefik. Each client sends 10 requests per second.",
+  "x": {
+    "title": "concurrent clients",
+    "max": 2000,
+    "values": [25, 50, 100, 200, 400, 600, 800, 1000, 1500, 2000]
+  },
+  "series": [
+    {
+      "name": "128 connections, all kept",
+      "color": "blue"
+    },
+    {
+      "name": "No maximum, 512 kept",
+      "color": "orange"
+    },
+    {
+      "name": "No maximum, 10 kept",
+      "color": "green"
+    }
+  ],
+  "panels": [
+    {
+      "title": "Requests answered per second",
+      "unit": "per second",
+      "max": 16000,
+      "values": [
+        [247, 495, 990, 1979, 3957, 5922, 7911, 9865, 14573, 14212],
+        [247, 494, 989, 1979, 3957, 5934, 7906, 9885, 6016, 707],
+        [248, 495, 990, 1978, 3955, 5934, 7896, 4934, 87, 49]
+      ]
+    }
+  ]
+}

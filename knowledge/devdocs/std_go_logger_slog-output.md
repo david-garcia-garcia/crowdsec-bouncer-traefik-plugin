@@ -17,7 +17,7 @@ Call `logger.NewWithFormat` once in plugin `New`. JSON is case-insensitive. Any 
 ## How to use
 
 - Construct via `NewWithFormat(logLevel, logFormat)`, or `New(logLevel)` for common format. Do not call `slog.New` for the process logger.
-- Keep `component` as `CrowdsecBouncer`. Do not restore `CrowdsecBouncerTraefikPlugin`. Do not use `CrowdsecBounder`.
+- Keep `component` as `CrowdsecBouncer`, not `CrowdsecBouncerTraefikPlugin` or `CrowdsecBounder`.
 - Pass `"json"` (any case) for JSON. Anything else is common/text.
 - Do not add a file destination. Rotation and shipping belong to Traefik's or the container runtime's log handling.
 - Tests that read log lines call `logger.SetOutputForTest(w)` before building the logger and run the returned restore in `t.Cleanup`. Loggers built earlier keep their writer. Root-package tests use `newTestLogFile`, which redirects to a temp file.

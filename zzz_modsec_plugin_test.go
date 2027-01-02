@@ -1,4 +1,4 @@
-package crowdsec_bouncer_traefik_plugin //nolint:revive,stylecheck
+package crowdsec_bouncer_traefik_plugin
 
 import (
 	"context"
@@ -60,8 +60,8 @@ func TestNew_ModsecOwnerBlocksCRSPath(t *testing.T) {
 	if block.Code != http.StatusForbidden {
 		t.Fatalf("block status=%d want 403", block.Code)
 	}
-	if block.Header().Get("X-Remediation") != "ban:modsec" {
-		t.Fatalf("header=%q", block.Header().Get("X-Remediation"))
+	if testVerdict(block.Header().Get("X-Remediation")) != "a=ban,r=modsec" {
+		t.Fatalf("header=%q", testVerdict(block.Header().Get("X-Remediation")))
 	}
 }
 

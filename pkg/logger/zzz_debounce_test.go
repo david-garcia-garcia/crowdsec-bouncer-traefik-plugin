@@ -23,10 +23,11 @@ func TestDebounced_sameMessageOnce(t *testing.T) {
 	if got := strings.Count(sink.String(), "remediation status"); got != 1 {
 		t.Fatalf("same message count %d, log %s", got, sink.String())
 	}
-	if !strings.Contains(sink.String(), "401") {
+	if !strings.Contains(sink.String(), "statusCode=401") {
 		t.Fatalf("first attributes missing: %s", sink.String())
 	}
-	if strings.Contains(sink.String(), "502") {
+	// Match the attribute, not the bare number: the line's timestamp can hold 502 too.
+	if strings.Contains(sink.String(), "statusCode=502") {
 		t.Fatalf("second attributes should be suppressed: %s", sink.String())
 	}
 	if !strings.Contains(sink.String(), "other message") {

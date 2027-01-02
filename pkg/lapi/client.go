@@ -28,6 +28,12 @@ const (
 	MsgBackoffStarted = "crowdsec lapi backoff started"
 	// MsgBackoffEnded is the INFO line when a live/none LAPI probe succeeds after a backoff.
 	MsgBackoffEnded = "crowdsec lapi backoff ended"
+	// MsgUnknownOrigins is the WARN line when lapiOrigins has words that are not a CrowdSec origin.
+	MsgUnknownOrigins = "crowdsec lapi unknown origins in lapiOrigins"
+	// MsgDecisionFiltersIgnored is the WARN line when an alone connection has decision filters.
+	MsgDecisionFiltersIgnored = "crowdsec lapi decision filters ignored in alone mode"
+	// MsgStreamFiltersHideDecisions is the WARN line when a stream connection has decision filters.
+	MsgStreamFiltersHideDecisions = "crowdsec lapi stream decision filters can hide decisions"
 )
 
 // gateKey is the admission leg name and gate key of the live/none LAPI gate.
@@ -68,12 +74,14 @@ type Client struct {
 	crowdsecStreamRoute  string
 	decisionScopeHeaders map[string]string // write-once first-create residue; not the live union
 	sessionKey           string            // ownership Open key
-	streamScopeQuery     string            // opener crowdsecLapiStreamScopes plus ip,range
+	streamScopeQuery     string            // encoded scopes= value: ip,range plus opener lapiStreamScopes
+	decisionFilterQuery  string            // encoded opener filter parameters, each with a leading &; empty without filters
 	streamScopeSet       map[string]struct{}
 	middlewareName       string
 	instanceName         string
 	incarnation          string
 	lapiKey              string
+	remediationFallback  string // opener lapiRemediationFallback; store letter for a type that is neither ban nor captcha
 
 	transport     atomic.Value // *transport; not atomic.Pointer[T] (Yaegi v0.16)
 	decisionStore *decisionstore.Store
@@ -91,7 +99,8 @@ type Client struct {
 	gate                    *admission.Gate // live/none admission gate; nil in stream/alone or when the period is 0
 }
 
-// Prepare resolves secrets and CAPI/LAPI routing on cfg. Call before Key and New.
+// Prepare resolves secrets and CAPI/LAPI routing on cfg. Call before Key and New: the request URLs
+// append their route to LapiPath and the identities hash it, so its trailing slash is settled here once.
 func Prepare(cfg *configuration.Config, _ *slog.Logger, traefikName string) error {
 	if cfg.LapiEnabled && strings.TrimSpace(cfg.LapiInstanceName) == "" {
 		cfg.LapiInstanceName = traefikName
@@ -107,6 +116,10 @@ func Prepare(cfg *configuration.Config, _ *slog.Logger, traefikName string) erro
 		apiKey, errKey := configuration.GetVariable(cfg, "LapiKey")
 		if errKey == nil {
 			cfg.LapiKey = apiKey
+		}
+		// One spelling per LAPI address: "/lapi" is "/lapi/", and empty is "/".
+		if !strings.HasSuffix(cfg.LapiPath, "/") {
+			cfg.LapiPath += "/"
 		}
 	}
 	if cfg.LapiRedisEnabled {
@@ -152,9 +165,11 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, s
 		return nil, err
 	}
 
-	scopeQuery := decisionscope.StreamScopeQuery(config.LapiStreamScopes)
+	warnDecisionFilters(config, log)
+
+	streamScopes := decisionscope.CanonicalStreamScopes(config.LapiStreamScopes)
 	scopeSet := make(map[string]struct{}, 8)
-	for _, name := range decisionscope.CanonicalStreamScopes(config.LapiStreamScopes) {
+	for _, name := range streamScopes {
 		scopeSet[name] = struct{}{}
 		scopeSet[strings.ToLower(name)] = struct{}{}
 	}
@@ -172,12 +187,14 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, s
 		updateMaxFailure:        config.LapiUpdateMaxFailure,
 		decisionScopeHeaders:    decisionscope.NormalizeDecisionScopeHeaders(config.BouncerDecisionScopeHeaders),
 		crowdsecStreamRoute:     crowdsecStreamRoute,
-		streamScopeQuery:        scopeQuery,
+		streamScopeQuery:        encodeQueryWords(streamScopes),
+		decisionFilterQuery:     encodeDecisionFilters(sentDecisionFilters(config)),
 		streamScopeSet:          scopeSet,
 		sessionKey:              bindKey,
 		middlewareName:          middlewareName,
 		instanceName:            config.LapiInstanceName,
 		lapiKey:                 config.LapiKey,
+		remediationFallback:     configuration.EffectiveLapiRemediationFallback(config.LapiRemediationFallback),
 		log:                     log,
 		pluginVersion:           pluginVersion,
 		isCrowdsecStreamStartup: startup,
@@ -189,9 +206,7 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, s
 	client.metricsReporter = newMetricsReporter(client, time.Now())
 	client.transport.Store(next)
 
-	if err := client.startStream(config, log); err != nil {
-		return nil, err
-	}
+	client.startStream(config, log)
 
 	if config.LapiMetricsUpdateIntervalSeconds > 0 {
 		client.metricsReporter.lastMetricsPush = time.Now()
@@ -203,6 +218,27 @@ func New(config *configuration.Config, log *slog.Logger, pluginVersion string, s
 
 	client.log.Info(MsgConnectionStarted, "incarnation", client.incarnation, "mode", client.crowdsecMode, "host", client.crowdsecHost, "reason", "started")
 	return client, nil
+}
+
+// warnDecisionFilters logs the WARN lines about the configured decision filters: in alone, only that
+// alone ignores them; in the other modes, which origins CrowdSec does not ship, and in stream that
+// LAPI picks the longest decision before it applies the filters.
+func warnDecisionFilters(config *configuration.Config, log *slog.Logger) {
+	filters := configuration.NewLapiDecisionFilters(config)
+	if config.LapiMode == configuration.AloneMode {
+		if !filters.Empty() {
+			log.Warn(MsgDecisionFiltersIgnored, "mode", config.LapiMode)
+		}
+		return
+	}
+	if unknown := filters.UnknownOrigins(); len(unknown) > 0 {
+		log.Warn(MsgUnknownOrigins, "origins", strings.Join(unknown, ","))
+	}
+	if config.LapiMode == configuration.StreamMode && !filters.Empty() {
+		log.Warn(MsgStreamFiltersHideDecisions, "mode", config.LapiMode,
+			"detail", "LAPI keeps the longest decision per value and type before it filters: "+
+				"a longer decision the filters leave out hides a shorter one they select; use live or none when that matters")
+	}
 }
 
 // newLiveGate builds the live/none admission gate, or nil. stream and alone poll LAPI on a ticker
@@ -248,7 +284,7 @@ func (c *Client) Close() {
 	defer c.mu.Unlock()
 	c.gate.Close()
 	if current := c.currentTransport(); current != nil {
-		closeIdle(current.httpClient)
+		closeIdle(current.liveClient)
 	}
 	c.log.Info(MsgConnectionClosed, "incarnation", c.incarnation, "mode", c.crowdsecMode, "host", c.crowdsecHost, "reason", "closed")
 	dropStreamOwner(c.crowdsecHost, c.lapiKey, c.middlewareName)
@@ -285,9 +321,8 @@ func (c *Client) Wake() {
 	c.sleeping = false
 	resumeStream := c.crowdsecMode == configuration.StreamMode || c.crowdsecMode == configuration.AloneMode
 	if resumeStream && c.streamTimer == nil {
-		c.streamTimer = startPollTimer("stream", c.updateInterval, c.log, func() {
-			c.handleStreamTicker()
-		})
+		// The timer's first poll runs now.
+		c.streamTimer = startRetryPollTimer("stream", c.updateInterval, c.log, c.handleStreamTicker)
 	}
 	if c.metricsInterval > 0 && c.metricsTimer == nil {
 		c.metricsTimer = startPollTimer("metrics", c.metricsInterval, c.log, func() {
@@ -296,9 +331,6 @@ func (c *Client) Wake() {
 	}
 	c.mu.Unlock()
 	c.log.Debug(MsgConnectionWaking, "incarnation", c.incarnation, "mode", c.crowdsecMode, "host", c.crowdsecHost, "reason", "waking")
-	if resumeStream {
-		go c.handleStreamTicker()
-	}
 }
 
 // Mode is the fetch strategy this Client was opened with.
@@ -343,6 +375,12 @@ func (c *Client) StreamScopes() []string {
 // StreamHealthy is true while stream polling is succeeding.
 func (c *Client) StreamHealthy() bool {
 	return atomic.LoadInt64(&c.isCrowdsecStreamHealthy) != 0
+}
+
+// StreamLoaded reports whether at least one stream poll of this connection's store has finished successfully.
+// StreamHealthy alone does not say it: a new client counts as healthy before its first poll.
+func (c *Client) StreamLoaded() bool {
+	return c.decisionStore != nil && c.decisionStore.StreamReady() != 0
 }
 
 // StreamFetches is how many times this connection actually called the stream endpoint.

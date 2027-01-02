@@ -113,5 +113,5 @@ After an admitted live GET the outcome SHALL be recorded on the gate. A failure 
 - **AND** the lookup still uses `bouncerLapiFailureAction`
 
 #### Scenario: Timeout spends the budget
-- **WHEN** a live GET times out after `lapiHttpTimeoutSeconds`
+- **WHEN** a live GET times out after `lapiHttpTimeout`
 - **THEN** the gate records a failure

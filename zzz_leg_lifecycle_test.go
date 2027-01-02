@@ -1,4 +1,4 @@
-package crowdsec_bouncer_traefik_plugin //nolint:revive,stylecheck
+package crowdsec_bouncer_traefik_plugin
 
 import (
 	"context"
@@ -188,7 +188,7 @@ func readBindingTraces(t *testing.T, logPath string) []testBindingTrace {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lines := strings.Split(strings.TrimSpace(string(content)), "\n")
+	lines := completeLogLines(content)
 	traces := make([]testBindingTrace, 0, len(lines))
 	for _, line := range lines {
 		// fmt.Sprint and nil checks, not comma-ok assertions: Yaegi keeps the previous loop
@@ -226,13 +226,25 @@ func readLogEntries(t *testing.T, logPath, msg string) []map[string]interface{} 
 		t.Fatal(err)
 	}
 	var matched []map[string]interface{}
-	for _, line := range strings.Split(strings.TrimSpace(string(content)), "\n") {
+	for _, line := range completeLogLines(content) {
 		entry := readLogEntry(t, line)
 		if entry["msg"] == msg {
 			matched = append(matched, entry)
 		}
 	}
 	return matched
+}
+
+// completeLogLines splits a log file into the lines the logger finished writing. A Client that
+// closes on its holder goroutine (after a failed New releases bindCtx) can still be writing its last
+// line while the test reads the file, so text after the last newline is not a line yet.
+func completeLogLines(content []byte) []string {
+	text := string(content)
+	end := strings.LastIndex(text, "\n")
+	if end < 0 {
+		return nil
+	}
+	return strings.Split(text[:end], "\n")
 }
 
 // readLogEntry decodes one JSON log line. A blank line is an empty entry.
@@ -262,12 +274,12 @@ func publishedIncarnation(fixture testLegFixture) string {
 }
 
 // assertBeforePublishTraces checks what a subscriber traced before any owner published. Under Yaegi
-// (Traefik) Watch delivers the typed nil and the subscriber traces one unbound line without
-// incarnation; compiled Go skips that delivery, so nothing is traced.
+// (Traefik) Watch delivers the typed nil; compiled Go skips that delivery and New traces the undelivered
+// leg (TraceUndeliveredBindings). Both trace exactly one unbound line without incarnation.
 func assertBeforePublishTraces(t *testing.T, traces []testBindingTrace, subscriberName, leg string) {
 	t.Helper()
-	if len(traces) > 1 {
-		t.Fatalf("subscribe before publish traced %+v, want at most one line", traces)
+	if len(traces) != 1 {
+		t.Fatalf("subscribe before publish traced %+v, want one line", traces)
 	}
 	for _, trace := range traces {
 		if !trace.isFor("crowdsec bouncer unbound", subscriberName, leg) || trace.hasIncarnation {

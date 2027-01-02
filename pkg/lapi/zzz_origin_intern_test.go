@@ -15,9 +15,9 @@ func newTestInternStore() *decisionstore.Store {
 func TestPackUsesInternOnMemoryStore(t *testing.T) {
 	store := newTestInternStore()
 	store.BeginTick()
-	store.Put(decisionstore.Decision{Scope: decisionscope.ScopeIP, Value: "k", Kind: decisionscope.BannedValue, Origin: "crowdsec", DurationSec: 60})
+	store.Put(decisionstore.Decision{Scope: decisionscope.ScopeIP, Value: "203.0.113.10", Kind: decisionscope.BannedValue, Origin: "crowdsec", DurationSec: 60})
 	store.PublishTick(0)
-	kind, origin, _, err := store.LookupRemediation("k", nil, nil)
+	kind, origin, _, err := store.LookupRemediation("203.0.113.10", nil, nil)
 	if err != nil || kind != decisionscope.BannedValue || origin != "crowdsec" {
 		t.Fatalf("kind %q origin %q err %v", kind, origin, err)
 	}
@@ -26,8 +26,8 @@ func TestPackUsesInternOnMemoryStore(t *testing.T) {
 func TestPackSkippedOnRedisStore(t *testing.T) {
 	redisServer := startTestLeaseRedis(t)
 	store := newTestRedisStore(t, redisServer.addr(), nil, "sess")
-	store.Put(decisionstore.Decision{Scope: decisionscope.ScopeIP, Value: "k", Kind: decisionscope.BannedValue, Origin: "crowdsec", DurationSec: 60})
-	kind, origin, originID, err := store.LookupRemediation("k", nil, nil)
+	store.Put(decisionstore.Decision{Scope: decisionscope.ScopeIP, Value: "203.0.113.10", Kind: decisionscope.BannedValue, Origin: "crowdsec", DurationSec: 60})
+	kind, origin, originID, err := store.LookupRemediation("203.0.113.10", nil, nil)
 	if err != nil || kind != decisionscope.BannedValue || origin != "crowdsec" || originID != 0 {
 		t.Fatalf("redis kind %q origin %q id %d err %v", kind, origin, originID, err)
 	}

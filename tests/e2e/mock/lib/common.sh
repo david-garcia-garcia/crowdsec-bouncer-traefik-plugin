@@ -13,8 +13,8 @@
 
 set -euo pipefail
 
-# Pinned to match the Docker suite (tests/e2e/scenarios/*/docker-compose.yml).
-TRAEFIK_VERSION="${TRAEFIK_VERSION:-v3.7.19}"
+# Pinned to match the Pester stack (tests/e2e/real/config/docker-compose.test.yml).
+TRAEFIK_VERSION="${TRAEFIK_VERSION:-v3.8.3}"
 
 WEB_PORT="${WEB_PORT:-8000}"
 LAPI_PORT="${LAPI_PORT:-8090}"

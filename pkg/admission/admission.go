@@ -1,4 +1,4 @@
-// Package admission wraps the utilities backoff Gate for one backend leg (LAPI, AppSec or ModSec).
+// Package admission wraps the utilities backoff Gate for one backend leg (LAPI, a WAF or Redis).
 // It logs once when the leg enters backoff and once when a probe shows it healthy again, never per
 // request. When the utilities gate drops an idle leg, the wrapper clears its backoff state without a
 // log line, so the next trip logs entering backoff again.
@@ -24,7 +24,7 @@ const (
 
 // Config is the cooldown for one leg plus its two transition log lines.
 type Config struct {
-	// Leg names the backend in errors and is the gate key ("lapi", "appsec", "modsec").
+	// Leg names the backend in errors and is the gate key ("lapi", "appsec", "modsec", "ratelimit").
 	Leg string
 	// PeriodSecs is the cooldown after a trip. 0 or less builds no gate.
 	PeriodSecs int64
@@ -53,6 +53,15 @@ type Ticket struct {
 	Admitted bool
 	// permit is the utilities generation for this admission. Report counts only when it still matches.
 	permit backendbackoff.Permit
+}
+
+// QueueContext is the context a call waits in the queue with: inbound, except for the probe that tests a backend
+// after its cooldown. Only the outcome of the probe ends the backoff, so it does not leave with its client.
+func (t Ticket) QueueContext(inbound context.Context) context.Context {
+	if t.permit.Probe() {
+		return context.Background()
+	}
+	return inbound
 }
 
 // New builds a Gate when cfg.PeriodSecs is greater than zero, else returns nil.

@@ -2,6 +2,7 @@ package bouncer
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -10,35 +11,48 @@ import (
 	captcha "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/captcha"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	configuration "github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/failurecause"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/lapi"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/ratelimit"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/wafhop"
 )
 
 const (
-	// msgRateLimitExceeded is the INFO line for a log bucket over its limit.
-	msgRateLimitExceeded = "crowdsec bouncer rate limit exceeded"
 	// msgRateLimitCaptchaUnavailable is the ERROR line for a rate-limit captcha answer (a captcha bucket or
 	// the failure action captcha) that this router can only give without a captcha.
 	msgRateLimitCaptchaUnavailable = "crowdsec bouncer rate limit captcha unavailable"
 	// msgRateLimitCaptchaDowngrade is the DEBUG line of each request whose rate-limit captcha answer was downgraded.
 	msgRateLimitCaptchaDowngrade = "rateLimitCaptchaDowngrade"
+	// The quota headers of a counted request, sent when the owner's policy says so (writeQuotaHeaders).
+	// X-RateLimit-* in Go's canonical spelling, which is the one HTTP/1.1 clients receive.
+	headerQuotaLimit     = "X-Ratelimit-Limit"
+	headerQuotaPeriod    = "X-Ratelimit-Period"
+	headerQuotaRemaining = "X-Ratelimit-Remaining"
+	headerQuotaReset     = "X-Ratelimit-Reset"
 	// rateLimitCaptchaUnusableInterval is how often the ERROR for a subscribed but unusable captcha may repeat.
 	rateLimitCaptchaUnusableInterval = 5 * time.Second
 )
 
 // serveRateLimit charges req to the buckets of the rate-limit client this route subscribes to, under this
 // route's own name, and answers with that client's policy. True means the response was written: a
-// ratelimit bucket over its limit, a captcha bucket over its limit, or the failure action when the
-// counter could not answer; or this router's captcha gate answering a challenge-form POST
+// ratelimit bucket over its limit, a captcha bucket over its limit, the failure action when the counter
+// could not answer, or the backoff action while the owner's Redis gate backs off; HTTP 499 when the client
+// left before the counter answered; or this router's captcha gate answering a challenge-form POST
 // (isRateLimitChallengeFormAnswer).
 // False means the request continues to the AppSec step: no subscription or an unpublished owner, a
-// bypassRateLimit rule, a widget asset of this router's captcha page, no bucket that answers, failure
-// action passthrough, or a failure captcha that a cleared gate or a bypassCaptcha rule let through.
-func (b *Bouncer) serveRateLimit(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch) bool {
+// bypassRateLimit rule, a widget asset of this router's captcha page, no bucket that answers, a failure or
+// backoff action passthrough, a captcha answer that a cleared gate or a bypassCaptcha rule let through, or a
+// leg that observes. Observing charges the same buckets, and a challenge-form POST stays uncharged.
+func (b *Bouncer) serveRateLimit(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch) bool {
+	if b.rateLimitLeg.skips(states, match.SkipRateLimit) {
+		return false
+	}
 	rateLimitClient := b.loadedRateLimit()
-	if rateLimitClient == nil || match.SkipRateLimit {
+	if rateLimitClient == nil {
+		// No owner behind the instance this route names.
+		states.setFailure(&b.rateLimitLeg, failurecause.NoInstance)
 		return false
 	}
 	// The captcha page's own requests are not charged: widget assets continue, and a challenge-form POST
@@ -47,51 +61,80 @@ func (b *Bouncer) serveRateLimit(rw http.ResponseWriter, req clientrequest.Reque
 	captchaClient := b.usableCaptcha()
 	if captchaClient != nil && captchaClient.IsCustomResourceRequest(req.Request) {
 		logger.Trace(b.log, "serveRateLimit", "ip", req.IPAddrString(), "captchaPage", true)
+		states.set(&b.rateLimitLeg, legStateBypass)
 		return false
 	}
 	if b.isRateLimitChallengeFormAnswer(req, match, captchaClient, rateLimitClient) {
 		logger.Trace(b.log, "serveRateLimit", "ip", req.IPAddrString(), "captchaForm", true)
-		return b.handleCaptchaKindServeHTTP(rw, req, configuration.ReasonRateLimit, headerReasonRateLimit, lapi.OriginPluginRateLimitChallengeForm)
+		states.set(&b.rateLimitLeg, legStateBypass)
+		if states.observes() {
+			return false
+		}
+		return b.handleCaptchaKindServeHTTP(rw, req, states, configuration.ReasonRateLimit, headerReasonRateLimit, lapi.OriginPluginRateLimitChallengeForm)
 	}
 	buckets := rateLimitClient.Buckets()
 	policy := rateLimitClient.Policy()
-	// A client holding this router's valid captcha gate is not counted by captcha buckets.
-	gateCleared := captchaClient != nil && buckets.HasCaptchaBucket() && captchaClient.Check(req)
+	// A client holding this router's valid gate cookie is not counted by captcha buckets. A solve remembered by
+	// IP is in Redis: it is read only when a captcha bucket answers, not on every request.
+	gateCleared := captchaClient != nil && buckets.HasCaptchaBucket() && captchaClient.CheckCookie(req)
 
 	// One budget for every bucket and every Redis command of this request.
 	ctx, cancel := context.WithTimeout(req.Context(), ratelimit.StepBudget)
 	defer cancel()
-	verdict := buckets.Charge(ctx, rateLimitClient, b.name, req, gateCleared)
+	// A leg that observes announces no limit: nobody is held to it.
+	withQuota := policy.QuotaHeaders && !states.observes()
+	verdict := buckets.Charge(ctx, rateLimitClient, b.name, req, gateCleared, withQuota)
 
-	// Log buckets over their limit: the dry run exists to be read.
-	for _, exceeded := range verdict.Exceeded {
-		b.log.Info(msgRateLimitExceeded, "ip", req.IPAddrString(), "bucket", exceeded.Name,
-			"requests", exceeded.Requests, "window", exceeded.Window.String())
+	// A client that left is not a counter failure: no failure action, no drop, and nobody reads an answer from next.
+	if verdict.Err != nil && wafhop.IsInboundCanceled(req.Request, verdict.Err) {
+		b.handleClientDisconnectedServeHTTP(rw, req, states, "ratelimit")
+		return true
 	}
 
-	// Answer by precedence: the counter error, then a ratelimit bucket, then a captcha bucket.
+	// Answer by precedence: the counter error (a gate skip first), then a ratelimit bucket, then a captcha bucket.
+	if errors.Is(verdict.Err, ratelimit.ErrGateSkip) {
+		logger.Trace(b.log, "serveRateLimit", "ip", req.IPAddrString(), "gateSkip", true)
+		states.set(&b.rateLimitLeg, legStateBackoff)
+		return b.applyRateLimitAction(rw, req, states, match, policy.BackOffAction, headerReasonRateLimitBackoff, captchaClient)
+	}
 	if verdict.Err != nil {
 		b.log.Debug("serveRateLimit", "ip", req.IPAddrString(), "error", verdict.Err)
-		return b.applyRateLimitFailureAction(rw, req, match, policy.FailureAction, captchaClient)
+		states.setFailure(&b.rateLimitLeg, failurecause.Redis)
+		return b.applyRateLimitAction(rw, req, states, match, policy.FailureAction, headerReasonRateLimitFailure, captchaClient)
+	}
+	// Set before any answer, so whatever answers the counted request (this step, a later leg, the backend) sends them.
+	// Charge fills the quota only when withQuota asked for it.
+	if verdict.Quota.Limit > 0 {
+		writeQuotaHeaders(rw.Header(), verdict.Quota)
 	}
 	if verdict.RateLimit.Name != "" {
 		logger.Trace(b.log, "serveRateLimit", "ip", req.IPAddrString(), "bucket", verdict.RateLimit.Name)
-		b.answerRateLimit(rw, req, match, verdict.RateLimit, policy)
-		return true
+		states.set(&b.rateLimitLeg, legStateBlock)
+		return b.answerRateLimit(rw, req, states, match, verdict.RateLimit, policy)
 	}
 	if verdict.Captcha.Name != "" {
 		logger.Trace(b.log, "serveRateLimit", "ip", req.IPAddrString(), "captchaBucket", verdict.Captcha.Name)
-		return b.answerCaptchaBucket(rw, req, match, verdict.Captcha, policy, captchaClient)
+		states.set(&b.rateLimitLeg, legStateBlock)
+		return b.answerCaptchaBucket(rw, req, states, match, verdict.Captcha, policy, captchaClient)
 	}
+	states.set(&b.rateLimitLeg, legStateOK)
 	return false
+}
+
+// writeQuotaHeaders sets the four quota headers on header: requests, and whole seconds for Period and Reset.
+func writeQuotaHeaders(header http.Header, quota ratelimit.Quota) {
+	header.Set(headerQuotaLimit, strconv.FormatInt(quota.Limit, 10))
+	header.Set(headerQuotaRemaining, strconv.FormatInt(quota.Remaining, 10))
+	header.Set(headerQuotaPeriod, strconv.FormatInt(int64(quota.Period/time.Second), 10))
+	header.Set(headerQuotaReset, strconv.FormatInt(int64(quota.Reset/time.Second), 10))
 }
 
 // isRateLimitChallengeFormAnswer reports whether req is a challenge-form POST that this router's captcha
 // gate answers for the rate-limit step, so no bucket charges it: captchaClient (the usable captcha) is set,
 // rateLimitClient's policy can answer with a captcha (a captcha bucket or failure action captcha), no
 // bypassCaptcha rule matched, and the body carries the marker. The gate then validates the POST as AppSec
-// does for a form it let through: the solved redirect with the gate cookie, or the challenge page again
-// with header captcha:ratelimit and drop origin plugin:ratelimit (no bucket answered).
+// does for a form it let through: the solved redirect, or the challenge page again
+// with header a=captcha,r=ratelimit and drop origin plugin:ratelimit (no bucket answered).
 // The body is read for the marker only after the other checks pass.
 func (b *Bouncer) isRateLimitChallengeFormAnswer(req clientrequest.Request, match httprule.ActionMatch, captchaClient *captcha.Client, rateLimitClient *ratelimit.Client) bool {
 	if captchaClient == nil || !rateLimitAnswersWithCaptcha(rateLimitClient) || match.BypassCaptchaName != "" {
@@ -101,64 +144,62 @@ func (b *Bouncer) isRateLimitChallengeFormAnswer(req clientrequest.Request, matc
 }
 
 // answerRateLimit is the ratelimit answer for bucket: the ban page with the owner's status code,
-// Retry-After when its policy says so, and header ban:ratelimit:<bucket>. When a captcha action rule also
-// matched, it warns that the rule lost.
-func (b *Bouncer) answerRateLimit(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch, bucket ratelimit.AnsweringBucket, policy ratelimit.Policy) {
-	b.warnCaptchaSuperseded(req, match)
-	if policy.ResponseHeaders {
+// Retry-After when its policy says so, and header a=ban,r=ratelimit,b=<bucket>. When a captcha action rule also
+// matched, it warns that the rule lost. False means that the leg observes: no Retry-After, nothing written.
+func (b *Bouncer) answerRateLimit(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, bucket ratelimit.AnsweringBucket, policy ratelimit.Policy) bool {
+	b.warnCaptchaSuperseded(req, states, match)
+	if policy.ResponseHeaders && !states.observes() {
 		rw.Header().Set("Retry-After", strconv.FormatInt(int64(bucket.RetryAfter/time.Second), 10))
 	}
-	b.handleBanStatusServeHTTP(rw, req, configuration.ReasonRateLimit, headerReasonRateLimit,
+	return b.handleBanStatusServeHTTP(rw, req, states, configuration.ReasonRateLimit, headerReasonRateLimit,
 		lapi.OriginPluginRateLimit(bucket.Name), policy.StatusCode)
 }
 
 // answerCaptchaBucket answers for a captcha bucket over its limit with this router's challenge page
-// (header captcha:ratelimit:<bucket>). It gives the ratelimit answer instead when a bypassCaptcha rule
+// (header a=captcha,r=ratelimit,b=<bucket>). It gives the ratelimit answer instead when a bypassCaptcha rule
 // matched, so the limit does not become unlimited, or when captchaClient is nil (no usable captcha).
 // False means the captcha gate did not write, and the request continues.
-func (b *Bouncer) answerCaptchaBucket(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch, bucket ratelimit.AnsweringBucket, policy ratelimit.Policy, captchaClient *captcha.Client) bool {
+func (b *Bouncer) answerCaptchaBucket(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, bucket ratelimit.AnsweringBucket, policy ratelimit.Policy, captchaClient *captcha.Client) bool {
 	origin := lapi.OriginPluginRateLimit(bucket.Name)
 	if b.bypassesCaptcha(req, match) {
-		b.answerRateLimit(rw, req, match, bucket, policy)
-		return true
+		return b.answerRateLimit(rw, req, states, match, bucket, policy)
 	}
 	if captchaClient == nil {
 		b.logRateLimitCaptchaDowngrade(req, origin)
-		b.answerRateLimit(rw, req, match, bucket, policy)
-		return true
+		return b.answerRateLimit(rw, req, states, match, bucket, policy)
 	}
-	return b.handleCaptchaKindServeHTTP(rw, req, configuration.ReasonRateLimit, headerReasonRateLimit, origin)
+	return b.handleCaptchaKindServeHTTP(rw, req, states, configuration.ReasonRateLimit, headerReasonRateLimit, origin)
 }
 
-// applyRateLimitFailureAction applies the owner's failureAction when the counter errored, on this router.
+// applyRateLimitAction applies the owner's action on this router when the counter gave no verdict: the
+// failure action for a counter error (headerReason ratelimit-failure), or the backoff action while the
+// owner's Redis gate backs off (ratelimit-backoff). Both count under the origin plugin:ratelimit_failure.
 // captchaClient is this router's usable captcha, or nil.
 // False means the response was not written, and the request continues to the AppSec step.
-func (b *Bouncer) applyRateLimitFailureAction(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch, failureAction string, captchaClient *captcha.Client) bool {
-	switch failureAction {
+func (b *Bouncer) applyRateLimitAction(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, action, headerReason string, captchaClient *captcha.Client) bool {
+	switch action {
 	case configuration.FailureActionPassthrough:
 		return false
 	case configuration.FailureActionCaptcha:
-		return b.captchaRateLimitFailure(rw, req, match, captchaClient)
+		return b.captchaRateLimitAction(rw, req, states, match, headerReason, captchaClient)
 	default:
-		b.banWarnCaptchaRule(rw, req, match, configuration.ReasonRateLimit, headerReasonRateLimitFailure, lapi.OriginPluginRateLimitFailure)
-		return true
+		return b.banWarnCaptchaRule(rw, req, states, match, configuration.ReasonRateLimit, headerReason, lapi.OriginPluginRateLimitFailure)
 	}
 }
 
-// captchaRateLimitFailure serves the captcha gate for the rate-limit failure action. Without a usable
-// captcha (captchaClient nil) it logs the downgrade like a captcha bucket does and writes the ban page
-// with ban:captcha-downgrade.
+// captchaRateLimitAction serves the captcha gate for the rate-limit failure or backoff action, with
+// headerReason. Without a usable captcha (captchaClient nil) it logs the downgrade like a captcha bucket
+// does and writes the ban page with a=ban,r=captcha-downgrade.
 // False means a cleared gate or a bypassCaptcha rule, and the caller continues.
-func (b *Bouncer) captchaRateLimitFailure(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch, captchaClient *captcha.Client) bool {
+func (b *Bouncer) captchaRateLimitAction(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, headerReason string, captchaClient *captcha.Client) bool {
 	if b.bypassesCaptcha(req, match) {
 		return false
 	}
 	if captchaClient == nil {
 		b.logRateLimitCaptchaDowngrade(req, lapi.OriginPluginRateLimitFailure)
-		b.handleBanServeHTTP(rw, req, configuration.ReasonRateLimit, headerReasonCaptchaDowngrade, lapi.OriginPluginRateLimitFailure)
-		return true
+		return b.handleBanServeHTTP(rw, req, states, configuration.ReasonRateLimit, headerReasonCaptchaDowngrade, lapi.OriginPluginRateLimitFailure)
 	}
-	return b.handleCaptchaKindServeHTTP(rw, req, configuration.ReasonRateLimit, headerReasonRateLimitFailure, lapi.OriginPluginRateLimitFailure)
+	return b.handleCaptchaKindServeHTTP(rw, req, states, configuration.ReasonRateLimit, headerReason, lapi.OriginPluginRateLimitFailure)
 }
 
 // logRateLimitCaptchaDowngrade logs a rate-limit captcha answer this router gives without a captcha:

@@ -1,0 +1,16 @@
+issueKey: 2026-12-21-trusted-ip-checker-once
+jobName: 2026-12-21-trusted-ip-checker-once
+issueHost: local
+issueRef: none
+prHost: github
+ciHost: github
+repoSlug: crowdsec-bouncer-traefik-plugin
+destBranch: master
+localTests: passed
+qualify: qualified
+src: 3f71281cacf1903f
+requirement: requirement.md
+comments: none
+explore: explore.md
+change: build-trusted-ip-checkers-once
+pr: { id: 254, url: https://github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pull/254 }

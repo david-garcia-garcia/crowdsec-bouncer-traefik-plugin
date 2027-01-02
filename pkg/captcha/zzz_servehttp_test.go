@@ -52,7 +52,7 @@ func Test_ServeHTTP_dummyProviderSolveIssuesGateCookie(t *testing.T) {
 	}
 
 	getRW := httptest.NewRecorder()
-	client.ServeHTTP(getRW, testCaptchaRequest(httptest.NewRequest(http.MethodGet, "/foo", nil), "1.2.3.4"), "", "")
+	client.ServeHTTP(getRW, testCaptchaRequest(httptest.NewRequest(http.MethodGet, "/foo", nil), "1.2.3.4"), "", "", "")
 	if getRW.Code != http.StatusOK || !strings.Contains(getRW.Body.String(), "E2E_CAPTCHA_PAGE_MARKER") {
 		t.Fatalf("GET want captcha page, got %d %q", getRW.Code, getRW.Body.String())
 	}
@@ -63,7 +63,7 @@ func Test_ServeHTTP_dummyProviderSolveIssuesGateCookie(t *testing.T) {
 	emptyPOST := httptest.NewRequest(http.MethodPost, "/foo", strings.NewReader(""))
 	emptyPOST.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	emptyRW := httptest.NewRecorder()
-	client.ServeHTTP(emptyRW, testCaptchaRequest(emptyPOST, "1.2.3.4"), "", "")
+	client.ServeHTTP(emptyRW, testCaptchaRequest(emptyPOST, "1.2.3.4"), "", "", "")
 	if emptyRW.Code != http.StatusOK {
 		t.Fatalf("POST without field want 200, got %d", emptyRW.Code)
 	}
@@ -73,13 +73,13 @@ func Test_ServeHTTP_dummyProviderSolveIssuesGateCookie(t *testing.T) {
 	solveReq := httptest.NewRequest(http.MethodPost, "/foo", strings.NewReader(form.Encode()))
 	solveReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	solveRW := httptest.NewRecorder()
-	client.ServeHTTP(solveRW, testCaptchaRequest(solveReq, "1.2.3.4"), "X-Remediation", "captcha:lapi")
+	client.ServeHTTP(solveRW, testCaptchaRequest(solveReq, "1.2.3.4"), "X-Remediation", "a=captcha,r=lapi", "a=captcha,r=solved")
 	if solveRW.Code != http.StatusFound {
 		body, _ := io.ReadAll(solveRW.Result().Body)
 		t.Fatalf("solve want 302, got %d %s", solveRW.Code, body)
 	}
-	if got := solveRW.Header().Get("X-Remediation"); got != "captcha:solved" {
-		t.Fatalf("solve remediation %q want captcha:solved", got)
+	if got := solveRW.Header().Get("X-Remediation"); got != "a=captcha,r=solved" {
+		t.Fatalf("solve remediation %q want a=captcha,r=solved", got)
 	}
 	if got := solveRW.Header().Get("Cache-Control"); got != "no-cache, no-store" {
 		t.Fatalf("solve Cache-Control=%q want no-cache, no-store", got)
@@ -91,10 +91,10 @@ func Test_ServeHTTP_dummyProviderSolveIssuesGateCookie(t *testing.T) {
 
 	follow := httptest.NewRequest(http.MethodGet, "/foo", nil)
 	follow.Header.Set("Cookie", cookie)
-	if !client.Check(testCaptchaRequest(follow, "1.2.3.4")) {
+	if !client.Check(testCaptchaRequest(follow, "1.2.3.4")).Passed {
 		t.Fatal("Check same IP should pass after solve")
 	}
-	if client.Check(testCaptchaRequest(follow, "5.6.7.8")) {
+	if client.Check(testCaptchaRequest(follow, "5.6.7.8")).Passed {
 		t.Fatal("Check other IP should fail when bind-IP is on")
 	}
 }
@@ -136,7 +136,7 @@ func Test_ServeHTTP_queryTokenSolvesWithoutBody(t *testing.T) {
 
 	solveReq := httptest.NewRequest(http.MethodPost, "/foo?dummy-captcha-response=ok", nil)
 	solveRW := httptest.NewRecorder()
-	client.ServeHTTP(solveRW, testCaptchaRequest(solveReq, "1.2.3.4"), "", "")
+	client.ServeHTTP(solveRW, testCaptchaRequest(solveReq, "1.2.3.4"), "", "", "")
 	if solveRW.Code != http.StatusFound {
 		t.Fatalf("query-token solve want 302, got %d", solveRW.Code)
 	}
@@ -183,7 +183,7 @@ func TestHunt_siteverifyJSONContentTypeIsCaseInsensitive(t *testing.T) {
 	solveReq := httptest.NewRequest(http.MethodPost, "/foo", strings.NewReader(form.Encode()))
 	solveReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	solveRW := httptest.NewRecorder()
-	client.ServeHTTP(solveRW, testCaptchaRequest(solveReq, "1.2.3.4"), "", "")
+	client.ServeHTTP(solveRW, testCaptchaRequest(solveReq, "1.2.3.4"), "", "", "")
 	if solveRW.Code != http.StatusFound {
 		body, _ := io.ReadAll(solveRW.Result().Body)
 		t.Fatalf("solve want 302, got %d %s", solveRW.Code, body)
@@ -235,7 +235,7 @@ func Test_ServeHTTP_jsonpSiteverifyContentTypeIsNotJSON(t *testing.T) {
 	solveReq := httptest.NewRequest(http.MethodPost, "/foo", strings.NewReader(form.Encode()))
 	solveReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	solveRW := httptest.NewRecorder()
-	client.ServeHTTP(solveRW, testCaptchaRequest(solveReq, "1.2.3.4"), "", "")
+	client.ServeHTTP(solveRW, testCaptchaRequest(solveReq, "1.2.3.4"), "", "", "")
 	if solveRW.Code != http.StatusOK {
 		t.Fatalf("jsonp siteverify want 200 challenge, got %d", solveRW.Code)
 	}

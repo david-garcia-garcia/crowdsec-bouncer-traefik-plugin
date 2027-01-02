@@ -1,0 +1,240 @@
+<svg class="msc" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 510" width="880" height="510" role="img" aria-labelledby="msc-t msc-d" data-scenes="[{&quot;label&quot;:&quot;Allowed&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;Each check in turn: the decision for the IP, a copy of the request to AppSec, then a copy to the sidecar. If all allow it, the request goes on.&quot;},{&quot;label&quot;:&quot;Blocked by CRS&quot;,&quot;at&quot;:8.31,&quot;caption&quot;:&quot;The sidecar finds an attack and the visitor gets its answer. The application never sees the request.&quot;},{&quot;label&quot;:&quot;From the log to a ban&quot;,&quot;at&quot;:15.08,&quot;caption&quot;:&quot;The sidecar writes the rule, the URI and the client IP to its error log. CrowdSec reads it and bans IPs that attack: the decisions check stops them.&quot;}]">
+<title id="msc-t">Where the CRS sidecar fits</title>
+<desc id="msc-d">Each check in turn: the decision for the IP, a copy of the request to AppSec, then a copy to the sidecar. If all allow it, the request goes on. The sidecar finds an attack and the visitor gets its answer. The application never sees the request. The sidecar writes the rule, the URI and the client IP to its error log. CrowdSec reads it and bans IPs that attack: the decisions check stops them.</desc>
+<style>
+.msc{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+@media (prefers-color-scheme:dark){.msc{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}}
+[data-md-color-scheme=default] .msc{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5}
+[data-md-color-scheme=slate] .msc{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}
+.msc-bg{fill:var(--a-bg);stroke:var(--a-border)}
+.msc-frame{fill:var(--a-frame);stroke:var(--a-border);stroke-width:1.5}
+.msc-frame.msc-plugin{fill:var(--a-plugin);stroke:var(--a-main);stroke-width:2}
+.msc-title{fill:var(--a-muted);font-size:13px;font-weight:600}.msc-title.msc-plugin{fill:var(--a-main)}
+.msc-node{fill:var(--a-node);stroke:var(--a-edge);stroke-width:1.5}
+.msc-node.msc-log{fill:var(--a-log-bg);stroke:var(--a-log);stroke-width:2}
+.msc-name{fill:var(--a-text);font-size:14.5px;font-weight:600;text-anchor:middle}
+.msc-sub{fill:var(--a-muted);font-size:12px;text-anchor:middle}
+.msc-edge{fill:none;stroke:var(--a-edge);stroke-width:1.8}
+.msc-edge.msc-call{stroke-dasharray:5 4}
+.msc-edge.msc-log{stroke:var(--a-log);stroke-width:2.4;stroke-dasharray:1 6;stroke-linecap:round}
+.msc-edge.msc-decision{stroke:var(--a-bad);stroke-width:2}
+.msc-label{fill:var(--a-muted);font-size:12.5px}
+.msc-label.msc-log{fill:var(--a-log);font-weight:600}.msc-label.msc-decision{fill:var(--a-bad);font-weight:600}
+.msc-head-edge{fill:var(--a-edge)}.msc-head-log{fill:var(--a-log)}.msc-head-decision{fill:var(--a-bad)}
+.msc-slot{fill:var(--a-node);stroke:var(--a-bad);stroke-width:1.2}
+.msc-badge{fill:var(--a-on);font-size:13px;font-weight:700;text-anchor:middle}
+.msc-caption{fill:var(--a-text);font-size:17px;font-weight:600;text-anchor:middle}
+.msc-glow{fill-opacity:.13;stroke-width:3}.msc-trail{fill:none;stroke-width:6;stroke-linecap:round}
+.msc-glow.msc-ok,.msc-dot.msc-ok{fill:var(--a-ok)}.msc-glow.msc-ok,.msc-trail.msc-ok{stroke:var(--a-ok)}
+.msc-glow.msc-bad,.msc-dot.msc-bad{fill:var(--a-bad)}.msc-glow.msc-bad,.msc-trail.msc-bad{stroke:var(--a-bad)}
+.msc-glow.msc-log,.msc-dot.msc-log{fill:var(--a-log)}.msc-glow.msc-log,.msc-trail.msc-log{stroke:var(--a-log)}
+.msc-glow.msc-info,.msc-dot.msc-info{fill:var(--a-info)}.msc-glow.msc-info,.msc-trail.msc-info{stroke:var(--a-info)}
+.msc-anim{opacity:0;animation:23.62s linear infinite}.msc-still{opacity:0}
+@media (prefers-reduced-motion:reduce){.msc .msc-anim{animation:none}.msc-still{opacity:1}}
+.msc .msc-0{animation-name:msc-0}@keyframes msc-0{0%{opacity:0}2.074%{opacity:0}2.116%{opacity:1;transform:translate(144px,116px)}3.598%{opacity:1;transform:translate(280px,116px)}3.64%{opacity:0}100%{opacity:0}}
+.msc .msc-1{animation-name:msc-1}@keyframes msc-1{0%{opacity:0}2.074%{opacity:0}2.116%{opacity:0.5;stroke-dashoffset:60}4.252%{opacity:0.5;stroke-dashoffset:-136}4.294%{opacity:0}100%{opacity:0}}
+.msc .msc-2{animation-name:msc-2}@keyframes msc-2{0%{opacity:0}3.556%{opacity:0}3.598%{opacity:1;transform:translate(306px,140px)}5.079%{opacity:1;transform:translate(306px,290px)}5.122%{opacity:0}100%{opacity:0}}
+.msc .msc-3{animation-name:msc-3}@keyframes msc-3{0%{opacity:0}3.556%{opacity:0}3.598%{opacity:0.5;stroke-dashoffset:60}5.672%{opacity:0.5;stroke-dashoffset:-150}5.714%{opacity:0}100%{opacity:0}}
+.msc .msc-4{animation-name:msc-4}@keyframes msc-4{0%{opacity:0}5.46%{opacity:0}5.503%{opacity:1;transform:translate(306px,290px)}6.984%{opacity:1;transform:translate(306px,140px)}7.027%{opacity:0}100%{opacity:0}}
+.msc .msc-5{animation-name:msc-5}@keyframes msc-5{0%{opacity:0}5.46%{opacity:0}5.503%{opacity:0.5;stroke-dashoffset:60}7.577%{opacity:0.5;stroke-dashoffset:-150}7.619%{opacity:0}100%{opacity:0}}
+.msc .msc-6{animation-name:msc-6}@keyframes msc-6{0%{opacity:0}6.942%{opacity:0}6.984%{opacity:1;transform:translate(280px,116px)}8.52%{opacity:1;transform:translate(436px,116px)}8.562%{opacity:0}100%{opacity:0}}
+.msc .msc-7{animation-name:msc-7}@keyframes msc-7{0%{opacity:0}6.942%{opacity:0}6.984%{opacity:0.5;stroke-dashoffset:60}9.111%{opacity:0.5;stroke-dashoffset:-156}9.153%{opacity:0}100%{opacity:0}}
+.msc .msc-8{animation-name:msc-8}@keyframes msc-8{0%{opacity:0}8.478%{opacity:0}8.52%{opacity:1;transform:translate(436px,140px)}10.001%{opacity:1;transform:translate(436px,290px)}10.044%{opacity:0}100%{opacity:0}}
+.msc .msc-9{animation-name:msc-9}@keyframes msc-9{0%{opacity:0}8.478%{opacity:0}8.52%{opacity:0.5;stroke-dashoffset:60}10.594%{opacity:0.5;stroke-dashoffset:-150}10.636%{opacity:0}100%{opacity:0}}
+.msc .msc-10{animation-name:msc-10}@keyframes msc-10{0%{opacity:0}10.382%{opacity:0}10.425%{opacity:1;transform:translate(436px,290px)}11.906%{opacity:1;transform:translate(436px,140px)}11.949%{opacity:0}100%{opacity:0}}
+.msc .msc-11{animation-name:msc-11}@keyframes msc-11{0%{opacity:0}10.382%{opacity:0}10.425%{opacity:0.5;stroke-dashoffset:60}12.499%{opacity:0.5;stroke-dashoffset:-150}12.541%{opacity:0}100%{opacity:0}}
+.msc .msc-12{animation-name:msc-12}@keyframes msc-12{0%{opacity:0}11.864%{opacity:0}11.906%{opacity:1;transform:translate(436px,116px)}13.442%{opacity:1;transform:translate(592px,116px)}13.484%{opacity:0}100%{opacity:0}}
+.msc .msc-13{animation-name:msc-13}@keyframes msc-13{0%{opacity:0}11.864%{opacity:0}11.906%{opacity:0.5;stroke-dashoffset:60}14.032%{opacity:0.5;stroke-dashoffset:-156}14.075%{opacity:0}100%{opacity:0}}
+.msc .msc-14{animation-name:msc-14}@keyframes msc-14{0%{opacity:0}13.4%{opacity:0}13.442%{opacity:1;transform:translate(592px,140px)}14.923%{opacity:1;transform:translate(592px,290px)}14.966%{opacity:0}100%{opacity:0}}
+.msc .msc-15{animation-name:msc-15}@keyframes msc-15{0%{opacity:0}13.4%{opacity:0}13.442%{opacity:0.5;stroke-dashoffset:60}15.516%{opacity:0.5;stroke-dashoffset:-150}15.558%{opacity:0}100%{opacity:0}}
+.msc .msc-16{animation-name:msc-16}@keyframes msc-16{0%{opacity:0}15.304%{opacity:0}15.347%{opacity:1;transform:translate(592px,290px)}16.828%{opacity:1;transform:translate(592px,140px)}16.87%{opacity:0}100%{opacity:0}}
+.msc .msc-17{animation-name:msc-17}@keyframes msc-17{0%{opacity:0}15.304%{opacity:0}15.347%{opacity:0.5;stroke-dashoffset:60}17.421%{opacity:0.5;stroke-dashoffset:-150}17.463%{opacity:0}100%{opacity:0}}
+.msc .msc-18{animation-name:msc-18}@keyframes msc-18{0%{opacity:0}16.786%{opacity:0}16.828%{opacity:1;transform:translate(592px,116px)}18.31%{opacity:1;transform:translate(736px,116px)}18.352%{opacity:0}100%{opacity:0}}
+.msc .msc-19{animation-name:msc-19}@keyframes msc-19{0%{opacity:0}16.786%{opacity:0}16.828%{opacity:0.5;stroke-dashoffset:60}18.927%{opacity:0.5;stroke-dashoffset:-144}18.969%{opacity:0}100%{opacity:0}}
+.msc .msc-20{animation-name:msc-20}@keyframes msc-20{0%{opacity:0}4.868%{opacity:0}5.714%{opacity:1}34.327%{opacity:1}35.173%{opacity:0}100%{opacity:0}}
+.msc .msc-21{animation-name:msc-21}@keyframes msc-21{0%{opacity:0}6.773%{opacity:0}7.619%{opacity:1}34.327%{opacity:1}35.173%{opacity:0}100%{opacity:0}}
+.msc .msc-22{animation-name:msc-22}@keyframes msc-22{0%{opacity:0}9.79%{opacity:0}10.636%{opacity:1}34.327%{opacity:1}35.173%{opacity:0}100%{opacity:0}}
+.msc .msc-23{animation-name:msc-23}@keyframes msc-23{0%{opacity:0}11.695%{opacity:0}12.541%{opacity:1}34.327%{opacity:1}35.173%{opacity:0}100%{opacity:0}}
+.msc .msc-24{animation-name:msc-24}@keyframes msc-24{0%{opacity:0}14.712%{opacity:0}15.558%{opacity:1}34.327%{opacity:1}35.173%{opacity:0}100%{opacity:0}}
+.msc .msc-25{animation-name:msc-25}@keyframes msc-25{0%{opacity:0}16.617%{opacity:0}17.463%{opacity:1}34.327%{opacity:1}35.173%{opacity:0}100%{opacity:0}}
+.msc .msc-26{animation-name:msc-26}@keyframes msc-26{0%{opacity:0}18.098%{opacity:0}18.945%{opacity:1}34.327%{opacity:1}35.173%{opacity:0}100%{opacity:0}}
+.msc .msc-27{animation-name:msc-27}@keyframes msc-27{0%{opacity:0}18.098%{opacity:0}18.945%{opacity:1}34.327%{opacity:1}35.173%{opacity:0}100%{opacity:0}}
+.msc .msc-28{animation-name:msc-28}@keyframes msc-28{0%{opacity:0}0.847%{opacity:1}34.327%{opacity:1}35.173%{opacity:0}100%{opacity:0}}
+.msc .msc-29{animation-name:msc-29}@keyframes msc-29{0%{opacity:0}37.247%{opacity:0}37.29%{opacity:1;transform:translate(144px,116px)}38.771%{opacity:1;transform:translate(280px,116px)}38.813%{opacity:0}100%{opacity:0}}
+.msc .msc-30{animation-name:msc-30}@keyframes msc-30{0%{opacity:0}37.247%{opacity:0}37.29%{opacity:0.5;stroke-dashoffset:60}39.425%{opacity:0.5;stroke-dashoffset:-136}39.467%{opacity:0}100%{opacity:0}}
+.msc .msc-31{animation-name:msc-31}@keyframes msc-31{0%{opacity:0}38.729%{opacity:0}38.771%{opacity:1;transform:translate(306px,140px)}40.253%{opacity:1;transform:translate(306px,290px)}40.295%{opacity:0}100%{opacity:0}}
+.msc .msc-32{animation-name:msc-32}@keyframes msc-32{0%{opacity:0}38.729%{opacity:0}38.771%{opacity:0.5;stroke-dashoffset:60}40.845%{opacity:0.5;stroke-dashoffset:-150}40.888%{opacity:0}100%{opacity:0}}
+.msc .msc-33{animation-name:msc-33}@keyframes msc-33{0%{opacity:0}40.634%{opacity:0}40.676%{opacity:1;transform:translate(306px,290px)}42.157%{opacity:1;transform:translate(306px,140px)}42.2%{opacity:0}100%{opacity:0}}
+.msc .msc-34{animation-name:msc-34}@keyframes msc-34{0%{opacity:0}40.634%{opacity:0}40.676%{opacity:0.5;stroke-dashoffset:60}42.75%{opacity:0.5;stroke-dashoffset:-150}42.792%{opacity:0}100%{opacity:0}}
+.msc .msc-35{animation-name:msc-35}@keyframes msc-35{0%{opacity:0}42.115%{opacity:0}42.157%{opacity:1;transform:translate(280px,116px)}43.693%{opacity:1;transform:translate(436px,116px)}43.735%{opacity:0}100%{opacity:0}}
+.msc .msc-36{animation-name:msc-36}@keyframes msc-36{0%{opacity:0}42.115%{opacity:0}42.157%{opacity:0.5;stroke-dashoffset:60}44.284%{opacity:0.5;stroke-dashoffset:-156}44.326%{opacity:0}100%{opacity:0}}
+.msc .msc-37{animation-name:msc-37}@keyframes msc-37{0%{opacity:0}43.651%{opacity:0}43.693%{opacity:1;transform:translate(436px,140px)}45.175%{opacity:1;transform:translate(436px,290px)}45.217%{opacity:0}100%{opacity:0}}
+.msc .msc-38{animation-name:msc-38}@keyframes msc-38{0%{opacity:0}43.651%{opacity:0}43.693%{opacity:0.5;stroke-dashoffset:60}45.767%{opacity:0.5;stroke-dashoffset:-150}45.81%{opacity:0}100%{opacity:0}}
+.msc .msc-39{animation-name:msc-39}@keyframes msc-39{0%{opacity:0}45.556%{opacity:0}45.598%{opacity:1;transform:translate(436px,290px)}47.079%{opacity:1;transform:translate(436px,140px)}47.122%{opacity:0}100%{opacity:0}}
+.msc .msc-40{animation-name:msc-40}@keyframes msc-40{0%{opacity:0}45.556%{opacity:0}45.598%{opacity:0.5;stroke-dashoffset:60}47.672%{opacity:0.5;stroke-dashoffset:-150}47.714%{opacity:0}100%{opacity:0}}
+.msc .msc-41{animation-name:msc-41}@keyframes msc-41{0%{opacity:0}47.037%{opacity:0}47.079%{opacity:1;transform:translate(436px,116px)}48.615%{opacity:1;transform:translate(592px,116px)}48.657%{opacity:0}100%{opacity:0}}
+.msc .msc-42{animation-name:msc-42}@keyframes msc-42{0%{opacity:0}47.037%{opacity:0}47.079%{opacity:0.5;stroke-dashoffset:60}49.206%{opacity:0.5;stroke-dashoffset:-156}49.248%{opacity:0}100%{opacity:0}}
+.msc .msc-43{animation-name:msc-43}@keyframes msc-43{0%{opacity:0}48.573%{opacity:0}48.615%{opacity:1;transform:translate(592px,140px)}50.097%{opacity:1;transform:translate(592px,290px)}50.139%{opacity:0}100%{opacity:0}}
+.msc .msc-44{animation-name:msc-44}@keyframes msc-44{0%{opacity:0}48.573%{opacity:0}48.615%{opacity:0.5;stroke-dashoffset:60}50.689%{opacity:0.5;stroke-dashoffset:-150}50.731%{opacity:0}100%{opacity:0}}
+.msc .msc-45{animation-name:msc-45}@keyframes msc-45{0%{opacity:0}50.478%{opacity:0}50.52%{opacity:1;transform:translate(592px,290px)}52.001%{opacity:1;transform:translate(592px,140px)}52.044%{opacity:0}100%{opacity:0}}
+.msc .msc-46{animation-name:msc-46}@keyframes msc-46{0%{opacity:0}50.478%{opacity:0}50.52%{opacity:0.5;stroke-dashoffset:60}52.594%{opacity:0.5;stroke-dashoffset:-150}52.636%{opacity:0}100%{opacity:0}}
+.msc .msc-47{animation-name:msc-47}@keyframes msc-47{0%{opacity:0}52.594%{opacity:0}52.636%{opacity:1;transform:translate(592px,116px)}57.046%{opacity:1;transform:translate(144px,116px)}57.089%{opacity:0}100%{opacity:0}}
+.msc .msc-48{animation-name:msc-48}@keyframes msc-48{0%{opacity:0}52.594%{opacity:0}52.636%{opacity:0.5;stroke-dashoffset:60}57.637%{opacity:0.5;stroke-dashoffset:-448}57.679%{opacity:0}100%{opacity:0}}
+.msc .msc-49{animation-name:msc-49}@keyframes msc-49{0%{opacity:0}40.041%{opacity:0}40.888%{opacity:1}62.972%{opacity:1}63.819%{opacity:0}100%{opacity:0}}
+.msc .msc-50{animation-name:msc-50}@keyframes msc-50{0%{opacity:0}41.946%{opacity:0}42.792%{opacity:1}62.972%{opacity:1}63.819%{opacity:0}100%{opacity:0}}
+.msc .msc-51{animation-name:msc-51}@keyframes msc-51{0%{opacity:0}44.963%{opacity:0}45.81%{opacity:1}62.972%{opacity:1}63.819%{opacity:0}100%{opacity:0}}
+.msc .msc-52{animation-name:msc-52}@keyframes msc-52{0%{opacity:0}46.868%{opacity:0}47.714%{opacity:1}62.972%{opacity:1}63.819%{opacity:0}100%{opacity:0}}
+.msc .msc-53{animation-name:msc-53}@keyframes msc-53{0%{opacity:0}49.885%{opacity:0}50.731%{opacity:1}62.972%{opacity:1}63.819%{opacity:0}100%{opacity:0}}
+.msc .msc-54{animation-name:msc-54}@keyframes msc-54{0%{opacity:0}51.79%{opacity:0}52.636%{opacity:1}62.972%{opacity:1}63.819%{opacity:0}100%{opacity:0}}
+.msc .msc-55{animation-name:msc-55}@keyframes msc-55{0%{opacity:0}56.835%{opacity:0}57.681%{opacity:1}62.972%{opacity:1}63.819%{opacity:0}100%{opacity:0}}
+.msc .msc-56{animation-name:msc-56}@keyframes msc-56{0%{opacity:0}35.173%{opacity:0}36.02%{opacity:1}62.972%{opacity:1}63.819%{opacity:0}100%{opacity:0}}
+.msc .msc-57{animation-name:msc-57}@keyframes msc-57{0%{opacity:0}65.893%{opacity:0}65.935%{opacity:1;transform:translate(599px,342px)}66.477%{transform:translate(599px,397px)}67.451%{opacity:1;transform:translate(500px,397px)}67.494%{opacity:0}100%{opacity:0}}
+.msc .msc-58{animation-name:msc-58}@keyframes msc-58{0%{opacity:0}65.893%{opacity:0}65.935%{opacity:0.5;stroke-dashoffset:60}68.042%{opacity:0.5;stroke-dashoffset:-154}68.084%{opacity:0}100%{opacity:0}}
+.msc .msc-59{animation-name:msc-59}@keyframes msc-59{0%{opacity:0}68.891%{opacity:0}68.933%{opacity:1;transform:translate(280px,374px)}70.414%{opacity:1;transform:translate(280px,342px)}70.457%{opacity:0}100%{opacity:0}}
+.msc .msc-60{animation-name:msc-60}@keyframes msc-60{0%{opacity:0}68.891%{opacity:0}68.933%{opacity:0.5;stroke-dashoffset:16}71.155%{opacity:0.5;stroke-dashoffset:-32}71.197%{opacity:0}100%{opacity:0}}
+.msc .msc-61{animation-name:msc-61}@keyframes msc-61{0%{opacity:0}72.065%{opacity:0}72.108%{opacity:1;transform:translate(144px,116px)}73.589%{opacity:1;transform:translate(280px,116px)}73.631%{opacity:0}100%{opacity:0}}
+.msc .msc-62{animation-name:msc-62}@keyframes msc-62{0%{opacity:0}72.065%{opacity:0}72.108%{opacity:0.5;stroke-dashoffset:60}74.243%{opacity:0.5;stroke-dashoffset:-136}74.285%{opacity:0}100%{opacity:0}}
+.msc .msc-63{animation-name:msc-63}@keyframes msc-63{0%{opacity:0}73.547%{opacity:0}73.589%{opacity:1;transform:translate(306px,140px)}75.071%{opacity:1;transform:translate(306px,290px)}75.113%{opacity:0}100%{opacity:0}}
+.msc .msc-64{animation-name:msc-64}@keyframes msc-64{0%{opacity:0}73.547%{opacity:0}73.589%{opacity:0.5;stroke-dashoffset:60}75.663%{opacity:0.5;stroke-dashoffset:-150}75.705%{opacity:0}100%{opacity:0}}
+.msc .msc-65{animation-name:msc-65}@keyframes msc-65{0%{opacity:0}75.452%{opacity:0}75.494%{opacity:1;transform:translate(306px,290px)}76.975%{opacity:1;transform:translate(306px,140px)}77.018%{opacity:0}100%{opacity:0}}
+.msc .msc-66{animation-name:msc-66}@keyframes msc-66{0%{opacity:0}75.452%{opacity:0}75.494%{opacity:0.5;stroke-dashoffset:60}77.568%{opacity:0.5;stroke-dashoffset:-150}77.61%{opacity:0}100%{opacity:0}}
+.msc .msc-67{animation-name:msc-67}@keyframes msc-67{0%{opacity:0}77.568%{opacity:0}77.61%{opacity:1;transform:translate(280px,116px)}79.092%{opacity:1;transform:translate(144px,116px)}79.134%{opacity:0}100%{opacity:0}}
+.msc .msc-68{animation-name:msc-68}@keyframes msc-68{0%{opacity:0}77.568%{opacity:0}77.61%{opacity:0.5;stroke-dashoffset:60}79.745%{opacity:0.5;stroke-dashoffset:-136}79.788%{opacity:0}100%{opacity:0}}
+.msc .msc-69{animation-name:msc-69}@keyframes msc-69{0%{opacity:0}65.724%{opacity:0}66.57%{opacity:1}99.153%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.msc .msc-70{animation-name:msc-70}@keyframes msc-70{0%{opacity:0}67.24%{opacity:0}68.086%{opacity:1}99.153%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.msc .msc-71{animation-name:msc-71}@keyframes msc-71{0%{opacity:0}70.203%{opacity:0}71.049%{opacity:1}99.153%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.msc .msc-72{animation-name:msc-72}@keyframes msc-72{0%{opacity:0}70.203%{opacity:0}71.049%{opacity:1}99.153%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.msc .msc-73{animation-name:msc-73}@keyframes msc-73{0%{opacity:0}76.764%{opacity:0}77.61%{opacity:1}99.153%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.msc .msc-74{animation-name:msc-74}@keyframes msc-74{0%{opacity:0}78.88%{opacity:0}79.727%{opacity:1}99.153%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.msc .msc-75{animation-name:msc-75}@keyframes msc-75{0%{opacity:0}63.819%{opacity:0}64.666%{opacity:1}99.153%{opacity:1}100%{opacity:0}100%{opacity:0}}
+</style>
+<defs><marker id="msc-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="msc-head-edge" d="M0 0L10 5L0 10z"/></marker><marker id="msc-log" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="msc-head-log" d="M0 0L10 5L0 10z"/></marker><marker id="msc-decision" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="msc-head-decision" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="msc-bg" x="0.5" y="0.5" width="879" height="509" rx="14"/>
+<rect class="msc-frame" x="184" y="24" width="504" height="156" rx="14"/>
+<text class="msc-title" x="200" y="46">Traefik</text>
+<rect class="msc-frame msc-plugin" x="200" y="56" width="472" height="104" rx="14"/>
+<text class="msc-title msc-plugin" x="216" y="78">This plugin</text>
+<rect class="msc-frame" x="200" y="254" width="312" height="178" rx="14"/>
+<text class="msc-title" x="216" y="276">CrowdSec</text>
+<path class="msc-edge msc-request" d="M144 116L216 116" marker-end="url(#msc-edge)"/>
+<path class="msc-edge msc-request" d="M344 116L372 116" marker-end="url(#msc-edge)"/>
+<path class="msc-edge msc-request" d="M500 116L528 116" marker-end="url(#msc-edge)"/>
+<path class="msc-edge msc-request" d="M656 116L736 116" marker-end="url(#msc-edge)"/>
+<path class="msc-edge msc-call" d="M306 140L306 290" marker-start="url(#msc-edge)" marker-end="url(#msc-edge)"/>
+<path class="msc-edge msc-call" d="M436 140L436 290" marker-start="url(#msc-edge)" marker-end="url(#msc-edge)"/>
+<path class="msc-edge msc-call" d="M592 140L592 290" marker-start="url(#msc-edge)" marker-end="url(#msc-edge)"/>
+<path class="msc-edge msc-log" d="M599 342L599 385Q599 397 587 397L500 397" marker-end="url(#msc-log)"/>
+<path class="msc-edge msc-decision" d="M280 374L280 342" marker-end="url(#msc-decision)"/>
+<text class="msc-label" x="314" y="222" text-anchor="start">1. decision lookup</text>
+<text class="msc-label" x="444" y="222" text-anchor="start">2. copy of the request</text>
+<text class="msc-label" x="600" y="222" text-anchor="start">3. copy of the request</text>
+<text class="msc-label" x="798" y="162" text-anchor="middle">4. original request,</text>
+<text class="msc-label" x="798" y="178" text-anchor="middle">if every check allowed it</text>
+<text class="msc-label msc-log" x="609" y="372" text-anchor="start">error log: rule id, message,</text>
+<text class="msc-label msc-log" x="609" y="389" text-anchor="start">URI, client IP</text>
+<text class="msc-label msc-decision" x="290" y="362" text-anchor="start">bans</text>
+<path class="msc-trail msc-info msc-anim msc-1" d="M144 116L280 116" pathLength="136" stroke-dasharray="60 272"/>
+<path class="msc-trail msc-info msc-anim msc-3" d="M306 140L306 290" pathLength="150" stroke-dasharray="60 300"/>
+<path class="msc-trail msc-ok msc-anim msc-5" d="M306 290L306 140" pathLength="150" stroke-dasharray="60 300"/>
+<path class="msc-trail msc-info msc-anim msc-7" d="M280 116L436 116" pathLength="156" stroke-dasharray="60 312"/>
+<path class="msc-trail msc-info msc-anim msc-9" d="M436 140L436 290" pathLength="150" stroke-dasharray="60 300"/>
+<path class="msc-trail msc-ok msc-anim msc-11" d="M436 290L436 140" pathLength="150" stroke-dasharray="60 300"/>
+<path class="msc-trail msc-info msc-anim msc-13" d="M436 116L592 116" pathLength="156" stroke-dasharray="60 312"/>
+<path class="msc-trail msc-info msc-anim msc-15" d="M592 140L592 290" pathLength="150" stroke-dasharray="60 300"/>
+<path class="msc-trail msc-ok msc-anim msc-17" d="M592 290L592 140" pathLength="150" stroke-dasharray="60 300"/>
+<path class="msc-trail msc-ok msc-anim msc-19" d="M592 116L736 116" pathLength="144" stroke-dasharray="60 288"/>
+<path class="msc-trail msc-info msc-anim msc-30" d="M144 116L280 116" pathLength="136" stroke-dasharray="60 272"/>
+<path class="msc-trail msc-info msc-anim msc-32" d="M306 140L306 290" pathLength="150" stroke-dasharray="60 300"/>
+<path class="msc-trail msc-ok msc-anim msc-34" d="M306 290L306 140" pathLength="150" stroke-dasharray="60 300"/>
+<path class="msc-trail msc-info msc-anim msc-36" d="M280 116L436 116" pathLength="156" stroke-dasharray="60 312"/>
+<path class="msc-trail msc-info msc-anim msc-38" d="M436 140L436 290" pathLength="150" stroke-dasharray="60 300"/>
+<path class="msc-trail msc-ok msc-anim msc-40" d="M436 290L436 140" pathLength="150" stroke-dasharray="60 300"/>
+<path class="msc-trail msc-info msc-anim msc-42" d="M436 116L592 116" pathLength="156" stroke-dasharray="60 312"/>
+<path class="msc-trail msc-info msc-anim msc-44" d="M592 140L592 290" pathLength="150" stroke-dasharray="60 300"/>
+<path class="msc-trail msc-bad msc-anim msc-46" d="M592 290L592 140" pathLength="150" stroke-dasharray="60 300"/>
+<path class="msc-trail msc-bad msc-anim msc-48" d="M592 116L144 116" pathLength="448" stroke-dasharray="60 896"/>
+<path class="msc-trail msc-log msc-anim msc-58" d="M599 342L599 385Q599 397 587 397L500 397" pathLength="154" stroke-dasharray="60 308"/>
+<path class="msc-trail msc-bad msc-anim msc-60" d="M280 374L280 342" pathLength="32" stroke-dasharray="16 64"/>
+<path class="msc-trail msc-info msc-anim msc-62" d="M144 116L280 116" pathLength="136" stroke-dasharray="60 272"/>
+<path class="msc-trail msc-info msc-anim msc-64" d="M306 140L306 290" pathLength="150" stroke-dasharray="60 300"/>
+<path class="msc-trail msc-bad msc-anim msc-66" d="M306 290L306 140" pathLength="150" stroke-dasharray="60 300"/>
+<path class="msc-trail msc-bad msc-anim msc-68" d="M280 116L144 116" pathLength="136" stroke-dasharray="60 272"/>
+<rect class="msc-node" x="20" y="88" width="124" height="56" rx="10"/>
+<text class="msc-name" x="82" y="113">Visitor</text>
+<text class="msc-sub" x="82" y="130">browser or bot</text>
+<rect class="msc-node" x="736" y="88" width="124" height="56" rx="10"/>
+<text class="msc-name" x="798" y="113">Application</text>
+<text class="msc-sub" x="798" y="130">your service</text>
+<rect class="msc-node" x="216" y="92" width="128" height="48" rx="10"/>
+<text class="msc-name" x="280" y="113">Decisions</text>
+<text class="msc-sub" x="280" y="130">ban or captcha</text>
+<rect class="msc-node" x="372" y="92" width="128" height="48" rx="10"/>
+<text class="msc-name" x="436" y="113">AppSec</text>
+<text class="msc-sub" x="436" y="130">CrowdSec WAF</text>
+<rect class="msc-node" x="528" y="92" width="128" height="48" rx="10"/>
+<text class="msc-name" x="592" y="113">ModSec</text>
+<text class="msc-sub" x="592" y="130">OWASP CRS</text>
+<rect class="msc-node" x="216" y="290" width="128" height="52" rx="10"/>
+<text class="msc-name" x="280" y="313">LAPI</text>
+<text class="msc-sub" x="280" y="330">decisions</text>
+<rect class="msc-node" x="372" y="290" width="128" height="52" rx="10"/>
+<text class="msc-name" x="436" y="313">AppSec</text>
+<text class="msc-sub" x="436" y="330">inspects</text>
+<rect class="msc-node" x="216" y="374" width="284" height="46" rx="10"/>
+<text class="msc-name" x="358" y="394">Log processor</text>
+<text class="msc-sub" x="358" y="411">reads the sidecar log</text>
+<rect class="msc-node" x="524" y="290" width="150" height="52" rx="10"/>
+<text class="msc-name" x="599" y="313">CRS sidecar</text>
+<text class="msc-sub" x="599" y="330">ModSecurity or Coraza</text>
+<circle class="msc-dot msc-info msc-anim msc-0" r="6.5"/>
+<circle class="msc-dot msc-info msc-anim msc-2" r="6.5"/>
+<circle class="msc-dot msc-ok msc-anim msc-4" r="6.5"/>
+<circle class="msc-dot msc-info msc-anim msc-6" r="6.5"/>
+<circle class="msc-dot msc-info msc-anim msc-8" r="6.5"/>
+<circle class="msc-dot msc-ok msc-anim msc-10" r="6.5"/>
+<circle class="msc-dot msc-info msc-anim msc-12" r="6.5"/>
+<circle class="msc-dot msc-info msc-anim msc-14" r="6.5"/>
+<circle class="msc-dot msc-ok msc-anim msc-16" r="6.5"/>
+<circle class="msc-dot msc-ok msc-anim msc-18" r="6.5"/>
+<rect class="msc-glow msc-ok msc-anim msc-20" x="216" y="290" width="128" height="52" rx="10"/>
+<rect class="msc-glow msc-ok msc-anim msc-21" x="216" y="92" width="128" height="48" rx="10"/>
+<rect class="msc-glow msc-ok msc-anim msc-22" x="372" y="290" width="128" height="52" rx="10"/>
+<rect class="msc-glow msc-ok msc-anim msc-23" x="372" y="92" width="128" height="48" rx="10"/>
+<rect class="msc-glow msc-ok msc-anim msc-24" x="524" y="290" width="150" height="52" rx="10"/>
+<rect class="msc-glow msc-ok msc-anim msc-25" x="528" y="92" width="128" height="48" rx="10"/>
+<rect class="msc-glow msc-ok msc-anim msc-26" x="736" y="88" width="124" height="56" rx="10"/>
+<text class="msc-caption msc-anim msc-28"><tspan x="440" y="465">Each check in turn: the decision for the IP, a copy of the request to AppSec, then a</tspan><tspan x="440" y="487">copy to the sidecar. If all allow it, the request goes on.</tspan></text>
+<circle class="msc-dot msc-info msc-anim msc-29" r="6.5"/>
+<circle class="msc-dot msc-info msc-anim msc-31" r="6.5"/>
+<circle class="msc-dot msc-ok msc-anim msc-33" r="6.5"/>
+<circle class="msc-dot msc-info msc-anim msc-35" r="6.5"/>
+<circle class="msc-dot msc-info msc-anim msc-37" r="6.5"/>
+<circle class="msc-dot msc-ok msc-anim msc-39" r="6.5"/>
+<circle class="msc-dot msc-info msc-anim msc-41" r="6.5"/>
+<circle class="msc-dot msc-info msc-anim msc-43" r="6.5"/>
+<circle class="msc-dot msc-bad msc-anim msc-45" r="6.5"/>
+<circle class="msc-dot msc-bad msc-anim msc-47" r="6.5"/>
+<rect class="msc-glow msc-ok msc-anim msc-49" x="216" y="290" width="128" height="52" rx="10"/>
+<rect class="msc-glow msc-ok msc-anim msc-50" x="216" y="92" width="128" height="48" rx="10"/>
+<rect class="msc-glow msc-ok msc-anim msc-51" x="372" y="290" width="128" height="52" rx="10"/>
+<rect class="msc-glow msc-ok msc-anim msc-52" x="372" y="92" width="128" height="48" rx="10"/>
+<rect class="msc-glow msc-bad msc-anim msc-53" x="524" y="290" width="150" height="52" rx="10"/>
+<rect class="msc-glow msc-bad msc-anim msc-54" x="528" y="92" width="128" height="48" rx="10"/>
+<text class="msc-caption msc-anim msc-56"><tspan x="440" y="465">The sidecar finds an attack and the visitor gets its answer. The application never sees</tspan><tspan x="440" y="487">the request.</tspan></text>
+<circle class="msc-dot msc-log msc-anim msc-57" r="6.5"/>
+<circle class="msc-dot msc-bad msc-anim msc-59" r="6.5"/>
+<circle class="msc-dot msc-info msc-anim msc-61" r="6.5"/>
+<circle class="msc-dot msc-info msc-anim msc-63" r="6.5"/>
+<circle class="msc-dot msc-bad msc-anim msc-65" r="6.5"/>
+<circle class="msc-dot msc-bad msc-anim msc-67" r="6.5"/>
+<rect class="msc-glow msc-log msc-anim msc-69" x="524" y="290" width="150" height="52" rx="10"/>
+<rect class="msc-glow msc-log msc-anim msc-70" x="216" y="374" width="284" height="46" rx="10"/>
+<rect class="msc-glow msc-bad msc-anim msc-71" x="216" y="290" width="128" height="52" rx="10"/>
+<rect class="msc-glow msc-bad msc-anim msc-73" x="216" y="92" width="128" height="48" rx="10"/>
+<text class="msc-caption msc-anim msc-75"><tspan x="440" y="465">The sidecar writes the rule, the URI and the client IP to its error log. CrowdSec reads</tspan><tspan x="440" y="487">it and bans IPs that attack: the decisions check stops them.</tspan></text>
+<g class="msc-anim msc-27"><rect class="msc-dot msc-ok" x="777" y="75" width="42" height="24" rx="12"/><text class="msc-badge" x="798" y="92">200</text></g>
+<g class="msc-anim msc-55"><rect class="msc-dot msc-bad" x="61" y="75" width="42" height="24" rx="12"/><text class="msc-badge" x="82" y="92">403</text></g>
+<g class="msc-anim msc-72"><rect class="msc-dot msc-bad" x="259" y="277" width="42" height="24" rx="12"/><text class="msc-badge" x="280" y="294">ban</text></g>
+<g class="msc-anim msc-74"><rect class="msc-dot msc-bad" x="61" y="75" width="42" height="24" rx="12"/><text class="msc-badge" x="82" y="92">403</text></g>
+<text class="msc-caption msc-still"><tspan x="440" y="465">The sidecar inspects a copy of each request that LAPI and AppSec allowed. CrowdSec reads</tspan><tspan x="440" y="487">its log and bans IPs that attack.</tspan></text>
+</svg>

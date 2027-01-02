@@ -18,10 +18,9 @@ const (
 
 // Bucket actions over the limit. ActionRateLimit is the default.
 // ActionRateLimit answers with the rate-limit status at once; ActionCaptcha answers with the subscribing
-// router's captcha when no ratelimit bucket answers; ActionLog only logs.
+// router's captcha when no ratelimit bucket answers.
 const (
 	ActionCaptcha   = "captcha"
-	ActionLog       = "log"
 	ActionRateLimit = "ratelimit"
 )
 

@@ -50,6 +50,11 @@ priority: normal
 local: ext_crowdsec_lapi_stream-cursor/
 description: Where CrowdSec LAPI stores /v1/decisions/stream progress and which bouncer row owns it.
 
+## LAPI decision filters
+priority: normal
+local: ext_crowdsec_lapi_decision-filters/
+description: What the origins and scenario filters of the CrowdSec LAPI decision endpoints match, and what the stream omits when it keeps only the longest decision.
+
 ## LAPI usage-metrics
 priority: normal
 local: ext_crowdsec_lapi_usage-metrics/
@@ -64,3 +69,22 @@ description: What CrowdSec returns on watchers/login and how official apiclient 
 priority: normal
 local: ext_crowdsec_capi_watchers-login/
 description: What CrowdSec CAPI accepts on POST /watchers/login and which fields the official client sends.
+
+## Unknown decision type fallback
+priority: normal
+local: ext_crowdsec_bouncers_remediation-fallback/
+description: How official CrowdSec remediation components treat a LAPI decision type they do not support, on add and on delete.
+
+## Allowlists and parser whitelists
+priority: normal
+local: ext_crowdsec_allowlists/
+description: How CrowdSec allows traffic without decisions, when each allow mechanism acts relative to decisions, and which decision types exist.
+## AppSec request URI
+priority: normal
+local: ext_crowdsec_appsec_request-uri/
+description: How CrowdSec v1.8.3 AppSec parses X-Crowdsec-Appsec-Uri, drops a URI with a scheme, and decides the challenge cookie Secure flag.
+
+## AppSec transaction id
+priority: normal
+local: ext_crowdsec_appsec_transaction-id/
+description: How CrowdSec v1.8.3 AppSec uses X-Crowdsec-Appsec-Transaction-Id as request_uuid and Coraza UNIQUE_ID, and which X-Crowdsec-Appsec-* headers it reads and strips.

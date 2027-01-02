@@ -5,13 +5,16 @@
 # /lapi-cycle is a live LAPI connection through lapi-flaky (nginx proxy to crowdsec:8080) with a
 # 10 s cooldown, a 2 s LAPI timeout, and the default actions: bouncerLapiFailureAction ban and
 # bouncerLapiBackOffAction ban. Stopping lapi-flaky-test makes every lookup fail: the first 5
-# get the failure action (ban:lapi-failure) and trip the gate, then lookups get the backoff
-# action (ban:lapi-backoff) at once, without a GET. Once lapi-flaky-test is back and the
+# get the failure action (a=ban,r=lapi-failure) and trip the gate, then lookups get the backoff
+# action (a=ban,r=lapi-backoff) at once, without a GET. Once lapi-flaky-test is back and the
 # cooldown ends, a probe reopens LAPI. Each transition is logged once: "crowdsec lapi backoff
 # started" (WARN) and "crowdsec lapi backoff ended" (INFO).
 #
 # Live mode caches a clean answer for lapiDefaultDecisionSeconds, so every request uses a client
 # address it has not seen. Only this route uses lapi-flaky, and AfterAll always starts it again.
+#
+# /lapi-no-instance, /lapi-down, and /lapi-wrong-key pass on a LAPI failure and read its cause in the verdict
+# header.
 
 BeforeAll {
     . "$PSScriptRoot/TestUtils.ps1"
@@ -77,7 +80,7 @@ Describe "LAPI live admission gate" {
             foreach ($i in 1..$script:TripFailures) {
                 $response = Invoke-LapiCycle -Path "/lapi-cycle/fail"
                 $response.StatusCode | Should -Be 403 -Because "failure $i of $($script:TripFailures) applies the failure action"
-                Get-ResponseHeader $response $script:Header | Should -Be "ban:lapi-failure"
+                Get-Verdict (Get-ResponseHeader $response $script:Header) | Should -Be "a=ban,r=lapi-failure"
             }
 
             # 2. Tripped: LAPI is not called and the default backoff action ban answers at once.
@@ -85,10 +88,10 @@ Describe "LAPI live admission gate" {
             $skipped = Invoke-LapiCycle -Path "/lapi-cycle/skip"
             $clock.Stop()
             $skipped.StatusCode | Should -Be 403 -Because "the default bouncerLapiBackOffAction is ban"
-            Get-ResponseHeader $skipped $script:Header | Should -Be "ban:lapi-backoff" -Because "a gate skip is not a failure"
+            Get-Verdict (Get-ResponseHeader $skipped $script:Header) | Should -Be "a=ban,r=lapi-backoff" -Because "a gate skip is not a failure"
             $clock.Elapsed.TotalMilliseconds | Should -BeLessThan 1500 -Because "a skipped lookup does not wait for the 2 s LAPI timeout"
             $again = Invoke-LapiCycle -Path "/lapi-cycle/skip"
-            Get-ResponseHeader $again $script:Header | Should -Be "ban:lapi-backoff"
+            Get-Verdict (Get-ResponseHeader $again $script:Header) | Should -Be "a=ban,r=lapi-backoff"
 
             $started = Wait-ForCondition -Description "lapi backoff started log" -TimeoutSeconds 10 -Silent -Condition {
                 (Get-GateLines -Since $since -Message "crowdsec lapi backoff started").Count -ge 1
@@ -104,7 +107,7 @@ Describe "LAPI live admission gate" {
             $recovered.Success | Should -Be $true -Because "LAPI must decide again after a successful probe"
             $clean = Invoke-LapiCycle -Path "/lapi-cycle/clean"
             $clean.StatusCode | Should -Be 200
-            Get-ResponseHeader $clean $script:Header | Should -BeNullOrEmpty
+            Get-Verdict (Get-ResponseHeader $clean $script:Header) | Should -Be "a=pass"
 
             # 4. One line per transition for this outage.
             $ended = Wait-ForCondition -Description "lapi backoff ended log" -TimeoutSeconds 10 -Silent -Condition {
@@ -113,6 +116,18 @@ Describe "LAPI live admission gate" {
             $ended.Success | Should -Be $true
             @(Get-GateLines -Since $since -Message "crowdsec lapi backoff started").Count | Should -Be 1
             @(Get-GateLines -Since $since -Message "crowdsec lapi backoff ended").Count | Should -Be 1
+        }
+    }
+
+    Context "Cause of a LAPI failure that passes" -Tag "lapi" {
+        It "Should report <Cause> on a request that passes" -ForEach @(
+            @{ Path = "/lapi-no-instance"; Cause = "no-instance" }
+            @{ Path = "/lapi-down"; Cause = "down" }
+            @{ Path = "/lapi-wrong-key"; Cause = "http-403" }
+        ) {
+            $response = Test-HttpRequest -Endpoint $Path -IP "10.83.200.1" -TraefikUrl $script:TraefikUrl -TimeoutSec 8
+            $response.StatusCode | Should -Be 200 -Because "bouncerLapiFailureAction is passthrough"
+            Get-ResponseHeader $response $script:Header | Should -Be "a=pass,l=fail,l-r=$Cause,rl=off,as=off,ms=off"
         }
     }
 }

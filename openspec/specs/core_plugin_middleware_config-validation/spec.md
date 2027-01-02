@@ -13,7 +13,7 @@ Startup validation for plugin configuration in `pkg/configuration.ValidateParams
 - **AND** an invalid AppSec host fails at `ValidateParams`
 
 ### Requirement: AppSec HTTPS CA validated at startup
-When `appsecEnabled` is true, `appsecScheme` is explicitly set to `https`, and `appsecTlsInsecureVerify` is false, `ValidateParams` SHALL parse `appsecTlsCertificateAuthority` PEM when provided, rejecting invalid PEM the same way LAPI CA is rejected today.
+When `appsecEnabled` is true, `appsecScheme` is explicitly set to `https`, and `appsecTlsInsecureVerify` is false, `ValidateParams` SHALL parse `appsecTlsCertificateAuthority` PEM when provided, rejecting invalid PEM the same way LAPI CA is rejected.
 
 #### Scenario: Invalid AppSec CA with LAPI HTTP
 - **WHEN** `appsecEnabled` is true, `lapiScheme` is `http`, `appsecScheme` is `https`, and AppSec CA PEM is garbage
@@ -95,7 +95,7 @@ The configuration package SHALL include unit tests covering: custom captcha prov
 - **THEN** `ValidateParams` returns no error
 
 ### Requirement: Enabled AppSec requires a listener host
-When `appsecEnabled` is true, `ValidateParams` SHALL reject an empty `appsecHost` and any AppSec URL that `http.NewRequest` accepts only because the host is missing. When `appsecEnabled` is false, `ValidateParams` MUST NOT fail solely because `appsecHost` is empty. Shared LAPI URL validation MUST keep accepting an empty host the same way it does today.
+When `appsecEnabled` is true, `ValidateParams` SHALL reject an empty `appsecHost` and any AppSec URL that `http.NewRequest` accepts only because the host is missing. When `appsecEnabled` is false, `ValidateParams` MUST NOT fail solely because `appsecHost` is empty. Shared LAPI URL validation MUST accept an empty host.
 
 #### Scenario: Enabled AppSec with empty host is rejected
 - **WHEN** `appsecEnabled` is true and `appsecHost` is empty
@@ -169,7 +169,7 @@ When `appsecEnabled` is true, `ValidateParams` SHALL validate AppSec URL (effect
 - **THEN** `ValidateParams` returns an error that names `AppsecKey` and an invalid path
 
 ### Requirement: Provider set requires a loadable captcha template
-When `captchaEnabled` is true, `ValidateParams` MUST NOT fail `New` because `CaptchaFilePath` is empty or `GetTemplate` fails for that path. Site key, secret, and gate secret stay required when a captcha provider is set. The captcha owner SHALL emit one WARN `crowdsec captcha template unavailable` when the captcha file is empty (`reason` `empty`) or not loadable (`reason` `unloadable`), succeed, and leave the client not valid so a captcha remediation uses the ban path. The plugin MUST NOT invent a bundled default captcha template. Bounce-only (`captchaEnabled` false) MUST NOT read unused default `/captcha.html` and MUST NOT emit this WARN.
+When `captchaEnabled` is true, `ValidateParams` MUST NOT fail `New` because `CaptchaFilePath` is empty or `GetTemplate` fails for that path. Site key and secret, and in `captchaGateMode` `cookie` the gate secret, stay required when a captcha provider is set. The captcha owner SHALL emit one WARN `crowdsec captcha template unavailable` when the captcha file is empty (`reason` `empty`) or not loadable (`reason` `unloadable`), succeed, and leave the client not valid so a captcha remediation uses the ban path. The plugin MUST NOT invent a bundled default captcha template. Bounce-only (`captchaEnabled` false) MUST NOT read unused default `/captcha.html` and MUST NOT emit this WARN.
 
 #### Scenario: Provider set with empty captcha path
 - **WHEN** `captchaEnabled` is true, `captchaProvider` is set, site, secret, and gate resolve non-empty, and `CaptchaFilePath` is empty
@@ -279,22 +279,6 @@ When `BouncerBanFilePath` is empty or `GetTemplate` fails for that path, `Valida
 - **WHEN** operator YAML sets only `modSecurityUrl` and omits `modsecUrl`
 - **THEN** Traefik decode leaves `ModsecUrl` empty
 - **AND** the source key is not a field on `Config`
-
-### Requirement: Independent HTTP timeout knobs
-`Config` SHALL expose `LapiHTTPTimeoutSeconds` (`lapiHttpTimeoutSeconds`), `AppsecHTTPTimeoutSeconds` (`appsecHttpTimeoutSeconds`), and `CaptchaSiteverifyHTTPTimeoutSeconds` (`captchaSiteverifyHttpTimeoutSeconds`). `CreateConfig` and `configuration.New` SHALL default each to 10. `ValidateParams` SHALL reject any of those knobs less than 1 (`cannot be less than 1`). `Config` MUST NOT expose `HTTPTimeoutSeconds`, `httpTimeoutSeconds`, or `EffectiveHTTPTimeoutSeconds`. Setting one timeout MUST NOT move the others. An omitted AppSec scheme or key MAY still copy from LAPI when AppSec is owned; the AppSec timeout MUST NOT copy.
-
-#### Scenario: Defaults are ten
-- **WHEN** the operator omits all three timeout keys
-- **THEN** `CreateConfig` leaves each knob at 10
-- **AND** `ValidateParams` returns no error
-
-#### Scenario: Zero is invalid
-- **WHEN** `lapiHttpTimeoutSeconds` is 0
-- **THEN** `ValidateParams` returns an error that names `LapiHTTPTimeoutSeconds` and `cannot be less than 1`
-
-#### Scenario: One knob does not move the others
-- **WHEN** `lapiHttpTimeoutSeconds` is 2 and `appsecHttpTimeoutSeconds` is omitted
-- **THEN** LAPI timeout is 2 and AppSec timeout stays 10
 
 ### Requirement: Captcha own-axis keys and default
 `Config` SHALL expose `captchaEnabled` (Go `CaptchaEnabled`, default false) and `captchaInstanceName` (Go `CaptchaInstanceName`, default empty). `CreateConfig` MUST NOT default `captchaEnabled` true from a set `captchaProvider`. Owner-style captcha checks (provider, site/secret keys, gate secret, loadable template, custom-validate body tokens) SHALL run only when `captchaEnabled` is true. A subscriber leftover owner-read `captcha*` MUST NOT fail those checks. Empty secret SHALL fail those checks only when the provider is not `recaptcha-enterprise`.
@@ -411,7 +395,7 @@ A `ValidateParams` failure from this rule SHALL cause `plugin.New` to return a n
 - **THEN** `ValidateParams` returns no error from that field
 
 ### Requirement: Enabled ModSec requires an absolute URL and a positive body limit
-When `modsecEnabled` is true, `ValidateParams` SHALL reject an empty `modsecUrl` and any value that is not an absolute `http` or `https` URL, and SHALL reject `modsecBodyLimit` below 1 (`ModsecBodyLimit: cannot be less than 1`): the body is held in memory, so there is no unlimited value. Omitted `modsecBodyLimit` SHALL be 8388608. When `modsecEnabled` is false, `ValidateParams` MUST NOT fail solely because `modsecUrl` is empty or `modsecBodyLimit` is below 1.
+When `modsecEnabled` is true, `ValidateParams` SHALL reject an empty `modsecUrl`, any value that is not an absolute `http` or `https` URL, and one with a query, a fragment, or a user or password, and SHALL reject `modsecBodyLimit` below 1 (`ModsecBodyLimit: cannot be less than 1`): the body is held in memory, so there is no unlimited value. Omitted `modsecBodyLimit` SHALL be 8388608. When `modsecEnabled` is false, `ValidateParams` MUST NOT fail solely because `modsecUrl` is empty or `modsecBodyLimit` is below 1.
 
 #### Scenario: Enabled ModSec with empty URL is rejected
 - **WHEN** `modsecEnabled` is true and `modsecUrl` is empty
@@ -449,7 +433,7 @@ Public config `bouncerLapiRedisFailureAction` SHALL be validated by the same rul
 
 #### Scenario: Default is ban
 - **WHEN** the operator omits `bouncerLapiRedisFailureAction`
-- **THEN** a failed LAPI Redis read bans with verdict header `ban:cache-fail`
+- **THEN** a failed LAPI Redis read bans with verdict header `a=ban,r=cache-fail`
 
 #### Scenario: An error reply follows the action
 - **WHEN** `bouncerLapiRedisFailureAction` is `passthrough` and Redis answers a read with `-NOAUTH`
@@ -466,13 +450,16 @@ When `rateLimitEnabled` is true, `ValidateParams` SHALL fail, with an error that
 
 - `rateLimitStore` is not `redis` (default `redis`).
 - `rateLimitRedisHost` is empty after trim (default `redis:6379`).
+- `rateLimitRedisMaxConnections` is below 1 (default 64).
 - `rateLimitRedisPasswordFile` is set and cannot be read (file-then-field lookup, as for `lapiRedisPasswordFile`). An empty password with no file SHALL pass.
 - `rateLimitAlgorithm` is not `slidingWindow` or `tokenBucket` (default `slidingWindow`).
 - `rateLimitSyncRate` is not a Go duration or is negative (default `200ms`; `0` is valid; validated under both algorithms, read only by `slidingWindow`).
 - `rateLimitFailureAction` is not `passthrough`, `ban`, or `captcha` (default `passthrough`), with the same stems as `bouncerLapiFailureAction`.
+- `rateLimitBackOffAction` is not `passthrough`, `ban`, or `captcha` (default `passthrough`), with the same stems; `captcha` passes as for `rateLimitFailureAction`.
+- `rateLimitUnhealthyBackOffPeriodSecs` is below 0 (default `10`; `0` turns the gate off).
 - `rateLimitStatusCode` is below 100 or 600 and above (default 429).
 - `rateLimitBuckets` is empty.
-- a bucket row fails. Inner errors SHALL be index-prefixed `bucket %d: …` and wrapped `RateLimitBuckets: %w`. A row SHALL fail when: `name` is empty after trim, contains `:`, or repeats another row's name; a `method`, `path`, `host`, `headers`, or `cookies` pattern is not valid Go RE2, or `method` is `!!` or a bare `!`; `requests` is below 1; `window` is not a Go duration, is below 1s, or is not a whole number of seconds; `action` is set and is not `ratelimit`, `captcha`, or `log`; `algorithm` is set to any value (the error names `rateLimitAlgorithm`); `burst` is below 0, or is set while `rateLimitAlgorithm` is `slidingWindow` (the error names `rateLimitAlgorithm`); with `tokenBucket`, the full refill `burst` × `window` / `requests` (`burst` defaulting to `requests`) exceeds 8760h; a key part has an unknown `from`; `name` is missing on a `header`, `cookie`, or `query` part or set on any other part; `ipv4Prefix` is outside 1–32 or `ipv6Prefix` outside 1–128, or either is set on a part that is not `from: ip`; `pattern` is not valid Go RE2 or has no capture group.
+- a bucket row fails. Inner errors SHALL be index-prefixed `bucket %d: …` and wrapped `RateLimitBuckets: %w`. A row SHALL fail when: `name` is empty after trim, contains `:`, or repeats another row's name; a `method`, `path`, `host`, `headers`, or `cookies` pattern is not valid Go RE2, or `method` is `!!` or a bare `!`; `requests` is below 1; `window` is not a Go duration, is below 1s, or is not a whole number of seconds; `action` is set and is not `ratelimit` or `captcha`; `algorithm` is set to any value (the error names `rateLimitAlgorithm`); `burst` is below 0, or is set while `rateLimitAlgorithm` is `slidingWindow` (the error names `rateLimitAlgorithm`); with `tokenBucket`, the full refill `burst` × `window` / `requests` (`burst` defaulting to `requests`) exceeds 8760h; a key part has an unknown `from`; `name` is missing on a `header`, `cookie`, or `query` part or set on any other part; `ipv4Prefix` is outside 1–32 or `ipv6Prefix` outside 1–128, or either is set on a part that is not `from: ip`; `pattern` is not valid Go RE2 or has no capture group.
 
 A row with no predicate SHALL pass (it matches every request). `ValidateParams` SHALL compile and discard the bucket list; the owner's `New` SHALL compile it again into the rate-limit client. A `ValidateParams` failure SHALL cause `plugin.New` to return a nil handler and that error without opening any leg.
 
@@ -521,6 +508,17 @@ A row with no predicate SHALL pass (it matches every request). `ValidateParams` 
 - **WHEN** `rateLimitEnabled` is true and `rateLimitRedisPasswordFile` points at a missing file
 - **THEN** `ValidateParams` fails
 - **AND** `New` returns a nil handler and that error
+
+### Requirement: appsecBodyLimit is not range-checked
+`ValidateParams` MUST NOT reject any `appsecBodyLimit` value. A value of 0 or less SHALL mean the 10485760-byte default (`core_plugin_appsec_client`). `modsecBodyLimit` keeps its own check (`ModsecBodyLimit: cannot be less than 1`).
+
+#### Scenario: Negative AppSec body limit is accepted
+- **WHEN** `appsecBodyLimit` is -1 and the rest of the config is valid
+- **THEN** `ValidateParams` returns nil
+
+#### Scenario: Zero ModSec body limit is still rejected
+- **WHEN** `modsecEnabled` is true, `modsecUrl` is valid, and `modsecBodyLimit` is 0
+- **THEN** `ValidateParams` returns an error naming `ModsecBodyLimit`
 
 ### Requirement: Backoff periods are the only gate knobs
 `lapiUnhealthyBackOffPeriodSecs`, `appsecUnhealthyBackOffPeriodSecs`, and `modsecUnhealthyBackOffPeriodSecs` SHALL each default to 10. `0` SHALL disable that leg's gate. All three SHALL be in the `requiredInt0` check: a negative period SHALL fail `ValidateParams` with `<Field>: cannot be less than 0`. No leg SHALL have a ratio, threshold, or max-period knob. In `stream` and `alone` the LAPI period SHALL be accepted and ignored.
@@ -575,3 +573,118 @@ An empty or omitted action SHALL resolve per leg, never through one shared defau
 #### Scenario: Empty LAPI failure action is ban
 - **WHEN** `bouncerLapiFailureAction` is an empty string
 - **THEN** the effective LAPI failure action is `ban`
+
+### Requirement: Request-header settings stay outside the AppSec namespace on a router with AppSec
+When `bouncerEnabled` is true and either `appsecEnabled` is true or `appsecInstanceName` is set, `ValidateParams` SHALL fail when `bouncerTraceHeadersCustomName`, `bouncerForwardedHeadersCustomName`, a `bouncerDecisionScopeHeaders` header, or a `bouncerActionRules` `headers` key starts with `X-Crowdsec-Appsec-`, compared case-insensitively. The error SHALL name that setting. `plugin.New` SHALL then return a nil handler and that error before opening any leg. Otherwise those names SHALL pass.
+
+#### Scenario: Trace header in the namespace fails on an AppSec router
+- **WHEN** `bouncerEnabled` and `appsecEnabled` are true and `bouncerTraceHeadersCustomName` is `X-Crowdsec-Appsec-Request-Id`
+- **THEN** `ValidateParams` returns an error that names `BouncerTraceHeadersCustomName`
+- **AND** `New` returns a nil handler and that error
+
+#### Scenario: Casing does not hide the namespace
+- **WHEN** `bouncerEnabled` is true, `appsecInstanceName` is set, and `bouncerTraceHeadersCustomName` is `x-crowdsec-appsec-request-id`
+- **THEN** `ValidateParams` returns an error that names `BouncerTraceHeadersCustomName`
+
+#### Scenario: Other header settings in the namespace fail
+- **WHEN** `bouncerEnabled` and `appsecEnabled` are true
+- **AND** `bouncerForwardedHeadersCustomName` is `X-Crowdsec-Appsec-Ip`, or a `bouncerDecisionScopeHeaders` header is `X-Crowdsec-Appsec-Country`, or a `bouncerActionRules` row has a `headers` key `X-Crowdsec-Appsec-Foo`
+- **THEN** `ValidateParams` returns an error that names `BouncerForwardedHeadersCustomName`, `BouncerDecisionScopeHeaders`, or `BouncerActionRules` respectively
+
+#### Scenario: Router without AppSec accepts the name
+- **WHEN** `appsecEnabled` is false, `appsecInstanceName` is empty, and `bouncerTraceHeadersCustomName` is `X-Crowdsec-Appsec-Request-Id`
+- **THEN** `ValidateParams` returns no error from that setting
+
+#### Scenario: A name outside the namespace passes
+- **WHEN** `bouncerEnabled` and `appsecEnabled` are true and `bouncerTraceHeadersCustomName` is `X-Request-Id`
+- **THEN** `ValidateParams` returns no error from that setting
+
+### Requirement: HTTP timeouts are per-leg Go durations
+`Config` SHALL expose, as strings holding Go durations (`time.ParseDuration`), `AppsecHTTPTimeout` (`appsecHttpTimeout`), `ModsecHTTPTimeout` (`modsecHttpTimeout`), `LapiHTTPTimeout` (`lapiHttpTimeout`), `LapiStreamTimeout` (`lapiStreamTimeout`), and `CaptchaSiteverifyHTTPTimeout` (`captchaSiteverifyHttpTimeout`). `CreateConfig` and `configuration.New` SHALL default them to `2s`, `10s`, `2s`, `60s`, and `10s`. `ValidateParams` SHALL parse each one after trimming spaces and SHALL reject a value that does not parse (a bare number without a unit included) or that is 0 or negative; the error SHALL start with the Go field name (for example `LapiHTTPTimeout: `). The legs SHALL read the parsed values through the same parser. `Config` MUST NOT expose a timeout shared by several legs. Setting one timeout MUST NOT move the others. An omitted AppSec scheme or key MAY still copy from LAPI when AppSec is owned; the AppSec timeout MUST NOT copy.
+
+#### Scenario: Defaults
+- **WHEN** the operator omits all five timeout keys
+- **THEN** `CreateConfig` leaves them at `2s` (AppSec), `10s` (ModSec), `2s` (LAPI), `60s` (LAPI stream), and `10s` (captcha)
+- **AND** `ValidateParams` returns no error
+
+#### Scenario: Sub-second values are accepted
+- **WHEN** `appsecHttpTimeout` is `500ms` and `lapiHttpTimeout` is `1.5s`
+- **THEN** `ValidateParams` returns no error
+- **AND** the AppSec timeout is 500 milliseconds and the LAPI timeout is 1.5 seconds
+
+#### Scenario: Zero, negative and unparsable values are invalid
+- **WHEN** `lapiHttpTimeout` is `0s`, `-1s`, `2` or `soon`
+- **THEN** `ValidateParams` returns an error that starts with `LapiHTTPTimeout: `
+
+#### Scenario: Each key is validated
+- **WHEN** only `lapiStreamTimeout` is `0`
+- **THEN** `ValidateParams` returns an error that starts with `LapiStreamTimeout: `
+
+#### Scenario: One knob does not move the others
+- **WHEN** `lapiHttpTimeout` is `5s` and `appsecHttpTimeout` and `lapiStreamTimeout` are omitted
+- **THEN** the LAPI timeout is 5 seconds, the AppSec timeout stays 2 seconds and the LAPI stream timeout stays 60 seconds
+
+### Requirement: WAF body read timeouts are per leg and positive durations
+`Config` SHALL expose `AppsecBodyReadTimeout` (`appsecBodyReadTimeout`) and `ModsecBodyReadTimeout` (`modsecBodyReadTimeout`) as Go duration strings. `CreateConfig` and `configuration.New` SHALL default each to `30s`. `ValidateParams` SHALL reject either one when it does not parse or is 0 or negative, with an error that starts with the Go field name; there is no value that disables the deadline. There SHALL be no shared, unprefixed body read timeout key. Setting one MUST NOT move the other.
+
+#### Scenario: Body read defaults are thirty seconds
+- **WHEN** the operator omits both keys
+- **THEN** `CreateConfig` leaves each knob at `30s`
+- **AND** `ValidateParams` returns no error
+
+#### Scenario: Zero body read timeout is invalid
+- **WHEN** `modsecBodyReadTimeout` is `0s`
+- **THEN** `ValidateParams` returns an error that starts with `ModsecBodyReadTimeout: `
+
+#### Scenario: One body read knob does not move the other
+- **WHEN** `appsecBodyReadTimeout` is `5s` and `modsecBodyReadTimeout` is omitted
+- **THEN** the AppSec body read timeout is 5 seconds and the ModSec one stays 30 seconds
+
+### Requirement: Connection limits are one positive number per leg
+`CreateConfig` SHALL default `appsecMaxConnections`, `lapiMaxConnections`, and `modsecMaxConnections` to 128 and `rateLimitRedisMaxConnections` to 64. `ValidateParams` SHALL fail, with an error that starts with the Go field name, when `appsecMaxConnections` or `lapiMaxConnections` is below 1, and, on the middleware that owns the leg, when `modsecMaxConnections` or `rateLimitRedisMaxConnections` is below 1. There SHALL be no value for "no limit" and no separate setting for the connections kept idle.
+
+#### Scenario: Zero connections fail startup
+- **WHEN** `appsecMaxConnections` is 0
+- **THEN** `ValidateParams` returns an error that starts with `AppsecMaxConnections`
+
+#### Scenario: A subscriber's leftover is ignored
+- **WHEN** `modsecEnabled` is false and `modsecMaxConnections` is 0
+- **THEN** `ValidateParams` returns no error from that setting
+
+### Requirement: Each WAF queue is opt-in
+`Config` SHALL expose `AppsecQueueEnabled` (`appsecQueueEnabled`) and `ModsecQueueEnabled` (`modsecQueueEnabled`), and `CreateConfig` SHALL default both to `false`. Each one SHALL apply only to its own leg.
+
+#### Scenario: Omitted means no queue
+- **WHEN** both settings are omitted
+- **THEN** neither WAF leg builds a queue
+
+#### Scenario: One leg does not turn on the other
+- **WHEN** only `modsecQueueEnabled` is true
+- **THEN** the ModSec leg builds a queue and the AppSec leg does not
+
+### Requirement: Enabled captcha requires a provider
+When `captchaEnabled` is true, `ValidateParams` SHALL reject an empty `captchaProvider` in every `lapiMode` with `CaptchaProvider: cannot be empty when CaptchaEnabled is true`, before it checks the captcha keys. `New` SHALL then return a nil handler and that error. When `captchaEnabled` is false, an empty `captchaProvider` SHALL pass.
+
+#### Scenario: Enabled captcha without a provider fails
+- **WHEN** `captchaEnabled` is true and `captchaProvider` is empty
+- **THEN** `ValidateParams` returns `CaptchaProvider: cannot be empty when CaptchaEnabled is true`
+- **AND** `New` returns a nil handler
+
+#### Scenario: Disabled captcha without a provider passes
+- **WHEN** `captchaEnabled` is false and `captchaProvider` is empty
+- **THEN** `ValidateParams` returns no error from the captcha checks
+
+### Requirement: Captcha gate mode validates only its own settings
+When `captchaEnabled` is true, `ValidateParams` SHALL reject a `captchaGateMode` other than `cookie` or `ip` with an error that names `CaptchaGateMode`. In mode `ip` it SHALL reject a blank `captchaRedisHost`, an unreadable `captchaRedisPasswordFile`, a `captchaRedisFailureAction` or `captchaRedisBackOffAction` other than `captcha`, `passthrough` or `ban`, and a negative `captchaRedisUnhealthyBackOffPeriodSecs`, and SHALL accept an empty password. In mode `cookie` it MUST NOT check `captchaRedis*`. An empty `captchaGateMode` SHALL mean `cookie`. The defaults SHALL be `cookie`, `redis:6379`, `captcha` for both actions, and 10 seconds.
+
+#### Scenario: Unknown mode
+- **WHEN** `captchaEnabled` is true and `captchaGateMode` is `redis`
+- **THEN** `ValidateParams` returns an error that names `CaptchaGateMode`
+
+#### Scenario: Mode ip without a host
+- **WHEN** `captchaGateMode` is `ip` and `captchaRedisHost` is blank
+- **THEN** `ValidateParams` returns an error that names `CaptchaRedisHost`
+
+#### Scenario: Mode cookie with Redis leftovers
+- **WHEN** `captchaGateMode` is `cookie` and `captchaRedisPasswordFile` names a path that does not exist
+- **THEN** `ValidateParams` returns no error from this rule

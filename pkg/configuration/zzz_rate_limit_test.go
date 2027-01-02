@@ -33,6 +33,9 @@ func Test_New_rateLimitDefaults(t *testing.T) {
 	if cfg.RateLimitRedisHost != "redis:6379" || cfg.RateLimitRedisDatabase != "" || cfg.RateLimitRedisPassword != "" || cfg.RateLimitRedisPasswordFile != "" {
 		t.Fatalf("redis host=%q database=%q", cfg.RateLimitRedisHost, cfg.RateLimitRedisDatabase)
 	}
+	if cfg.RateLimitQuotaHeaders {
+		t.Fatal("rateLimitQuotaHeaders must default to false")
+	}
 	if !cfg.RateLimitResponseHeaders || cfg.RateLimitStatusCode != http.StatusTooManyRequests || cfg.RateLimitSyncRate != "200ms" {
 		t.Fatalf("responseHeaders=%v status=%d syncRate=%q", cfg.RateLimitResponseHeaders, cfg.RateLimitStatusCode, cfg.RateLimitSyncRate)
 	}
@@ -60,6 +63,7 @@ func Test_ValidateParams_rateLimit(t *testing.T) {
 		{name: "empty password with no file", config: with(func(c *Config) { c.RateLimitRedisPassword = "" })},
 		{name: "memory store", config: with(func(c *Config) { c.RateLimitStore = "memory" }), wantErr: []string{"RateLimitStore", "memory"}},
 		{name: "empty host", config: with(func(c *Config) { c.RateLimitRedisHost = " " }), wantErr: []string{"RateLimitRedisHost"}},
+		{name: "no Redis connection", config: with(func(c *Config) { c.RateLimitRedisMaxConnections = 0 }), wantErr: []string{"RateLimitRedisMaxConnections", "less than 1"}},
 		{name: "missing password file", config: with(func(c *Config) { c.RateLimitRedisPasswordFile = missingFile }), wantErr: []string{"RateLimitRedisPassword"}},
 		{name: "sync rate not a duration", config: with(func(c *Config) { c.RateLimitSyncRate = "fast" }), wantErr: []string{"RateLimitSyncRate"}},
 		{name: "negative sync rate", config: with(func(c *Config) { c.RateLimitSyncRate = "-1s" }), wantErr: []string{"RateLimitSyncRate", "negative"}},
@@ -87,11 +91,12 @@ func Test_ValidateParams_rateLimit(t *testing.T) {
 		})},
 		{name: "burst with the sliding window", config: with(func(c *Config) { c.RateLimitBuckets[0].Burst = 20 }), wantErr: []string{"RateLimitBuckets", "bucket 0", "burst", "rateLimitAlgorithm"}},
 		{name: "captcha action", config: with(func(c *Config) { c.RateLimitBuckets[0].Action = "captcha" })},
-		{name: "deny action", config: with(func(c *Config) { c.RateLimitBuckets[0].Action = "deny" }), wantErr: []string{"RateLimitBuckets", "bucket 0", `"ratelimit"`, `"captcha"`, `"log"`}},
+		{name: "deny action", config: with(func(c *Config) { c.RateLimitBuckets[0].Action = "deny" }), wantErr: []string{"RateLimitBuckets", "bucket 0", `"ratelimit"`, `"captcha"`}},
+		{name: "log action", config: with(func(c *Config) { c.RateLimitBuckets[0].Action = "log" }), wantErr: []string{"RateLimitBuckets", "bucket 0", `"ratelimit"`, `"captcha"`}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			err := ValidateParams(tt.config, log)
+			_, err := ValidateParams(tt.config, log)
 			if len(tt.wantErr) == 0 {
 				if err != nil {
 					t.Fatalf("ValidateParams() error = %v, want nil", err)
@@ -121,7 +126,7 @@ func Test_ValidateParams_disabledRateLimitIgnoresLeftovers(t *testing.T) {
 	cfg.RateLimitStore = "memory"
 	cfg.RateLimitFailureAction = "allow"
 	cfg.RateLimitAlgorithm = "leakyBucket"
-	if err := ValidateParams(cfg, logger.New("INFO")); err != nil {
+	if _, err := ValidateParams(cfg, logger.New("INFO")); err != nil {
 		t.Fatalf("disabled leg must ignore leftovers: %v", err)
 	}
 }
@@ -133,7 +138,7 @@ func Test_ValidateParams_rateLimitOpenVsSubscribe(t *testing.T) {
 	log := logger.New("INFO")
 	leftoverName := getMinimalConfig()
 	leftoverName.RateLimitInstanceName = "shared"
-	if err := ValidateParams(leftoverName, log); err == nil || !strings.Contains(err.Error(), "RateLimit") {
+	if _, err := ValidateParams(leftoverName, log); err == nil || !strings.Contains(err.Error(), "RateLimit") {
 		t.Fatalf("leftover rateLimitInstanceName with nothing enabled: error = %v, want one naming RateLimit", err)
 	}
 
@@ -142,13 +147,13 @@ func Test_ValidateParams_rateLimitOpenVsSubscribe(t *testing.T) {
 	subscriber.RateLimitInstanceName = "shared"
 	subscriber.RateLimitBuckets = []ratelimit.BucketRule{{Name: "x", Requests: 1, Window: "500ms"}}
 	subscriber.RateLimitStatusCode = 0
-	if err := ValidateParams(subscriber, log); err != nil {
+	if _, err := ValidateParams(subscriber, log); err != nil {
 		t.Fatalf("a subscriber must ignore leftover owner-read rate-limit settings: %v", err)
 	}
 
 	owner := getRateLimitTestConfig()
 	owner.RateLimitInstanceName = "shared"
-	if err := ValidateParams(owner, log); err != nil {
+	if _, err := ValidateParams(owner, log); err != nil {
 		t.Fatalf("an owner with an instance name and bouncerEnabled false must pass: %v", err)
 	}
 }

@@ -66,6 +66,8 @@ func backendContracts() []backendContract {
 		{name: "rangeApplyThenRemove", check: checkRangeApplyThenRemove},
 		{name: "ipv6SpellingsShareSlot", check: checkIPv6SpellingsShareSlot},
 		{name: "putRangeScopeIsIgnored", check: checkPutRangeScopeIsIgnored},
+		{name: "ipValueRangeIndexLeavesRangeIndex", check: checkIPValueRangeIndexLeavesRangeIndex},
+		{name: "ipValueHeaderSlotDoesNotOverwrite", check: checkIPValueHeaderSlotDoesNotOverwrite},
 	}
 }
 
@@ -215,6 +217,51 @@ func checkPutRangeScopeIsIgnored(t *testing.T, store *Store) {
 		Kind: decisionscope.BannedValue, DurationSec: backendLiveTTLSec,
 	})
 	mustMiss(t, store, backendRangeIP, nil)
+}
+
+// checkIPValueRangeIndexLeavesRangeIndex proves an Ip decision valued range-index neither writes
+// nor deletes the shared Range blob.
+func checkIPValueRangeIndexLeavesRangeIndex(t *testing.T, store *Store) {
+	t.Helper()
+	if err := store.ApplyRangeBatch(map[string]string{backendRangeCIDR: decisionscope.BannedValue}, nil); err != nil {
+		t.Fatal(err)
+	}
+	before, err := store.RangeIndex()
+	if err != nil || before == "" {
+		t.Fatalf("range index %q err %v", before, err)
+	}
+	store.Put(Decision{
+		Scope: decisionscope.ScopeIP, Value: RangeIndexKey,
+		Kind: decisionscope.CaptchaValue, Origin: backendOrigin, DurationSec: backendLiveTTLSec,
+	})
+	if after, err := store.RangeIndex(); err != nil || after != before {
+		t.Fatalf("Ip Put range-index: index %q err %v, want %q", after, err, before)
+	}
+	store.Delete(decisionscope.ScopeIP, RangeIndexKey)
+	if after, err := store.RangeIndex(); err != nil || after != before {
+		t.Fatalf("Ip Delete range-index: index %q err %v, want %q", after, err, before)
+	}
+	store.HydrateRange()
+	mustKind(t, store, backendRangeIP, nil, decisionscope.BannedValue, "")
+}
+
+// checkIPValueHeaderSlotDoesNotOverwrite proves an Ip decision valued like a header-scope slot key
+// does not overwrite or delete that slot.
+func checkIPValueHeaderSlotDoesNotOverwrite(t *testing.T, store *Store) {
+	t.Helper()
+	store.Put(Decision{
+		Scope: decisionscope.ScopeCountry, Value: "fr",
+		Kind: decisionscope.BannedValue, Origin: backendOrigin, DurationSec: backendLiveTTLSec,
+	})
+	countrySlot := SlotKey(decisionscope.ScopeCountry, "fr")
+	store.Put(Decision{
+		Scope: decisionscope.ScopeIP, Value: countrySlot,
+		Kind: decisionscope.CaptchaValue, Origin: "cscli", DurationSec: backendLiveTTLSec,
+	})
+	countryFR := map[string]string{decisionscope.ScopeCountry: "FR"}
+	mustKind(t, store, backendBanIP, countryFR, decisionscope.BannedValue, backendOrigin)
+	store.Delete(decisionscope.ScopeIP, countrySlot)
+	mustKind(t, store, backendBanIP, countryFR, decisionscope.BannedValue, backendOrigin)
 }
 
 // lookupRemediation is Store.LookupRemediation the way ServeHTTP does: remoteIP is ipAddr.String().

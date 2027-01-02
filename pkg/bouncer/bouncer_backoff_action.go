@@ -13,18 +13,17 @@ const msgBackOffStricterThanFailure = "crowdsec bouncer backoff action stricter 
 
 // applyBackOffAction answers a gate skip (LAPI live/none, AppSec, or ModSec) with this router's
 // backoff action for that leg. passthrough writes nothing; captcha serves the router's captcha gate
-// (ban:captcha-downgrade without a usable client); ban writes the ban page and warns when a captcha
+// (a=ban,r=captcha-downgrade without a usable client); ban writes the ban page and warns when a captcha
 // action rule lost. banReason, headerReason (<leg>-backoff), and origin (the leg's failure origin)
 // label the answer. False means nothing was written, and the caller continues.
-func (b *Bouncer) applyBackOffAction(rw http.ResponseWriter, req clientrequest.Request, match httprule.ActionMatch, action, banReason, headerReason, origin string) bool {
+func (b *Bouncer) applyBackOffAction(rw http.ResponseWriter, req clientrequest.Request, states *legStates, match httprule.ActionMatch, action, banReason, headerReason, origin string) bool {
 	switch action {
 	case configuration.FailureActionPassthrough:
 		return false
 	case configuration.FailureActionCaptcha:
-		return b.captchaUnlessBypassed(rw, req, match, banReason, headerReason, origin)
+		return b.captchaUnlessBypassed(rw, req, states, match, banReason, headerReason, origin)
 	default:
-		b.banWarnCaptchaRule(rw, req, match, banReason, headerReason, origin)
-		return true
+		return b.banWarnCaptchaRule(rw, req, states, match, banReason, headerReason, origin)
 	}
 }
 
@@ -46,7 +45,7 @@ func (b *Bouncer) warnStricterBackOffActions(config *configuration.Config, subsc
 
 // warnStricterBackOffAction logs the stricter-than WARN for one leg when backOffAction outranks failureAction.
 func (b *Bouncer) warnStricterBackOffAction(leg, failureAction, backOffAction string) {
-	if actionSeverity(backOffAction) <= actionSeverity(failureAction) {
+	if configuration.ActionSeverity(backOffAction) <= configuration.ActionSeverity(failureAction) {
 		return
 	}
 	b.log.Warn(msgBackOffStricterThanFailure, "leg", leg, "failureAction", failureAction, "backOffAction", backOffAction)
@@ -55,16 +54,4 @@ func (b *Bouncer) warnStricterBackOffAction(leg, failureAction, backOffAction st
 // opensPolledLAPI reports whether this router opens LAPI itself in stream or alone mode.
 func opensPolledLAPI(config *configuration.Config) bool {
 	return config.LapiEnabled && (config.LapiMode == configuration.StreamMode || config.LapiMode == configuration.AloneMode)
-}
-
-// actionSeverity ranks a failure or backoff action: passthrough 0, captcha 1, ban 2.
-func actionSeverity(action string) int {
-	switch action {
-	case configuration.FailureActionBan:
-		return 2
-	case configuration.FailureActionCaptcha:
-		return 1
-	default:
-		return 0
-	}
 }

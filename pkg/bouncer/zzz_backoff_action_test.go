@@ -13,6 +13,7 @@ import (
 
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/admission"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/appsec"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/clientrequest"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionstore"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/httprule"
@@ -30,7 +31,7 @@ func newTestBackoffRouter(t *testing.T, cfg *configuration.Config, subscriptions
 	t.Helper()
 	passed := false
 	next := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { passed = true })
-	b, err := New(next, "router", cfg, subscriptions, log)
+	b, err := New(next, "router", cfg, trustedIPCheckers(t, cfg), subscriptions, log)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +124,7 @@ func trippedAppSec(t *testing.T) (*appsec.Client, *int64) {
 	t.Cleanup(client.Close)
 	for range admission.TripFailures + 1 {
 		req := testClientRequest(httptest.NewRequest(http.MethodGet, "http://example.com/", nil), testBackoffClientIP)
-		_, _ = client.Query(req, appsec.Policy{FailureAction: configuration.FailureActionBan})
+		_, _ = client.Query(req, appsec.Policy{FailureAction: configuration.FailureActionBan}, nil)
 	}
 	return client, &hits
 }
@@ -135,7 +136,7 @@ func trippedModSec(t *testing.T) (*modsecurity.Client, *int) {
 	hits := 0
 	client := failingModsec(t, 10, &hits)
 	for range admission.TripFailures + 1 {
-		_, _ = client.Inspect(httptest.NewRequest(http.MethodGet, "http://example.com/", nil), configuration.FailureActionBan)
+		_, _ = client.Inspect(clientrequest.New(httptest.NewRequest(http.MethodGet, "http://example.com/", nil), "192.0.2.1", nil), nil)
 	}
 	return client, &hits
 }
@@ -214,7 +215,7 @@ func TestServeHTTP_backOffActionPerLeg(t *testing.T) {
 	}
 }
 
-// assertBackOffPassthrough: the request reaches the backend with no header and no backend call.
+// assertBackOffPassthrough: the request reaches the backend with a=pass and no backend call.
 func assertBackOffPassthrough(t *testing.T, leg backoffLeg) {
 	t.Helper()
 	cfg := testBackoffRouterConfig()
@@ -223,15 +224,15 @@ func assertBackOffPassthrough(t *testing.T, leg backoffLeg) {
 	_, hits := leg.bind(t, b)
 	before := hits()
 	rw := serveBackoffRequest(b, httptest.NewRequest(http.MethodGet, "http://example.com/", nil))
-	if !*passed || rw.Header().Get("X-Remediation") != "" {
-		t.Fatalf("passed=%v header=%q want the backend with no header", *passed, rw.Header().Get("X-Remediation"))
+	if !*passed || testVerdict(rw.Header().Get("X-Remediation")) != "a=pass" {
+		t.Fatalf("passed=%v header=%q want the backend with a=pass", *passed, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 	if hits() != before {
 		t.Fatal("a backoff must not call the backend")
 	}
 }
 
-// assertBackOffBan: 403 ban:<leg>-backoff, the leg's RemediationReason, one drop under the failure origin.
+// assertBackOffBan: 403 a=ban,r=<leg>-backoff, the leg's RemediationReason, one drop under the failure origin.
 func assertBackOffBan(t *testing.T, leg backoffLeg) {
 	t.Helper()
 	cfg := testBackoffRouterConfig()
@@ -243,7 +244,7 @@ func assertBackOffBan(t *testing.T, leg backoffLeg) {
 	if *passed || rw.Code != http.StatusForbidden {
 		t.Fatalf("passed=%v status=%d want 403", *passed, rw.Code)
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "ban:"+leg.name+"-backoff" {
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=ban,r="+leg.name+"-backoff" {
 		t.Fatalf("X-Remediation=%q want ban:%s-backoff", got, leg.name)
 	}
 	if body := rw.Body.String(); body != "banned "+leg.banReason {
@@ -257,7 +258,7 @@ func assertBackOffBan(t *testing.T, leg backoffLeg) {
 	}
 }
 
-// assertBackOffCaptcha: the router's captcha page, captcha:<leg>-backoff, one drop under the failure origin.
+// assertBackOffCaptcha: the router's captcha page, a=captcha,r=<leg>-backoff, one drop under the failure origin.
 func assertBackOffCaptcha(t *testing.T, leg backoffLeg) {
 	t.Helper()
 	cfg := testBackoffRouterConfig()
@@ -269,7 +270,7 @@ func assertBackOffCaptcha(t *testing.T, leg backoffLeg) {
 	if *passed || !strings.Contains(rw.Body.String(), "CAPTCHA_CHALLENGE_PAGE") {
 		t.Fatalf("passed=%v body=%q want the captcha page", *passed, rw.Body.String())
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "captcha:"+leg.name+"-backoff" {
+	if got := testVerdict(rw.Header().Get("X-Remediation")); got != "a=captcha,r="+leg.name+"-backoff" {
 		t.Fatalf("X-Remediation=%q want captcha:%s-backoff", got, leg.name)
 	}
 	if got := metrics.TestDroppedCount(leg.origin, "ipv4", "captcha"); got != 1 {
@@ -277,7 +278,7 @@ func assertBackOffCaptcha(t *testing.T, leg backoffLeg) {
 	}
 }
 
-// assertBackOffCaptchaDowngrade: a subscribed but unpublished captcha bans with ban:captcha-downgrade.
+// assertBackOffCaptchaDowngrade: a subscribed but unpublished captcha bans with a=ban,r=captcha-downgrade.
 func assertBackOffCaptchaDowngrade(t *testing.T, leg backoffLeg) {
 	t.Helper()
 	cfg := testBackoffRouterConfig()
@@ -285,8 +286,8 @@ func assertBackOffCaptchaDowngrade(t *testing.T, leg backoffLeg) {
 	b, passed := newTestBackoffRouter(t, cfg, leg.subscriptions, logger.New("ERROR"))
 	leg.bind(t, b)
 	rw := serveBackoffRequest(b, httptest.NewRequest(http.MethodGet, "http://example.com/", nil))
-	if *passed || rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "ban:captcha-downgrade" {
-		t.Fatalf("passed=%v status=%d header=%q want 403 ban:captcha-downgrade", *passed, rw.Code, rw.Header().Get("X-Remediation"))
+	if *passed || rw.Code != http.StatusForbidden || testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=captcha-downgrade" {
+		t.Fatalf("passed=%v status=%d header=%q want 403 a=ban,r=captcha-downgrade", *passed, rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 	if body := rw.Body.String(); body != "banned "+leg.banReason {
 		t.Fatalf("body=%q want RemediationReason %s", body, leg.banReason)
@@ -294,7 +295,7 @@ func assertBackOffCaptchaDowngrade(t *testing.T, leg backoffLeg) {
 }
 
 // TestServeHTTP_lapiBackOffCaptchaIsBypassed proves a bypassCaptcha rule lets a LAPI backoff captcha
-// through, with no header and no drop.
+// through, with a=pass and no drop.
 func TestServeHTTP_lapiBackOffCaptchaIsBypassed(t *testing.T) {
 	cfg := testBackoffRouterConfig()
 	cfg.BouncerLapiBackOffAction = configuration.FailureActionCaptcha
@@ -304,8 +305,8 @@ func TestServeHTTP_lapiBackOffCaptchaIsBypassed(t *testing.T) {
 	bindLiveTestLAPI(b, client)
 	bindTestCaptcha(b, testCaptchaClient(t, "/fast.js", "", "", nil))
 	rw := serveBackoffRequest(b, httptest.NewRequest(http.MethodGet, "http://example.com/api/items", nil))
-	if !*passed || rw.Header().Get("X-Remediation") != "" {
-		t.Fatalf("passed=%v header=%q want the backend with no header", *passed, rw.Header().Get("X-Remediation"))
+	if !*passed || testVerdict(rw.Header().Get("X-Remediation")) != "a=pass" {
+		t.Fatalf("passed=%v header=%q want the backend with a=pass", *passed, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 	if got := client.TestDroppedCount(lapi.OriginPluginLapiFailure, "ipv4", "captcha"); got != 0 {
 		t.Fatalf("dropped captcha=%d want 0", got)
@@ -322,8 +323,8 @@ func TestServeHTTP_lapiBackOffBanSupersedesCaptchaRule(t *testing.T) {
 	bindLiveTestLAPI(b, client)
 	bindTestCaptcha(b, testCaptchaClient(t, "/fast.js", "", "", nil))
 	rw := serveBackoffRequest(b, httptest.NewRequest(http.MethodGet, "http://example.com/", nil))
-	if *passed || rw.Header().Get("X-Remediation") != "ban:lapi-backoff" {
-		t.Fatalf("passed=%v header=%q want ban:lapi-backoff", *passed, rw.Header().Get("X-Remediation"))
+	if *passed || testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=lapi-backoff" {
+		t.Fatalf("passed=%v header=%q want a=ban,r=lapi-backoff", *passed, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 	if got := client.TestDroppedCount(lapi.OriginPluginLapiFailure, "ipv4", "ban"); got != 1 {
 		t.Fatalf("dropped %s/ban=%d want 1", lapi.OriginPluginLapiFailure, got)
@@ -345,12 +346,12 @@ func TestServeHTTP_twoRoutersOnOneAppsecGate(t *testing.T) {
 	bindTestAppSec(lenient, client)
 
 	rw := serveBackoffRequest(strict, httptest.NewRequest(http.MethodGet, "http://example.com/", nil))
-	if *strictPassed || rw.Header().Get("X-Remediation") != "ban:appsec-backoff" {
-		t.Fatalf("strict router passed=%v header=%q want ban:appsec-backoff", *strictPassed, rw.Header().Get("X-Remediation"))
+	if *strictPassed || testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=appsec-backoff" {
+		t.Fatalf("strict router passed=%v header=%q want a=ban,r=appsec-backoff", *strictPassed, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 	rw = serveBackoffRequest(lenient, httptest.NewRequest(http.MethodGet, "http://example.com/", nil))
-	if !*lenientPassed || rw.Header().Get("X-Remediation") != "" {
-		t.Fatalf("default router passed=%v header=%q want the backend", *lenientPassed, rw.Header().Get("X-Remediation"))
+	if !*lenientPassed || testVerdict(rw.Header().Get("X-Remediation")) != "a=pass" {
+		t.Fatalf("default router passed=%v header=%q want the backend", *lenientPassed, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 	if atomic.LoadInt64(hits) != before {
 		t.Fatal("neither router may call AppSec while the shared gate backs off")
@@ -370,12 +371,12 @@ func TestServeHTTP_twoRoutersOnOneLapiGate(t *testing.T) {
 	bindLiveTestLAPI(lenient, client)
 
 	rw := serveBackoffRequest(strict, httptest.NewRequest(http.MethodGet, "http://example.com/", nil))
-	if *strictPassed || rw.Code != http.StatusForbidden || rw.Header().Get("X-Remediation") != "ban:lapi-backoff" {
-		t.Fatalf("default router passed=%v status=%d header=%q want 403 ban:lapi-backoff", *strictPassed, rw.Code, rw.Header().Get("X-Remediation"))
+	if *strictPassed || rw.Code != http.StatusForbidden || testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=lapi-backoff" {
+		t.Fatalf("default router passed=%v status=%d header=%q want 403 a=ban,r=lapi-backoff", *strictPassed, rw.Code, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 	rw = serveBackoffRequest(lenient, httptest.NewRequest(http.MethodGet, "http://example.com/", nil))
-	if !*lenientPassed || rw.Header().Get("X-Remediation") != "" {
-		t.Fatalf("passthrough router passed=%v header=%q want the backend", *lenientPassed, rw.Header().Get("X-Remediation"))
+	if !*lenientPassed || testVerdict(rw.Header().Get("X-Remediation")) != "a=pass" {
+		t.Fatalf("passthrough router passed=%v header=%q want the backend", *lenientPassed, testVerdict(rw.Header().Get("X-Remediation")))
 	}
 	if atomic.LoadInt64(hits) != before {
 		t.Fatal("neither router may call LAPI while the shared gate backs off")
@@ -401,8 +402,8 @@ func TestServeHTTP_unreadableBodyWhileBackingOffUsesBackOffAction(t *testing.T) 
 		before := atomic.LoadInt64(hits)
 		bindTestAppSec(b, client)
 		rw := serveBackoffRequest(b, unreadableBodyRequest())
-		if rw.Header().Get("X-Remediation") != "ban:appsec-backoff" {
-			t.Fatalf("X-Remediation=%q want ban:appsec-backoff", rw.Header().Get("X-Remediation"))
+		if testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=appsec-backoff" {
+			t.Fatalf("X-Remediation=%q want a=ban,r=appsec-backoff", testVerdict(rw.Header().Get("X-Remediation")))
 		}
 		if atomic.LoadInt64(hits) != before {
 			t.Fatal("an unreadable body while backing off must not call AppSec")
@@ -417,8 +418,8 @@ func TestServeHTTP_unreadableBodyWhileBackingOffUsesBackOffAction(t *testing.T) 
 		before := *hits
 		bindTestModSec(b, client)
 		rw := serveBackoffRequest(b, unreadableBodyRequest())
-		if rw.Header().Get("X-Remediation") != "ban:modsec-backoff" {
-			t.Fatalf("X-Remediation=%q want ban:modsec-backoff", rw.Header().Get("X-Remediation"))
+		if testVerdict(rw.Header().Get("X-Remediation")) != "a=ban,r=modsec-backoff" {
+			t.Fatalf("X-Remediation=%q want a=ban,r=modsec-backoff", testVerdict(rw.Header().Get("X-Remediation")))
 		}
 		if *hits != before {
 			t.Fatal("an unreadable body while backing off must not call the sidecar")
@@ -488,7 +489,7 @@ func TestNew_warnsWhenBackOffActionIsStricter(t *testing.T) {
 			cfg := testBackoffRouterConfig()
 			tc.mutate(cfg)
 			log, sink := newTestLogSink(slog.LevelWarn)
-			if _, err := New(http.NotFoundHandler(), "router", cfg, tc.subscriptions, log); err != nil {
+			if _, err := New(http.NotFoundHandler(), "router", cfg, trustedIPCheckers(t, cfg), tc.subscriptions, log); err != nil {
 				t.Fatalf("New must not fail: %v", err)
 			}
 			logged := sink.String()

@@ -1,4 +1,4 @@
-package crowdsec_bouncer_traefik_plugin //nolint:revive,stylecheck
+package crowdsec_bouncer_traefik_plugin
 
 import (
 	"context"
@@ -19,9 +19,10 @@ import (
 // Override specific fields by modifying the returned config.
 func getTestConfig() *configuration.Config {
 	return &configuration.Config{
+		AppsecBodyReadTimeout:               configuration.DefaultBodyReadTimeoutString,
 		AppsecEnabled:                       false,
 		AppsecHost:                          "",
-		AppsecHTTPTimeoutSeconds:            10,
+		AppsecHTTPTimeout:                   "10s",
 		AppsecPath:                          "",
 		BouncerAppsecFailureAction:          configuration.FailureActionBan,
 		BouncerBanFilePath:                  "",
@@ -30,7 +31,7 @@ func getTestConfig() *configuration.Config {
 		CaptchaProvider:                     "",
 		CaptchaSecretKey:                    "",
 		CaptchaSiteKey:                      "",
-		CaptchaSiteverifyHTTPTimeoutSeconds: 10,
+		CaptchaSiteverifyHTTPTimeout:        "10s",
 		BouncerEnabled:                      true,
 		BouncerForwardedHeadersCustomName:   "",
 		BouncerForwardedHeadersTrustedIPs:   []string{"127.0.0.1"},
@@ -41,10 +42,15 @@ func getTestConfig() *configuration.Config {
 		LapiCapiMachineID:                   "",
 		LapiCapiPassword:                    "",
 		LapiCapiScenarios:                   []string{},
+		AppsecMaxConnections:                128,
+		LapiMaxConnections:                  128,
+		ModsecMaxConnections:                128,
+		RateLimitRedisMaxConnections:        64,
 		LapiDefaultDecisionSeconds:          60,
 		LapiEnabled:                         true,
 		LapiHost:                            "localhost",
-		LapiHTTPTimeoutSeconds:              10,
+		LapiHTTPTimeout:                     "10s",
+		LapiStreamTimeout:                   "60s",
 		LapiKey:                             "test-key",
 		LapiMetricsUpdateIntervalSeconds:    0,
 		LapiMode:                            "none",
@@ -61,7 +67,8 @@ func getTestConfig() *configuration.Config {
 		LogFormat:                           "common",
 		LogLevel:                            "INFO",
 		ModsecBodyLimit:                     configuration.DefaultModsecBodyLimit,
-		ModsecHTTPTimeoutSeconds:            10,
+		ModsecBodyReadTimeout:               configuration.DefaultBodyReadTimeoutString,
+		ModsecHTTPTimeout:                   "10s",
 	}
 }
 

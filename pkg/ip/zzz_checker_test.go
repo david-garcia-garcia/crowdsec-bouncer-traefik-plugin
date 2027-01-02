@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -70,6 +71,20 @@ func TestCheckerContains(t *testing.T) {
 			t.Fatal("expected error for 192.168.1.0/33")
 		}
 	})
+}
+
+func TestNewChecker_invalidEntryIsNamedOnce(t *testing.T) {
+	_, err := NewChecker(slog.Default(), []string{"10.0.0.0/8", "192.168.1.0/33"})
+	if err == nil {
+		t.Fatal("expected error for 192.168.1.0/33")
+	}
+	if n := strings.Count(err.Error(), "192.168.1.0/33"); n != 1 {
+		t.Fatalf("error %q names the entry %d times, want once", err, n)
+	}
+	var parseErr *net.ParseError
+	if !errors.As(err, &parseErr) {
+		t.Fatalf("error %q does not wrap *net.ParseError", err)
+	}
 }
 
 func TestCheckerContainsZonedAddress(t *testing.T) {

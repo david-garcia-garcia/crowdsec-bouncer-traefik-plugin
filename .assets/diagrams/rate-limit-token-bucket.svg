@@ -1,0 +1,130 @@
+<svg class="rlt" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 460" width="760" height="460" role="img" aria-labelledby="rlt-t rlt-d" data-scenes="[{&quot;label&quot;:&quot;Burst&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;The bucket holds 5 tokens and every request takes one. A burst of 5 passes at once. The sixth finds less than one token and gets a 429.&quot;},{&quot;label&quot;:&quot;Over the rate&quot;,&quot;at&quot;:8.1,&quot;caption&quot;:&quot;One token comes back every 6 seconds. The client sends every 3 seconds, so about half of its requests get in. A refused one takes no token.&quot;},{&quot;label&quot;:&quot;Quiet, then a burst&quot;,&quot;at&quot;:17.2,&quot;caption&quot;:&quot;While the client is quiet the bucket fills up, but never above 5. Then a new burst of 5 passes.&quot;}]">
+<title id="rlt-t">How the token bucket counts</title>
+<desc id="rlt-d">The bucket holds 5 tokens and every request takes one. A burst of 5 passes at once. The sixth finds less than one token and gets a 429. One token comes back every 6 seconds. The client sends every 3 seconds, so about half of its requests get in. A refused one takes no token. While the client is quiet the bucket fills up, but never above 5. Then a new burst of 5 passes.</desc>
+<style>
+.rlt{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+@media (prefers-color-scheme:dark){.rlt{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}}
+[data-md-color-scheme=default] .rlt{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#1e1b4b;--a-muted:#5b6478;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#4f46e5;--a-plugin:#eef2ff;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#4f46e5}
+[data-md-color-scheme=slate] .rlt{--a-bg:#151824;--a-frame:#1b1f2e;--a-border:#3b435a;--a-node:#242a3c;--a-text:#e8eaf6;--a-muted:#a5aec2;--a-edge:#6b7691;--a-on:#10131c;--a-main:#a5b4fc;--a-plugin:#25264a;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#a5b4fc}
+.rlt-bg{fill:var(--a-bg);stroke:var(--a-border)}
+.rlt-frame{fill:var(--a-frame);stroke:var(--a-border);stroke-width:1.5}
+.rlt-frame.rlt-plugin{fill:var(--a-plugin);stroke:var(--a-main);stroke-width:2}
+.rlt-title{fill:var(--a-muted);font-size:13px;font-weight:600}.rlt-title.rlt-plugin{fill:var(--a-main)}
+.rlt-node{fill:var(--a-node);stroke:var(--a-edge);stroke-width:1.5}
+.rlt-node.rlt-log{fill:var(--a-log-bg);stroke:var(--a-log);stroke-width:2}
+.rlt-name{fill:var(--a-text);font-size:14.5px;font-weight:600;text-anchor:middle}
+.rlt-sub{fill:var(--a-muted);font-size:12px;text-anchor:middle}
+.rlt-edge{fill:none;stroke:var(--a-edge);stroke-width:1.8}
+.rlt-edge.rlt-call{stroke-dasharray:5 4}
+.rlt-edge.rlt-log{stroke:var(--a-log);stroke-width:2.4;stroke-dasharray:1 6;stroke-linecap:round}
+.rlt-edge.rlt-decision{stroke:var(--a-bad);stroke-width:2}
+.rlt-label{fill:var(--a-muted);font-size:12.5px}
+.rlt-label.rlt-log{fill:var(--a-log);font-weight:600}.rlt-label.rlt-decision{fill:var(--a-bad);font-weight:600}
+.rlt-head-edge{fill:var(--a-edge)}.rlt-head-log{fill:var(--a-log)}.rlt-head-decision{fill:var(--a-bad)}
+.rlt-slot{fill:var(--a-node);stroke:var(--a-bad);stroke-width:1.2}
+.rlt-badge{fill:var(--a-on);font-size:13px;font-weight:700;text-anchor:middle}
+.rlt-caption{fill:var(--a-text);font-size:17px;font-weight:600;text-anchor:middle}
+.rlt-glow{fill-opacity:.13;stroke-width:3}.rlt-trail{fill:none;stroke-width:6;stroke-linecap:round}
+.rlt-glow.rlt-ok,.rlt-dot.rlt-ok{fill:var(--a-ok)}.rlt-glow.rlt-ok,.rlt-trail.rlt-ok{stroke:var(--a-ok)}
+.rlt-glow.rlt-bad,.rlt-dot.rlt-bad{fill:var(--a-bad)}.rlt-glow.rlt-bad,.rlt-trail.rlt-bad{stroke:var(--a-bad)}
+.rlt-glow.rlt-log,.rlt-dot.rlt-log{fill:var(--a-log)}.rlt-glow.rlt-log,.rlt-trail.rlt-log{stroke:var(--a-log)}
+.rlt-glow.rlt-info,.rlt-dot.rlt-info{fill:var(--a-info)}.rlt-glow.rlt-info,.rlt-trail.rlt-info{stroke:var(--a-info)}
+.rlt-anim{opacity:0;animation:26.30s linear infinite}.rlt-still{opacity:0}
+@media (prefers-reduced-motion:reduce){.rlt .rlt-anim{animation:none}.rlt-still{opacity:1}}
+.rlt-rail{stroke:var(--a-border);stroke-width:1.5}.rlt-tick{stroke:var(--a-edge);stroke-width:1.5;stroke-dasharray:4 4}
+.rlt-row{font-size:13px;font-weight:600;text-anchor:end}.rlt-read{font-size:15.5px;font-weight:600}
+.rlt-ink-ok{fill:var(--a-ok)}.rlt-ink-bad{fill:var(--a-bad)}.rlt-ink-info{fill:var(--a-info)}.rlt-ink-log{fill:var(--a-log)}
+.rlt-hit-ok{fill:var(--a-ok)}.rlt-hit-bad{fill:var(--a-node);stroke:var(--a-bad);stroke-width:2}
+.rlt-bar-info{fill:var(--a-info)}.rlt-bar-log{fill:var(--a-log)}.rlt-vessel{fill:none;stroke:var(--a-text);stroke-width:2.5}
+.rlt-limit{stroke:var(--a-bad);stroke-width:2.5}.rlt-head{stroke:var(--a-text);stroke-width:2}
+.rlt .rlt-0{animation-name:rlt-0}@keyframes rlt-0{0%{opacity:0;transform:translate(116.0px,0px)}1.901%{opacity:1;transform:translate(116.0px,0px)}24.715%{opacity:1;transform:translate(184.3px,0px)}30.798%{opacity:0;transform:translate(184.3px,0px)}100%{opacity:0}}
+.rlt .rlt-1{animation-name:rlt-1}@keyframes rlt-1{0%{opacity:1;transform:scale(1,130.00)}1.901%{opacity:1;transform:scale(1,130.00)}9.105%{opacity:1;transform:scale(1,130.00)}9.334%{opacity:1;transform:scale(1,104.00)}11.507%{opacity:1;transform:scale(1,108.33)}11.735%{opacity:1;transform:scale(1,82.33)}13.908%{opacity:1;transform:scale(1,86.67)}14.136%{opacity:1;transform:scale(1,60.67)}16.31%{opacity:1;transform:scale(1,65.00)}16.538%{opacity:1;transform:scale(1,39.00)}18.711%{opacity:1;transform:scale(1,43.33)}18.939%{opacity:1;transform:scale(1,17.33)}21.113%{opacity:1;transform:scale(1,21.67)}21.341%{opacity:1;transform:scale(1,21.67)}24.715%{opacity:1;transform:scale(1,28.17)}30.76%{opacity:1;transform:scale(1,28.17)}30.798%{opacity:0}100%{opacity:0}}
+.rlt .rlt-2{animation-name:rlt-2}@keyframes rlt-2{0%{opacity:0}9.067%{opacity:0}9.105%{opacity:1}11.431%{opacity:1}11.469%{opacity:0}100%{opacity:0}}
+.rlt .rlt-3{animation-name:rlt-3}@keyframes rlt-3{0%{opacity:0}11.469%{opacity:0}11.507%{opacity:1}13.832%{opacity:1}13.87%{opacity:0}100%{opacity:0}}
+.rlt .rlt-4{animation-name:rlt-4}@keyframes rlt-4{0%{opacity:0}13.87%{opacity:0}13.908%{opacity:1}16.234%{opacity:1}16.272%{opacity:0}100%{opacity:0}}
+.rlt .rlt-5{animation-name:rlt-5}@keyframes rlt-5{0%{opacity:0}16.272%{opacity:0}16.31%{opacity:1}18.635%{opacity:1}18.673%{opacity:0}100%{opacity:0}}
+.rlt .rlt-6{animation-name:rlt-6}@keyframes rlt-6{0%{opacity:0}18.673%{opacity:0}18.711%{opacity:1}21.037%{opacity:1}21.075%{opacity:0}100%{opacity:0}}
+.rlt .rlt-7{animation-name:rlt-7}@keyframes rlt-7{0%{opacity:0}21.075%{opacity:0}21.113%{opacity:1}30.722%{opacity:1}30.76%{opacity:0}100%{opacity:0}}
+.rlt .rlt-8{animation-name:rlt-8}@keyframes rlt-8{0%{opacity:0}0.76%{opacity:1}30.038%{opacity:1}30.798%{opacity:0}100%{opacity:0}}
+.rlt .rlt-9{animation-name:rlt-9}@keyframes rlt-9{0%{opacity:0}30.798%{opacity:0;transform:translate(184.3px,0px)}32.7%{opacity:1;transform:translate(184.3px,0px)}59.316%{opacity:1;transform:translate(403.6px,0px)}65.399%{opacity:0;transform:translate(403.6px,0px)}100%{opacity:0}}
+.rlt .rlt-10{animation-name:rlt-10}@keyframes rlt-10{0%{opacity:0}30.76%{opacity:0}30.798%{opacity:1;transform:scale(1,28.17)}32.7%{opacity:1;transform:scale(1,28.17)}34.009%{opacity:1;transform:scale(1,34.67)}34.237%{opacity:1;transform:scale(1,8.67)}36.627%{opacity:1;transform:scale(1,21.67)}36.855%{opacity:1;transform:scale(1,21.67)}39.245%{opacity:1;transform:scale(1,34.67)}39.473%{opacity:1;transform:scale(1,8.67)}41.862%{opacity:1;transform:scale(1,21.67)}42.091%{opacity:1;transform:scale(1,21.67)}44.48%{opacity:1;transform:scale(1,34.67)}44.709%{opacity:1;transform:scale(1,8.67)}47.098%{opacity:1;transform:scale(1,21.67)}47.327%{opacity:1;transform:scale(1,21.67)}49.716%{opacity:1;transform:scale(1,34.67)}49.945%{opacity:1;transform:scale(1,8.67)}52.334%{opacity:1;transform:scale(1,21.67)}52.562%{opacity:1;transform:scale(1,21.67)}54.952%{opacity:1;transform:scale(1,34.67)}55.18%{opacity:1;transform:scale(1,8.67)}57.57%{opacity:1;transform:scale(1,21.67)}57.798%{opacity:1;transform:scale(1,21.67)}59.316%{opacity:1;transform:scale(1,30.33)}65.361%{opacity:1;transform:scale(1,30.33)}65.399%{opacity:0}100%{opacity:0}}
+.rlt .rlt-11{animation-name:rlt-11}@keyframes rlt-11{0%{opacity:0}33.971%{opacity:0}34.009%{opacity:1}36.551%{opacity:1}36.589%{opacity:0}100%{opacity:0}}
+.rlt .rlt-12{animation-name:rlt-12}@keyframes rlt-12{0%{opacity:0}36.589%{opacity:0}36.627%{opacity:1}39.168%{opacity:1}39.207%{opacity:0}100%{opacity:0}}
+.rlt .rlt-13{animation-name:rlt-13}@keyframes rlt-13{0%{opacity:0}39.207%{opacity:0}39.245%{opacity:1}41.786%{opacity:1}41.824%{opacity:0}100%{opacity:0}}
+.rlt .rlt-14{animation-name:rlt-14}@keyframes rlt-14{0%{opacity:0}41.824%{opacity:0}41.862%{opacity:1}44.404%{opacity:1}44.442%{opacity:0}100%{opacity:0}}
+.rlt .rlt-15{animation-name:rlt-15}@keyframes rlt-15{0%{opacity:0}44.442%{opacity:0}44.48%{opacity:1}47.022%{opacity:1}47.06%{opacity:0}100%{opacity:0}}
+.rlt .rlt-16{animation-name:rlt-16}@keyframes rlt-16{0%{opacity:0}47.06%{opacity:0}47.098%{opacity:1}49.64%{opacity:1}49.678%{opacity:0}100%{opacity:0}}
+.rlt .rlt-17{animation-name:rlt-17}@keyframes rlt-17{0%{opacity:0}49.678%{opacity:0}49.716%{opacity:1}52.258%{opacity:1}52.296%{opacity:0}100%{opacity:0}}
+.rlt .rlt-18{animation-name:rlt-18}@keyframes rlt-18{0%{opacity:0}52.296%{opacity:0}52.334%{opacity:1}54.876%{opacity:1}54.914%{opacity:0}100%{opacity:0}}
+.rlt .rlt-19{animation-name:rlt-19}@keyframes rlt-19{0%{opacity:0}54.914%{opacity:0}54.952%{opacity:1}57.494%{opacity:1}57.532%{opacity:0}100%{opacity:0}}
+.rlt .rlt-20{animation-name:rlt-20}@keyframes rlt-20{0%{opacity:0}57.532%{opacity:0}57.57%{opacity:1}65.323%{opacity:1}65.361%{opacity:0}100%{opacity:0}}
+.rlt .rlt-21{animation-name:rlt-21}@keyframes rlt-21{0%{opacity:0}30.798%{opacity:0}31.559%{opacity:1}64.639%{opacity:1}65.399%{opacity:0}100%{opacity:0}}
+.rlt .rlt-22{animation-name:rlt-22}@keyframes rlt-22{0%{opacity:0}65.399%{opacity:0;transform:translate(403.6px,0px)}67.3%{opacity:1;transform:translate(403.6px,0px)}93.916%{opacity:1;transform:translate(720.0px,0px)}100%{opacity:0;transform:translate(720.0px,0px)}100%{opacity:0}}
+.rlt .rlt-23{animation-name:rlt-23}@keyframes rlt-23{0%{opacity:0}65.361%{opacity:0}65.399%{opacity:1;transform:scale(1,30.33)}67.3%{opacity:1;transform:scale(1,30.33)}81.213%{opacity:1;transform:scale(1,130.00)}81.441%{opacity:1;transform:scale(1,130.00)}87.867%{opacity:1;transform:scale(1,130.00)}88.095%{opacity:1;transform:scale(1,104.00)}88.472%{opacity:1;transform:scale(1,108.33)}88.7%{opacity:1;transform:scale(1,82.33)}89.077%{opacity:1;transform:scale(1,86.67)}89.305%{opacity:1;transform:scale(1,60.67)}89.682%{opacity:1;transform:scale(1,65.00)}89.91%{opacity:1;transform:scale(1,39.00)}90.287%{opacity:1;transform:scale(1,43.33)}90.515%{opacity:1;transform:scale(1,17.33)}90.892%{opacity:1;transform:scale(1,21.67)}91.12%{opacity:1;transform:scale(1,21.67)}93.916%{opacity:1;transform:scale(1,43.33)}99.962%{opacity:1;transform:scale(1,43.33)}100%{opacity:0}100%{opacity:0}}
+.rlt .rlt-24{animation-name:rlt-24}@keyframes rlt-24{0%{opacity:0}87.829%{opacity:0}87.867%{opacity:1}88.396%{opacity:1}88.434%{opacity:0}100%{opacity:0}}
+.rlt .rlt-25{animation-name:rlt-25}@keyframes rlt-25{0%{opacity:0}88.434%{opacity:0}88.472%{opacity:1}89.001%{opacity:1}89.039%{opacity:0}100%{opacity:0}}
+.rlt .rlt-26{animation-name:rlt-26}@keyframes rlt-26{0%{opacity:0}89.039%{opacity:0}89.077%{opacity:1}89.606%{opacity:1}89.644%{opacity:0}100%{opacity:0}}
+.rlt .rlt-27{animation-name:rlt-27}@keyframes rlt-27{0%{opacity:0}89.644%{opacity:0}89.682%{opacity:1}90.211%{opacity:1}90.249%{opacity:0}100%{opacity:0}}
+.rlt .rlt-28{animation-name:rlt-28}@keyframes rlt-28{0%{opacity:0}90.249%{opacity:0}90.287%{opacity:1}90.816%{opacity:1}90.854%{opacity:0}100%{opacity:0}}
+.rlt .rlt-29{animation-name:rlt-29}@keyframes rlt-29{0%{opacity:0}90.854%{opacity:0}90.892%{opacity:1}99.924%{opacity:1}99.962%{opacity:0}100%{opacity:0}}
+.rlt .rlt-30{animation-name:rlt-30}@keyframes rlt-30{0%{opacity:0}65.399%{opacity:0}66.16%{opacity:1}99.24%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.rlt .rlt-31{animation-name:rlt-31}@keyframes rlt-31{0%{opacity:0;transform:scale(0.0160,1)}1.901%{transform:scale(0.0160,1)}24.715%{transform:scale(0.1255,1)}30.76%{transform:scale(0.1255,1)}30.798%{transform:scale(0.1255,1)}32.7%{transform:scale(0.1255,1)}59.316%{transform:scale(0.4770,1)}65.361%{transform:scale(0.4770,1)}65.399%{transform:scale(0.4770,1)}67.3%{transform:scale(0.4770,1)}93.916%{transform:scale(0.9840,1)}99.962%{transform:scale(0.9840,1)}100%{opacity:0}}
+</style>
+<defs><marker id="rlt-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="rlt-head-edge" d="M0 0L10 5L0 10z"/></marker><marker id="rlt-log" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="rlt-head-log" d="M0 0L10 5L0 10z"/></marker><marker id="rlt-decision" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="rlt-head-decision" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="rlt-bg" x="0.5" y="0.5" width="759" height="459" rx="14"/>
+<rect class="rlt-frame" x="20" y="20" width="720" height="134" rx="14"/>
+<text class="rlt-title" x="36" y="42">Requests of one client</text>
+<rect class="rlt-frame" x="20" y="168" width="720" height="198" rx="14"/>
+<text class="rlt-title" x="36" y="190">Its bucket</text>
+<path class="rlt-rail" d="M116 92h604"/>
+<text class="rlt-row rlt-ink-ok" x="102" y="97">admitted</text>
+<path class="rlt-rail" d="M116 120h604"/>
+<text class="rlt-row rlt-ink-bad" x="102" y="125">429</text>
+<g clip-path="url(#rlt-clip)"><circle class="rlt-hit-ok" cx="137.6" cy="92" r="3.6"/><circle class="rlt-hit-ok" cx="144.8" cy="92" r="3.6"/><circle class="rlt-hit-ok" cx="152.0" cy="92" r="3.6"/><circle class="rlt-hit-ok" cx="159.1" cy="92" r="3.6"/><circle class="rlt-hit-ok" cx="166.3" cy="92" r="3.6"/><circle class="rlt-hit-bad" cx="173.5" cy="120" r="3.6"/><circle class="rlt-hit-ok" cx="195.1" cy="92" r="3.6"/><circle class="rlt-hit-bad" cx="216.7" cy="120" r="3.6"/><circle class="rlt-hit-ok" cx="238.2" cy="92" r="3.6"/><circle class="rlt-hit-bad" cx="259.8" cy="120" r="3.6"/><circle class="rlt-hit-ok" cx="281.4" cy="92" r="3.6"/><circle class="rlt-hit-bad" cx="303.0" cy="120" r="3.6"/><circle class="rlt-hit-ok" cx="324.5" cy="92" r="3.6"/><circle class="rlt-hit-bad" cx="346.1" cy="120" r="3.6"/><circle class="rlt-hit-ok" cx="367.7" cy="92" r="3.6"/><circle class="rlt-hit-bad" cx="389.2" cy="120" r="3.6"/><circle class="rlt-hit-ok" cx="648.1" cy="92" r="3.6"/><circle class="rlt-hit-ok" cx="655.3" cy="92" r="3.6"/><circle class="rlt-hit-ok" cx="662.5" cy="92" r="3.6"/><circle class="rlt-hit-ok" cx="669.7" cy="92" r="3.6"/><circle class="rlt-hit-ok" cx="676.9" cy="92" r="3.6"/><circle class="rlt-hit-bad" cx="684.0" cy="120" r="3.6"/></g>
+<path class="rlt-rail" d="M116 212h120"/>
+<path class="rlt-rail" d="M116 238h120"/>
+<path class="rlt-rail" d="M116 264h120"/>
+<path class="rlt-rail" d="M116 290h120"/>
+<path class="rlt-rail" d="M116 316h120"/>
+<path class="rlt-limit" d="M108 316h136"/>
+<path class="rlt-vessel" d="M116 204v138h120v-138"/>
+<text class="rlt-label" x="102" y="217" text-anchor="end">5 tokens</text>
+<text class="rlt-label" x="102" y="320" text-anchor="end">1 token</text>
+<text class="rlt-label" x="290" y="224" text-anchor="start">requests: 10, window: 1m → one token back every 6 seconds</text>
+<text class="rlt-label" x="290" y="246" text-anchor="start">burst: 5 → never more than 5 tokens</text>
+<g transform="translate(116,342) scale(1,-1)"><rect class="rlt-bar-info rlt-anim rlt-1" width="120" height="1"/></g>
+<g transform="translate(116,342) scale(1,-1)"><rect class="rlt-bar-info rlt-anim rlt-10" width="120" height="1"/></g>
+<g transform="translate(116,342) scale(1,-1)"><rect class="rlt-bar-info rlt-anim rlt-23" width="120" height="1"/></g>
+<clipPath id="rlt-clip" transform="translate(106,0)"><rect class="rlt-anim rlt-31" width="624" height="460"/></clipPath>
+<g transform="translate(116,342) scale(1,-1)"><rect style="transform:scale(1,60.67)" class="rlt-bar-info rlt-still" width="120" height="1"/></g>
+<path class="rlt-head rlt-anim rlt-0" d="M0 76V136"/>
+<text class="rlt-read rlt-ink-ok rlt-anim rlt-2" x="290" y="292">5.0 tokens: takes one, admitted</text>
+<text class="rlt-read rlt-ink-ok rlt-anim rlt-3" x="290" y="292">4.2 tokens: takes one, admitted</text>
+<text class="rlt-read rlt-ink-ok rlt-anim rlt-4" x="290" y="292">3.3 tokens: takes one, admitted</text>
+<text class="rlt-read rlt-ink-ok rlt-anim rlt-5" x="290" y="292">2.5 tokens: takes one, admitted</text>
+<text class="rlt-read rlt-ink-ok rlt-anim rlt-6" x="290" y="292">1.7 tokens: takes one, admitted</text>
+<text class="rlt-read rlt-ink-bad rlt-anim rlt-7" x="290" y="292">0.8 tokens: less than one, answers 429</text>
+<text class="rlt-caption rlt-anim rlt-8"><tspan x="380" y="415">The bucket holds 5 tokens and every request takes one. A burst of 5 passes at</tspan><tspan x="380" y="437">once. The sixth finds less than one token and gets a 429.</tspan></text>
+<path class="rlt-head rlt-anim rlt-9" d="M0 76V136"/>
+<text class="rlt-read rlt-ink-ok rlt-anim rlt-11" x="290" y="292">1.3 tokens: takes one, admitted</text>
+<text class="rlt-read rlt-ink-bad rlt-anim rlt-12" x="290" y="292">0.8 tokens: less than one, answers 429</text>
+<text class="rlt-read rlt-ink-ok rlt-anim rlt-13" x="290" y="292">1.3 tokens: takes one, admitted</text>
+<text class="rlt-read rlt-ink-bad rlt-anim rlt-14" x="290" y="292">0.8 tokens: less than one, answers 429</text>
+<text class="rlt-read rlt-ink-ok rlt-anim rlt-15" x="290" y="292">1.3 tokens: takes one, admitted</text>
+<text class="rlt-read rlt-ink-bad rlt-anim rlt-16" x="290" y="292">0.8 tokens: less than one, answers 429</text>
+<text class="rlt-read rlt-ink-ok rlt-anim rlt-17" x="290" y="292">1.3 tokens: takes one, admitted</text>
+<text class="rlt-read rlt-ink-bad rlt-anim rlt-18" x="290" y="292">0.8 tokens: less than one, answers 429</text>
+<text class="rlt-read rlt-ink-ok rlt-anim rlt-19" x="290" y="292">1.3 tokens: takes one, admitted</text>
+<text class="rlt-read rlt-ink-bad rlt-anim rlt-20" x="290" y="292">0.8 tokens: less than one, answers 429</text>
+<text class="rlt-caption rlt-anim rlt-21"><tspan x="380" y="415">One token comes back every 6 seconds. The client sends every 3 seconds, so</tspan><tspan x="380" y="437">about half of its requests get in. A refused one takes no token.</tspan></text>
+<path class="rlt-head rlt-anim rlt-22" d="M0 76V136"/>
+<text class="rlt-read rlt-ink-ok rlt-anim rlt-24" x="290" y="292">5.0 tokens: takes one, admitted</text>
+<text class="rlt-read rlt-ink-ok rlt-anim rlt-25" x="290" y="292">4.2 tokens: takes one, admitted</text>
+<text class="rlt-read rlt-ink-ok rlt-anim rlt-26" x="290" y="292">3.3 tokens: takes one, admitted</text>
+<text class="rlt-read rlt-ink-ok rlt-anim rlt-27" x="290" y="292">2.5 tokens: takes one, admitted</text>
+<text class="rlt-read rlt-ink-ok rlt-anim rlt-28" x="290" y="292">1.7 tokens: takes one, admitted</text>
+<text class="rlt-read rlt-ink-bad rlt-anim rlt-29" x="290" y="292">0.8 tokens: less than one, answers 429</text>
+<text class="rlt-caption rlt-anim rlt-30"><tspan x="380" y="415">While the client is quiet the bucket fills up, but never above 5. Then a new</tspan><tspan x="380" y="437">burst of 5 passes.</tspan></text>
+<text class="rlt-read rlt-ink-ok rlt-still" x="290" y="292">3.3 tokens: takes one, admitted</text>
+<text class="rlt-caption rlt-still"><tspan x="380" y="415">Every request takes one token. Tokens come back at a steady rate, up to the</tspan><tspan x="380" y="437">burst. Without a whole token, the answer is 429.</tspan></text>
+</svg>

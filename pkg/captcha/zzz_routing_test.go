@@ -350,7 +350,7 @@ func Test_ServeHTTP_rendersChallengeURL(t *testing.T) {
 	}
 
 	rw := httptest.NewRecorder()
-	client.ServeHTTP(rw, testCaptchaRequest(httptest.NewRequest(http.MethodGet, "http://app.example/protected", nil), "192.0.2.10"), "", "")
+	client.ServeHTTP(rw, testCaptchaRequest(httptest.NewRequest(http.MethodGet, "http://app.example/protected", nil), "192.0.2.10"), "", "", "")
 	if !strings.Contains(rw.Body.String(), `data-challenge-url="http://captcha.localhost:8000/v0/challenge"`) {
 		t.Fatalf("captcha page must render the configured challenge URL, got %q", rw.Body.String())
 	}
@@ -380,25 +380,25 @@ func Test_ServeHTTP_challengeURLEmptyForBuiltinProvider(t *testing.T) {
 	}
 
 	rw := httptest.NewRecorder()
-	client.ServeHTTP(rw, testCaptchaRequest(httptest.NewRequest(http.MethodGet, "http://app.example/protected", nil), "192.0.2.10"), "", "")
+	client.ServeHTTP(rw, testCaptchaRequest(httptest.NewRequest(http.MethodGet, "http://app.example/protected", nil), "192.0.2.10"), "", "", "")
 	if !strings.Contains(rw.Body.String(), `data-challenge-url=""`) {
 		t.Fatalf("built-in provider must render an empty challenge URL, got %q", rw.Body.String())
 	}
 }
 
-func Test_WriteSolvedRedirect_noCookieRemint(t *testing.T) {
+func Test_WriteFormRedirect_noCookieRemint(t *testing.T) {
 	client := &Client{}
 	req := httptest.NewRequest(http.MethodPost, "http://example.com/protected?x=1", nil)
 	rw := httptest.NewRecorder()
-	client.WriteSolvedRedirect(rw, req, "X-Remediation")
+	client.WriteFormRedirect(rw, testCaptchaRequest(req, "1.2.3.4"), "X-Remediation", "a=captcha,r=solved")
 	if rw.Code != http.StatusFound {
 		t.Fatalf("want 302, got %d", rw.Code)
 	}
-	if got := rw.Header().Get("Location"); got != "http://example.com/protected?x=1" {
-		t.Fatalf("want same URL, got %q", got)
+	if got := rw.Header().Get("Location"); got != "/protected?x=1" {
+		t.Fatalf("want the same path and query, got %q", got)
 	}
-	if got := rw.Header().Get("X-Remediation"); got != "captcha:solved" {
-		t.Fatalf("want captcha:solved header, got %q", got)
+	if got := rw.Header().Get("X-Remediation"); got != "a=captcha,r=solved" {
+		t.Fatalf("want a=captcha,r=solved header, got %q", got)
 	}
 	if got := rw.Header().Get("Set-Cookie"); got != "" {
 		t.Fatalf("must not remint gate cookie, got %q", got)

@@ -16,8 +16,12 @@ func TestIPCacheKey(t *testing.T) {
 		{"2001:DB8::2", "2001:db8::2"},
 		{"::ffff:192.0.2.4", "192.0.2.4"},
 		{" 1.2.3.4 ", "1.2.3.4"},
-		{"10.0.0.0/8", "10.0.0.0/8"},
-		{"not-an-address", "not-an-address"},
+		{"10.0.0.0/8", ""},
+		{"2001:db8::/32", ""},
+		{"not-an-address", ""},
+		{RangeIndexKey, ""},
+		{"country:FR", ""},
+		{"", ""},
 	}
 	for _, tt := range tests {
 		if got := IPCacheKey(tt.in); got != tt.want {

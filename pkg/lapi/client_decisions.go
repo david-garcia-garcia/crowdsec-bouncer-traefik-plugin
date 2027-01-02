@@ -11,8 +11,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/configuration"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionscope"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/decisionstore"
+	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/failurecause"
 	"github.com/david-garcia-garcia/crowdsec-bouncer-traefik-plugin/pkg/logger"
 )
 
@@ -21,13 +23,13 @@ func (c *Client) streamStartup() bool {
 	return atomic.LoadInt64(&c.isCrowdsecStreamHealthy) == 0 || atomic.LoadInt64(&c.isCrowdsecStreamStartup) != 0
 }
 
-// streamQuery is the LAPI/CAPI stream RawQuery. LAPI adds scopes= when this is not CAPI.
+// streamQuery is the LAPI/CAPI stream RawQuery. LAPI adds scopes= and the decision filters when this is not CAPI.
 func (c *Client) streamQuery() string {
 	query := fmt.Sprintf("startup=%t", c.streamStartup())
 	if c.crowdsecStreamRoute != crowdsecLapiStreamRoute {
 		return query
 	}
-	return query + "&scopes=" + c.streamScopeQuery
+	return query + "&scopes=" + c.streamScopeQuery + c.decisionFilterQuery
 }
 
 // storeStreamDecision Puts one non-Range stream decision into the DecisionStore.
@@ -40,23 +42,52 @@ func (c *Client) storeStreamDecision(item Decision, duration int64) {
 }
 
 // ingestRemediationKind is the store letter for one LAPI decision type at ingest.
-// ban and captcha keep RemediationValue; any other type is ban.
+// ban and captcha keep RemediationValue; any other type follows the remediation fallback:
+// ban, captcha, or empty (not stored) under ignore.
 func (c *Client) ingestRemediationKind(decisionType string) string {
 	kind := decisionscope.RemediationValue(decisionType)
 	if kind != "" {
 		return kind
 	}
-	// Unknown types have nothing to render; fail closed to ban.
+	fallback := c.effectiveRemediationFallback()
 	if c.log != nil {
-		logger.Trace(c.log, "handleStreamCache:unknownType", "type", decisionType)
+		logger.Trace(c.log, "handleStreamCache:unknownType", "type", decisionType, "fallback", fallback)
+	}
+	switch fallback {
+	case configuration.LapiRemediationFallbackCaptcha:
+		return decisionscope.CaptchaValue
+	case configuration.LapiRemediationFallbackIgnore:
+		return ""
 	}
 	return decisionscope.BannedValue
+}
+
+// effectiveRemediationFallback is the opener lapiRemediationFallback, ban when unset.
+func (c *Client) effectiveRemediationFallback() string {
+	return configuration.EffectiveLapiRemediationFallback(c.remediationFallback)
+}
+
+// deletedTypeClearsStore is whether a stream Deleted row of decisionType may drop the stored slot or CIDR.
+// ban and captcha always may; any other type may only when the remediation fallback stores it (ban or captcha).
+func (c *Client) deletedTypeClearsStore(decisionType string) bool {
+	if decisionscope.RemediationValue(decisionType) != "" {
+		return true
+	}
+	switch c.effectiveRemediationFallback() {
+	case configuration.LapiRemediationFallbackBan, configuration.LapiRemediationFallbackCaptcha:
+		return true
+	}
+	return false
 }
 
 // streamPutItem is the Ip/header stream New item to store, or false when the decision is skipped.
 func (c *Client) streamPutItem(item Decision, duration int64) (decisionstore.Decision, bool) {
 	origin := MetricsOrigin(item.Origin, item.Scenario)
 	kind := c.ingestRemediationKind(item.Type)
+	if kind == "" {
+		// The remediation fallback is ignore: this type is not stored.
+		return decisionstore.Decision{}, false
+	}
 	scope := decisionscope.NormalizeScope(item.Scope)
 	if scope == decisionscope.ScopeRange {
 		return decisionstore.Decision{}, false
@@ -67,7 +98,7 @@ func (c *Client) streamPutItem(item Decision, duration int64) (decisionstore.Dec
 			return decisionstore.Decision{}, false
 		}
 	}
-	if decisionstore.SlotKey(scope, item.Value) == "" {
+	if !c.storableValue(scope, item.Value) {
 		return decisionstore.Decision{}, false
 	}
 	return decisionstore.Decision{
@@ -90,10 +121,33 @@ func (c *Client) streamDeleteItem(item Decision) (decisionstore.Decision, bool) 
 	if scope == decisionscope.ScopeRange {
 		return decisionstore.Decision{}, false
 	}
+	if !c.deletedTypeClearsStore(item.Type) {
+		return decisionstore.Decision{}, false
+	}
+	if !c.storableValue(scope, item.Value) {
+		return decisionstore.Decision{}, false
+	}
 	return decisionstore.Decision{Scope: scope, Value: item.Value}, true
 }
 
-// queryLiveDecisions GETs LAPI decisions for rawQuery and returns the strongest kind and origin.
+// storableValue is whether an Ip or header-scope stream value has a slot key. An Ip value that is
+// not an address (nor a /32 or /128) has none and is skipped at TRACE, like an unknown type.
+func (c *Client) storableValue(scope, value string) bool {
+	if decisionstore.SlotKey(scope, value) != "" {
+		return true
+	}
+	c.traceInvalidValue(scope, value)
+	return false
+}
+
+// traceInvalidValue logs one stream value skipped because it cannot be stored.
+func (c *Client) traceInvalidValue(scope, value string) {
+	if c.log != nil {
+		logger.Trace(c.log, "handleStreamCache:invalidValue", "scope", scope, "value", value)
+	}
+}
+
+// queryLiveDecisions GETs LAPI decisions for rawQuery plus the decision filters and returns the strongest kind and origin.
 // The live/none gate admits the GET first: a denial returns ErrGateSkip and sends nothing, and an
 // admitted GET records its health on the gate before the body is parsed.
 func (c *Client) queryLiveDecisions(rawQuery string) (liveResult, error) {
@@ -112,9 +166,9 @@ func (c *Client) queryLiveDecisions(rawQuery string) (liveResult, error) {
 		Scheme:   c.crowdsecScheme,
 		Host:     c.crowdsecHost,
 		Path:     c.crowdsecPath + crowdsecLapiRoute,
-		RawQuery: rawQuery,
+		RawQuery: rawQuery + c.decisionFilterQuery,
 	}
-	body, err := c.crowdsecQuery(routeURL.String(), nil)
+	body, err := c.liveQuery(routeURL.String())
 	c.gate.Record(ticket, liveQueryHealthy(err))
 	if err != nil {
 		return liveResult{}, err
@@ -127,7 +181,7 @@ func (c *Client) queryLiveDecisions(rawQuery string) (liveResult, error) {
 	var items []Decision
 	err = json.Unmarshal(body, &items)
 	if err != nil {
-		return liveResult{}, fmt.Errorf("handleNoStreamCache:parseBody %w", err)
+		return liveResult{}, fmt.Errorf("handleNoStreamCache:parseBody %w: %w", errBadResponse, err)
 	}
 	if len(items) == 0 {
 		return liveResult{kind: decisionscope.NoBannedValue}, nil
@@ -138,7 +192,7 @@ func (c *Client) queryLiveDecisions(rawQuery string) (liveResult, error) {
 	}
 	parsedDuration, err := time.ParseDuration(picked.Duration)
 	if err != nil {
-		return liveResult{}, fmt.Errorf("handleNoStreamCache:parseDuration %w", err)
+		return liveResult{}, fmt.Errorf("handleNoStreamCache:parseDuration %w: %w", errBadResponse, err)
 	}
 	origin := MetricsOrigin(picked.Origin, picked.Scenario)
 	return liveResult{
@@ -163,6 +217,21 @@ func liveQueryHealthy(err error) bool {
 		return false
 	}
 	return status.code >= http.StatusBadRequest && status.code < http.StatusInternalServerError && status.code != http.StatusTooManyRequests
+}
+
+// errBadResponse marks a LAPI answer that could not be read.
+var errBadResponse = errors.New("bad response")
+
+// FailureCause is the failurecause name of an error LiveLookup returned with no active remediation.
+func FailureCause(err error) string {
+	// A direct assertion, as in liveQueryHealthy.
+	if status, ok := err.(*statusError); ok { //nolint:errorlint // see liveQueryHealthy
+		return failurecause.Status(status.code)
+	}
+	if errors.Is(err, errBadResponse) {
+		return failurecause.BadReply
+	}
+	return failurecause.Down
 }
 
 // liveResult is one live/none LAPI query: kind, metrics origin, raw scenario, and decision TTL.
@@ -192,7 +261,8 @@ func (c *Client) OriginName(id uint16) string {
 	return c.decisionStore.OriginName(id)
 }
 
-// strongestLiveDecision returns the first ban by ingest kind (unknown types included), else the first captcha.
+// strongestLiveDecision returns the first ban by ingest kind, else the first captcha.
+// Unknown types rank as the remediation fallback stores them; under ignore they are never picked.
 func (c *Client) strongestLiveDecision(items []Decision) *Decision {
 	var fallback *Decision
 	for i := range items {

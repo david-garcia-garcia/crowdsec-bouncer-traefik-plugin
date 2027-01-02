@@ -71,11 +71,11 @@ An owning LAPI, AppSec, captcha, or ModSec Client SHALL store the instance name 
 - **AND** no second `instance started` log for the same incarnation
 
 ### Requirement: Lifecycle logs match e2e grep contract
-Backend Create/Close at INFO, Sleep/Wake at DEBUG, with stable `msg` values `crowdsec lapi instance .` / `crowdsec appsec instance .` / `crowdsec captcha instance .` / `crowdsec modsec instance .` / `crowdsec ratelimit instance .`, attrs `leg`, `instanceName`, `incarnation`. Bouncer bound and unbound at TRACE with `msg` `crowdsec bouncer bound` / `crowdsec bouncer unbound`, attrs `traefikName`, `leg`, `instanceName`, and `incarnation` when one is known. These lines MUST NOT be emitted on the request path. Every leg SHALL emit the bound and unbound lines on the same transitions. Captcha Sleep/Wake MAY be no-ops when the client has no ticker.
+Backend Create/Close at INFO, Sleep/Wake at DEBUG, with stable `msg` values `crowdsec lapi instance .` / `crowdsec appsec instance .` / `crowdsec captcha instance .` / `crowdsec modsec instance .` / `crowdsec ratelimit instance .`, attrs `leg`, `instanceName`, `incarnation`. Bouncer bound and unbound at TRACE with `msg` `crowdsec bouncer bound` / `crowdsec bouncer unbound`, attrs `traefikName`, `leg`, `instanceName`, and `incarnation` when one is known. A move to no client also logs WARN `crowdsec bouncer connection unavailable` once, and the bind that ends it INFO `crowdsec bouncer connection available` (`core_plugin_middleware_bouncer` "A subscriber logs the loss and return of a connection"). These lines MUST NOT be emitted on the request path. Every leg SHALL emit the bound and unbound lines on the same transitions. Captcha Sleep/Wake MAY be no-ops when the client has no ticker.
 
-#### Scenario: Replace A by B logs two bound lines
-- **WHEN** Publish replaces client A with B on the same slot for a subscriber
-- **THEN** logs show bound for A then bound for B without an unbound between them on that subscriber
+#### Scenario: Replace A by B logs unbound A, then bound B
+- **WHEN** Publish replaces client A with B on the same slot for a subscriber bound to A
+- **THEN** logs show `crowdsec bouncer unbound` with A's incarnation, then `crowdsec bouncer bound` with B's incarnation on that subscriber
 
 #### Scenario: Captcha owner logs instance started
 - **WHEN** a middleware Opens and publishes a captcha client

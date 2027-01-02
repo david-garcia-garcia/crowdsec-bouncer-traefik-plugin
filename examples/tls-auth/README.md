@@ -14,7 +14,7 @@ However, note that it is not possible to authenticate with TLS client certificat
 ##### Details
 
 Simple HTTPS communication: It is possible to talk to Crowdsec LAPI which is configured with a self-signed certificate
-In that case the setting **lapiTlsInsecureVerify** must be set to true.
+In that case, either provide its Certificate Authority or set **lapiTlsInsecureVerify** to true, which disables the verification (not for production).
 
 It is recommended to validate the certificate presented by Crowdsec LAPI using the Certificate Authority which created it.
 
@@ -33,7 +33,7 @@ http:
 
 - The PEM encoded certificate as a text variable
 
-In the static file configuration of Traefik
+In a dynamic configuration file of Traefik
 
 ```yaml
 http:
@@ -51,7 +51,7 @@ http:
             -----END CERTIFICATE-----
 ```
 
-In a dynamic configuration of a provider (ex docker) as a Label
+With the docker provider, as a label
 
 ```yaml
 services:
@@ -69,44 +69,57 @@ services:
         -----END CERTIFICATE-----
 ```
 
-The example tls-auth presents 2 services, foo and bar which comes with the bouncer.
-At startup, certificates are created in a shared docker volume by a sidecar container which exits after.
+At startup, certificates are created in a shared docker volume by a sidecar container (`gencert`) which exits after. Traefik and CrowdSec wait for it to finish.
 
-Traefik will use client and CA certificates.
-The Bouncer will use server and CA certificates.
+The plugin, inside Traefik, uses the client and CA certificates.
+CrowdSec uses the server and CA certificates.
 
-The service `whoami-foo` will authenticate with an **API key** over HTTPS after verifying the server certificate with CA.
-The service `whoami-bar` will authenticate with a **client certificate** signed by the CA.
+The service `whoami-bar` authenticates to LAPI with a **client certificate** signed by the CA. It also sets `lapiKey`, because AppSec authenticates with an API key and reuses `lapiKey` when `appsecKey` is empty.
 
-Access to a route that communicate via https and authenticate with API-key:
+The service `whoami-foo` authenticates with an **API key** over HTTPS after verifying the server certificate with the CA. Its middleware has its own name, `crowdsec-foo`, because Traefik drops a middleware that two containers define with different settings.
 
-```
-curl http://localhost:8000/foo
-```
+##### Run it
 
-Access to a route that communicate via https and authenticate with a client certificate:
-
-```
-curl http://localhost:8000/bar
-```
-
-Access to the traefik dashboard
-
-```
-curl http://localhost:8080/dashboard/#/
-```
-
-To play the demo environnement run:
+You need Docker with Compose, `make`, and free ports 8000 and 8080. The first run builds the `gencert` image, which downloads `cfssl` from GitHub. From the repository root:
 
 ```bash
 make run_tlsauth
 ```
 
+Access to a route that communicates via https and authenticates with a client certificate:
+
+```bash
+curl -i http://localhost:8000/bar
+```
+
+You should get a 200. On the first start, CrowdSec needs some time to download its collections, and requests get a 403 until it answers. If you get a 404, the middleware did not load: look for `New:validateParams` in `docker logs traefik`.
+
+Check that the bouncer authenticated with its certificate. Its `Auth Type` is `tls`:
+
+```bash
+docker exec crowdsec cscli bouncers list
+```
+
+This route authenticates with the API key:
+
+```bash
+curl -i http://localhost:8000/foo
+```
+
+The Traefik dashboard is on http://localhost:8080/dashboard/
+
 Note:
 
-> Traefik need to be restarted if certificates are regenerated after his launch, crowdsec also
+> Traefik and CrowdSec need to be restarted if the certificates are regenerated after they start
+
+Stop it, and delete the certificates:
+
+```bash
+docker compose -f examples/tls-auth/docker-compose.yml down -v
+```
 
 ## Separate LAPI and Appsec HTTP/S config
 
-To separate TLS config for LAPI and Appsec, you can use all the TLS LAPI variable beginning with `lapiTls...` into `appsecTls...`.
-Don't forget to set `appsecScheme: HTTP` or `HTTPS` to trigger the separate setup.
+To separate TLS config for LAPI and Appsec, use the `appsecTls...` counterpart of each `lapiTls...` setting.
+The `lapiTls...` settings never apply to AppSec: with a private CA, set it for both.
+Set `appsecScheme` to `http` or `https` (lowercase). When it is empty, AppSec uses the scheme of LAPI, but still its own `appsecTls...` settings.

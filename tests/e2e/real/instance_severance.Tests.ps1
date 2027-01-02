@@ -863,8 +863,8 @@ $svc
           lapiInstanceName: $(Get-SevSlot)
           lapiKey: "$script:OwnerKey"
           lapiHost: crowdsec:9
-          lapiHttpTimeoutSeconds: "2"
-          appsecHttpTimeoutSeconds: "2"
+          lapiHttpTimeout: "2s"
+          appsecHttpTimeout: "2s"
           logLevel: DEBUG
           logFormat: json
           reclaimGraceSeconds: "2"
@@ -916,7 +916,7 @@ $svc
           lapiInstanceName: $(Get-SevSlot)
           lapiKey: "$script:OwnerKey"
           lapiHost: crowdsec:8080
-          lapiHttpTimeoutSeconds: 10
+          lapiHttpTimeout: 10s
 $knobs
 "@
         $up = Wait-SevCodes -Path "/sev-r3" -IP $ip -Codes @(200) -TimeoutSeconds 15
@@ -944,7 +944,7 @@ $svc
           lapiInstanceName: $(Get-SevSlot)
           lapiKey: "$script:OwnerKey"
           lapiHost: crowdsec:8080
-          lapiHttpTimeoutSeconds: 20
+          lapiHttpTimeout: 20s
 $knobs
 "@
         $still = Wait-SevCodes -Path "/sev-r3" -IP $ip -Codes @(403, 429) -TimeoutSeconds 15
@@ -1112,10 +1112,14 @@ $knobs
           lapiInstanceName: $(Get-SevSlot)
 $knobs
 "@
-        Start-Sleep -Seconds $script:GraceSeconds
+        # Both files name the same routers, so Write-SevYaml can return before Traefik
+        # applies this one. Wait for the close itself: reload, then the reclaim grace.
+        $closed = Wait-ForCondition -Description "crowdsec lapi instance closed" -TimeoutSeconds 20 -Condition {
+            (Get-SevSlotLogs) -match "crowdsec lapi instance closed"
+        }
+        $closed.Success | Should -BeTrue -Because "the opener is gone, so its client closes after the grace"
         $gone = Wait-SevCodes -Path "/sev-r5-admin" -IP $ip -Codes @(200) -TimeoutSeconds 15
         $gone.Success | Should -BeTrue
-        (Get-SevSlotLogs) | Should -Match "crowdsec lapi instance closed"
     }
 
     It "N2 new host and new slot name starts a second incarnation" {
@@ -1187,8 +1191,8 @@ $svc
           lapiInstanceName: $(Get-SevSlot)-other
           lapiKey: "$script:OwnerKey"
           lapiHost: crowdsec:9
-          lapiHttpTimeoutSeconds: "2"
-          appsecHttpTimeoutSeconds: "2"
+          lapiHttpTimeout: "2s"
+          appsecHttpTimeout: "2s"
           logLevel: DEBUG
           logFormat: json
           reclaimGraceSeconds: "2"

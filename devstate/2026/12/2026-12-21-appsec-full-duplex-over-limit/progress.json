@@ -1,0 +1,47 @@
+{
+  "issueKey": "2026-12-21-appsec-full-duplex-over-limit",
+  "jobName": "2026-12-21-appsec-full-duplex-over-limit",
+  "startedAt": "2026-12-21T02:12:39.816Z",
+  "phases": {
+    "prepare": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-21T02:15:28.720Z"
+    },
+    "explore": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-21T02:26:27.853Z"
+    },
+    "propose": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-21T02:32:22.951Z"
+    },
+    "implement": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-21T02:55:22.063Z"
+    },
+    "codereview": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-21T03:27:47.109Z"
+    },
+    "devdocsimpact": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-21T03:37:04.578Z"
+    },
+    "archive": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-21T03:47:27.939Z"
+    },
+    "pullrequest": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-21T03:56:46.648Z"
+    }
+  }
+}

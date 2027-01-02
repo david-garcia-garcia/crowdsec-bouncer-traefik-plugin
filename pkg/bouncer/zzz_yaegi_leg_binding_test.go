@@ -12,7 +12,7 @@ import (
 // TestYaegi_LegBindingReceiveAndLoad runs the leg bindings under Yaegi v0.16.1, the way Traefik
 // loads them: New with Subscriptions, then each Receive<Leg> with an empty, a published, the same,
 // a replaced, and an empty value. The program checks the bound / unbound trace sequence of every
-// leg, the LAPI client the route loads after each step, and the rate-limit owner WARN / INFO counts.
+// leg, the LAPI client the route loads after each step, and the connection WARN / INFO counts.
 func TestYaegi_LegBindingReceiveAndLoad(t *testing.T) {
 	dir := t.TempDir()
 	templatePath := filepath.Join(dir, "captcha.html")
@@ -153,7 +153,11 @@ func main() {
 	restoreOutput := logger.SetOutputForTest(logFile)
 	routeLog := logger.NewWithFormat("TRACE", "json")
 	restoreOutput()
-	route, err := bouncer.New(next, "yaegi-route", routeConfig, subscriptions, routeLog)
+	trusted, err := configuration.NewTrustedIPCheckers(routeConfig, routeLog)
+	if err != nil {
+		exitWithFailure("configuration.NewTrustedIPCheckers: " + err.Error())
+	}
+	route, err := bouncer.New(next, "yaegi-route", routeConfig, trusted, subscriptions, routeLog)
 	if err != nil {
 		exitWithFailure("bouncer.New: " + err.Error())
 	}
@@ -209,18 +213,18 @@ func main() {
 		exitWithFailure("read log: " + err.Error())
 	}
 	var traced []string
-	ownerWarnings, ownerRecoveries := 0, 0
+	connectionWarnings, connectionRecoveries := map[string]int{}, map[string]int{}
 	for _, line := range strings.Split(strings.TrimSpace(string(content)), "\n") {
 		entry := map[string]interface{}{}
 		if err := json.Unmarshal([]byte(line), &entry); err != nil {
 			exitWithFailure("log line is not JSON: " + line)
 		}
 		msg := fmt.Sprint(entry["msg"])
-		if msg == "crowdsec bouncer rate limit owner unavailable" && fmt.Sprint(entry["level"]) == "WARN" {
-			ownerWarnings++
+		if msg == "crowdsec bouncer connection unavailable" && fmt.Sprint(entry["level"]) == "WARN" {
+			connectionWarnings[fmt.Sprint(entry["leg"])]++
 		}
-		if msg == "crowdsec bouncer rate limit owner available" && fmt.Sprint(entry["level"]) == "INFO" {
-			ownerRecoveries++
+		if msg == "crowdsec bouncer connection available" && fmt.Sprint(entry["level"]) == "INFO" {
+			connectionRecoveries[fmt.Sprint(entry["leg"])]++
 		}
 		if msg != "crowdsec bouncer bound" && msg != "crowdsec bouncer unbound" {
 			continue
@@ -245,10 +249,12 @@ func main() {
 	if strings.Join(traced, "\n") != strings.Join(want, "\n") {
 		exitWithFailure("traces:\n" + strings.Join(traced, "\n") + "\nwant:\n" + strings.Join(want, "\n"))
 	}
-	// The rate-limit leg warns on each move to no Client (the first empty and the final clear) and logs
-	// INFO on the bind that ends the first warning; publishing the same Client and a replace log neither.
-	if ownerWarnings != 2 || ownerRecoveries != 1 {
-		exitWithFailure(fmt.Sprintf("rate limit owner lines: %%d WARN %%d INFO, want 2 and 1", ownerWarnings, ownerRecoveries))
+	// Each leg warns on each move to no Client (the first empty and the final clear) and logs INFO on the
+	// bind that ends the first warning; publishing the same Client and a replace log neither.
+	for _, leg := range []string{"lapi", "appsec", "captcha", "modsec", "ratelimit"} {
+		if connectionWarnings[leg] != 2 || connectionRecoveries[leg] != 1 {
+			exitWithFailure(fmt.Sprintf("%%s connection lines: %%d WARN %%d INFO, want 2 and 1", leg, connectionWarnings[leg], connectionRecoveries[leg]))
+		}
 	}
 }
 `

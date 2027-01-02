@@ -1,5 +1,6 @@
 # ModSec leg alone: inspect-only Apache CRS sidecar (waf), one failing address for each
-# bouncerModsecFailureAction, WebSocket, and bypassModsec. Distinct PathPrefix values.
+# bouncerModsecFailureAction, WebSocket, bypassModsec, a 2 s body read deadline, and a path rewrite
+# before the bouncer. Distinct PathPrefix values.
 http:
   routers:
     modsec-allow:
@@ -11,6 +12,16 @@ http:
       rule: PathPrefix(`/modsec-crs`)
       entryPoints: [web]
       middlewares: [bouncer-modsec]
+      service: whoami@docker
+    modsec-nginx:
+      rule: PathPrefix(`/modsec-nginx`)
+      entryPoints: [web]
+      middlewares: [bouncer-modsec-nginx]
+      service: whoami@docker
+    modsec-coraza:
+      rule: PathPrefix(`/modsec-coraza`)
+      entryPoints: [web]
+      middlewares: [bouncer-modsec-coraza]
       service: whoami@docker
     modsec-body:
       rule: PathPrefix(`/modsec-body`)
@@ -42,7 +53,22 @@ http:
       entryPoints: [web]
       middlewares: [bouncer-modsec-skip]
       service: whoami@docker
+    # /modsec-rewrite/x becomes /x, and /modsec-rewrite@host/x becomes @host/x, with no leading slash.
+    modsec-rewrite:
+      rule: PathPrefix(`/modsec-rewrite`)
+      entryPoints: [web]
+      middlewares: [modsec-rewrite-path, bouncer-modsec]
+      service: whoami@docker
+    modsec-stall:
+      rule: PathPrefix(`/modsec-stall`)
+      entryPoints: [web]
+      middlewares: [bouncer-modsec-stall]
+      service: whoami@docker
   middlewares:
+    modsec-rewrite-path:
+      replacePathRegex:
+        regex: ^/modsec-rewrite(.*)
+        replacement: $1
     bouncer-modsec:
       plugin:
         bouncer:
@@ -55,8 +81,40 @@ http:
           logFormat: json
           logLevel: DEBUG
           modsecEnabled: "true"
-          modsecHttpTimeoutSeconds: "10"
+          modsecHttpTimeout: "10s"
           modsecUrl: http://waf:8080
+          reclaimGraceSeconds: "2"
+    # The nginx sidecar (ModSecurity v3).
+    bouncer-modsec-nginx:
+      plugin:
+        bouncer:
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          lapiEnabled: "false"
+          logFormat: json
+          logLevel: DEBUG
+          modsecEnabled: "true"
+          modsecHttpTimeout: "10s"
+          modsecUrl: http://waf-nginx:8080
+          reclaimGraceSeconds: "2"
+    # The Caddy sidecar (Coraza).
+    bouncer-modsec-coraza:
+      plugin:
+        bouncer:
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          lapiEnabled: "false"
+          logFormat: json
+          logLevel: DEBUG
+          modsecEnabled: "true"
+          modsecHttpTimeout: "10s"
+          modsecUrl: http://waf-coraza:8080
           reclaimGraceSeconds: "2"
     bouncer-modsec-body:
       plugin:
@@ -71,7 +129,7 @@ http:
           logLevel: DEBUG
           modsecBodyLimit: "1024"
           modsecEnabled: "true"
-          modsecHttpTimeoutSeconds: "10"
+          modsecHttpTimeout: "10s"
           modsecUrl: http://waf:8080
           reclaimGraceSeconds: "2"
     # 127.0.0.1:9 inside the Traefik container refuses every connection: a sidecar outage.
@@ -88,7 +146,7 @@ http:
           logFormat: json
           logLevel: DEBUG
           modsecEnabled: "true"
-          modsecHttpTimeoutSeconds: "2"
+          modsecHttpTimeout: "2s"
           modsecUrl: http://127.0.0.1:9
           # A permanently down sidecar: keep the gate off so every request shows the failure action.
           modsecUnhealthyBackOffPeriodSecs: "0"
@@ -107,7 +165,7 @@ http:
           logFormat: json
           logLevel: DEBUG
           modsecEnabled: "true"
-          modsecHttpTimeoutSeconds: "2"
+          modsecHttpTimeout: "2s"
           modsecUrl: http://127.0.0.1:9
           # A permanently down sidecar: keep the gate off so every request shows the failure action.
           modsecUnhealthyBackOffPeriodSecs: "0"
@@ -136,7 +194,7 @@ http:
           logFormat: json
           logLevel: DEBUG
           modsecEnabled: "true"
-          modsecHttpTimeoutSeconds: "2"
+          modsecHttpTimeout: "2s"
           modsecUrl: http://127.0.0.1:9
           # A permanently down sidecar: keep the gate off so every request shows the failure action.
           modsecUnhealthyBackOffPeriodSecs: "0"
@@ -158,6 +216,24 @@ http:
           logFormat: json
           logLevel: DEBUG
           modsecEnabled: "true"
-          modsecHttpTimeoutSeconds: "10"
+          modsecHttpTimeout: "10s"
+          modsecUrl: http://waf:8080
+          reclaimGraceSeconds: "2"
+    # modsecBodyReadTimeout 2s with the default failure action (passthrough): a body without
+    # Content-Length that stalls is still blocked.
+    bouncer-modsec-stall:
+      plugin:
+        bouncer:
+          bouncerEnabled: "true"
+          bouncerForwardedHeadersCustomName: X-Forwarded-For
+          bouncerForwardedHeadersTrustedIps:
+            - "172.28.0.1/32"
+          bouncerRemediationHeadersCustomName: X-Crowdsec-Remediation
+          lapiEnabled: "false"
+          logFormat: json
+          logLevel: DEBUG
+          modsecBodyReadTimeout: "2s"
+          modsecEnabled: "true"
+          modsecHttpTimeout: "10s"
           modsecUrl: http://waf:8080
           reclaimGraceSeconds: "2"

@@ -31,17 +31,17 @@ Captcha construction SHALL pair one widget with one verifier. `New` SHALL be the
 - **THEN** `Validate` returns `Reject`
 
 ### Requirement: ServeHTTP render, retry, and omit-boot
-On `Pass`, the challenge handler SHALL mint `crowdsec_captcha_gate`, set the remediation header to `captcha:solved` when configured, and respond `302 Found` to the request URL. `captcha:solved` SHALL NOT take a third field. On `None` or error, it SHALL render the challenge with the boot script and set the remediation header to the caller-supplied challenge-page value when configured. On `Reject` when the widget allows retry, it SHALL render the challenge with the boot script and the same caller-supplied header value. On `Reject` when the widget does not allow retry, it SHALL render the same page with the boot script omitted and the same caller-supplied header value. ServeHTTP MUST NOT hard-code `captcha` or `solved-captcha` as the challenge-page value. ServeHTTP MUST NOT import plugin origins or the closed reason table.
+On `Pass`, the challenge handler SHALL remember the solve as `captchaGateMode` says (mint `crowdsec_captcha_gate` in mode `cookie`), set the remediation header to the caller-supplied solved value when configured, and respond `302 Found` to the request URL. On `None` or error, it SHALL render the challenge with the boot script and set the remediation header to the caller-supplied challenge-page value when configured. On `Reject` when the widget allows retry, it SHALL render the challenge with the boot script and the same caller-supplied header value. On `Reject` when the widget does not allow retry, it SHALL render the same page with the boot script omitted and the same caller-supplied header value. ServeHTTP MUST NOT hard-code `captcha` or `solved-captcha` as the challenge-page value, and MUST NOT hold a solved value of its own. ServeHTTP MUST NOT import plugin origins or the closed reason table.
 
 #### Scenario: Pass still mints the gate and redirects
 - **WHEN** `Validate` returns `Pass`
 - **THEN** the response status is 302
-- **AND** the response sets `crowdsec_captcha_gate`
+- **AND** in mode `cookie` the response sets `crowdsec_captcha_gate`
 
-#### Scenario: Pass header is captcha:solved
+#### Scenario: Pass header is a=captcha,r=solved
 - **WHEN** `Validate` returns `Pass`
-- **AND** the remediation header name is configured
-- **THEN** that header value is `captcha:solved`
+- **AND** the remediation header name is configured and the caller supplies `a=captcha,r=solved`
+- **THEN** that header value is `a=captcha,r=solved`
 
 #### Scenario: Checkbox reject re-renders with boot
 - **WHEN** `Validate` returns `Reject`
@@ -75,7 +75,7 @@ When the provider is `recaptcha-enterprise` and the key type is `checkbox`, the 
 - **AND** the page does not draw a `g-recaptcha` checkbox
 
 ### Requirement: Stock template placeholders
-The stock `captcha.html` SHALL stay one file. Template data SHALL keep `SiteKey`, `FrontendJS`, `FrontendKey`, and `ChallengeURL`, and SHALL gain `BootScript`, `Action`, and `DrawCheckbox`. `DrawCheckbox` SHALL be non-empty when the checkbox div should render. A replaced template that omits the new keys SHALL still work for checkbox when `FrontendJS` is the enterprise script. A replaced template that wants a score key MUST include the boot placeholder.
+The stock `captcha.html` SHALL stay one file. Template data SHALL have `SiteKey`, `FrontendJS`, `FrontendKey`, `ChallengeURL`, `BootScript`, `Action`, and `DrawCheckbox`. `DrawCheckbox` SHALL be non-empty when the checkbox div should render. A replaced template that omits `BootScript`, `Action`, and `DrawCheckbox` SHALL work for checkbox when `FrontendJS` is the enterprise script. A replaced template that wants a score key MUST include the boot placeholder.
 
 #### Scenario: Checkbox still works without new placeholders
 - **WHEN** the operator uses a template that only has `SiteKey`, `FrontendJS`, `FrontendKey`, and the `g-recaptcha` div
@@ -87,7 +87,7 @@ The stock `captcha.html` SHALL stay one file. Template data SHALL keep `SiteKey`
 - **THEN** the page includes the score boot script from `BootScript`
 
 ### Requirement: New pairs eucaptcha widget with the eucaptcha verifier
-When the provider is `eucaptcha`, captcha construction SHALL pair a Widget with script URL `https://cdn.eu-captcha.eu/verify.js`, class `eu-captcha`, token field `eu-captcha-response`, and retry after reject, together with the eucaptcha verifier. `New` SHALL be the only switch that names `eucaptcha`. The request path MUST NOT compare the provider string. Construction MUST NOT store `eucaptcha` in the siteverify `infoProviders` map. Stock `captcha.html` SHALL stay one file and MUST NOT gain a hardcoded `eu-captcha-response` input. Eucaptcha verify HTTP stays on `core_plugin_middleware_captcha-eucaptcha-verify`.
+When the provider is `eucaptcha`, captcha construction SHALL pair a Widget with script URL `https://cdn.eu-captcha.eu/verify.js`, class `eu-captcha`, token field `eu-captcha-response`, and retry after reject, together with the eucaptcha verifier. `New` SHALL be the only switch that names `eucaptcha`. The request path MUST NOT compare the provider string. Construction MUST NOT store `eucaptcha` in the siteverify `infoProviders` map. Stock `captcha.html` SHALL stay one file and MUST NOT have a hardcoded `eu-captcha-response` input. Eucaptcha verify HTTP stays on `core_plugin_middleware_captcha-eucaptcha-verify`.
 
 #### Scenario: Eucaptcha challenge loads verify.js and eu-captcha
 - **WHEN** the provider is `eucaptcha`
@@ -114,7 +114,7 @@ When the provider is `eucaptcha`, captcha construction SHALL pair a Widget with 
 - **AND** the verifier is not called
 
 ### Requirement: Challenge HTML sets Cache-Control
-When ServeHTTP renders the captcha challenge at HTTP 200, the response SHALL set `Cache-Control` to `no-cache, no-store`. The Pass 302 and `WriteSolvedRedirect` SHALL set the same value. The header MUST be set before `WriteHeader`.
+When ServeHTTP renders the captcha challenge at HTTP 200, the response SHALL set `Cache-Control` to `no-cache, no-store`. The Pass 302 and `WriteFormRedirect` SHALL set the same value. The header MUST be set before `WriteHeader`.
 
 #### Scenario: GET challenge includes Cache-Control
 - **WHEN** `Validate` returns `None`
@@ -132,7 +132,7 @@ When ServeHTTP renders the captcha challenge at HTTP 200, the response SHALL set
 - **AND** `Cache-Control` is `no-cache, no-store`
 
 #### Scenario: Second-tab redirect sets Cache-Control
-- **WHEN** `WriteSolvedRedirect` answers a captcha-form POST that already has a valid gate cookie
+- **WHEN** `WriteFormRedirect` answers a captcha-form POST that already has a valid gate cookie
 - **THEN** the response status is 302
 - **AND** `Cache-Control` is `no-cache, no-store`
 - **AND** no new gate cookie is set
@@ -153,3 +153,18 @@ Every shipped CrowdSec challenge page SHALL include a hidden input whose name is
 - **AND** `Check` is false
 - **AND** the POST carries a valid provider token
 - **THEN** first-solve still verifies that token, mints the gate cookie, and redirects
+
+### Requirement: Solve redirect stays on the same origin
+When `Validate` returns `Pass`, ServeHTTP SHALL answer `302 Found` to the path and query of the request. `Location` SHALL start with exactly one `/` and MUST NOT carry a scheme or a host, whatever form the request target had.
+
+#### Scenario: Ordinary path keeps its spelling and query
+- **WHEN** a solve is accepted on `/a%2Fb?x=1`
+- **THEN** `Location` is `/a%2Fb?x=1`
+
+#### Scenario: Double-slash path does not name another host
+- **WHEN** a solve is accepted on `//evil.example/x`
+- **THEN** `Location` is `/evil.example/x`
+
+#### Scenario: Absolute-form target does not carry its host
+- **WHEN** a solve is accepted on `http://evil.example/x?a=1`
+- **THEN** `Location` is `/x?a=1`
