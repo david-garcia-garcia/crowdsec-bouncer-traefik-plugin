@@ -113,12 +113,14 @@ type PoolStrategy struct {
 // GetIP checks the list of Forwarded IPs (most recent first) against the
 // Checker pool of IPs. It returns the first IP that is not in the pool, or the
 // empty string otherwise. The net.IP is the parse of that hop when parseable.
+// All field lines of the header are read in order, joined with commas
+// (RFC 9110 section 5.3), so a line appended by a trusted proxy is not skipped.
 func (s *PoolStrategy) getIP(req *http.Request, customHeader string) (string, net.IP) {
 	if s.Checker == nil {
 		return "", nil
 	}
 
-	xff := req.Header.Get(customHeader)
+	xff := strings.Join(req.Header.Values(customHeader), ",")
 
 	xffs := strings.Split(xff, ",")
 

@@ -39,7 +39,7 @@ How the address is chosen:
 
 - A connection from an address outside the trusted list uses the connecting address. The header is ignored, so a visitor who reaches Traefik directly cannot fake one.
 - From a trusted proxy, the header is read from right to left and the first address that is not in the trusted list is the visitor. List every proxy in the chain, or an inner proxy is taken for the visitor.
-- Only the first line of the header is read. A proxy in front must append to the existing `X-Forwarded-For` line or replace the header, not add a second line.
+- When the header arrives as several lines, all lines are read in order as if joined with commas, then walked from right to left. A proxy in front may append to the existing `X-Forwarded-For` line or add a new line.
 - When the header is missing, or all its addresses are trusted, the connecting address is used.
 - When the chosen text is not an IP address (for example `203.0.113.7:51234`, with a port), the request gets HTTP 502 and Traefik logs `ServeHTTP:getRemoteIp` at ERROR.
 
